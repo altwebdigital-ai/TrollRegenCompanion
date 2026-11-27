@@ -15,7 +15,7 @@ local function L(en, pt) return PT() and pt or en end
 
 local function BuildUpgrades(page)
     page.title = Skin.Text(page, "GameFontNormal")
-    page.title:SetFont("Fonts\\MORPHEUS.TTF", 17, "")
+    Skin.TitleFont(page.title, 17)
     page.title:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
     page.title:SetPoint("TOPLEFT", 6, -4)
     page.types = BK.ArmorToggles(page, function() TRM:RefreshBook() end)

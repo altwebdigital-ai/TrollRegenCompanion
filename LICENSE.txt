@@ -14,4 +14,8 @@ Tips shown in the Dungeons tab belong to the people credited next to each
 one, with a link to their original work. They are summarized here with credit
 and are not covered by this license.
 
+The fonts in Art/Fonts (Cinzel, by The Cinzel Project Authors, and Alegreya
+Sans, by The Alegreya Sans Project Authors) are under the SIL Open Font
+License 1.1 (Art/Fonts/OFL-*.txt) and are not covered by this license.
+
 Contact the author through the channel where you got this add-on.

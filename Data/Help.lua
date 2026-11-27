@@ -52,6 +52,11 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.4.0", date = "2026-11-27", by = "Azr", items = {
+        "New look, after GuildOS's Salao: windows, cards, buttons, rows and fields have truly round corners (the add-on's own art, no more tooltip borders), windows sit on a soft shadow inside a metal frame, and the parchment cards have grain, a shadow and a darker edge like a sheet of paper.",
+        "New fonts: titles in Cinzel, text in Alegreya Sans (both free fonts, SIL Open Font License). Options -> Appearance -> Use the game's font switches back. Close and reopen the game once so the new fonts load.",
+        "Spacing: one scale for paddings, gaps and row heights (Skin.SP); joined buttons now keep a small gap so each keeps its round corners.",
+    } },
     { version = "1.3.7", date = "2026-11-27", by = "Azr", items = {
         "Auction House: prices follow Auctionator. When Auctionator's scan or a search sees an item after our last scan, its price shows (tagged \"Auctionator price\"), so a sold item shows what the next copy costs.",
         "Cheap alerts: Ankh of Life, Lifestone and the items of your BiS set pop up an alert when one is for sale far under its usual price (the same rule as DEAL).",

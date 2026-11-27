@@ -115,6 +115,7 @@ local function NewFlow(content)
             self.fs[self.nfs] = fs
         end
         fs:SetFontObject(font or "GameFontHighlight")
+        Skin.Restyle(fs, font or "GameFontHighlight")
         -- undo a cut from an earlier use beside a Link button
         fs:SetWordWrap(true)
         if fs.SetMaxLines then fs:SetMaxLines(0) end
@@ -169,10 +170,12 @@ local function NewFlow(content)
             c.bg:SetTexture(Skin.FLAT)
             c.bg:SetVertexColor(1, 0.9, 0.7, 0.045)
             c.body = c:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+            Skin.Restyle(c.body, "GameFontHighlight")
             c.body:SetJustifyH("LEFT")
             c.body:SetSpacing(2)
             c.body:SetPoint("TOPLEFT", 8, -7)
             c.meta = c:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+            Skin.Restyle(c.meta, "GameFontNormalSmall")
             c.meta:SetJustifyH("LEFT")
             c.meta:SetPoint("TOPLEFT", c.body, "BOTTOMLEFT", 0, -5)
             c.meta:SetTextColor(BRONZE[1], BRONZE[2], BRONZE[3])

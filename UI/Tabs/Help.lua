@@ -12,7 +12,7 @@ local function HelpPT() return TRM.db and TRM.db.lang == "pt" end
 
 local function BuildCommands(page)
     page.title = Skin.Text(page, "GameFontNormal")
-    page.title:SetFont("Fonts\\MORPHEUS.TTF", 17, "")
+    Skin.TitleFont(page.title, 17)
     page.title:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
     page.title:SetPoint("TOPLEFT", 6, -4)
     page.hint = Skin.Text(page, "GameFontDisableSmall")
@@ -72,7 +72,7 @@ end
 
 local function BuildChangelog(page)
     page.title = Skin.Text(page, "GameFontNormal")
-    page.title:SetFont("Fonts\\MORPHEUS.TTF", 17, "")
+    Skin.TitleFont(page.title, 17)
     page.title:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
     page.title:SetPoint("TOPLEFT", 6, -4)
     local scroll = CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate")

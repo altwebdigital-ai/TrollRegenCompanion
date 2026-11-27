@@ -68,7 +68,7 @@ end
 
 local function SectionTitle(parent, text)
     local fs = Skin.Text(parent, "GameFontNormal")
-    fs:SetFont("Fonts\\MORPHEUS.TTF", 17, "")
+    Skin.TitleFont(fs, 17)
     fs:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
     fs:SetText(text)
     return fs
@@ -78,7 +78,7 @@ end
 local function Box(parent)
     local f = CreateFrame("Frame", nil, parent, Skin.TEMPLATE)
     if f.SetBackdrop then
-        f:SetBackdrop(Skin.ROUND_SM)
+        Skin.Rounded(f, 6)
         f:SetBackdropColor(Skin.BOX[1], Skin.BOX[2], Skin.BOX[3], 0.88)
         f:SetBackdropBorderColor(Skin.BOX_EDGE[1], Skin.BOX_EDGE[2], Skin.BOX_EDGE[3], 1)
     end
@@ -123,7 +123,7 @@ local function BuildHome(page)
         b:SetSize(sw, 46)
         b:SetPoint("TOPLEFT", live, "BOTTOMLEFT", (i - 1) * (sw + 6), -46)
         if b.SetBackdrop then
-            b:SetBackdrop(Skin.ROUND_SM)
+            Skin.Rounded(b, 6)
             b:SetBackdropColor(t.IRON[1], t.IRON[2], t.IRON[3], 1)
             b:SetBackdropBorderColor(t.EDGE[1], t.EDGE[2], t.EDGE[3], 1)
         end
@@ -313,7 +313,7 @@ local function BuildHome(page)
         local r = CreateFrame("Frame", nil, parent, Skin.TEMPLATE)
         r:SetHeight(52)
         if r.SetBackdrop then
-            r:SetBackdrop(Skin.ROUND_SM)
+            Skin.Rounded(r, 6)
             r:SetBackdropColor(Skin.IRON_2[1], Skin.IRON_2[2], Skin.IRON_2[3], 0.97)
             r:SetBackdropBorderColor(Skin.ROW_EDGE2[1], Skin.ROW_EDGE2[2], Skin.ROW_EDGE2[3], 1)
         end
@@ -493,7 +493,7 @@ local function BuildHome(page)
     w.logo:SetSize(48, 48)
     w.logo:SetPoint("TOPLEFT", 18, -16)
     w.title = w:CreateFontString(nil, "OVERLAY")
-    w.title:SetFont("Fonts\\MORPHEUS.TTF", 20, "")
+    Skin.TitleFont(w.title, 20)
     w.title:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
     w.title:SetPoint("LEFT", w.logo, "RIGHT", 12, 4)
     w.sub = Skin.Text(w, "GameFontDisableSmall")

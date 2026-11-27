@@ -435,7 +435,7 @@ local function ThemeCard(p, key, x, y, onPick)
     b:SetSize(196, 128)
     b:SetPoint("TOPLEFT", x, y)
     if b.SetBackdrop then
-        b:SetBackdrop(Skin.ROUND)
+        Skin.Rounded(b, 8)
         b:SetBackdropColor(t.IRON[1], t.IRON[2], t.IRON[3], 1)
         b:SetBackdropBorderColor(t.EDGE[1], t.EDGE[2], t.EDGE[3], 1)
     end
@@ -537,6 +537,16 @@ local function BuildAppearance()
     status:SetJustifyH("LEFT")
     p.controls[#p.controls + 1] = { Load = Paint }
     Paint()
+    p.y = p.y - 26
+    Header(p, pt and "Fonte" or "Font")
+    Check(p, pt and "Usar a fonte do jogo" or "Use the game's font",
+        pt and "Desligado: titulos em Cinzel e texto em Alegreya Sans, as fontes do addon. As fontes novas so carregam depois de fechar e abrir o jogo."
+        or "Off: titles in Cinzel and text in Alegreya Sans, the add-on's own fonts. New fonts only load after a full game restart.",
+        function() return TRM.db.gameFont end,
+        function(v)
+            TRM.db.gameFont = v or nil
+            TRM:SetTheme(Skin.theme or "iron")
+        end)
 end
 
 -------------------------------------------------------------------------------

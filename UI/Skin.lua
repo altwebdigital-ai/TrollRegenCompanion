@@ -168,7 +168,7 @@ Skin.EDGE1 = EDGE1
 
 local function Backdrop(f, bg, a, edge, ea)
     if not f.SetBackdrop then return end
-    f:SetBackdrop(EDGE1)
+    Skin.Rounded(f, 5)
     f:SetBackdropColor(bg[1], bg[2], bg[3], a or 1)
     edge = edge or Skin.LINE
     f:SetBackdropBorderColor(edge[1], edge[2], edge[3], ea or 1)
@@ -239,12 +239,12 @@ function Skin.Shadow(f)
     f.shadow = s
 end
 
--- A faint light on the top edge of a raised surface.
+-- A faint light on the top edge of a raised surface, kept off the round corners.
 local function TopLight(f, a)
     local t = Skin.Fill(f, 1, 1, 1, a or 0.05, "BORDER")
     t:SetHeight(1)
-    t:SetPoint("TOPLEFT", 1, -1)
-    t:SetPoint("TOPRIGHT", -1, -1)
+    t:SetPoint("TOPLEFT", 5, -1)
+    t:SetPoint("TOPRIGHT", -5, -1)
     return t
 end
 Skin.TopLight = TopLight
@@ -260,6 +260,152 @@ local ROUND_SM = {
     tile = false, edgeSize = 10, insets = { left = 2, right = 2, top = 2, bottom = 2 },
 }
 Skin.ROUND, Skin.ROUND_SM = ROUND, ROUND_SM
+
+-------------------------------------------------------------------------------
+-- The spacing scale (after GuildOS's Salao): one set of numbers every screen
+-- reads, unit 4, so nothing sits a few pixels off its neighbour.
+--   PAD    a card's padding        GAP   between two cards
+--   ROW    a list row               HIT   the smallest click target
+--   FIELD  an input or form button  TITLE_GAP a section title to its content
+-------------------------------------------------------------------------------
+Skin.SP = { UNIT = 4, PAD = 12, GAP = 10, SECTION = 16, TITLE_GAP = 6, ROW = 28, FIELD = 22, HIT = 20, RADIUS = 6 }
+
+-------------------------------------------------------------------------------
+-- Rounded art (tools/make_art.py): white shapes in Art/, tinted in game.
+-- A box is drawn in nine pieces, so its corners stay round at any size.
+-------------------------------------------------------------------------------
+local ART_DIR = "Interface\\AddOns\\TrollRegenCompanion\\Art\\"
+local ART = { card = ART_DIR .. "card", line = ART_DIR .. "line", shadow = ART_DIR .. "shadow", grain = ART_DIR .. "grain" }
+local CORNER = { card = 0.25, line = 0.25, shadow = 0.375 }   -- the corner's share of the file's side
+Skin.ART = ART
+
+local NINE = { "TL", "T", "TR", "L", "C", "R", "BL", "B", "BR" }
+
+-- A box of `name` with corners of `size` px inside `frame`. inset = {l, t, r, b}
+-- (negative hangs outside). Returns the box: box:SetRGBA(r, g, b, a), box:SetShown(v).
+function Skin.Nine(frame, name, size, layer, sub, inset)
+    local q = CORNER[name] or 0.25
+    local l, tp, r, b = 0, 0, 0, 0
+    if inset then l, tp, r, b = inset[1] or 0, inset[2] or 0, inset[3] or 0, inset[4] or 0 end
+    local p = {}
+    for _, k in ipairs(NINE) do
+        local t = frame:CreateTexture(nil, layer or "BACKGROUND", nil, sub)
+        t:SetTexture(ART[name])
+        p[k] = t
+    end
+    p.TL:SetSize(size, size); p.TL:SetPoint("TOPLEFT", frame, "TOPLEFT", l, -tp); p.TL:SetTexCoord(0, q, 0, q)
+    p.TR:SetSize(size, size); p.TR:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -r, -tp); p.TR:SetTexCoord(1 - q, 1, 0, q)
+    p.BL:SetSize(size, size); p.BL:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", l, b); p.BL:SetTexCoord(0, q, 1 - q, 1)
+    p.BR:SetSize(size, size); p.BR:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -r, b); p.BR:SetTexCoord(1 - q, 1, 1 - q, 1)
+    p.T:SetPoint("TOPLEFT", p.TL, "TOPRIGHT"); p.T:SetPoint("BOTTOMRIGHT", p.TR, "BOTTOMLEFT"); p.T:SetTexCoord(q, 1 - q, 0, q)
+    p.B:SetPoint("TOPLEFT", p.BL, "TOPRIGHT"); p.B:SetPoint("BOTTOMRIGHT", p.BR, "BOTTOMLEFT"); p.B:SetTexCoord(q, 1 - q, 1 - q, 1)
+    p.L:SetPoint("TOPLEFT", p.TL, "BOTTOMLEFT"); p.L:SetPoint("BOTTOMRIGHT", p.BL, "TOPRIGHT"); p.L:SetTexCoord(0, q, q, 1 - q)
+    p.R:SetPoint("TOPLEFT", p.TR, "BOTTOMLEFT"); p.R:SetPoint("BOTTOMRIGHT", p.BR, "TOPRIGHT"); p.R:SetTexCoord(1 - q, 1, q, 1 - q)
+    p.C:SetPoint("TOPLEFT", p.TL, "BOTTOMRIGHT"); p.C:SetPoint("BOTTOMRIGHT", p.BR, "TOPLEFT"); p.C:SetTexCoord(q, 1 - q, q, 1 - q)
+    local box = { pieces = p }
+    function box:SetRGBA(rr, gg, bb, aa)
+        for _, t in pairs(p) do t:SetVertexColor(rr, gg, bb, aa or 1) end
+    end
+    function box:SetShown(v)
+        for _, t in pairs(p) do t:SetShown(v and true or false) end
+    end
+    return box
+end
+
+-- Hand a frame's backdrop calls to the rounded art: every screen that sets a
+-- frame's colour with SetBackdropColor / SetBackdropBorderColor keeps doing so.
+function Skin.Hand(f, fill, line)
+    f.look = { fill = fill, line = line }
+    function f:SetBackdrop() end
+    function f:SetBackdropColor(r, g, b, a)
+        self.lookBg = { r, g, b, a or 1 }
+        if fill then fill:SetRGBA(r, g, b, a or 1) end
+    end
+    function f:SetBackdropBorderColor(r, g, b, a)
+        self.lookEdge = { r, g, b, a or 1 }
+        if line then line:SetRGBA(r, g, b, a or 1) end
+    end
+    function f:GetBackdropColor() if self.lookBg then return unpack(self.lookBg) end end
+    function f:GetBackdropBorderColor() if self.lookEdge then return unpack(self.lookEdge) end end
+    return f
+end
+
+-- A rounded box with a 1 px outline: rows, buttons, fields, groups. Safe to
+-- call twice on the same frame. Colour it with SetBackdropColor as before.
+function Skin.Rounded(f, radius)
+    if f.look then return f end
+    if f.SetBackdrop then f:SetBackdrop(nil) end
+    radius = radius or Skin.SP.RADIUS
+    local fill = Skin.Nine(f, "card", radius, "BACKGROUND", -6)
+    local line = Skin.Nine(f, "line", radius, "BACKGROUND", -5)
+    return Skin.Hand(f, fill, line)
+end
+
+-------------------------------------------------------------------------------
+-- Fonts (after GuildOS's Salao): Cinzel for titles, Alegreya Sans for text,
+-- both under the SIL Open Font License (Art/Fonts/OFL-*.txt). Options ->
+-- Appearance can switch back to the game's font. Fonts only load after a full
+-- game restart, so the add-on checks the files are there before using them.
+-------------------------------------------------------------------------------
+local FONT_DIR = ART_DIR .. "Fonts\\"
+Skin.FONT_BODY = FONT_DIR .. "AlegreyaSans-Regular.ttf"
+Skin.FONT_MEDIUM = FONT_DIR .. "AlegreyaSans-Medium.ttf"
+Skin.FONT_BOLD = FONT_DIR .. "AlegreyaSans-Bold.ttf"
+Skin.FONT_TITLE = FONT_DIR .. "Cinzel-Bold.ttf"
+
+local fontsOk
+local function FontsLoaded()
+    if fontsOk == nil then
+        local probe = UIParent:CreateFontString(nil, "OVERLAY")
+        local ok = probe:SetFont(Skin.FONT_BODY, 12, "")
+        fontsOk = ok ~= false and probe:GetFont() ~= nil
+        probe:Hide()
+    end
+    return fontsOk
+end
+
+function Skin.OwnFonts()
+    return not (TRM.db and TRM.db.gameFont) and FontsLoaded()
+end
+
+-- Which of the add-on's fonts stands in for a game font object.
+local BODY_FOR = {
+    GameFontNormal = "MEDIUM", GameFontHighlight = "MEDIUM", GameFontNormalSmall = "MEDIUM",
+    GameFontNormalLarge = "TITLE", GameFontHighlightLarge = "TITLE",
+}
+
+-- Put a font string made from a game font object into the add-on's fonts,
+-- keeping its colour and outline. Alegreya Sans draws a touch smaller than the
+-- game's font, so text gets one pixel more; Cinzel draws wider, so titles get less.
+function Skin.Restyle(fs, fontObject, size)
+    if not Skin.OwnFonts() then
+        if size then
+            local path, _, flags = fs:GetFont()
+            fs:SetFont(path, size, flags)
+        end
+        return fs
+    end
+    local _, cur, flags = fs:GetFont()
+    local kind = BODY_FOR[fontObject or ""] or "BODY"
+    local sz = size or cur or 12
+    if kind == "TITLE" then
+        sz = math.floor(sz * 0.9 + 0.5)
+    else
+        sz = sz + 1
+    end
+    fs:SetFont(Skin["FONT_" .. kind], sz, flags or "")
+    return fs
+end
+
+-- A title font for screens that set their own (they asked for Morpheus).
+function Skin.TitleFont(fs, size)
+    if Skin.OwnFonts() then
+        fs:SetFont(Skin.FONT_TITLE, math.floor(size * 0.82 + 0.5), "")
+    else
+        fs:SetFont("Fonts\\MORPHEUS.TTF", size, "")
+    end
+    return fs
+end
 
 Skin.BACKDROP_ART = "Interface\\AddOns\\TrollRegenCompanion\\Art\\Backdrop"
 Skin.LOGO = "Interface\\AddOns\\TrollRegenCompanion\\Art\\Logo"
@@ -277,23 +423,28 @@ function Skin.Art(f, height, alpha)
     return t
 end
 
--- Window: iron body with a top-down gradient, rounded beige-bronze outline,
--- simple corner ticks inside the curve, soft shadow.
+-- Window (after GuildOS's Salao): a soft shadow all round, a 2 px metal frame
+-- in the theme's edge colour with round 8 px corners, a thin dark line inside
+-- it, and the iron body with a lifted top sinking into deep iron.
+-- SetBackdropColor paints the body, SetBackdropBorderColor the frame.
 function Skin.Panel(name, parent, w, h, alpha)
     local f = CreateFrame("Frame", name, parent or UIParent, TEMPLATE)
     f:SetSize(w, h)
-    if f.SetBackdrop then
-        f:SetBackdrop(ROUND)
-        f:SetBackdropColor(Skin.IRON[1], Skin.IRON[2], Skin.IRON[3], alpha or 0.96)
-        f:SetBackdropBorderColor(Skin.EDGE[1], Skin.EDGE[2], Skin.EDGE[3], 1)
-    end
+    if f.SetBackdrop then f:SetBackdrop(nil) end
+    local shadow = Skin.Nine(f, "shadow", 24, "BACKGROUND", -8, { -14, -10, -14, -18 })
+    shadow:SetRGBA(0, 0, 0, 0.6)
+    local frame = Skin.Nine(f, "card", 8, "BACKGROUND", -7)
+    local fill = Skin.Nine(f, "card", 7, "BACKGROUND", -6, { 2, 2, 2, 2 })
+    local inner = Skin.Nine(f, "line", 7, "BACKGROUND", -5, { 2, 2, 2, 2 })
+    inner:SetRGBA(0, 0, 0, 0.7)
+    Skin.Hand(f, fill, frame)
+    f:SetBackdropColor(Skin.IRON[1], Skin.IRON[2], Skin.IRON[3], alpha or 0.97)
+    f:SetBackdropBorderColor(Skin.EDGE[1], Skin.EDGE[2], Skin.EDGE[3], 1)
     -- gradient: a lifted top that sinks into deep iron at the bottom
     f.sheen = Skin.Fill(f, 1, 1, 1, 1, "BACKGROUND")
-    f.sheen:SetPoint("TOPLEFT", 4, -4)
-    f.sheen:SetPoint("BOTTOMRIGHT", -4, 4)
+    f.sheen:SetPoint("TOPLEFT", 5, -5)
+    f.sheen:SetPoint("BOTTOMRIGHT", -5, 5)
     Skin.Gradient(f.sheen, { 0.16, 0.165, 0.18, 0.55 }, { 0, 0, 0, 0.35 })
-    Skin.Corners(f, 6, Skin.BEIGE, 0.7, 6)
-    Skin.Shadow(f)
     return f
 end
 
@@ -301,24 +452,35 @@ end
 function Skin.Inset(parent, w, h)
     local f = CreateFrame("Frame", nil, parent, TEMPLATE)
     if w then f:SetSize(w, h) end
-    Backdrop(f, Skin.INSET, 0.9, Skin.LINE)
+    Skin.Rounded(f, 6)
+    f:SetBackdropColor(Skin.INSET[1], Skin.INSET[2], Skin.INSET[3], 0.9)
+    f:SetBackdropBorderColor(Skin.LINE[1], Skin.LINE[2], Skin.LINE[3], 1)
     return f
 end
 
--- Parchment card: deeper beige with a soft vertical fade and an ink edge.
--- Rounded corners, a light-to-deeper gradient, small ink corner ticks.
+-- Parchment card (after GuildOS's Salao): a soft shadow, a darker edge
+-- showing under the bottom like a sheet's thickness, the paper with its grain
+-- and a light-to-deeper fade. SetBackdropBorderColor tints the edge.
 function Skin.Card(parent)
     local f = CreateFrame("Frame", nil, parent, TEMPLATE)
-    if f.SetBackdrop then
-        f:SetBackdrop(ROUND_SM)
-        f:SetBackdropColor(Skin.BEIGE_DEEP[1], Skin.BEIGE_DEEP[2], Skin.BEIGE_DEEP[3], 1)
-        f:SetBackdropBorderColor(Skin.CARD_EDGE[1], Skin.CARD_EDGE[2], Skin.CARD_EDGE[3], 1)
-    end
+    if f.SetBackdrop then f:SetBackdrop(nil) end
+    local soft = Skin.Nine(f, "shadow", 16, "BACKGROUND", -8, { -8, -4, -8, -12 })
+    soft:SetRGBA(0, 0, 0, 0.45)
+    local edge = Skin.Nine(f, "card", 6, "BACKGROUND", -7, { 0, 2, 0, -2 })
+    local fill = Skin.Nine(f, "card", 6, "BACKGROUND", -6)
+    Skin.Hand(f, fill, edge)
+    f:SetBackdropColor(Skin.BEIGE_DEEP[1], Skin.BEIGE_DEEP[2], Skin.BEIGE_DEEP[3], 1)
+    f:SetBackdropBorderColor(Skin.CARD_EDGE[1], Skin.CARD_EDGE[2], Skin.CARD_EDGE[3], 1)
+    f.grain = f:CreateTexture(nil, "BACKGROUND", nil, -4)
+    f.grain:SetTexture(ART.grain, "REPEAT", "REPEAT")
+    if f.grain.SetHorizTile then f.grain:SetHorizTile(true) end
+    if f.grain.SetVertTile then f.grain:SetVertTile(true) end
+    f.grain:SetPoint("TOPLEFT", 3, -3)
+    f.grain:SetPoint("BOTTOMRIGHT", -3, 3)
     f.fade = Skin.Fill(f, 1, 1, 1, 1, "BORDER")
-    f.fade:SetPoint("TOPLEFT", 2, -2)
-    f.fade:SetPoint("BOTTOMRIGHT", -2, 2)
-    Skin.Gradient(f.fade, { 1, 0.97, 0.88, 0.20 }, { 0.28, 0.20, 0.09, 0.20 })
-    Skin.Corners(f, 5, Skin.INK, 0.45, 4)
+    f.fade:SetPoint("TOPLEFT", 3, -3)
+    f.fade:SetPoint("BOTTOMRIGHT", -3, 3)
+    Skin.Gradient(f.fade, { 1, 0.97, 0.88, 0.18 }, { 0.28, 0.20, 0.09, 0.16 })
     return f
 end
 
@@ -363,11 +525,9 @@ local function Translated(set)
 end
 
 function Skin.Text(parent, font, size, justify)
-    local fs = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
-    if size then
-        local path, _, flags = fs:GetFont()
-        fs:SetFont(path, size, flags)
-    end
+    font = font or "GameFontHighlightSmall"
+    local fs = parent:CreateFontString(nil, "OVERLAY", font)
+    Skin.Restyle(fs, font, size)
     fs:SetJustifyH(justify or "LEFT")
     fs.SetText = Translated(fs.SetText)
     return fs
@@ -378,9 +538,10 @@ end
 function Skin.Button(parent, label, w, h, onClick, tip)
     local b = CreateFrame("Button", nil, parent, TEMPLATE)
     b:SetSize(w, math.max(h or 20, 18))
-    if b.SetBackdrop then b:SetBackdrop(EDGE1) end
+    Skin.Rounded(b, 5)
     b.light = TopLight(b, 0.06)
     local fs = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    Skin.Restyle(fs, "GameFontNormalSmall")
     fs:SetPoint("LEFT", 6, 0)
     fs:SetPoint("RIGHT", -6, 0)
     fs:SetWordWrap(false)
@@ -540,7 +701,7 @@ end
 function Skin.Tab(parent, label, icon, w, onClick)
     local b = CreateFrame("Button", nil, parent, TEMPLATE)
     b:SetSize(w or 170, 38)
-    if b.SetBackdrop then b:SetBackdrop(EDGE1) end
+    Skin.Rounded(b, 7)
     b.ring = Skin.Fill(b, Skin.LINE[1], Skin.LINE[2], Skin.LINE[3], 1, "BORDER")
     b.ring:SetSize(26, 26)
     b.ring:SetPoint("LEFT", 7, 0)
@@ -617,8 +778,8 @@ function Skin.ItemRow(parent, h)
     Backdrop(row, Skin.IRON_2, 0.97, Skin.ROW_EDGE)
     row.light = TopLight(row, 0.04)
     row.bar = CreateFrame("StatusBar", nil, row)
-    row.bar:SetPoint("BOTTOMLEFT", 1, 1)
-    row.bar:SetPoint("BOTTOMRIGHT", -1, 1)
+    row.bar:SetPoint("BOTTOMLEFT", 5, 1)       -- inside the round corners
+    row.bar:SetPoint("BOTTOMRIGHT", -5, 1)
     row.bar:SetHeight(2)
     row.bar:SetStatusBarTexture(FLAT)
     row.bar:SetMinMaxValues(0, 1)
@@ -740,10 +901,11 @@ function Skin.SearchBox(parent, w, placeholder, onChange, onEnter)
     box:SetSize(w, 22)
     box:SetAutoFocus(false)
     box:SetFontObject("GameFontHighlightSmall")
+    if Skin.OwnFonts() then box:SetFont(Skin.FONT_BODY, 12, "") end
     box:SetTextInsets(22, 20, 0, 0)
     box:SetMaxLetters(60)
     if box.SetBackdrop then
-        box:SetBackdrop(ROUND_SM)
+        Skin.Rounded(box, 6)
         box:SetBackdropColor(Skin.FIELD[1], Skin.FIELD[2], Skin.FIELD[3], 0.95)
         box:SetBackdropBorderColor(Skin.FIELD_EDGE[1], Skin.FIELD_EDGE[2], Skin.FIELD_EDGE[3], 1)
     end
@@ -799,9 +961,9 @@ function Skin.Segmented(parent, defs, w, onPick)
         b:SetPoint("LEFT", x, 0)
         b.key = d[1]
         seg.buttons[i] = b
-        x = x + w - 1
+        x = x + w + 2           -- a small gap: each button keeps its round corners
     end
-    seg:SetSize(x + 1, 20)
+    seg:SetSize(x - 2, 20)
     function seg:Select(key)
         for _, b in ipairs(self.buttons) do b:SetSelected(b.key == key) end
     end
