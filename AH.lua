@@ -432,7 +432,13 @@ local function ShowAHButton(tries)
         -- where Auctionator and others put their own buttons
         ahButton:SetPoint("TOPRIGHT", host, "BOTTOMRIGHT", -6, -2)
         ahButton:SetFrameStrata("HIGH")
-        ahButton:SetScript("OnClick", function() TRM:OpenBook("ah") end)
+        ahButton:SetScript("OnClick", function()
+            -- opens the tab and runs the same scan as its Scan AH button
+            TRM:OpenBook("ah")
+            if AH.open and not AH:Busy() then
+                if IsShiftKeyDown() then AH:Start(true) else AH:Start() end
+            end
+        end)
         ahButton:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
             GameTooltip:AddLine("Troll Regen Companion", 1, 0.82, 0)

@@ -52,6 +52,9 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.3.5", date = "2026-11-27", by = "Azr", items = {
+        "Spirit Scan button on the auction house window now runs the scan too (it only opened the tab before). Shift-click: scan anyway.",
+    } },
     { version = "1.3.4", date = "2026-11-27", by = "Azr", items = {
         "Auction House: Shopping list button makes an Auctionator shopping list with the checked upgrades (shown only when Auctionator is installed).",
     } },
