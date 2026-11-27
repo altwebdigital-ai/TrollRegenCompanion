@@ -1,0 +1,988 @@
+-- Troll Regen Companion - Copyright (c) 2026 Azr. All rights reserved. Inspired by KallTorak. See LICENSE.txt.
+local ADDON_NAME, TRM = ...
+_G.TrollRegenCompanion = TRM
+
+TRM.version = "1.1.0"
+TRM.color = "|cff3fe08a"
+TRM.MAX_PULLS = 100     -- pull history keeps only the most recent 100
+
+-------------------------------------------------------------------------------
+-- API compatibility. Forever's Interface 16001 client uses the modern
+-- namespaced APIs (C_Item, C_UnitAuras, C_TooltipInfo); the old globals can be
+-- nil. Never write to the globals: use these locals so nothing Blizzard reads
+-- gets tainted.
+-------------------------------------------------------------------------------
+local Item = C_Item or {}
+TRM.API = {
+    GetItemInfo = GetItemInfo or Item.GetItemInfo,
+    GetItemStats = GetItemStats or Item.GetItemStats,
+    GetItemQualityColor = GetItemQualityColor or Item.GetItemQualityColor,
+}
+
+-- Buff by index: name, icon, duration, expirationTime, spellId, auraInstanceID
+-- Buffs can't be read by addons during combat on this client: callers use
+-- TRM.CanReadAuras() and keep their last out-of-combat result instead.
+function TRM.CanReadAuras()
+    return not (InCombatLockdown and InCombatLockdown()) and not UnitAffectingCombat("player")
+end
+
+function TRM.GetBuff(index)
+    if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+        local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, "player", index, "HELPFUL")
+        if not ok then
+            return nil
+        end
+        if not a then
+            return nil
+        end
+        return a.name, a.icon, a.duration, a.expirationTime, a.spellId, a.auraInstanceID
+    end
+    if UnitBuff then
+        local name, icon, _, _, duration, expires, _, _, _, spellId = UnitBuff("player", index)
+        return name, icon, duration, expires, spellId, nil
+    end
+    return nil
+end
+
+-- Player health as plain numbers, or nil when the client hands back values an
+-- addon can't do math on (protected "secret" values on newer clients).
+local function Usable(v)
+    return TRM.IsNumber(v)
+end
+
+function TRM.IsNumber(v)
+    if type(v) ~= "number" then
+        return false
+    end
+    if issecretvalue and issecretvalue(v) then
+        return false
+    end
+    return pcall(function() return v + 0 < math.huge end) and true or false
+end
+
+function TRM.Health()
+    local hp, maxHP = UnitHealth("player"), UnitHealthMax("player")
+    if Usable(hp) and Usable(maxHP) then
+        return hp, maxHP
+    end
+    return nil, nil
+end
+
+-- Internal test, placeholder and NPC-only items the client still knows about.
+local FAKE_PATTERNS = {
+    "%f[%a]test%f[%A]", "%f[%a]test%d", "%f[%a]qa%f[%A]", "deprecated", "%f[%a]dep%f[%A]", "placeholder", "%[ph%]", "%(ph%)",
+    "unused", "dummy", "^monster %-", "^npc ", "%(old%)", "%f[%a]old%f[%A]", "^zz", "^%[", "debug",
+    "^dev ", "do not use", "%(dnd%)", "%f[%a]dnd%f[%A]", "template", "^%a+ %d+$", "^%d+ ",
+}
+function TRM.IsFakeItem(name)
+    if type(name) ~= "string" or name == "" then
+        return true
+    end
+    local lower = name:lower()
+    for _, pat in ipairs(FAKE_PATTERNS) do
+        if lower:find(pat) then
+            return true
+        end
+    end
+    return false
+end
+
+-- Items the guide calls out as not for warriors.
+local EXCLUDED = { "^lei of .*lil", "^hyper deluxe sniper rifle" }
+function TRM.IsExcludedItem(name)
+    local lower = type(name) == "string" and name:lower() or ""
+    for _, pat in ipairs(EXCLUDED) do
+        if lower:find(pat) then
+            return true
+        end
+    end
+    return false
+end
+
+-- False when the item's tooltip has a "Classes:" line that doesn't list Warrior.
+local classesPattern
+-- Cached per item once its tooltip has loaded: the gear index rebuilds often
+-- during the scan, and each rebuild would otherwise parse every item tooltip.
+local warriorCache = {}
+function TRM.WarriorAllowed(id)
+    if not (C_TooltipInfo and C_TooltipInfo.GetItemByID) then
+        return true
+    end
+    local cached = warriorCache[id]
+    if cached ~= nil then
+        return cached
+    end
+    if not classesPattern then
+        local fmt = ITEM_CLASSES_ALLOWED or "Classes: %s"
+        classesPattern = "^" .. fmt:gsub("([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%s", "(.+)") .. "$"
+    end
+    local ok, data = pcall(C_TooltipInfo.GetItemByID, id)
+    if not ok or not data or not data.lines or #data.lines == 0 then
+        return true     -- not loaded yet: answer for now, don't cache
+    end
+    local warrior = (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE.WARRIOR) or "Warrior"
+    local result = true
+    for _, line in ipairs(data.lines) do
+        local t = line.leftText
+        local list = t and t:match(classesPattern)
+        if list then
+            result = list:find(warrior, 1, true) ~= nil
+            break
+        end
+    end
+    warriorCache[id] = result
+    return result
+end
+
+-- Report the first error from any refresh to chat instead of failing silently.
+local reported = {}
+function TRM:Safe(label, fn, ...)
+    local ok, err = pcall(fn, ...)
+    if not ok and not reported[label] then
+        reported[label] = true
+        self:Print("|cffff5555error in " .. label .. ":|r " .. tostring(err))
+    end
+    return ok
+end
+
+-------------------------------------------------------------------------------
+-- Defaults
+-------------------------------------------------------------------------------
+local DEFAULTS = {
+    locked = false,
+    scale = 1,
+    alpha = 0.85,
+    hudShown = true,
+    showBuffStrip = true,
+    showOptional = false,
+    minPullSeconds = 3,
+    -- Formula knobs (guide values). Change with /trm set <key> <value>.
+    trollBonus = 1.2,
+    combatFraction = 0.2,
+    -- Gear list
+    estimateQuestLevel = true,
+    showSuffixHints = true,
+    -- Auction house
+    ahUseOther = true,
+    ahScanner = "self",
+    ahButton = true,
+    ahAhead = false,
+    ahMaxPrice = 0,
+    ahDealPct = 40,
+    ahSort = "value",
+    -- Display
+    tipUpgrade = true,
+    tipPrice = true,
+    chatAlert = true,
+}
+
+local HP5_BUFFS = { [3219] = 2, [3222] = 6, [3223] = 12, [24361] = 20 }
+
+function TRM:Print(...)
+    print(TRM.color .. "Troll Regen Companion|r:", ...)
+end
+
+local function CopyDefaults(dst, src)
+    for k, v in pairs(src) do
+        if dst[k] == nil then
+            dst[k] = v
+        end
+    end
+end
+
+function TRM.FormatTime(seconds)
+    seconds = math.max(0, math.floor((seconds or 0) + 0.5))
+    if seconds >= 3600 then
+        return string.format("%d:%02d:%02d", math.floor(seconds / 3600), math.floor(seconds / 60) % 60, seconds % 60)
+    end
+    return string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
+end
+
+function TRM.FormatNumber(n)
+    n = n or 0
+    if n >= 100000 then
+        return string.format("%.0fk", n / 1000)
+    elseif n >= 10000 then
+        return string.format("%.1fk", n / 1000)
+    end
+    return string.format("%d", math.floor(n + 0.5))
+end
+
+-------------------------------------------------------------------------------
+-- Regen model (warrior). All rates are health per second.
+-------------------------------------------------------------------------------
+TRM.isWarrior = false
+TRM.isTroll = false
+
+local spiritCache = { 0, 0, 0, 0 }
+function TRM:GetSpirit()
+    local ok, base, stat, posBuff, negBuff = pcall(UnitStat, "player", 5)
+    if ok and TRM.IsNumber(stat) and TRM.IsNumber(base) and TRM.IsNumber(posBuff or 0) then
+        spiritCache[1], spiritCache[2], spiritCache[3], spiritCache[4] = stat, base, posBuff or 0, negBuff or 0
+    end
+    return spiritCache[1], spiritCache[2], spiritCache[3], spiritCache[4]
+end
+
+-- HP5 from equipped gear (item stat lines) and known regen buffs.
+function TRM:GetHP5()
+    -- Gear HP5. Many items carry it only as an "Equip: Restores X health per
+    -- 5 sec." line, which the stat table doesn't list: LinkStats reads both.
+    -- Re-read every 10 s as well, since item tooltips can arrive after login.
+    local gear = self.gearHP5Cache
+    local GetItemStats = TRM.API.GetItemStats
+    if (not gear or GetTime() - (self.gearHP5At or 0) > 10) and (self.LinkStats or GetItemStats) then
+        gear = 0
+        for slot = 1, 18 do
+            local link = GetInventoryItemLink("player", slot)
+            if link then
+                if self.LinkStats then
+                    gear = gear + (self:LinkStats(link).hp5 or 0)
+                else
+                    local stats = GetItemStats(link)
+                    if stats then
+                        gear = gear + (stats.ITEM_MOD_HEALTH_REGEN_SHORT or stats.ITEM_MOD_HEALTH_REGENERATION_SHORT
+                            or stats.ITEM_MOD_HEALTH_REGEN or 0)
+                    end
+                end
+            end
+        end
+        self.gearHP5Cache = gear
+        self.gearHP5At = GetTime()
+    end
+    gear = gear or 0
+    local buff = self.buffHP5Cache or 0
+    -- Re-read the auras only after they changed (MarkBuffsDirty), not on every refresh.
+    if TRM.CanReadAuras() and (self.buffHP5Dirty or self.buffHP5Cache == nil) then
+        self.buffHP5Dirty = false
+        buff = 0
+        for i = 1, 40 do
+            local name, _, _, _, spellId = TRM.GetBuff(i)
+            if not name then
+                break
+            end
+            if spellId and HP5_BUFFS[spellId] then
+                buff = buff + HP5_BUFFS[spellId]
+            end
+        end
+        self.buffHP5Cache = buff
+    end
+    return gear + buff, gear, buff
+end
+
+-- Returns a table describing current regen for a given Spirit value.
+function TRM:Model(spirit, hp5)
+    local F = TRM.Guide.Formula
+    local db = self.db or DEFAULTS
+    spirit = spirit or self:GetSpirit()
+    hp5 = hp5 or 0
+    local bonus = self.isTroll and db.trollBonus or 1
+    local fraction = self.isTroll and db.combatFraction or 0
+
+    local baseTick = TRM.SpiritTick(spirit)
+    local oocTick = baseTick * bonus
+    local combatTick = oocTick * fraction
+    local hp5PerSec = hp5 / 5
+
+    local m = {
+        spirit = spirit,
+        hp5 = hp5,
+        baseTick = baseTick,
+        oocTick = oocTick,
+        combatTick = combatTick,
+        oocSpiritHPS = oocTick / F.tickSeconds,
+        combatSpiritHPS = combatTick / F.tickSeconds,
+        hp5PerSec = hp5PerSec,
+    }
+    m.oocHPS = m.oocSpiritHPS + hp5PerSec
+    m.combatHPS = m.combatSpiritHPS + hp5PerSec
+    m.oocPerMin = m.oocHPS * 60
+    m.combatPerMin = m.combatHPS * 60
+    -- Each extra point of Spirit is worth firstCoef up to 50 Spirit, spiritCoef past it.
+    local coef = (spirit or 0) < F.firstSpirit and F.firstCoef or F.spiritCoef
+    m.hpsPerSpiritCombat = coef * bonus * fraction / F.tickSeconds
+    m.hpsPerSpiritOOC = coef * bonus / F.tickSeconds
+    return m
+end
+
+-- True while Bloodrage is shutting off Spirit regen.
+function TRM:BloodrageActive(t)
+    t = t or GetTime()
+    return self.bloodrageFrom and t >= self.bloodrageFrom and t < (self.bloodrageUntil or 0)
+end
+
+function TRM:Current()
+    local spirit = self:GetSpirit()
+    local hp5 = self:GetHP5()
+    local m = self:Model(spirit, hp5)
+    if self:BloodrageActive() then
+        -- Spirit regen is off; only HP5 keeps ticking
+        m.bloodrage = true
+        m.oocSpiritHPS, m.combatSpiritHPS = 0, 0
+        m.oocHPS, m.combatHPS = m.hp5PerSec, m.hp5PerSec
+        m.oocPerMin, m.combatPerMin = m.oocHPS * 60, m.combatHPS * 60
+    end
+    return m
+end
+
+-- Spirit needed so that combat regen restores `pct` of max HP per minute.
+-- HP5 counts toward the goal (KallTorak's guide: every 20 HP5 cuts about 44
+-- Spirit). nil when Spirit can't regen in combat (not a Troll).
+function TRM:SpiritForCombatPct(maxHP, pct, hp5)
+    local F = TRM.Guide.Formula
+    local db = self.db or DEFAULTS
+    local mult = (self.isTroll and db.trollBonus or 0) * db.combatFraction
+    if mult <= 0 or not maxHP or maxHP <= 0 then
+        return nil
+    end
+    local perTick = (maxHP * pct) / (60 / F.tickSeconds) - (hp5 or 0) / 5 * F.tickSeconds
+    if perTick <= 0 then
+        return 0
+    end
+    local base = perTick / mult
+    if base <= F.firstSpirit * F.firstCoef then
+        return math.max(0, base / F.firstCoef)
+    end
+    return math.max(0, (base - F.flatPerTick) / F.spiritCoef)
+end
+
+-- /trm spirit: what % of Spirit becomes health per 2-second regen tick.
+-- Uses the game's own number when the client exposes it, else the formula.
+function TRM:SpiritRateReport()
+    local F = TRM.Guide.Formula
+    local spirit = self:GetSpirit()
+    if not spirit or spirit <= 0 then
+        self:Print("no Spirit value available right now.")
+        return
+    end
+    local bonus = self.isTroll and self.db.trollBonus or 1
+    local fraction = self.isTroll and self.db.combatFraction or 0
+    local expected = TRM.SpiritTick(spirit) / spirit * bonus * 100
+
+    local game
+    if GetHealthRegenFromSpirit then
+        local ok, v = pcall(GetHealthRegenFromSpirit)
+        if ok and TRM.IsNumber(v) and v > 0 then
+            game = v
+        end
+    end
+
+    local pct, perTick, source
+    if game then
+        -- The client may report per second or per tick: use whichever reading
+        -- lands closest to the expected warrior rate.
+        local asTick = game / spirit * 100
+        local asSec = game * F.tickSeconds / spirit * 100
+        if math.abs(asSec - expected) < math.abs(asTick - expected) then
+            pct, perTick = asSec, game * F.tickSeconds
+        else
+            pct, perTick = asTick, game
+        end
+        source = "game"
+    else
+        pct = expected
+        perTick = TRM.SpiritTick(spirit) * bonus
+        source = "formula"
+    end
+
+    self:Print(string.format("Spirit to health regen: |cff3fe08a%.0f%%|r%s", pct,
+        source == "formula" and " |cff888888(calculated; the game doesn't share its value)|r" or ""))
+    print(string.format("  %d Spirit  ->  %.1f health per tick (every %.2fs) out of combat", spirit, perTick, F.tickSeconds))
+    print(string.format("  In combat: |cffff6a5a%.0f%%|r of Spirit  (%.1f per tick)", pct * fraction, perTick * fraction))
+    local verdict
+    if pct >= expected - 2 then
+        verdict = "|cff3fe08aYes|r"
+    elseif pct >= expected / bonus - 2 then
+        verdict = "|cffffd100Warrior rate yes, Troll bonus not showing|r"
+    else
+        verdict = "|cffff5a4dNo|r"
+    end
+    print(string.format("  Expected: %.0f%% (warrior %.0f%%%s)  ->  %s", expected, expected / bonus,
+        self.isTroll and string.format(" x %.2f Troll", bonus) or "", verdict))
+end
+
+-------------------------------------------------------------------------------
+-- Pull tracking (Details-style segments)
+-------------------------------------------------------------------------------
+TRM.pull = nil          -- active pull
+
+local function NewPull()
+    local m = TRM:Current()
+    -- Buffs active as the pull starts (they can't be read during combat).
+    local buffs, active = {}, 0
+    for _, cat in ipairs(TRM.Guide.BuffCategories) do
+        local st = TRM.buffState and TRM.buffState[cat.key]
+        if st and st.have and not cat.passive then
+            active = active + 1
+            buffs[#buffs + 1] = cat.label
+        end
+    end
+    return {
+        start = GetTime(),
+        date = time(),
+        zone = GetRealZoneText and GetRealZoneText() or "",
+        level = UnitLevel("player"),
+        spirit = m.spirit,
+        hp5 = m.hp5,
+        combatHPS = m.combatHPS,
+        buffs = buffs,
+        buffCount = active,
+        potential = 0,
+        effective = 0,      -- regen healed: in-combat rate per 2-second tick
+        enemies = {},
+        enemyCount = 0,
+    }
+end
+
+function TRM:StartPull()
+    self.pull = NewPull()
+    if self:BloodrageActive() then self.pull.bloodrages = 1 end   -- opened with Bloodrage
+    self.lastSample = GetTime()
+    self:TrackTarget(self.pull)
+    if self.OnPullStart then
+        self:OnPullStart()
+    end
+end
+
+function TRM:EndPull()
+    local p = self.pull
+    if not p then
+        return
+    end
+    self:SampleRegen(GetTime())
+    self.pull = nil
+
+    p.duration = GetTime() - p.start
+    p.died = UnitIsDeadOrGhost("player") and true or false
+    p.avgHPS = p.duration > 0 and (p.potential / p.duration) or 0
+    p.tickCount = p.ticks or 0
+    p.ticks = nil
+    p.lastTick = nil
+
+    -- Name the pull after the enemy targeted longest; keep the others too.
+    local bestName, bestAmt = nil, -1
+    local names = {}
+    for name, amt in pairs(p.enemies) do
+        names[#names + 1] = name
+        if amt > bestAmt then
+            bestName, bestAmt = name, amt
+        end
+    end
+    table.sort(names, function(a, b) return p.enemies[a] > p.enemies[b] end)
+    p.enemyNames = names
+    p.name = bestName or ((p.zone and p.zone ~= "") and ("Pull in " .. p.zone)) or "Unknown"
+    p.enemies = nil
+    p.start = nil
+
+    self.lastPull = p
+    if p.duration >= (self.db.minPullSeconds or 0) then
+        local list = self.char.pulls
+        table.insert(list, 1, p)
+        while #list > TRM.MAX_PULLS do
+            table.remove(list)
+        end
+        self.char.pullCounter = (self.char.pullCounter or 0) + 1
+        p.id = self.char.pullCounter
+        local s = self.session
+        s.pulls = s.pulls + 1
+        s.time = s.time + p.duration
+        s.effective = s.effective + p.effective
+        s.potential = s.potential + p.potential
+    end
+    if self.OnPullEnd then
+        self:OnPullEnd(p)
+    end
+end
+
+-- Integrate model regen over time while in combat.
+function TRM:SampleRegen(now)
+    local p = self.pull
+    local dt = now - (self.lastSample or now)
+    self.lastSample = now
+    if not p or dt <= 0 then
+        return
+    end
+    -- Health regen lands in ticks every 2 seconds. Each completed tick adds
+    -- one tick of in-combat regen at the current rate (it only moves when
+    -- Spirit or HP5 changes, e.g. a buff falls off).
+    local tickLen = TRM.Guide.Formula.tickSeconds
+    local due = math.floor((now - p.start) / tickLen)
+    local m
+    -- Regen can't heal past full health (KallTorak, Questioner video 4:31):
+    -- "effective" only counts what was missing, when the game shows health.
+    local hp, maxHP = TRM.Health()
+    local room = (hp and maxHP) and math.max(0, maxHP - hp) or nil
+    while (p.ticks or 0) < due do
+        m = m or self:Model(self:GetSpirit(), self:GetHP5())
+        local amount = m.combatHPS * tickLen
+        -- Bloodrage: no Spirit regen for ticks that land while it is up
+        if self:BloodrageActive(p.start + ((p.ticks or 0) + 1) * tickLen) then
+            amount = m.hp5PerSec * tickLen
+            p.bloodrageLost = (p.bloodrageLost or 0) + m.combatSpiritHPS * tickLen
+        end
+        p.ticks = (p.ticks or 0) + 1
+        p.potential = p.potential + amount
+        local healed = amount
+        if room then
+            healed = math.min(amount, room)
+            room = room - healed
+        end
+        p.effective = p.effective + healed
+        p.lastTick = amount
+    end
+    if m then
+        self.lastModel = m
+    end
+    self:TrackTarget(p)
+end
+
+-- Bloodrage turns off Spirit regen for 10 seconds. Its buff can't be read in
+-- combat on this client, so watch for the cast instead.
+local BLOODRAGE_IDS = { [2687] = true }
+function TRM:OnSpellCast(unit, _, spellID)
+    if unit ~= "player" or not spellID then return end
+    if issecretvalue and issecretvalue(spellID) then return end
+    local isBloodrage = BLOODRAGE_IDS[spellID]
+    if not isBloodrage then
+        local name
+        if C_Spell and C_Spell.GetSpellName then
+            local ok, v = pcall(C_Spell.GetSpellName, spellID)
+            name = ok and v
+        elseif GetSpellInfo then
+            local ok, v = pcall(GetSpellInfo, spellID)
+            name = ok and v
+        end
+        isBloodrage = type(name) == "string" and not (issecretvalue and issecretvalue(name)) and name == "Bloodrage"
+    end
+    if not isBloodrage then return end
+    local now = GetTime()
+    self.bloodrageFrom = now
+    self.bloodrageUntil = now + TRM.Guide.Formula.bloodrageSeconds
+    if self.pull then
+        self.pull.bloodrages = (self.pull.bloodrages or 0) + 1
+    end
+end
+
+-------------------------------------------------------------------------------
+-- Pull naming. This client doesn't give addons combat log events (and hides
+-- damage and health numbers), so the pull is named after the enemy you
+-- targeted longest.
+-------------------------------------------------------------------------------
+local function SafeString(v)
+    if type(v) ~= "string" then
+        return nil
+    end
+    if issecretvalue and issecretvalue(v) then
+        return nil
+    end
+    return v
+end
+
+function TRM:TrackTarget(p)
+    local ok, attackable = pcall(UnitCanAttack, "player", "target")
+    if not ok or not attackable then
+        return
+    end
+    local okName, name = pcall(UnitName, "target")
+    name = okName and SafeString(name)
+    if not name then
+        return
+    end
+    local now = GetTime()
+    local last = p.lastTargetTime or now
+    p.lastTargetTime = now
+    if not p.enemies[name] then
+        p.enemyCount = p.enemyCount + 1
+        p.enemies[name] = 0
+    end
+    p.enemies[name] = p.enemies[name] + (now - last) + 0.01
+end
+
+
+-------------------------------------------------------------------------------
+-- Events
+-------------------------------------------------------------------------------
+local ev = CreateFrame("Frame")
+TRM.eventFrame = ev
+ev:RegisterEvent("ADDON_LOADED")
+ev:RegisterEvent("PLAYER_LOGIN")
+
+local throttle = 0
+ev:SetScript("OnUpdate", function(_, elapsed)
+    if not TRM.ready then
+        return
+    end
+    throttle = throttle + elapsed
+    -- light mode (Home -> Optimize) slows the panels to once a second out of combat
+    local interval = TRM.RefreshInterval and TRM:RefreshInterval() or 0.25
+    if throttle < interval then
+        return
+    end
+    throttle = 0
+    local now = GetTime()
+    if TRM.pull then
+        TRM:Safe("regen sample", TRM.SampleRegen, TRM, now)
+    end
+    if TRM.RefreshHUD then
+        TRM:Safe("window refresh", TRM.RefreshHUD, TRM)
+    end
+end)
+
+ev:SetScript("OnEvent", function(_, event, arg1, ...)
+    if event == "ADDON_LOADED" and arg1 == ADDON_NAME then
+        TrollRegenCompanionDB = TrollRegenCompanionDB or {}
+        TrollRegenCompanionCharDB = TrollRegenCompanionCharDB or {}
+        TRM.db = TrollRegenCompanionDB
+        TRM.char = TrollRegenCompanionCharDB
+        CopyDefaults(TRM.db, DEFAULTS)
+        -- colour theme (Options -> Appearance): before any window is built
+        if TRM.Skin and TRM.Skin.ApplyTheme then TRM.Skin.ApplyTheme(TRM.db.theme or "iron") end
+        TRM.char.pulls = TRM.char.pulls or {}
+        TRM.db.maxPulls = nil
+        while #TRM.char.pulls > TRM.MAX_PULLS do
+            table.remove(TRM.char.pulls)      -- oldest are at the end
+        end
+        TRM.session = { pulls = 0, time = 0, effective = 0, potential = 0, started = time() }
+    elseif event == "PLAYER_LOGIN" then
+        local _, class = UnitClass("player")
+        local raceName, raceFile, raceID = UnitRace("player")
+        TRM.isWarrior = class == "WARRIOR"
+        TRM.isTroll = raceFile == "Troll" or raceID == 8 or raceName == "Troll"
+        TRM.raceFile = raceFile
+        TRM.playerGUID = UnitGUID("player")
+        if not TRM.isWarrior then
+            TRM:Print("This addon is built for Warriors. It stays idle on this character.")
+            return
+        end
+        if not TRM.isTroll then
+            TRM:Print("Not detected as a Troll (race: " .. tostring(raceFile) .. "): in-combat regen from Spirit is 0 (HP5 still counts).")
+        end
+        ev:RegisterEvent("PLAYER_REGEN_DISABLED")
+        ev:RegisterEvent("PLAYER_REGEN_ENABLED")
+        ev:RegisterEvent("PLAYER_TARGET_CHANGED")
+        -- Player auras only. A plain RegisterEvent fires for every unit nearby
+        -- (raid, party, nameplates); the handler below filters for "player" anyway.
+        if not pcall(ev.RegisterUnitEvent, ev, "UNIT_AURA", "player") then
+            ev:RegisterEvent("UNIT_AURA")
+        end
+        ev:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+        ev:RegisterEvent("PLAYER_LEVEL_UP")
+        ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+        ev:RegisterEvent("PLAYER_LOGOUT")
+        if not pcall(ev.RegisterUnitEvent, ev, "UNIT_SPELLCAST_SUCCEEDED", "player") then
+            pcall(ev.RegisterEvent, ev, "UNIT_SPELLCAST_SUCCEEDED")
+        end
+        TRM.ready = true
+        if TRM.InitHUD then TRM:Safe("window setup", TRM.InitHUD, TRM) end
+        if TRM.InitCharacterPanel then TRM:Safe("character panel", TRM.InitCharacterPanel, TRM) end
+        if TRM.Scanner then TRM:Safe("item scan", TRM.Scanner.Start, TRM.Scanner) end
+        if TRM.InitMinimap then TRM:Safe("minimap button", TRM.InitMinimap, TRM) end
+        if TRM.InitAH then TRM:Safe("auction house", TRM.InitAH, TRM) end
+        if TRM.InitTooltip then TRM:Safe("item tooltips", TRM.InitTooltip, TRM) end
+        if TRM.InitOptions then TRM:Safe("options", TRM.InitOptions, TRM) end
+        if TRM.InitDungeons then TRM:Safe("dungeons", TRM.InitDungeons, TRM) end
+        if TRM.InitWishlist then TRM:Safe("wishlist", TRM.InitWishlist, TRM) end
+        -- a file with a Lua error never finishes loading: say which, once
+        local missing = TRM:MissingFiles()
+        if #missing > 0 then
+            TRM:Print("|cffff5555didn't load:|r " .. table.concat(missing, ", ") ..
+                ". Type /console scriptErrors 1 then /reload to see the error, and send it over.")
+        end
+        if UnitAffectingCombat("player") then
+            TRM:Safe("pull start", TRM.StartPull, TRM)
+        end
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        TRM:Safe("pull start", TRM.StartPull, TRM)
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        TRM:Safe("pull end", TRM.EndPull, TRM)
+        if TRM.MarkBuffsDirty then TRM:MarkBuffsDirty() end
+    elseif event == "PLAYER_TARGET_CHANGED" then
+        if TRM.pull then
+            TRM.pull.lastTargetTime = GetTime()
+            TRM:Safe("target", TRM.TrackTarget, TRM, TRM.pull)
+        end
+    elseif event == "UNIT_AURA" then
+        if arg1 == "player" and TRM.MarkBuffsDirty then
+            TRM:MarkBuffsDirty()
+        end
+    elseif event == "PLAYER_EQUIPMENT_CHANGED" or event == "PLAYER_LEVEL_UP" then
+        TRM.gearHP5Cache = nil
+        if TRM.MarkGearDirty then TRM:MarkGearDirty() end
+    elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+        TRM:Safe("bloodrage", TRM.OnSpellCast, TRM, arg1, ...)
+    elseif event == "GET_ITEM_INFO_RECEIVED" then
+        if TRM.OnItemInfo then TRM:OnItemInfo() end
+    elseif event == "PLAYER_LOGOUT" then
+        if TRM.pull then
+            TRM:Safe("pull end", TRM.EndPull, TRM)
+        end
+    end
+end)
+
+-- Files that mark themselves loaded on their last line (TRM.loadedFiles).
+local CHECKED_FILES = { "AH.lua", "Tooltip.lua", "Dungeons.lua", "Data/Dungeons.lua", "Wishlist.lua", "Optimize.lua", "Insights.lua", "UI/Book.lua", "Options.lua" }
+function TRM:MissingFiles()
+    local out = {}
+    for _, f in ipairs(CHECKED_FILES) do
+        if not (TRM.loadedFiles and TRM.loadedFiles[f]) then out[#out + 1] = f end
+    end
+    return out
+end
+
+-------------------------------------------------------------------------------
+-- Slash commands
+-------------------------------------------------------------------------------
+local function Help()
+    TRM:Print("commands:")
+    print("  /trc - open the Companion (Home: regen panel, Optimize, search)")
+    print("  /trm - show or hide the floating regen window  (/trc hud does the same)")
+    print("  /trc optimize - trim saved data and free memory")
+    print("  /trc search <text> - search the whole add-on")
+    print("  /trc wish [item] - shift-click an item after it: add it to the wishlist")
+    print("  /trc talents - recommended leveling talents (Fury or Protection)")
+    print("  /trm pulls | buffs | gear | ah | dungeons - open the log window on that tab")
+    print("  /trm options - settings (also in Options -> AddOns)")
+    print("  /trm fold - preview the in-combat fold of the regen window")
+    print("  /trm status - which parts of the addon loaded (for bug reports)")
+    print("  /trm ahscan - scan the auction house for Spirit upgrades (AH open)")
+    print("  /trm lock | unlock - lock the window in place")
+    print("  /trm scale <0.5-2> - window scale")
+    print("  /trm reset - clear this session's totals")
+    print("  /trm rescan - rebuild the Spirit gear database from game data")
+    print("  /trm minimap - show or hide the minimap button")
+    print("  /trm regen [max HP] - print regen as a % of max health")
+    print("  /trm spirit - % of your Spirit that turns into health regen")
+    print("  /trm bis - best-in-slot set: a character panel you can swap items on")
+    print("  /trm scan - show gear scan progress")
+    print("  /trm export - save the full Spirit item list to the saved variables file")
+    print("  /trm why <itemID or link> - explain why an item is or isn't in the gear list")
+    print("  /trm weight [stat value] - show or change gear score weights (spi hp5 sta str agi hit crit def dps)")
+    print("  /trm wipe - delete every saved pull for this character")
+    print("  /trm set trollBonus <n> | set combatFraction <n> - formula tuning")
+    print("  /trm optional - show or hide optional buff categories")
+end
+
+SLASH_TROLLREGENCOMPANION1 = "/trm"
+SLASH_TROLLREGENCOMPANION2 = "/regencompanion"
+SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
+    msg = strtrim(string.lower(msg or ""))
+    local cmd, rest = msg:match("^(%S*)%s*(.-)$")
+    if not TRM.ready then
+        TRM:Print("Idle on non-Warrior characters.")
+        return
+    end
+    if cmd == "" or cmd == "toggle" or cmd == "hud" or cmd == "window" then
+        TRM:ToggleHUD()
+    elseif cmd == "wishtest" then
+        -- preview the wishlist alert with an item from your wishlist (or your Hearthstone)
+        local id = next(TRM.Wish:List()) or 6948
+        TRM.Wish:Alert(id, "loot")
+    elseif cmd == "talentcheck" then
+        -- what the Talents tab could read from this client (for bug reports)
+        local api = (C_ClassTalents and C_ClassTalents.GetActiveConfigID) and "traits" or "classic"
+        local ok, talents, tabs, unspent = pcall(TRM.ReadTalents, TRM)
+        if not ok then
+            TRM:Print("talent check failed: " .. tostring(talents))
+        else
+            local n = 0
+            for _ in pairs(talents or {}) do n = n + 1 end
+            TRM:Print(string.format("talents read through the %s API: %d talents in %d trees, %s unspent.", api, n, #(tabs or {}), tostring(unspent)))
+            for i, tb in ipairs(tabs or {}) do
+                print(string.format("  %d. %s - %d talents, %d points", i, tb.name or "?", #tb.talents, tb.spent or 0))
+            end
+        end
+    elseif cmd == "companion" or cmd == "open" then
+        TRM:OpenBook("home")
+    elseif cmd == "optimize" or cmd == "otimizar" then
+        TRM:Optimize()
+    elseif cmd == "light" then
+        TRM:SetLightMode(not TRM.db.lightMode)
+    elseif cmd == "search" or cmd == "find" or cmd == "buscar" then
+        TRM:OpenSearch(rest)
+    elseif cmd == "lock" then
+        TRM:SetLocked(true)
+    elseif cmd == "unlock" then
+        TRM:SetLocked(false)
+    elseif (cmd == "wish" or cmd == "wishlist") and msg:match("item:(%d+)") then
+        -- /trc wish [shift-click an item]: add it to (or take it off) the wishlist
+        local id = tonumber(msg:match("item:(%d+)"))
+        TRM.Wish:Toggle(id)
+        TRM:Print((TRM.Wish:Has(id) and "added to your wishlist: " or "removed from your wishlist: ") .. (select(2, TRM.API.GetItemInfo(id)) or ("item " .. id)))
+    elseif cmd == "pulls" or cmd == "log" or cmd == "buffs" or cmd == "gear" or cmd == "bis" or cmd == "ah"
+        or cmd == "dungeons" or cmd == "dungeon" or cmd == "target" or cmd == "home" or cmd == "wishlist" or cmd == "wish" or cmd == "talents" or cmd == "talent" or cmd == "commands" or cmd == "help" or cmd == "changelog" then
+        local tab = cmd
+        if cmd == "log" then tab = "pulls" elseif cmd == "dungeon" or cmd == "target" then tab = "dungeons" elseif cmd == "wish" then tab = "wishlist" elseif cmd == "talent" then tab = "talents" elseif cmd == "help" then tab = "commands" end
+        TRM:OpenBook(tab)
+    elseif cmd == "status" or cmd == "debug" then
+        local missing = TRM:MissingFiles()
+        TRM:Print("version " .. TRM.version .. " - " .. (#missing == 0 and "|cff3fe08aevery file loaded|r"
+            or ("|cffff5555didn't load:|r " .. table.concat(missing, ", "))))
+        print(string.format("  auction house open: %s   scan: %s   Spirit Scan button: %s",
+            tostring(TRM.AH and TRM.AH.open), TRM.AH and TRM.AH.state or "-",
+            _G.TrollRegenCompanionAHButton and (_G.TrollRegenCompanionAHButton:IsShown() and "shown" or "hidden") or "not created"))
+    elseif cmd == "fold" then
+        TRM:SetHUDFolded(not TRM.hudCollapsed)
+        TRM:Print(TRM.hudCollapsed and "window folded (as in combat). /trm fold again to unfold." or "window unfolded.")
+    elseif cmd == "options" or cmd == "config" or cmd == "opt" then
+        TRM:OpenOptions(rest ~= "" and rest or nil)
+    elseif cmd == "ahscan" then
+        TRM:OpenBook("ah")
+        TRM.AH:Start(rest == "force")
+    elseif cmd == "scale" then
+        local n = tonumber(rest)
+        if n and n >= 0.5 and n <= 2 then
+            TRM.db.scale = n
+            TRM:ApplyLayout()
+        else
+            TRM:Print("scale must be between 0.5 and 2")
+        end
+    elseif cmd == "why" or cmd == "check" then
+        local id = tonumber(rest) or tonumber((msg or ""):match("item:(%d+)"))
+        if id then
+            TRM.Scanner:Explain(id)
+        else
+            TRM:Print("usage: /trm why <itemID>  or  /trm why [shift-click an item]")
+        end
+    elseif cmd == "assume" then
+        -- /trm assume chance 15 | /trm assume uptime 30 : proc numbers the game doesn't publish
+        local what, val = rest:match("^(%S+)%s+(%S+)$")
+        val = tonumber(val)
+        TRM.db.assume = TRM.db.assume or {}
+        if (what == "chance" or what == "uptime") and val and val >= 0 and val <= 100 then
+            TRM.db.assume[what] = val
+            TRM:Print(string.format("assumed %s: %d%%", what == "chance" and "proc chance" or "armor proc uptime", val))
+        else
+            local A = TRM.Smart:Assumptions()
+            TRM:Print(string.format("proc chance %s, armor proc uptime %s (not set = not counted). Set: /trm assume chance 15  |  /trm assume uptime 30",
+                A.procChance and (A.procChance * 100 .. "%") or "not set", A.armorUptime and (A.armorUptime * 100 .. "%") or "not set"))
+        end
+    elseif cmd == "specweight" or cmd == "specweights" then
+        -- /trm specweight fury str 1.2 | /trm specweight prot reset
+        local spec, stat, val = rest:match("^(%S+)%s*(%S*)%s*(%S*)$")
+        spec = ({ fury = "fury", prot = "prot", protection = "prot" })[spec or ""]
+        local C = TRM.SpecCompare
+        if spec and stat == "reset" then
+            C:ResetWeights(spec)
+            TRM:Print(spec .. " weights reset.")
+        elseif spec and stat ~= "" and tonumber(val) then
+            local key
+            for _, s in ipairs(C.STATS) do if s[1]:lower() == stat:lower() then key = s[1] end end
+            if key then
+                C:SetWeight(spec, key, tonumber(val))
+                TRM:Print(string.format("%s %s weight = %.2f", spec, key, tonumber(val)))
+            else
+                TRM:Print("unknown stat. Stats: str agi sta ap critPct hitPct dps armor def dodgePct parryPct blockPct blockValue hp5 spi")
+            end
+        elseif spec then
+            local w, parts = C:Weights(spec), {}
+            for _, s in ipairs(C.STATS) do
+                if w[s[1]] ~= 0 then parts[#parts + 1] = string.format("%s %.2f", s[1], w[s[1]]) end
+            end
+            TRM:Print(spec .. " weights: " .. table.concat(parts, ", "))
+        else
+            TRM:Print("usage: /trm specweight fury|prot [stat value | reset]")
+        end
+    elseif cmd == "weight" or cmd == "weights" then
+        local key, val = rest:match("^(%S+)%s+(%S+)$")
+        val = tonumber(val)
+        key = ({ hitpct = "hitPct", critpct = "critPct" })[key] or key
+        if key and val and TRM.DEFAULT_WEIGHTS[key] then
+            TRM.db.weights = TRM.db.weights or {}
+            TRM.db.weights[key] = val
+            TRM:InvalidateScores()
+            TRM:Print(string.format("%s weight = %.2f", key, val))
+            if TRM.RefreshGearTab then TRM:RefreshGearTab() end
+        elseif rest == "reset" then
+            TRM.db.weights = {}
+            TRM:InvalidateScores()
+            TRM:Print("gear score weights reset.")
+        else
+            local w = TRM:Weights()
+            TRM:Print(string.format("weights: spi %.2f, hp5 %.2f, sta %.2f, str %.2f, agi %.2f, hit %.2f, crit %.2f, def %.2f, hit%% %.1f, crit%% %.1f, dps %.1f  (/trm weight <stat> <value>, /trm weight reset)",
+                w.spi, w.hp5, w.sta, w.str, w.agi, w.hit, w.crit, w.def, w.hitPct, w.critPct, w.dps))
+        end
+    elseif cmd == "export" then
+        if not TRM.ExportItems then
+            TRM:Print("export isn't loaded yet: restart the game fully (not /reload) after updating the addon.")
+        else
+            local _, _, done = TRM.Scanner:Progress()
+            if not done then
+                TRM:Print("the gear scan is still running (see the Gear tab). Exporting what's found so far.")
+            end
+            TRM:ExportItems()
+        end
+    elseif cmd == "spirit" or cmd == "rate" then
+        TRM:SpiritRateReport()
+    elseif cmd == "regen" or cmd == "pct" then
+        local m = TRM:Current()
+        local _, maxHP = TRM.Health()
+        maxHP = tonumber(rest) or maxHP
+        TRM:Print(string.format("level %d, Spirit %d, HP5 %d", UnitLevel("player"), m.spirit, m.hp5))
+        if maxHP and maxHP > 0 then
+            print(string.format("  Resting:   %.1f hp/s  =  %.0f per min  =  |cff3fe08a%.1f%%|r of max HP per minute",
+                m.oocHPS, m.oocPerMin, m.oocPerMin / maxHP * 100))
+            print(string.format("  In combat: %.1f hp/s  =  %.0f per min  =  |cffff6a5a%.1f%%|r of max HP per minute",
+                m.combatHPS, m.combatPerMin, m.combatPerMin / maxHP * 100))
+            local need = TRM:SpiritForCombatPct(maxHP, TRM.Guide.Formula.targetPctPerMin, m.hp5)
+            if need then
+                print(string.format("  Guide goal 25%%/min in combat: %.0f Spirit (%s)", need,
+                    need > m.spirit and string.format("%.0f more", need - m.spirit) or "reached"))
+            end
+        else
+            print(string.format("  Resting: %.1f hp/s (%.0f/min)   In combat: %.1f hp/s (%.0f/min)",
+                m.oocHPS, m.oocPerMin, m.combatHPS, m.combatPerMin))
+            print("  The game hides max health from addons. Add it yourself for the %: /trm regen 3745")
+        end
+    elseif cmd == "minimap" then
+        TRM:ToggleMinimapButton()
+    elseif cmd == "scan" or cmd == "status" then
+        if TRM.Scanner then
+            local pct, found, done = TRM.Scanner:Progress()
+            if done then
+                TRM:Print(string.format("gear scan finished: %d warrior items found.", found))
+            else
+                TRM:Print(string.format("gear scan %d%% done, %d items found so far (pauses in combat).", pct, found))
+            end
+        end
+    elseif cmd == "rescan" then
+        TRM.Scanner:Start(true)
+        TRM:Print("rebuilding the Spirit gear database in the background (pauses in combat).")
+    elseif cmd == "reset" then
+        TRM.session = { pulls = 0, time = 0, effective = 0, potential = 0, started = time() }
+        TRM:Print("session totals reset.")
+    elseif cmd == "wipe" then
+        wipe(TRM.char.pulls)
+        TRM.char.pullCounter = 0
+        TRM:Print("all saved pulls deleted.")
+        if TRM.RefreshBook then TRM:RefreshBook() end
+    elseif cmd == "optional" then
+        TRM.db.showOptional = not TRM.db.showOptional
+        TRM:Print("optional buff categories " .. (TRM.db.showOptional and "shown." or "hidden."))
+        if TRM.MarkBuffsDirty then TRM:MarkBuffsDirty() end
+    elseif cmd == "set" then
+        local key, val = rest:match("^(%S+)%s+(%S+)$")
+        val = tonumber(val)
+        local map = { trollbonus = "trollBonus", combatfraction = "combatFraction" }
+        if key and map[key] and val then
+            TRM.db[map[key]] = val
+            TRM:Print(map[key] .. " = " .. val)
+        else
+            TRM:Print(string.format("trollBonus = %.2f, combatFraction = %.2f", TRM.db.trollBonus, TRM.db.combatFraction))
+        end
+    else
+        Help()
+    end
+end
+
+-- /trc opens the Companion on Home; /trc <command> works like /trm <command>.
+SLASH_TROLLREGENCOMPANIONTRC1 = "/trc"
+SlashCmdList["TROLLREGENCOMPANIONTRC"] = function(msg)
+    if strtrim(msg or "") == "" then
+        if not TRM.ready then
+            TRM:Print("Idle on non-Warrior characters.")
+            return
+        end
+        TRM:OpenBook("home")
+    else
+        SlashCmdList["TROLLREGENCOMPANION"](msg)
+    end
+end

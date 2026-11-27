@@ -1,0 +1,120 @@
+-- Troll Regen Companion - Copyright (c) 2026 Azr. All rights reserved. Inspired by KallTorak. See LICENSE.txt.
+local ADDON_NAME, TRM = ...
+
+-- "Optimize add-on": one click trims what the add-on keeps around and frees
+-- memory, then reports what it did. Nothing a player would miss is touched:
+-- pulls, wishlist, boss tries, gear database and settings stay.
+--
+--   1. auction scan older than 7 days: cleared (its prices are stale anyway)
+--   2. price history of items seen only once and not in the latest scan
+--   3. long enemy lists inside old pulls: kept to the first 5 names
+--   4. caches rebuilt on demand (AH price map, equipped gear)
+--   5. a full garbage collection
+--
+-- Light mode (a switch next to the button): the regen panels refresh once a
+-- second out of combat instead of four times; combat stays at 4/s.
+
+local STALE_SCAN = 7 * 86400
+
+local function MemoryKB()
+    local update = (C_AddOns and C_AddOns.UpdateAddOnMemoryUsage) or UpdateAddOnMemoryUsage
+    local get = (C_AddOns and C_AddOns.GetAddOnMemoryUsage) or GetAddOnMemoryUsage
+    if not (update and get) then return nil end
+    pcall(update)
+    local ok, kb = pcall(get, ADDON_NAME)
+    return ok and kb or nil
+end
+TRM.MemoryKB = MemoryKB
+
+local function FormatKB(kb)
+    if not kb then return "?" end
+    if kb >= 1024 then return string.format("%.1f MB", kb / 1024) end
+    return string.format("%d KB", kb)
+end
+TRM.FormatKB = FormatKB
+
+function TRM:Optimize()
+    if InCombatLockdown and InCombatLockdown() then
+        return { blocked = true, lines = { "Not in combat: try again when the fight ends." } }
+    end
+    local before = MemoryKB()
+    local done = {}
+
+    -- 1. stale auction scan
+    local ah = self.db.ah
+    local current = {}
+    if ah and ah.time and time() - ah.time > STALE_SCAN and ah.items and #ah.items > 0 then
+        local days = math.floor((time() - ah.time) / 86400)
+        done[#done + 1] = string.format("Auction scan from %d days ago cleared (%d items, prices out of date)", days, #ah.items)
+        ah.items = {}
+        ah.time = nil
+    elseif ah and ah.items then
+        for _, e in ipairs(ah.items) do
+            if e.k then current[e.k] = true end
+        end
+    end
+
+    -- 2. one-off price history
+    local hist = self.db.ahHistory
+    if hist then
+        local n = 0
+        for k, h in pairs(hist) do
+            if type(h) ~= "table" or (#h <= 1 and not current[k]) then
+                hist[k] = nil
+                n = n + 1
+            end
+        end
+        if n > 0 then done[#done + 1] = string.format("%d one-off auction prices removed", n) end
+    end
+
+    -- 3. long enemy lists in saved pulls
+    local trimmed = 0
+    for _, p in ipairs(self.char.pulls or {}) do
+        local names = p.enemyNames
+        if names and #names > 5 then
+            for i = #names, 6, -1 do names[i] = nil end
+            trimmed = trimmed + 1
+        end
+    end
+    if trimmed > 0 then done[#done + 1] = string.format("%d pulls: enemy lists kept to 5 names", trimmed) end
+
+    -- 4. caches
+    if self.AH then
+        self.AH.priceMap, self.AH.priceMapTime = nil, nil
+    end
+    self.equippedCache = nil
+    if self.Dungeon then self.Dungeon.index = nil end
+
+    -- 5. memory
+    collectgarbage("collect")
+    local after = MemoryKB()
+
+    local lines = {}
+    if before and after then
+        lines[1] = string.format("Memory: %s  ->  |cff7fd99a%s|r", FormatKB(before), FormatKB(after))
+    end
+    if #done == 0 then
+        lines[#lines + 1] = "Saved data was already lean: nothing to trim."
+    else
+        for _, d in ipairs(done) do lines[#lines + 1] = d end
+    end
+    self.char.lastOptimize = time()
+    self:Print("optimized. " .. (before and after and string.format("Memory %s -> %s. ", FormatKB(before), FormatKB(after)) or "")
+        .. (#done > 0 and table.concat(done, "; ") .. "." or "Nothing to trim."))
+    return { lines = lines, before = before, after = after, count = #done }
+end
+
+function TRM:SetLightMode(on)
+    self.db.lightMode = on and true or false
+    self:Print(on and "light mode on: the regen panel refreshes once a second out of combat."
+        or "light mode off: the regen panel refreshes four times a second.")
+end
+
+-- How often the regen panels refresh (Core's update loop asks).
+function TRM:RefreshInterval()
+    if self.db and self.db.lightMode and not self.pull then return 1 end
+    return 0.25
+end
+
+TRM.loadedFiles = TRM.loadedFiles or {}
+TRM.loadedFiles["Optimize.lua"] = true

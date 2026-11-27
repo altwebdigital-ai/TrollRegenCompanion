@@ -1,0 +1,17 @@
+Troll Regen Companion
+Copyright (c) 2026 Azr. All rights reserved.
+
+This add-on, its code, data, layout and text are the work of Azr.
+Inspired by KallTorak and his Regen Troll Warrior guide, who made its first version.
+
+You may download it and use it to play World of Warcraft.
+You may NOT, without written permission from the author:
+  - copy, modify or reuse its code or data in another add-on or project;
+  - republish or redistribute it, in whole or in part, under any name;
+  - remove or change this notice or the credits shown in the add-on.
+
+Tips shown in the Dungeons tab belong to the people credited next to each
+one, with a link to their original work. They are summarized here with credit
+and are not covered by this license.
+
+Contact the author through the channel where you got this add-on.

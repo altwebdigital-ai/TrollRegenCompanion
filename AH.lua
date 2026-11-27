@@ -1,0 +1,489 @@
+-- Troll Regen Companion - Copyright (c) 2026 Azr. All rights reserved. Inspired by KallTorak. See LICENSE.txt.
+local _, TRM = ...
+
+-- Auction house scan. Reads a full scan of the auction house (one we start, or
+-- one another addon such as Auctionator just ran), keeps the cheapest buyout of
+-- every warrior Spirit / HP5 item, and ranks the upgrades over what you wear.
+-- Random-suffix items ("of the Whale", "of the Boar") count with their real
+-- stats here, because an auction's item link carries the suffix.
+-- Each scan also feeds a price history, so an item listed far under its usual
+-- price is flagged as a deal.
+
+local AH = {}
+TRM.AH = AH
+
+local COOLDOWN = 15 * 60        -- the server allows one full scan per 15 minutes
+local RESPONSE_TIMEOUT = 20     -- no answer by then: probably on cooldown
+local LOAD_WAIT = 4             -- seconds for item data the client didn't have yet
+local OTHER_SCAN_SETTLE = 3     -- wait after another addon's scan before reading it
+local READ_BATCH = 400          -- auction rows read per frame
+local EVAL_BATCH = 50           -- distinct items checked per frame
+local HISTORY_SIZE = 8          -- lowest price of the last N scans per item
+local DEAL_PCT = 40             -- this much under the usual price = a deal
+
+AH.state = "idle"               -- idle | waiting | reading
+AH.open = false
+
+local GetInfoInstant = GetItemInfoInstant or (C_Item and C_Item.GetItemInfoInstant)
+
+-------------------------------------------------------------------------------
+-- Helpers
+-------------------------------------------------------------------------------
+function TRM.Money(copper)
+    copper = math.floor(copper or 0)
+    local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
+    if g > 0 then
+        return string.format("|cffffd700%dg|r |cffc7c7cf%02ds|r", g, s)
+    elseif s > 0 then
+        return string.format("|cffc7c7cf%ds|r |cffeda55f%02dc|r", s, c)
+    end
+    return string.format("|cffeda55f%dc|r", c)
+end
+
+local function Status(text)
+    AH.status = text
+    if TRM.RefreshAHTab then TRM:RefreshAHTab() end
+end
+
+local function HasData()
+    return C_AuctionHouse and C_AuctionHouse.GetNumReplicateItems
+        and (C_AuctionHouse.GetNumReplicateItems() or 0) > 0
+end
+
+function AH:Saved()
+    local s = TRM.db.ah
+    if not s then
+        s = {}
+        TRM.db.ah = s
+    end
+    s.items = s.items or {}
+    TRM.db.ahHistory = TRM.db.ahHistory or {}
+    return s
+end
+
+function AH:CooldownLeft()
+    return math.max(0, COOLDOWN - (time() - (TRM.db.ahLastScan or 0)))
+end
+
+function AH:Busy()
+    return self.state ~= "idle"
+end
+
+function AH:AuctionatorInstalled()
+    return _G.Auctionator ~= nil
+end
+
+-------------------------------------------------------------------------------
+-- Scanning
+-------------------------------------------------------------------------------
+function AH:Start(force)
+    if not self.open then
+        return Status("Open the auction house first.")
+    end
+    if not (C_AuctionHouse and C_AuctionHouse.ReplicateItems) then
+        return Status("This client has no full auction house scan.")
+    end
+    if self:Busy() then return end
+    local left = self:CooldownLeft()
+    if left > 0 and not force then
+        if HasData() then
+            return self:Read("last scan")
+        end
+        return Status(string.format("A new full scan is possible in %d:%02d (server limit of one per 15 min).",
+            math.floor(left / 60), left % 60))
+    end
+
+    self.token = (self.token or 0) + 1
+    local token = self.token
+    self.state = "waiting"
+    local previous = TRM.db.ahLastScan
+    TRM.db.ahLastScan = time()
+
+    local ok, err, source
+    if TRM.db.ahScanner == "auctionator" and self:AuctionatorInstalled() then
+        source = "Auctionator"
+        ok, err = pcall(function()
+            local ref = Auctionator.State and Auctionator.State.FullScanFrameRef
+            if not ref then error("its scanner isn't ready") end
+            if ref.CanInitiate and not ref:CanInitiate() then error("it is still waiting for its own 15 min limit") end
+            ref:InitiateScan()
+        end)
+        if not ok then
+            TRM:Print("Auctionator couldn't scan (" .. tostring(err) .. "); scanning directly.")
+        end
+    end
+    if not ok then
+        source = "Troll Regen Companion"
+        ok, err = pcall(C_AuctionHouse.ReplicateItems)
+    end
+    if not ok then
+        self.state = "idle"
+        TRM.db.ahLastScan = previous       -- nothing reached the server: no 15 min wait
+        return Status("Couldn't start a scan: " .. tostring(err))
+    end
+    self.source = source
+    Status("Scanning with " .. source .. " - waiting for the server...")
+    C_Timer.After(RESPONSE_TIMEOUT, function()
+        if self.token == token and self.state == "waiting" then
+            self.state = "idle"
+            if HasData() then
+                self:Read("last scan")
+            else
+                Status("No answer from the server - the scan is probably on cooldown.")
+            end
+        end
+    end)
+end
+
+-- Reads every auction row the client holds, then checks each distinct item.
+function AH:Read(source)
+    self.token = (self.token or 0) + 1
+    local token = self.token
+    self.state = "reading"
+    self.source = source or self.source
+    local total = C_AuctionHouse.GetNumReplicateItems() or 0
+    local me = UnitName("player")
+    local SlotOK = TRM.Scanner.WarriorSlotOK
+    local cheapest, waiting = {}, {}
+    local read = 0
+    local Evaluate
+
+    local function consider(index, buyout)
+        local link = C_AuctionHouse.GetReplicateItemLink(index)
+        if link and (not cheapest[link] or buyout < cheapest[link]) then
+            cheapest[link] = buyout
+        end
+    end
+
+    local function batch()
+        if self.token ~= token then return end
+        local stop = math.min(read + READ_BATCH, total) - 1
+        for i = read, stop do
+            -- name, texture, count, quality, canUse, level, levelType, minBid, minIncrement,
+            -- buyout, bidAmount, highBidder, bidder, owner, ownerFull, saleStatus, itemID, hasAllInfo
+            local _, _, count, _, _, _, _, _, _, buyout, _, _, _, owner, _, _, itemID, hasAll =
+                C_AuctionHouse.GetReplicateItemInfo(i)
+            if itemID and buyout and buyout > 0 and (count or 1) <= 1 and owner ~= me then
+                local _, _, _, equipLoc, _, classID, subclassID = GetInfoInstant(itemID)
+                if equipLoc and SlotOK(equipLoc, classID, subclassID) then
+                    if hasAll then
+                        consider(i, buyout)
+                    else
+                        waiting[#waiting + 1] = { i, buyout }
+                        if C_Item and C_Item.RequestLoadItemDataByID then
+                            C_Item.RequestLoadItemDataByID(itemID)
+                        end
+                    end
+                end
+            end
+        end
+        read = stop + 1
+        Status(string.format("Reading auctions... %d / %d", read, total))
+        if read < total then
+            C_Timer.After(0, batch)
+        elseif #waiting > 0 then
+            Status(string.format("Loading %d items from the server...", #waiting))
+            C_Timer.After(LOAD_WAIT, function()
+                if self.token ~= token then return end
+                for _, w in ipairs(waiting) do consider(w[1], w[2]) end
+                Evaluate()
+            end)
+        else
+            Evaluate()
+        end
+    end
+
+    -- Distinct items -> warrior Spirit / HP5 records, one per variant (item +
+    -- suffix name), keeping the cheapest copy.
+    Evaluate = function()
+        local links = {}
+        for link in pairs(cheapest) do links[#links + 1] = link end
+        local variants, pos = {}, 1
+        local function step()
+            if self.token ~= token then return end
+            local stop = math.min(pos + EVAL_BATCH - 1, #links)
+            for k = pos, stop do
+                local link = links[k]
+                local record = TRM.Scanner.EvaluateLink(link)
+                if record then
+                    local name = TRM.API.GetItemInfo(link)
+                    local key = (link:match("item:(%d+)") or "?") .. ":" .. (name or "")
+                    local price = cheapest[link]
+                    local v = variants[key]
+                    if not v or price < v.p then
+                        variants[key] = { k = key, l = link, p = price, r = record }
+                    end
+                end
+            end
+            pos = stop + 1
+            Status(string.format("Checking gear... %d / %d", math.min(pos - 1, #links), #links))
+            if pos <= #links then
+                C_Timer.After(0, step)
+            else
+                local list = {}
+                for _, v in pairs(variants) do list[#list + 1] = v end
+                self:Finish(list, total)
+            end
+        end
+        step()
+    end
+
+    if total == 0 then
+        self.state = "idle"
+        return Status("The auction house data is empty.")
+    end
+    batch()
+end
+
+function AH:Finish(list, total)
+    self.state = "idle"
+    self.lastFinish = GetTime()
+    self.lastReadCount = total
+    local s = self:Saved()
+    if #list == 0 and #s.items > 0 then
+        -- no Spirit gear at all is no real picture of the auction house: keep the last one
+        return Status("This scan had no Spirit gear in it - keeping the previous results.")
+    end
+    -- price history: the usual price is judged from earlier scans only
+    local hist = TRM.db.ahHistory
+    for _, v in ipairs(list) do
+        local h = hist[v.k]
+        v.u = AH.UsualPrice(h)
+        h = h or {}
+        table.insert(h, 1, v.p)
+        while #h > HISTORY_SIZE do table.remove(h) end
+        hist[v.k] = h
+    end
+    s.items = list
+    s.time = time()
+    s.total = total
+    s.source = self.source
+    Status(nil)
+    TRM:Print(string.format("auction scan done: %d Spirit / HP5 warrior items for sale.", #list))
+    -- wishlist items for sale: an alert for each
+    if TRM.Wish and TRM.Wish.CheckAuctions then TRM:Safe("wishlist auctions", TRM.Wish.CheckAuctions, TRM.Wish) end
+    if TRM.RefreshAHTab then TRM:RefreshAHTab() end
+end
+
+-- Median of the earlier lowest prices; nil with fewer than two scans.
+function AH.UsualPrice(h)
+    if not h or #h < 2 then return nil end
+    local t = {}
+    for i, p in ipairs(h) do t[i] = p end
+    table.sort(t)
+    local n = #t
+    if n % 2 == 1 then return t[(n + 1) / 2] end
+    return (t[n / 2] + t[n / 2 + 1]) / 2
+end
+
+-------------------------------------------------------------------------------
+-- Results: upgrades over what you wear, per gear-tab slot
+-------------------------------------------------------------------------------
+AH.ROWS = {
+    { pool = "Head", label = "Head", inv = 1 }, { pool = "Neck", label = "Neck", inv = 2 },
+    { pool = "Shoulder", label = "Shoulder", inv = 3 }, { pool = "Back", label = "Back", inv = 15 },
+    { pool = "Chest", label = "Chest", inv = 5 }, { pool = "Wrist", label = "Wrist", inv = 9 },
+    { pool = "Hands", label = "Hands", inv = 10 }, { pool = "Waist", label = "Waist", inv = 6 },
+    { pool = "Legs", label = "Legs", inv = 7 }, { pool = "Feet", label = "Feet", inv = 8 },
+    { pool = "Finger", label = "Rings", inv = 11 }, { pool = "Trinket", label = "Trinkets", inv = 13 },
+    { pool = "OneHand", label = "One-Hand", inv = 16 }, { pool = "TwoHand", label = "Two-Hand", inv = 16 },
+    { pool = "SecondaryHand", label = "Off Hand", inv = 17 }, { pool = "Shield", label = "Shield", inv = 17 },
+    { pool = "Ranged", label = "Ranged", inv = 18 },
+}
+
+-- Score of what you wear now for one pool.
+local function Baseline(pool, eq)
+    local function sc(k) return eq[k] and eq[k].score or 0 end
+    local function has(k) return eq[k] and eq[k].link end
+    if pool == "Finger" then return math.min(sc("Finger0"), sc("Finger1")) end
+    if pool == "Trinket" then return math.min(sc("Trinket0"), sc("Trinket1")) end
+    if pool == "TwoHand" and not has("TwoHand") then
+        return sc("OneHand") + math.max(sc("Shield"), sc("SecondaryHand"))
+    end
+    if pool == "OneHand" and not has("OneHand") then return sc("TwoHand") end
+    return sc(pool)
+end
+AH.Baseline = Baseline
+
+-- Lowest price of an item variant in the last scan: price, scan time, usual price.
+function AH:PriceFor(link)
+    local s = TRM.db.ah
+    if not (s and s.items and s.time) then return nil end
+    if self.priceMapTime ~= s.time then
+        self.priceMap = {}
+        for _, e in ipairs(s.items) do
+            if e.k then self.priceMap[e.k] = e end
+        end
+        self.priceMapTime = s.time
+    end
+    local name = TRM.API.GetItemInfo(link)
+    if not name then return nil end
+    local e = self.priceMap[(link:match("item:(%d+)") or "?") .. ":" .. name]
+    if e then return e.p, s.time, e.u end
+end
+
+-- { byPool = { [pool] = offers }, deals = offers, pending = n, count = n }
+-- offer = { item, price, gain, ratio (gain per gold), usual, dealPct, best }
+function AH:Results()
+    local s = self:Saved()
+    local level = UnitLevel("player")
+    local ahead = TRM.db.ahAhead and 5 or 0
+    local maxPrice = (tonumber(TRM.db.ahMaxPrice) or 0) * 10000
+    -- what you wear; cleared when your gear or the weights change
+    TRM.equippedCache = TRM.equippedCache or TRM:EquippedSpirit()
+    local eq = TRM.equippedCache
+    local otherFaction = UnitFactionGroup("player") == "Alliance" and "Frostwolf" or "Stormpike"
+    local byPool, all, pending = {}, {}, 0
+    for _, e in ipairs(s.items) do
+        local item, pools = TRM:MakeItem(nil, e.r, e.l)
+        if not item and pools == "notready" then
+            pending = pending + 1
+        elseif item and item.level <= level + ahead and TRM:ItemTypeAllowed(item)
+            and not (item.name or ""):find(otherFaction)
+            and (maxPrice <= 0 or e.p <= maxPrice) then
+            item.source = TRM.SourceFor(item.id, item.bind)
+            for _, pool in ipairs(pools) do
+                local gain = item.score - Baseline(pool, eq)
+                if gain > 0.05 then
+                    local o = {
+                        item = item, price = e.p, gain = gain, pool = pool,
+                        ratio = gain / math.max(e.p / 10000, 0.01),
+                        usual = e.u,
+                        above = item.level > level,
+                    }
+                    if e.u and e.u > 0 then
+                        o.dealPct = math.floor((1 - e.p / e.u) * 100 + 0.5)
+                    end
+                    byPool[pool] = byPool[pool] or {}
+                    table.insert(byPool[pool], o)
+                    all[#all + 1] = o
+                end
+            end
+        end
+    end
+    -- the most upgrade per gold in each slot is its "best deal"
+    for _, list in pairs(byPool) do
+        local best
+        for _, o in ipairs(list) do
+            if not o.above and (not best or o.ratio > best.ratio) then best = o end
+        end
+        if best then best.best = true end
+    end
+    -- deals across all slots: best value first, and anything far under its usual price
+    local deals = {}
+    for _, o in ipairs(all) do
+        if o.best or AH.IsDeal(o) then deals[#deals + 1] = o end
+    end
+    table.sort(deals, function(a, b) return a.ratio > b.ratio end)
+    return { byPool = byPool, deals = deals, pending = pending, count = #s.items }
+end
+
+AH.SORTS = {
+    value = function(a, b) return a.ratio > b.ratio end,
+    gain = function(a, b)
+        if a.gain ~= b.gain then return a.gain > b.gain end
+        return a.price < b.price
+    end,
+    price = function(a, b) return a.price < b.price end,
+}
+
+-- True when an offer is cheap enough to shout about.
+function AH.IsDeal(o)
+    local pct = tonumber(TRM.db and TRM.db.ahDealPct) or DEAL_PCT
+    return o.dealPct and o.dealPct >= pct and true or false
+end
+
+-------------------------------------------------------------------------------
+-- Open an item in the auction house's Buy tab
+-------------------------------------------------------------------------------
+function AH:Search(item)
+    if not (item and item.name and AuctionHouseFrame and AuctionHouseFrame:IsShown()) then
+        return TRM:Print("open the auction house to search for " .. tostring(item and item.name))
+    end
+    pcall(function()
+        if AuctionHouseFrameDisplayMode then
+            AuctionHouseFrame:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy)
+        end
+        local bar = AuctionHouseFrame.SearchBar
+        bar.SearchBox:SetText('"' .. item.name .. '"')
+        bar:StartSearch()
+    end)
+end
+
+-------------------------------------------------------------------------------
+-- Events and the button on the auction house window
+-------------------------------------------------------------------------------
+local ahButton
+-- The auction house window is a load-on-demand part of the game UI: it may not
+-- exist yet when AUCTION_HOUSE_SHOW arrives, so this is retried for a moment.
+local function ShowAHButton(tries)
+    local host = _G.AuctionHouseFrame or _G.AuctionFrame
+    if not host then
+        if (tries or 0) < 20 and C_Timer then
+            C_Timer.After(0.1, function() ShowAHButton((tries or 0) + 1) end)
+        end
+        return
+    end
+    if not ahButton then
+        ahButton = CreateFrame("Button", "TrollRegenCompanionAHButton", host, "UIPanelButtonTemplate")
+        ahButton:SetSize(110, 22)
+        ahButton:SetText("Spirit Scan")
+        -- under the window's bottom-right corner: the space above the window is
+        -- where Auctionator and others put their own buttons
+        ahButton:SetPoint("TOPRIGHT", host, "BOTTOMRIGHT", -6, -2)
+        ahButton:SetFrameStrata("HIGH")
+        ahButton:SetScript("OnClick", function() TRM:OpenBook("ah") end)
+        ahButton:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+            GameTooltip:AddLine("Troll Regen Companion", 1, 0.82, 0)
+            GameTooltip:AddLine("Spirit & HP5 upgrades for sale, and deals under the usual price.", 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        ahButton:SetScript("OnLeave", GameTooltip_Hide)
+    end
+    ahButton:SetShown(TRM.db.ahButton ~= false)
+end
+
+function TRM:InitAH()
+    local f = CreateFrame("Frame")
+    f:RegisterEvent("AUCTION_HOUSE_SHOW")
+    f:RegisterEvent("AUCTION_HOUSE_CLOSED")
+    pcall(f.RegisterEvent, f, "REPLICATE_ITEM_LIST_UPDATE")
+    f:SetScript("OnEvent", function(_, event)
+        if event == "AUCTION_HOUSE_SHOW" then
+            AH.open = true
+            TRM:Safe("auction button", ShowAHButton, 0)
+            if TRM.RefreshAHTab then TRM:RefreshAHTab() end
+        elseif event == "AUCTION_HOUSE_CLOSED" then
+            AH.open = false
+            if AH.state ~= "idle" then
+                AH.token = (AH.token or 0) + 1
+                AH.state = "idle"
+                Status("The auction house closed before the scan finished.")
+            elseif TRM.RefreshAHTab then
+                TRM:RefreshAHTab()
+            end
+        elseif event == "REPLICATE_ITEM_LIST_UPDATE" then
+            if not AH.open then return end
+            if AH.state == "waiting" then
+                if HasData() then TRM:Safe("auction scan", AH.Read, AH) end
+                return
+            end
+            -- another addon scanned: read it once it settles (Options -> Auction house)
+            if AH:Busy() or TRM.db.ahUseOther == false then return end
+            if AH.lastFinish and GetTime() - AH.lastFinish < 10 then return end
+            AH.otherToken = (AH.otherToken or 0) + 1
+            local token = AH.otherToken
+            C_Timer.After(OTHER_SCAN_SETTLE, function()
+                if AH.otherToken ~= token or AH:Busy() or not AH.open then return end
+                local n = C_AuctionHouse.GetNumReplicateItems() or 0
+                if n == 0 or n == AH.lastReadCount then return end
+                TRM.db.ahLastScan = time()
+                TRM:Safe("auction scan", AH.Read, AH, "another addon's scan")
+            end)
+        end
+    end)
+end
+
+TRM.loadedFiles = TRM.loadedFiles or {}
+TRM.loadedFiles["AH.lua"] = true

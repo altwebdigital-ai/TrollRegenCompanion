@@ -1,0 +1,75 @@
+-- Troll Regen Companion - Copyright (c) 2026 Azr. All rights reserved. Inspired by KallTorak. See LICENSE.txt.
+local _, TRM = ...
+
+-- Every slash command the add-on knows, for the Commands tab, and the
+-- changelog. /trc and /trm take the same commands (/trc alone opens the
+-- Companion, /trm alone shows or hides the floating window).
+
+TRM.Commands = {
+    { group = "Windows", groupPt = "Janelas" },
+    { "/trc", "Open the Companion on Home", "Abre o Companion na aba Inicio" },
+    { "/trm", "Show or hide the floating regen window", "Mostra ou esconde a janela flutuante de regen" },
+    { "/trc hud", "Same as /trm: the floating window", "Igual ao /trm: a janela flutuante" },
+    { "/trc pulls | buffs | gear | bis | ah | dungeons | talents | wishlist", "Open the Companion on that tab", "Abre o Companion nessa aba" },
+    { "/trc search <text>", "Search the whole add-on: bosses, enemies, items, buffs, talents", "Busca no addon todo: chefes, inimigos, itens, buffs, talentos" },
+    { "/trm options", "Settings (also Options -> AddOns -> Troll Regen Companion)", "Opcoes (tambem em Opcoes -> AddOns -> Troll Regen Companion)" },
+    { "/trm lock | unlock", "Lock the floating window in place", "Trava a janela flutuante no lugar" },
+    { "/trm scale <0.5-2>", "Size of the floating window", "Tamanho da janela flutuante" },
+    { "/trm fold", "Preview how the window folds in combat", "Mostra como a janela recolhe em combate" },
+    { "/trm minimap", "Show or hide the minimap button", "Mostra ou esconde o botao do minimapa" },
+
+    { group = "Regen", groupPt = "Regen" },
+    { "/trm regen [max HP]", "Your regen as a % of max health", "Sua regen como % da vida maxima" },
+    { "/trm spirit", "How much of your Spirit turns into health regen", "Quanto do seu Espirito vira regen de vida" },
+    { "/trm reset", "Clear today's totals", "Zera os totais de hoje" },
+    { "/trm wipe", "Delete every saved fight of this character", "Apaga todas as lutas salvas deste personagem" },
+    { "/trm set trollBonus <n> | set combatFraction <n>", "Tune the regen formula", "Ajusta a formula de regen" },
+
+    { group = "Gear and items", groupPt = "Equipamento e itens" },
+    { "/trm weight [stat value]", "Show or change your Regen stat weights (also: weight reset)", "Mostra ou muda seus pesos de Regen (tambem: weight reset)" },
+    { "/trm specweight fury|prot [stat value | reset]", "Show or change the Fury / Protection weights", "Mostra ou muda os pesos de Fury / Protection" },
+    { "/trm assume chance <n> | uptime <n>", "Proc numbers the game doesn't publish (counted only once you set them)", "Numeros de proc que o jogo nao publica (so contam quando voce define)" },
+    { "/trc wish [item]", "Shift-click an item after it: add it to the wishlist", "Shift+clique num item depois: adiciona na wishlist" },
+    { "/trc wishtest", "Preview the wishlist alert", "Mostra um exemplo do aviso da wishlist" },
+    { "/trm why <item>", "Why an item is or isn't in the gear list", "Por que um item esta ou nao na lista de equipamento" },
+    { "/trm scan | rescan", "Gear scan progress | rebuild the Spirit gear list", "Progresso do scan | refaz a lista de equipamento de Espirito" },
+    { "/trm export", "Save the full Spirit item list to the saved variables file", "Salva a lista completa de itens de Espirito no arquivo salvo" },
+    { "/trm optional", "Show or hide the optional buff categories", "Mostra ou esconde as categorias opcionais de buff" },
+
+    { group = "Auction house", groupPt = "Leilao" },
+    { "/trm ahscan", "Scan the auction house for Spirit upgrades (auction house open)", "Escaneia o leilao por melhorias de Espirito (leilao aberto)" },
+
+    { group = "Talents", groupPt = "Talentos" },
+    { "/trc talents", "Recommended builds and your own plan on the real trees", "Builds recomendadas e o seu plano nas arvores reais" },
+    { "/trc talentcheck", "What the Talents tab could read (for bug reports)", "O que a aba Talentos conseguiu ler (para relatar erro)" },
+
+    { group = "Add-on", groupPt = "Addon" },
+    { "/trc optimize", "Trim old saved data and free memory", "Limpa dados antigos e libera memoria" },
+    { "/trc light", "Light mode: slower refresh out of combat", "Modo leve: atualiza mais devagar fora de combate" },
+    { "/trm status", "Which parts of the add-on loaded (for bug reports)", "Quais partes do addon carregaram (para relatar erro)" },
+}
+
+TRM.Changelog = {
+    { version = "1.1.0", date = "2026-11-27", by = "Azr", items = {
+        "New look, \"Iron & Parchment\": rounded windows, corner details, gradients, a faint WoW Forever scene and a new emblem.",
+        "Five colour themes (Appearance on Home and in Options), switched at once without /reload.",
+        "/trc opens the Companion on Home: the live regen panel, Optimize add-on, Appearance and \"What your fights say\".",
+        "Search box for the whole add-on; A- / A+ text size.",
+        "Pulls: each fight, by enemy or by zone, with a filter.",
+        "Dungeons: tips show at once; every known boss you fight is logged with your real numbers; Easy upgrades (quest rewards and boss drops).",
+        "Talents tab: your real WoW Forever trees, sourced builds (KallTorak, Ahlaundoh, Kungen's armory), Fury or Prot? and My build planner.",
+        "Item tooltips: Regen / Fury / Protection vs what you wear (your weights), armor type warning, the quest that rewards an item (Questie).",
+        "Worth it?: Spirit, armor, Defense, set bonuses and procs in health per second, from the damage you take in your fights.",
+        "Krol'dok set or more Spirit? card on Home.",
+        "Wishlist: grouped by slot, right-click to star, Map and Wowhead for quest items.",
+        "Wishlist alerts: on screen with a sound when an item drops, is up for a roll, goes to someone else, is on the auction house or reaches your bags.",
+        "Commands and Changelog tabs.",
+        "Made by Azr, inspired by KallTorak.",
+    } },
+    { version = "1.0.0", date = "2026-11", items = {
+        "First version: floating regen window, pull log, Spirit buffs and food, Spirit gear, best-in-slot set, auction house upgrades, dungeons and wishlist.",
+    } },
+}
+
+TRM.loadedFiles = TRM.loadedFiles or {}
+TRM.loadedFiles["Data/Help.lua"] = true

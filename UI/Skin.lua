@@ -1,0 +1,887 @@
+-- Troll Regen Companion - Copyright (c) 2026 Azr. All rights reserved. Inspired by KallTorak. See LICENSE.txt.
+local _, TRM = ...
+
+local Skin = {}
+TRM.Skin = Skin
+
+-------------------------------------------------------------------------------
+-- "Iron & Parchment"
+-- A dark, neutral iron body (no brown), parchment beige as the one accent:
+-- titles, the selected thing, hairline corners and the regen card. Green is
+-- kept for regen only, red for what's missing. 1-pixel edges everywhere, a
+-- faint top light on raised surfaces and a soft shadow under windows.
+-------------------------------------------------------------------------------
+Skin.FLAT = "Interface\\Buttons\\WHITE8X8"
+Skin.BAR = "Interface\\TargetingFrame\\UI-StatusBar"
+
+Skin.IRON = { 0.055, 0.056, 0.060 }      -- window body
+Skin.IRON_2 = { 0.085, 0.086, 0.092 }    -- raised surface (rows, insets)
+Skin.IRON_3 = { 0.125, 0.126, 0.134 }    -- hover / pressed surface
+Skin.LINE = { 0.20, 0.20, 0.21 }         -- hairlines between iron parts
+Skin.BEIGE = { 0.86, 0.79, 0.63 }        -- parchment: the accent
+Skin.BEIGE_DEEP = { 0.78, 0.71, 0.55 }   -- the card, a little deeper so it never glares
+Skin.BEIGE_DIM = { 0.60, 0.56, 0.47 }    -- secondary text on iron
+Skin.TEXT = { 0.93, 0.91, 0.86 }         -- primary text on iron
+Skin.INK = { 0.17, 0.13, 0.08 }          -- text on parchment
+Skin.INK_DIM = { 0.36, 0.29, 0.19 }
+Skin.ACCENT = { 0.42, 0.88, 0.54 }       -- regen green
+Skin.COMBAT = { 0.92, 0.38, 0.32 }       -- missing / warning
+Skin.AMBER = { 0.95, 0.76, 0.36 }
+Skin.DIM = { 0.6, 0.6, 0.6 }
+
+-- Older names still used across the addon, mapped into the new world.
+Skin.GOLD = { 0.93, 0.80, 0.52 }         -- warm beige-gold for headings
+Skin.BROWN = Skin.LINE
+Skin.WOOD = Skin.IRON
+Skin.INSET_BG = Skin.IRON_2
+Skin.FRAME = Skin.IRON
+Skin.DARK = Skin.IRON
+Skin.HEADER = Skin.IRON_2
+Skin.WINE = Skin.IRON_2
+Skin.WINE_HI = Skin.BEIGE
+
+-- Edges and fields (the theme sets these too).
+Skin.EDGE = { 0.62, 0.56, 0.44 }         -- window outline
+Skin.CARD_EDGE = { 0.34, 0.27, 0.16 }    -- the card's outline
+Skin.ROW_EDGE = { 0.17, 0.17, 0.18 }     -- list rows
+Skin.ROW_EDGE2 = { 0.26, 0.25, 0.23 }    -- suggestion rows
+Skin.BOX = { 0.03, 0.031, 0.035 }        -- page groups
+Skin.BOX_EDGE = { 0.36, 0.34, 0.30 }
+Skin.FIELD = { 0.025, 0.026, 0.03 }      -- search boxes, A- / A+
+Skin.FIELD_EDGE = { 0.40, 0.38, 0.34 }
+Skin.INSET = { 0.035, 0.036, 0.04 }
+Skin.BTN_EDGE = { 0.27, 0.26, 0.24 }
+Skin.ART_TINT = { 0.85, 0.92, 1 }        -- tint of the background scene
+Skin.HEX = { accent = "|cffd8c9a3", bright = "|cffe8dcbf" }
+
+-------------------------------------------------------------------------------
+-- Themes: colours only, the layout never changes. Options -> Appearance
+-- picks one; it is applied as the add-on loads (TRM.db.theme), before any
+-- window is built, by copying its values into the colour tables above (in
+-- place, so every file that holds a reference sees the new colour).
+-------------------------------------------------------------------------------
+local function Mix(a, b, t)
+    return { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t }
+end
+local function Scale(a, k)
+    return { a[1] * k, a[2] * k, a[3] * k }
+end
+
+Skin.THEME_ORDER = { "iron", "horde", "jungle", "arcane", "classic" }
+Skin.THEMES = {
+    iron = {
+        name = "Iron & Parchment", pt = "Ferro e Pergaminho",
+        desc = "Neutral dark iron, parchment beige.", descPt = "Ferro escuro neutro, bege pergaminho.",
+        -- the original values, kept exactly
+        IRON = { 0.055, 0.056, 0.060 }, IRON_2 = { 0.085, 0.086, 0.092 }, IRON_3 = { 0.125, 0.126, 0.134 },
+        LINE = { 0.20, 0.20, 0.21 }, BEIGE = { 0.86, 0.79, 0.63 }, BEIGE_DEEP = { 0.78, 0.71, 0.55 },
+        BEIGE_DIM = { 0.60, 0.56, 0.47 }, TEXT = { 0.93, 0.91, 0.86 }, INK = { 0.17, 0.13, 0.08 },
+        INK_DIM = { 0.36, 0.29, 0.19 }, GOLD = { 0.93, 0.80, 0.52 },
+        EDGE = { 0.62, 0.56, 0.44 }, CARD_EDGE = { 0.34, 0.27, 0.16 }, ROW_EDGE = { 0.17, 0.17, 0.18 },
+        ROW_EDGE2 = { 0.26, 0.25, 0.23 }, BOX = { 0.03, 0.031, 0.035 }, BOX_EDGE = { 0.36, 0.34, 0.30 },
+        FIELD = { 0.025, 0.026, 0.03 }, FIELD_EDGE = { 0.40, 0.38, 0.34 }, INSET = { 0.035, 0.036, 0.04 },
+        BTN_EDGE = { 0.27, 0.26, 0.24 }, ART_TINT = { 0.85, 0.92, 1 },
+    },
+    horde = {
+        name = "Blood of the Horde", pt = "Sangue da Horda",
+        desc = "Dark iron with deep wine and bone.", descPt = "Ferro escuro com vinho profundo e osso.",
+        IRON = { 0.062, 0.045, 0.045 }, IRON_2 = { 0.098, 0.068, 0.066 }, IRON_3 = { 0.145, 0.098, 0.094 },
+        LINE = { 0.25, 0.16, 0.15 }, BEIGE = { 0.90, 0.46, 0.38 }, BEIGE_DEEP = { 0.80, 0.72, 0.62 },
+        BEIGE_DIM = { 0.64, 0.50, 0.46 }, TEXT = { 0.95, 0.90, 0.85 }, INK = { 0.26, 0.06, 0.04 },
+        INK_DIM = { 0.44, 0.20, 0.15 }, GOLD = { 0.96, 0.66, 0.50 },
+        EDGE = { 0.58, 0.22, 0.18 }, ART_TINT = { 1, 0.70, 0.62 },
+    },
+    jungle = {
+        name = "Troll Jungle", pt = "Selva Troll",
+        desc = "Deep teal with jade and bone.", descPt = "Verde-azulado profundo com jade e osso.",
+        IRON = { 0.035, 0.064, 0.060 }, IRON_2 = { 0.055, 0.094, 0.088 }, IRON_3 = { 0.080, 0.132, 0.122 },
+        LINE = { 0.14, 0.24, 0.22 }, BEIGE = { 0.48, 0.87, 0.74 }, BEIGE_DEEP = { 0.72, 0.81, 0.73 },
+        BEIGE_DIM = { 0.48, 0.63, 0.58 }, TEXT = { 0.89, 0.95, 0.91 }, INK = { 0.04, 0.19, 0.14 },
+        INK_DIM = { 0.14, 0.32, 0.26 }, GOLD = { 0.76, 0.92, 0.72 },
+        EDGE = { 0.32, 0.58, 0.49 }, ART_TINT = { 0.72, 1, 0.88 },
+    },
+    arcane = {
+        name = "Arcane", pt = "Arcano",
+        desc = "Deep indigo with silver and lilac.", descPt = "Indigo profundo com prata e lilas.",
+        IRON = { 0.046, 0.040, 0.076 }, IRON_2 = { 0.072, 0.064, 0.112 }, IRON_3 = { 0.104, 0.092, 0.158 },
+        LINE = { 0.20, 0.18, 0.29 }, BEIGE = { 0.80, 0.74, 0.97 }, BEIGE_DEEP = { 0.76, 0.74, 0.87 },
+        BEIGE_DIM = { 0.56, 0.53, 0.70 }, TEXT = { 0.93, 0.92, 0.98 }, INK = { 0.11, 0.07, 0.25 },
+        INK_DIM = { 0.27, 0.21, 0.42 }, GOLD = { 0.87, 0.82, 0.99 },
+        EDGE = { 0.52, 0.46, 0.74 }, ART_TINT = { 0.80, 0.78, 1 },
+    },
+    classic = {
+        name = "Blizzard Classic", pt = "Classico Blizzard",
+        desc = "Black and gold, close to the game's own windows.", descPt = "Preto e dourado, perto das janelas do jogo.",
+        IRON = { 0.022, 0.021, 0.020 }, IRON_2 = { 0.060, 0.054, 0.044 }, IRON_3 = { 0.100, 0.088, 0.066 },
+        LINE = { 0.23, 0.19, 0.11 }, BEIGE = { 1.00, 0.82, 0.10 }, BEIGE_DEEP = { 0.86, 0.77, 0.56 },
+        BEIGE_DIM = { 0.66, 0.58, 0.40 }, TEXT = { 1, 1, 1 }, INK = { 0.20, 0.12, 0.03 },
+        INK_DIM = { 0.38, 0.26, 0.09 }, GOLD = { 1.00, 0.82, 0.10 },
+        EDGE = { 0.78, 0.62, 0.20 }, ART_TINT = { 1, 0.92, 0.75 },
+    },
+}
+
+-- Fill in the edges a theme leaves out, from its own colours.
+local function Derive(t)
+    t.CARD_EDGE = t.CARD_EDGE or Mix(t.INK, t.BEIGE_DEEP, 0.3)
+    t.ROW_EDGE = t.ROW_EDGE or Scale(t.LINE, 0.85)
+    t.ROW_EDGE2 = t.ROW_EDGE2 or Mix(t.LINE, t.BEIGE, 0.08)
+    t.BOX = t.BOX or Scale(t.IRON, 0.55)
+    t.BOX_EDGE = t.BOX_EDGE or Mix(t.LINE, t.BEIGE, 0.22)
+    t.FIELD = t.FIELD or Scale(t.IRON, 0.45)
+    t.FIELD_EDGE = t.FIELD_EDGE or Mix(t.LINE, t.BEIGE, 0.28)
+    t.INSET = t.INSET or Scale(t.IRON, 0.65)
+    t.BTN_EDGE = t.BTN_EDGE or Mix(t.LINE, t.BEIGE, 0.12)
+    t.ART_TINT = t.ART_TINT or { 1, 1, 1 }
+end
+
+local function HexOf(c)
+    return string.format("|cff%02x%02x%02x", math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5))
+end
+
+local COLOR_KEYS = { "IRON", "IRON_2", "IRON_3", "LINE", "BEIGE", "BEIGE_DEEP", "BEIGE_DIM", "TEXT", "INK", "INK_DIM",
+    "GOLD", "EDGE", "CARD_EDGE", "ROW_EDGE", "ROW_EDGE2", "BOX", "BOX_EDGE", "FIELD", "FIELD_EDGE", "INSET", "BTN_EDGE", "ART_TINT" }
+
+function Skin.ApplyTheme(key)
+    local t = Skin.THEMES[key] or Skin.THEMES.iron
+    Derive(t)
+    for _, k in ipairs(COLOR_KEYS) do
+        local dst, src = Skin[k], t[k]
+        if dst and src then
+            dst[1], dst[2], dst[3] = src[1], src[2], src[3]
+        end
+    end
+    if t == Skin.THEMES.iron then
+        Skin.HEX.accent, Skin.HEX.bright = "|cffd8c9a3", "|cffe8dcbf"     -- the original inks
+    else
+        Skin.HEX.accent = HexOf(Mix(t.BEIGE, t.TEXT, 0.35))
+        Skin.HEX.bright = HexOf(Mix(t.BEIGE, { 1, 1, 1 }, 0.4))
+    end
+    Skin.theme = Skin.THEMES[key] and key or "iron"
+end
+
+local FLAT = Skin.FLAT
+local TEMPLATE = BackdropTemplateMixin and "BackdropTemplate" or nil
+Skin.TEMPLATE = TEMPLATE
+
+local EDGE1 = { bgFile = FLAT, edgeFile = FLAT, edgeSize = 1, insets = { left = 1, right = 1, top = 1, bottom = 1 } }
+Skin.EDGE1 = EDGE1
+
+local function Backdrop(f, bg, a, edge, ea)
+    if not f.SetBackdrop then return end
+    f:SetBackdrop(EDGE1)
+    f:SetBackdropColor(bg[1], bg[2], bg[3], a or 1)
+    edge = edge or Skin.LINE
+    f:SetBackdropBorderColor(edge[1], edge[2], edge[3], ea or 1)
+end
+Skin.Backdrop = Backdrop
+
+function Skin.Fill(parent, r, g, b, a, layer)
+    local t = parent:CreateTexture(nil, layer or "BACKGROUND")
+    t:SetTexture(FLAT)
+    t:SetVertexColor(r, g, b, a or 1)
+    return t
+end
+
+-- Vertical gradient on a flat texture, on whichever API this client has.
+function Skin.Gradient(tex, top, bottom)
+    if tex.SetGradient and CreateColor then
+        local ok = pcall(tex.SetGradient, tex, "VERTICAL",
+            CreateColor(bottom[1], bottom[2], bottom[3], bottom[4] or 1),
+            CreateColor(top[1], top[2], top[3], top[4] or 1))
+        if ok then return end
+    end
+    if tex.SetGradientAlpha then
+        pcall(tex.SetGradientAlpha, tex, "VERTICAL",
+            bottom[1], bottom[2], bottom[3], bottom[4] or 1, top[1], top[2], top[3], top[4] or 1)
+    end
+end
+
+-- 1-pixel line.
+function Skin.Hairline(parent, color, alpha, layer)
+    local c = color or Skin.LINE
+    local t = Skin.Fill(parent, c[1], c[2], c[3], alpha or 1, layer or "ARTWORK")
+    t:SetHeight(1)
+    return t
+end
+
+-- Small parchment ticks on the four corners: the detail that makes an iron
+-- box read as made, not default.
+function Skin.Corners(f, len, color, alpha, inset)
+    len, inset = len or 7, inset or 0
+    local c = color or Skin.BEIGE
+    local a = alpha or 0.55
+    local function Tick(p, w, h, x, y)
+        local t = Skin.Fill(f, c[1], c[2], c[3], a, "OVERLAY")
+        t:SetSize(w, h)
+        t:SetPoint(p, x, y)
+        return t
+    end
+    local i = inset
+    f.corners = {
+        Tick("TOPLEFT", len, 1, i, -i), Tick("TOPLEFT", 1, len, i, -i),
+        Tick("TOPRIGHT", len, 1, -i, -i), Tick("TOPRIGHT", 1, len, -i, -i),
+        Tick("BOTTOMLEFT", len, 1, i, i), Tick("BOTTOMLEFT", 1, len, i, i),
+        Tick("BOTTOMRIGHT", len, 1, -i, i), Tick("BOTTOMRIGHT", 1, len, -i, i),
+    }
+    return f.corners
+end
+
+-- Soft shadow under a window: a fading band below the bottom edge, kept
+-- inside the rounded corners so no square corner shows.
+function Skin.Shadow(f)
+    local s = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+    s:SetTexture(FLAT)
+    s:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 6, 2)
+    s:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", -6, 2)
+    s:SetHeight(8)
+    s:SetVertexColor(1, 1, 1, 1)
+    Skin.Gradient(s, { 0, 0, 0, 0.45 }, { 0, 0, 0, 0 })
+    f.shadow = s
+end
+
+-- A faint light on the top edge of a raised surface.
+local function TopLight(f, a)
+    local t = Skin.Fill(f, 1, 1, 1, a or 0.05, "BORDER")
+    t:SetHeight(1)
+    t:SetPoint("TOPLEFT", 1, -1)
+    t:SetPoint("TOPRIGHT", -1, -1)
+    return t
+end
+Skin.TopLight = TopLight
+
+-- Rounded edge: the game's tooltip border has soft corners; tinted, it
+-- gives windows a rounded outline without any mask.
+local ROUND = {
+    bgFile = FLAT, edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    tile = false, edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 },
+}
+local ROUND_SM = {
+    bgFile = FLAT, edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    tile = false, edgeSize = 10, insets = { left = 2, right = 2, top = 2, bottom = 2 },
+}
+Skin.ROUND, Skin.ROUND_SM = ROUND, ROUND_SM
+
+Skin.BACKDROP_ART = "Interface\\AddOns\\TrollRegenCompanion\\Art\\Backdrop"
+Skin.LOGO = "Interface\\AddOns\\TrollRegenCompanion\\Art\\Logo"
+
+-- Faint WoW Forever scenery at the top of a window, fading into the body.
+function Skin.Art(f, height, alpha)
+    local t = f:CreateTexture(nil, "BACKGROUND", nil, 1)
+    t:SetTexture(Skin.BACKDROP_ART)
+    t:SetPoint("TOPLEFT", 4, -4)
+    t:SetPoint("TOPRIGHT", -4, -4)
+    t:SetHeight(height or 140)
+    t:SetAlpha(alpha or 0.16)
+    t:SetVertexColor(Skin.ART_TINT[1], Skin.ART_TINT[2], Skin.ART_TINT[3])
+    f.art = t
+    return t
+end
+
+-- Window: iron body with a top-down gradient, rounded beige-bronze outline,
+-- simple corner ticks inside the curve, soft shadow.
+function Skin.Panel(name, parent, w, h, alpha)
+    local f = CreateFrame("Frame", name, parent or UIParent, TEMPLATE)
+    f:SetSize(w, h)
+    if f.SetBackdrop then
+        f:SetBackdrop(ROUND)
+        f:SetBackdropColor(Skin.IRON[1], Skin.IRON[2], Skin.IRON[3], alpha or 0.96)
+        f:SetBackdropBorderColor(Skin.EDGE[1], Skin.EDGE[2], Skin.EDGE[3], 1)
+    end
+    -- gradient: a lifted top that sinks into deep iron at the bottom
+    f.sheen = Skin.Fill(f, 1, 1, 1, 1, "BACKGROUND")
+    f.sheen:SetPoint("TOPLEFT", 4, -4)
+    f.sheen:SetPoint("BOTTOMRIGHT", -4, 4)
+    Skin.Gradient(f.sheen, { 0.16, 0.165, 0.18, 0.55 }, { 0, 0, 0, 0.35 })
+    Skin.Corners(f, 6, Skin.BEIGE, 0.7, 6)
+    Skin.Shadow(f)
+    return f
+end
+
+-- Recessed box inside a window (lists, detail panes).
+function Skin.Inset(parent, w, h)
+    local f = CreateFrame("Frame", nil, parent, TEMPLATE)
+    if w then f:SetSize(w, h) end
+    Backdrop(f, Skin.INSET, 0.9, Skin.LINE)
+    return f
+end
+
+-- Parchment card: deeper beige with a soft vertical fade and an ink edge.
+-- Rounded corners, a light-to-deeper gradient, small ink corner ticks.
+function Skin.Card(parent)
+    local f = CreateFrame("Frame", nil, parent, TEMPLATE)
+    if f.SetBackdrop then
+        f:SetBackdrop(ROUND_SM)
+        f:SetBackdropColor(Skin.BEIGE_DEEP[1], Skin.BEIGE_DEEP[2], Skin.BEIGE_DEEP[3], 1)
+        f:SetBackdropBorderColor(Skin.CARD_EDGE[1], Skin.CARD_EDGE[2], Skin.CARD_EDGE[3], 1)
+    end
+    f.fade = Skin.Fill(f, 1, 1, 1, 1, "BORDER")
+    f.fade:SetPoint("TOPLEFT", 2, -2)
+    f.fade:SetPoint("BOTTOMRIGHT", -2, 2)
+    Skin.Gradient(f.fade, { 1, 0.97, 0.88, 0.20 }, { 0.28, 0.20, 0.09, 0.20 })
+    Skin.Corners(f, 5, Skin.INK, 0.45, 4)
+    return f
+end
+
+-- Title text sitting on a window's top edge (kept for older callers).
+function Skin.TitlePlaque(parent, text)
+    local fs = Skin.Text(parent, "GameFontNormal")
+    fs:SetPoint("TOP", 0, -9)
+    fs:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
+    fs:SetText(text)
+    return nil, fs
+end
+
+-- Flat "x": beige on hover, red when pressed.
+function Skin.CloseButton(parent, onClick)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(20, 20)
+    b.bg = Skin.Fill(b, 1, 1, 1, 0, "BACKGROUND")
+    b.bg:SetAllPoints()
+    b.x = b:CreateFontString(nil, "OVERLAY")
+    b.x:SetFont("Fonts\\FRIZQT__.TTF", 13, "")
+    b.x:SetPoint("CENTER", 0, 1)
+    b.x:SetText("x")
+    b.x:SetTextColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3])
+    b:SetScript("OnEnter", function(self)
+        self.bg:SetVertexColor(0.70, 0.20, 0.16, 0.85)
+        self.x:SetTextColor(1, 0.95, 0.9)
+    end)
+    b:SetScript("OnLeave", function(self)
+        self.bg:SetVertexColor(1, 1, 1, 0)
+        self.x:SetTextColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3])
+    end)
+    b:SetScript("OnClick", onClick)
+    return b
+end
+
+function Skin.Text(parent, font, size, justify)
+    local fs = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
+    if size then
+        local path, _, flags = fs:GetFont()
+        fs:SetFont(path, size, flags)
+    end
+    fs:SetJustifyH(justify or "LEFT")
+    return fs
+end
+
+-- Button: iron with a hairline edge and beige letters; hover warms the edge;
+-- selected = a switch that is on: parchment fill, ink letters.
+function Skin.Button(parent, label, w, h, onClick, tip)
+    local b = CreateFrame("Button", nil, parent, TEMPLATE)
+    b:SetSize(w, math.max(h or 20, 18))
+    if b.SetBackdrop then b:SetBackdrop(EDGE1) end
+    b.light = TopLight(b, 0.06)
+    local fs = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    fs:SetPoint("LEFT", 6, 0)
+    fs:SetPoint("RIGHT", -6, 0)
+    fs:SetWordWrap(false)
+    b:SetFontString(fs)
+    b.text = fs
+    b:SetText(label)
+    b:SetScript("OnClick", onClick)
+    local function paint(self)
+        local on, enabled, over = self.selected, self:IsEnabled(), self.over
+        if self.SetBackdropColor then
+            if on then
+                self:SetBackdropColor(Skin.BEIGE_DEEP[1], Skin.BEIGE_DEEP[2], Skin.BEIGE_DEEP[3], enabled and 1 or 0.5)
+                self:SetBackdropBorderColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1)
+            else
+                local c = over and Skin.IRON_3 or Skin.IRON_2
+                self:SetBackdropColor(c[1], c[2], c[3], enabled and 1 or 0.5)
+                local e = over and Skin.BEIGE or Skin.BTN_EDGE
+                self:SetBackdropBorderColor(e[1], e[2], e[3], over and 0.8 or 1)
+            end
+        end
+        if not enabled then
+            self.text:SetTextColor(0.42, 0.41, 0.39)
+        elseif on then
+            self.text:SetTextColor(Skin.INK[1], Skin.INK[2], Skin.INK[3])
+            self.text:SetShadowOffset(0, 0)
+        else
+            self.text:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
+            self.text:SetShadowOffset(1, -1)
+        end
+    end
+    b:SetScript("OnEnable", paint)
+    b:SetScript("OnDisable", paint)
+    b:SetScript("OnMouseDown", function(self) if self:IsEnabled() then self.text:SetPoint("LEFT", 7, -1) end end)
+    b:SetScript("OnMouseUp", function(self) self.text:SetPoint("LEFT", 6, 0) end)
+    b:SetScript("OnEnter", function(self)
+        self.over = true
+        paint(self)
+        if tip then
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(tip, 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end
+    end)
+    b:SetScript("OnLeave", function(self)
+        self.over = false
+        paint(self)
+        GameTooltip_Hide()
+    end)
+    function b:SetSelected(on)
+        self.selected = on
+        paint(self)
+    end
+    paint(b)
+    return b
+end
+
+-- Bar colours that callers pass (gold = the target, red = warning, green =
+-- fine) are mapped to the quiet palette, so a list never turns into a
+-- traffic light.
+local function QuietBarColor(r, g, b, a, strength)
+    strength = strength or 1
+    if r and r > 0.85 and g and g > 0.6 and b and b < 0.4 then
+        return 0.86, 0.76, 0.52, 0.55 * strength          -- gold: the target
+    elseif r and r > 0.45 and g and g < 0.3 then
+        return 0.78, 0.26, 0.22, 0.50 * strength          -- warnings
+    elseif g and r and g > r * 1.4 then
+        return 0.38, 0.70, 0.46, 0.38 * strength          -- regen / fine
+    end
+    return 0.55, 0.53, 0.50, math.min(0.4, (a or 0.2) * 1.4) * strength
+end
+Skin.QuietBarColor = QuietBarColor
+
+-- Horizontal bar row like a damage meter line.
+function Skin.BarRow(parent, h)
+    local row = CreateFrame("Button", nil, parent)
+    row:SetHeight(h or 18)
+    row.bg = Skin.Fill(row, Skin.IRON_2[1], Skin.IRON_2[2], Skin.IRON_2[3], 0.95)
+    row.bg:SetAllPoints()
+    row.bar = CreateFrame("StatusBar", nil, row)
+    row.bar:SetPoint("TOPLEFT", 0, 0)
+    row.bar:SetPoint("BOTTOMRIGHT", 0, 0)
+    row.bar:SetStatusBarTexture(FLAT)
+    row.bar:SetMinMaxValues(0, 1)
+    local set = row.bar.SetStatusBarColor
+    row.bar.SetStatusBarColor = function(self, r, g, b, a)
+        local qr, qg, qb, qa = QuietBarColor(r, g, b, a, 0.75)
+        set(self, qr, qg, qb, qa)
+        if row.tip then row.tip:SetVertexColor(qr, qg, qb, math.min(1, qa * 2.2)) end
+    end
+    -- a brighter 2-pixel cap marks where the bar ends
+    row.tip = row.bar:CreateTexture(nil, "ARTWORK")      -- under the text
+    row.tip:SetTexture(FLAT)
+    row.tip:SetWidth(2)
+    row.tip:SetPoint("TOP", row.bar:GetStatusBarTexture(), "TOPRIGHT", -1, 0)
+    row.tip:SetPoint("BOTTOM", row.bar:GetStatusBarTexture(), "BOTTOMRIGHT", -1, 0)
+    row.bar:SetStatusBarColor(Skin.ACCENT[1], Skin.ACCENT[2], Skin.ACCENT[3], 0.55)
+    row.left = Skin.Text(row.bar, "GameFontHighlightSmall")
+    row.left:SetPoint("LEFT", 6, 0)
+    row.right = Skin.Text(row.bar, "GameFontHighlightSmall", nil, "RIGHT")
+    row.right:SetPoint("RIGHT", -6, 0)
+    row.left:SetPoint("RIGHT", row.right, "LEFT", -6, 0)
+    row.left:SetWordWrap(false)
+    row.hl = row:CreateTexture(nil, "HIGHLIGHT")
+    row.hl:SetTexture(FLAT)
+    row.hl:SetVertexColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 0.07)
+    row.hl:SetAllPoints()
+    return row
+end
+
+-- Square icon button with a hairline that turns beige on hover.
+-- crop = false keeps the whole texture (arrows, UI art); icons are cropped.
+function Skin.IconButton(parent, icon, size, tip, onClick, crop)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(size, size)
+    b.border = Skin.Fill(b, Skin.LINE[1], Skin.LINE[2], Skin.LINE[3], 1, "BACKGROUND")
+    b.border:SetPoint("TOPLEFT", -1, 1)
+    b.border:SetPoint("BOTTOMRIGHT", 1, -1)
+    b.tex = b:CreateTexture(nil, "ARTWORK")
+    b.tex:SetAllPoints()
+    if crop ~= false then b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    if icon then b.tex:SetTexture(icon) end
+    b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+    b.hl:SetTexture(FLAT)
+    b.hl:SetVertexColor(1, 0.95, 0.8, 0.14)
+    b.hl:SetAllPoints()
+    b:SetScript("OnClick", onClick)
+    b:SetScript("OnEnter", function(self)
+        self.border:SetVertexColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1)
+        if self.tip then
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(type(self.tip) == "function" and self.tip() or self.tip, 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end
+    end)
+    b:SetScript("OnLeave", function(self)
+        local c = self.active and Skin.BEIGE or Skin.LINE
+        self.border:SetVertexColor(c[1], c[2], c[3], 1)
+        GameTooltip_Hide()
+    end)
+    b.tip = tip
+    function b:SetActive(on)
+        self.active = on
+        local c = on and Skin.BEIGE or Skin.LINE
+        self.border:SetVertexColor(c[1], c[2], c[3], 1)
+    end
+    return b
+end
+
+-- Kept square: this client has no round mask texture.
+function Skin.Round(tex)
+    return tex
+end
+
+-- Sidebar entry: icon in a hairline frame, the name beside it. The open one
+-- turns into a parchment strip with ink letters and a full colour icon.
+function Skin.Tab(parent, label, icon, w, onClick)
+    local b = CreateFrame("Button", nil, parent, TEMPLATE)
+    b:SetSize(w or 170, 38)
+    if b.SetBackdrop then b:SetBackdrop(EDGE1) end
+    b.ring = Skin.Fill(b, Skin.LINE[1], Skin.LINE[2], Skin.LINE[3], 1, "BORDER")
+    b.ring:SetSize(26, 26)
+    b.ring:SetPoint("LEFT", 7, 0)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(24, 24)
+    b.icon:SetPoint("CENTER", b.ring, "CENTER", 0, 0)
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    if icon then b.icon:SetTexture(icon) end
+    b.label = Skin.Text(b, "GameFontNormal")
+    b.label:SetPoint("LEFT", b.ring, "RIGHT", 10, 0)
+    b.label:SetPoint("RIGHT", -10, 0)
+    b.label:SetJustifyH("LEFT")
+    b.label:SetWordWrap(false)
+    b.label:SetText(label)
+    b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+    b.hl:SetTexture(FLAT)
+    b.hl:SetVertexColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 0.06)
+    b.hl:SetPoint("TOPLEFT", 1, -1)
+    b.hl:SetPoint("BOTTOMRIGHT", -1, 1)
+    b:SetScript("OnClick", onClick)
+    function b:SetSelected(on)
+        self.selected = on
+        if self.SetBackdropColor then
+            if on then
+                self:SetBackdropColor(Skin.BEIGE_DEEP[1], Skin.BEIGE_DEEP[2], Skin.BEIGE_DEEP[3], 1)
+                self:SetBackdropBorderColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1)
+            else
+                self:SetBackdropColor(0, 0, 0, 0)
+                self:SetBackdropBorderColor(0, 0, 0, 0)
+            end
+        end
+        if on then
+            self.label:SetTextColor(Skin.INK[1], Skin.INK[2], Skin.INK[3])
+            self.label:SetShadowOffset(0, 0)
+            self.ring:SetVertexColor(Skin.INK[1], Skin.INK[2], Skin.INK[3], 1)
+        else
+            self.label:SetTextColor(Skin.BEIGE_DIM[1] + 0.12, Skin.BEIGE_DIM[2] + 0.12, Skin.BEIGE_DIM[3] + 0.1)
+            self.label:SetShadowOffset(1, -1)
+            self.ring:SetVertexColor(Skin.LINE[1], Skin.LINE[2], Skin.LINE[3], 1)
+        end
+        self.icon:SetDesaturated(not on)
+        self.icon:SetAlpha(on and 1 or 0.75)
+    end
+    b:SetSelected(false)
+    return b
+end
+
+-- Text colours meant for a dark background, swapped for darker inks that read
+-- on parchment (|cff3fe08a green -> deep green, white -> ink, and so on).
+-- Every ink here reads at 4.5:1 or better on the parchment (WCAG, small text).
+local ON_PAPER = {
+    ffffff = "33210f", ["888888"] = "5e4e3b", aaaaaa = "5c4b36", ["999999"] = "5c4b36", ["777777"] = "5e4e3b",
+    cfe8d0 = "3d5a3d", c8a060 = "7a4a10", ["3fe08a"] = "105c22", ["40ff40"] = "105c22", ["1eff00"] = "0f5c00",
+    ffd100 = "6e4800", ffd700 = "6a5000", c7c7cf = "4f4f57", eda55f = "7a3f14", ff6060 = "a52015", ff6a5a = "a52015",
+    ff8060 = "8a3008", ["9d9d9d"] = "4d4d4d", ff5a4d = "a52015", ffffd0 = "33210f",
+    ["0070dd"] = "0050a8", a335ee = "7a1fb8", ff8000 = "a85400",
+}
+local function Paper(text)
+    if type(text) ~= "string" then return text end
+    return (text:gsub("|c(%x%x)(%x%x%x%x%x%x)", function(a, rgb)
+        local ink = ON_PAPER[rgb:lower()]
+        return "|c" .. a .. (ink or rgb)
+    end))
+end
+Skin.Paper = Paper
+
+-- Two-line item row: iron tile, icon with a quality hairline, name over a
+-- detail line, value and stats on the right. The score is a thin parchment
+-- line along the bottom edge (no coloured fill behind the text).
+function Skin.ItemRow(parent, h)
+    h = h or 36
+    local row = CreateFrame("Button", nil, parent, TEMPLATE)
+    row:SetHeight(h)
+    Backdrop(row, Skin.IRON_2, 0.97, Skin.ROW_EDGE)
+    row.light = TopLight(row, 0.04)
+    row.bar = CreateFrame("StatusBar", nil, row)
+    row.bar:SetPoint("BOTTOMLEFT", 1, 1)
+    row.bar:SetPoint("BOTTOMRIGHT", -1, 1)
+    row.bar:SetHeight(2)
+    row.bar:SetStatusBarTexture(FLAT)
+    row.bar:SetMinMaxValues(0, 1)
+    local setColor = row.bar.SetStatusBarColor
+    row.bar.SetStatusBarColor = function(self, r, g, b, a)
+        local qr, qg, qb, qa = QuietBarColor(r, g, b, a)
+        local target = r and r > 0.85 and g and g > 0.6 and b and b < 0.4
+        setColor(self, qr, qg, qb, math.min(1, qa * 1.8))
+        -- the target row also gets a parchment edge
+        if row.SetBackdropBorderColor then
+            if target then
+                row:SetBackdropBorderColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 0.55)
+            else
+                row:SetBackdropBorderColor(Skin.ROW_EDGE[1], Skin.ROW_EDGE[2], Skin.ROW_EDGE[3], 1)
+            end
+        end
+    end
+    row.bar:SetStatusBarColor(Skin.ACCENT[1], Skin.ACCENT[2], Skin.ACCENT[3], 0.15)
+    local fg = CreateFrame("Frame", nil, row)
+    fg:SetAllPoints()
+    fg:SetFrameLevel(row.bar:GetFrameLevel() + 1)
+    row.fg = fg
+    local s = h - 12
+    row.iconBorder = fg:CreateTexture(nil, "BORDER")
+    row.iconBorder:SetTexture(FLAT)
+    row.icon = fg:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(s, s)
+    row.icon:SetPoint("LEFT", 7, 0)
+    row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    row.iconBorder:SetPoint("TOPLEFT", row.icon, "TOPLEFT", -1, 1)
+    row.iconBorder:SetPoint("BOTTOMRIGHT", row.icon, "BOTTOMRIGHT", 1, -1)
+    local textX = 7 + s + 9
+    row.right = Skin.Text(fg, "GameFontNormal", nil, "RIGHT")
+    row.right:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
+    row.right:SetPoint("TOPRIGHT", -9, -5)
+    row.right2 = Skin.Text(fg, "GameFontHighlightSmall", nil, "RIGHT")
+    row.right2:SetTextColor(Skin.BEIGE_DIM[1] + 0.1, Skin.BEIGE_DIM[2] + 0.1, Skin.BEIGE_DIM[3] + 0.1)
+    row.right2:SetPoint("BOTTOMRIGHT", -9, 6)
+    row.left = Skin.Text(fg, "GameFontHighlight")
+    row.left:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
+    row.left:SetPoint("TOPLEFT", row, "TOPLEFT", textX, -5)
+    row.left:SetPoint("RIGHT", row.right, "LEFT", -8, 0)
+    row.left:SetWordWrap(false)
+    row.sub = Skin.Text(fg, "GameFontHighlightSmall")
+    row.sub:SetTextColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3])
+    row.sub:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", textX, 6)
+    row.sub:SetPoint("RIGHT", row.right2, "LEFT", -8, 0)
+    row.sub:SetWordWrap(false)
+    -- Wishlist star on the icon's corner, on a dark disc so it reads on any
+    -- icon: gold when the item is on your wishlist, a pale outline when not.
+    -- Click the star or right-click anywhere on the row to add / remove.
+    local star = CreateFrame("Button", nil, fg)
+    star:SetSize(18, 18)
+    star:SetPoint("CENTER", row.icon, "TOPRIGHT", -2, -2)
+    star:SetFrameLevel(fg:GetFrameLevel() + 3)
+    star.disc = star:CreateTexture(nil, "BACKGROUND")
+    star.disc:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+    star.disc:SetPoint("TOPLEFT", 1, -1)
+    star.disc:SetPoint("BOTTOMRIGHT", -1, 1)
+    star.disc:SetVertexColor(0, 0, 0, 0.85)
+    star.tex = star:CreateTexture(nil, "OVERLAY")
+    star.tex:SetPoint("TOPLEFT", 2, -2)
+    star.tex:SetPoint("BOTTOMRIGHT", -2, 2)
+    star.tex:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_1")
+    star:SetScript("OnClick", function(self)
+        if self.id and TRM.Wish then TRM.Wish:Toggle(self.id) end
+    end)
+    star:SetScript("OnEnter", function(self)
+        self:SetScale(1.15)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        local on = TRM.Wish and TRM.Wish:Has(self.id)
+        GameTooltip:SetText(on and "On your wishlist" or "Add to your wishlist", 1, 0.85, 0.2)
+        GameTooltip:AddLine(on and "Click the star or right-click the row to remove." or "Click the star or right-click the row.", 0.8, 0.8, 0.8)
+        GameTooltip:Show()
+    end)
+    star:SetScript("OnLeave", function(self)
+        self:SetScale(1)
+        GameTooltip_Hide()
+    end)
+    star:Hide()
+    row.star = star
+    function row:SetStar(id)
+        if not id or not TRM.Wish then
+            self.star:Hide()
+            self.star.id = nil
+            return
+        end
+        local on = TRM.Wish:Has(id)
+        self.star.id = id
+        self.star.tex:SetDesaturated(not on)
+        self.star.tex:SetVertexColor(on and 1 or 0.85, on and 1 or 0.85, on and 1 or 0.85)
+        self.star.tex:SetAlpha(on and 1 or 0.55)
+        self.star.disc:SetAlpha(on and 1 or 0.7)
+        self.star:Show()
+    end
+    -- Right-click a row to star it. A separate mouse-up script, so the
+    -- row's own left-click (set by each list) keeps working.
+    row:SetScript("OnMouseUp", function(self, button)
+        if button == "RightButton" and self.star.id and self.star:IsShown() and TRM.Wish then
+            TRM.Wish:Toggle(self.star.id)
+            local _, link = TRM.API.GetItemInfo(self.star.id)
+            TRM:Print((TRM.Wish:Has(self.star.id) and "added to your wishlist: " or "removed from your wishlist: ")
+                .. (link or ("item " .. self.star.id)))
+        end
+    end)
+    row.hl = fg:CreateTexture(nil, "HIGHLIGHT")
+    row.hl:SetTexture(FLAT)
+    row.hl:SetVertexColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 0.06)
+    row.hl:SetPoint("TOPLEFT", 1, -1)
+    row.hl:SetPoint("BOTTOMRIGHT", -1, 1)
+    return row
+end
+
+-- Text field with a placeholder, a magnifier glyph drawn from two lines and a
+-- clear button. onChange(text) fires on every keystroke (lowercased, trimmed).
+function Skin.SearchBox(parent, w, placeholder, onChange, onEnter)
+    local box = CreateFrame("EditBox", nil, parent, TEMPLATE)
+    box:SetSize(w, 22)
+    box:SetAutoFocus(false)
+    box:SetFontObject("GameFontHighlightSmall")
+    box:SetTextInsets(22, 20, 0, 0)
+    box:SetMaxLetters(60)
+    if box.SetBackdrop then
+        box:SetBackdrop(ROUND_SM)
+        box:SetBackdropColor(Skin.FIELD[1], Skin.FIELD[2], Skin.FIELD[3], 0.95)
+        box:SetBackdropBorderColor(Skin.FIELD_EDGE[1], Skin.FIELD_EDGE[2], Skin.FIELD_EDGE[3], 1)
+    end
+    -- the game's own magnifier icon, tinted beige
+    local lens = box:CreateTexture(nil, "OVERLAY")
+    lens:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
+    lens:SetSize(14, 14)
+    lens:SetPoint("LEFT", 6, -1)
+    lens:SetVertexColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 0.85)
+    box.hint = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    box.hint:SetPoint("LEFT", 22, 0)
+    box.hint:SetText(placeholder or "Search")
+    local clear = CreateFrame("Button", nil, box)
+    clear:SetSize(16, 16)
+    clear:SetPoint("RIGHT", -4, 0)
+    clear.t = clear:CreateFontString(nil, "OVERLAY")
+    clear.t:SetFont("Fonts\\FRIZQT__.TTF", 11, "")
+    clear.t:SetPoint("CENTER", 0, 1)
+    clear.t:SetText("x")
+    clear.t:SetTextColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3])
+    clear:SetScript("OnClick", function() box:SetText("") box:ClearFocus() end)
+    clear:Hide()
+    box.clear = clear
+    box:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
+    box:SetScript("OnEnterPressed", function(self)
+        if onEnter then onEnter(self) end
+        self:ClearFocus()
+    end)
+    box:SetScript("OnEditFocusGained", function(self)
+        if self.SetBackdropBorderColor then self:SetBackdropBorderColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1) end
+    end)
+    box:SetScript("OnEditFocusLost", function(self)
+        if self.SetBackdropBorderColor then self:SetBackdropBorderColor(Skin.FIELD_EDGE[1], Skin.FIELD_EDGE[2], Skin.FIELD_EDGE[3], 1) end
+    end)
+    box:SetScript("OnTextChanged", function(self)
+        local t = strtrim(self:GetText() or ""):lower()
+        self.hint:SetShown(t == "" and not self:HasFocus())
+        self.clear:SetShown(t ~= "")
+        if onChange then onChange(t, self) end
+    end)
+    box:HookScript("OnEditFocusGained", function(self) self.hint:Hide() end)
+    box:HookScript("OnEditFocusLost", function(self) self.hint:SetShown((self:GetText() or "") == "") end)
+    return box
+end
+
+-- Row of joined toggle buttons (segmented control). defs = { {key, label}, ... }
+function Skin.Segmented(parent, defs, w, onPick)
+    local seg = CreateFrame("Frame", nil, parent)
+    seg.buttons = {}
+    local x = 0
+    for i, d in ipairs(defs) do
+        local b = Skin.Button(seg, d[2], w, 20, function() onPick(d[1]) end, d[3])
+        b:SetPoint("LEFT", x, 0)
+        b.key = d[1]
+        seg.buttons[i] = b
+        x = x + w - 1
+    end
+    seg:SetSize(x + 1, 20)
+    function seg:Select(key)
+        for _, b in ipairs(self.buttons) do b:SetSelected(b.key == key) end
+    end
+    return seg
+end
+
+function Skin.Icon(parent, size)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(size, size)
+    b.tex = b:CreateTexture(nil, "ARTWORK")
+    b.tex:SetAllPoints()
+    b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.border = Skin.Fill(b, 0, 0, 0, 1, "BACKGROUND")
+    b.border:SetPoint("TOPLEFT", -1, 1)
+    b.border:SetPoint("BOTTOMRIGHT", 1, -1)
+    return b
+end
+
+-- Simple mouse-wheel list. rows are created by makeRow(parent) and filled by
+-- fill(row, item, index). The number of visible rows follows the list's
+-- height, so a list anchored top and bottom grows with a resized window.
+function Skin.List(parent, rowH, numRows, makeRow, fill)
+    local list = CreateFrame("Frame", nil, parent)
+    list.rows = {}
+    list.offset = 0
+    list.items = {}
+    list.numRows = numRows
+    local GAP = 2
+    local function EnsureRows(n)
+        for i = #list.rows + 1, n do
+            local r = makeRow(list)
+            r:SetPoint("TOPLEFT", 0, -(i - 1) * (rowH + GAP))
+            r:SetPoint("RIGHT", list, "RIGHT", -5, 0)
+            r:Hide()
+            list.rows[i] = r
+        end
+    end
+    EnsureRows(numRows)
+    -- thin scroll indicator on the right edge
+    list.track = Skin.Fill(list, 1, 1, 1, 0.05, "BACKGROUND")
+    list.track:SetWidth(2)
+    list.track:SetPoint("TOPRIGHT", 0, 0)
+    list.track:SetPoint("BOTTOMRIGHT", 0, 0)
+    list.thumb = Skin.Fill(list, Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 0.55, "ARTWORK")
+    list.thumb:SetWidth(2)
+    list.footer = Skin.Text(list, "GameFontDisableSmall", nil, "RIGHT")
+    list.footer:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", 0, -14)
+    function list:Refresh()
+        local n = #self.items
+        local numRows = self.numRows
+        local maxOff = math.max(0, n - numRows)
+        if self.offset > maxOff then self.offset = maxOff end
+        if self.offset < 0 then self.offset = 0 end
+        for i = 1, #self.rows do
+            local item = i <= numRows and self.items[i + self.offset]
+            local r = self.rows[i]
+            if item then
+                fill(r, item, i + self.offset)
+                r:Show()
+            else
+                r:Hide()
+            end
+        end
+        local h = self:GetHeight() or 0
+        if n > numRows and h > 0 then
+            local th = math.max(12, h * numRows / n)
+            self.thumb:SetHeight(th)
+            self.thumb:ClearAllPoints()
+            self.thumb:SetPoint("TOPRIGHT", 0, -(h - th) * (self.offset / maxOff))
+            self.thumb:Show()
+            self.track:Show()
+            self.footer:SetText(string.format("%d-%d of %d", self.offset + 1, math.min(n, self.offset + numRows), n))
+        else
+            self.thumb:Hide()
+            self.track:Hide()
+            -- nothing to scroll: no count line (it only ran into nearby text)
+            self.footer:SetText("")
+        end
+    end
+    list:SetScript("OnSizeChanged", function(self, _, height)
+        local n = math.max(1, math.floor(((height or 0) + GAP) / (rowH + GAP)))
+        if n ~= self.numRows then
+            self.numRows = n
+            EnsureRows(n)
+        end
+        self:Refresh()
+    end)
+    list:EnableMouseWheel(true)
+    list:SetScript("OnMouseWheel", function(self, delta)
+        self.offset = self.offset - delta * 3
+        self:Refresh()
+    end)
+    return list
+end

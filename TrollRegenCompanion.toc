@@ -1,0 +1,39 @@
+## Interface: 16001
+## Title: Troll Regen Companion
+## Notes: Spirit-stacking Troll warrior companion: in and out of combat regen, pull log, Spirit buffs, Spirit gear, best-in-slot set and auction house upgrades.
+## Author: Azr (inspired by KallTorak)
+## Version: 1.1.0
+## IconTexture: Interface\AddOns\TrollRegenCompanion\Art\Logo
+## OptionalDeps: QuestieDB, Questie
+## SavedVariables: TrollRegenCompanionDB
+## SavedVariablesPerCharacter: TrollRegenCompanionCharDB
+## X-Credits: Made by Azr. Inspired by KallTorak and his Regen Troll Warrior guide.
+## X-License: All Rights Reserved (see LICENSE.txt)
+## X-Website: https://mobalytics.gg/wow-forever/classes/regen-troll-warrior-spirit-stacking-guide
+
+Data\Guide.lua
+Data\KnownItems.lua
+Data\Sources.lua
+Data\Dungeons.lua
+Data\Talents.lua
+Data\Help.lua
+Core.lua
+Buffs.lua
+Gear.lua
+Scanner.lua
+Export.lua
+AH.lua
+SpecCompare.lua
+Smart.lua
+Tooltip.lua
+Dungeons.lua
+Wishlist.lua
+QuestSource.lua
+CharacterPanel.lua
+Minimap.lua
+Optimize.lua
+Insights.lua
+UI\Skin.lua
+UI\HUD.lua
+UI\Book.lua
+Options.lua
