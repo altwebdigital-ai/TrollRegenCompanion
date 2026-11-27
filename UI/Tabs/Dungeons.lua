@@ -461,6 +461,24 @@ local function BuildDungeons(page)
         easy:Show()
     end, "Quest rewards (guaranteed) and boss drops near your level that beat what you wear")
     page.easyBtn:SetPoint("RIGHT", page.clearBtn, "LEFT", -8, 0)
+    -- the panel covers the dungeon lists: make that obvious, and easy to leave
+    local back = Skin.Button(easy, "", 150, 20, function() easy:Hide() end, "Close Easy upgrades and see the dungeons again")
+    back:SetPoint("TOPLEFT", easy.types, "BOTTOMLEFT", -50, -6)
+    easy.back = back
+    easy.types:ClearAllPoints()
+    easy.types:SetPoint("TOPRIGHT", easy, "TOPRIGHT", -40, -10)
+    back:ClearAllPoints()
+    back:SetPoint("TOPRIGHT", easy.types, "BOTTOMRIGHT", 0, -6)
+    -- room for it: the note stops before it, the list starts below it
+    easy.note:SetPoint("RIGHT", back, "LEFT", -12, 0)
+    easy.list:SetPoint("TOPLEFT", 10, -64)
+    easy:HookScript("OnShow", function()
+        page.easyBtn:SetSelected(true)
+        back:SetText(TRM.db.lang == "pt" and "<  Voltar as dungeons" or "<  Back to dungeons")
+    end)
+    easy:HookScript("OnHide", function() page.easyBtn:SetSelected(false) end)
+    -- leaving the Dungeons tab closes it, so the tab opens on the dungeons next time
+    page:HookScript("OnHide", function() easy:Hide() end)
 
     -- dungeons, lowest level first
     page.dungeons = Skin.List(page, 34, 10, function(parent)
