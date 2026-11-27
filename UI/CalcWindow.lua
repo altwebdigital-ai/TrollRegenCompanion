@@ -90,9 +90,11 @@ local function Compare()
     r.regen = S:SpiritHPS(r.dSpi, r.dHp5)
     local phys, _, fights = S:DamageTaken()
     r.phys, r.fights = phys, fights
-    r.armorHPS = (r.dArmor ~= 0) and S:ArmorHPS(r.dArmor, phys) or 0
-    r.armorUnknown = r.dArmor ~= 0 and not r.armorHPS
-    r.total = r.regen + (r.armorHPS or 0)
+    -- armor is weighed from your measured damage; nil = not measured yet
+    local armorHPS = r.dArmor ~= 0 and S:ArmorHPS(r.dArmor, phys) or nil
+    r.armorUnknown = r.dArmor ~= 0 and armorHPS == nil
+    r.armorHPS = armorHPS or 0
+    r.total = r.regen + r.armorHPS
     r.hp = r.dSta * 10
     return r
 end

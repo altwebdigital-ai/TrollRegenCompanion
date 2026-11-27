@@ -230,7 +230,9 @@ function TRM:EasyUpgrades()
     for _, slot in ipairs(TRM.Slots) do
         local pool = slot.pool or slot.key
         local src = index[pool] or {}
-        local cur = weakest[pool] or 0
+        -- weapons compare with what you wield (a two-hander against one-hand
+        -- and off-hand items), the same rule as the Auction House tab
+        local cur = (TRM.AH and TRM.AH.Baseline) and TRM.AH.Baseline(pool, eq) or weakest[pool] or 0
         for _, it in ipairs(src) do
             if not seen[it.id] and not Owned(it.id) and it.level and it.level <= level + 2 and it.level >= level - 12
                 and self:ItemTypeAllowed(it) and (it.score or 0) > cur + 0.5 then

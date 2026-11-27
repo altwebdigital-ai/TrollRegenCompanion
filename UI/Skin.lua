@@ -715,9 +715,10 @@ function Skin.ItemRow(parent, h)
         self.star:Show()
     end
     -- Right-click a row to star it. A separate mouse-up script, so the
-    -- row's own left-click (set by each list) keeps working.
+    -- row's own left-click (set by each list) keeps working. A list that uses
+    -- right-click for something else sets row.noRightStar (the star still works).
     row:SetScript("OnMouseUp", function(self, button)
-        if button == "RightButton" and self.star.id and self.star:IsShown() and TRM.Wish then
+        if button == "RightButton" and not self.noRightStar and self.star.id and self.star:IsShown() and TRM.Wish then
             TRM.Wish:Toggle(self.star.id)
             local _, link = TRM.API.GetItemInfo(self.star.id)
             TRM:Print((TRM.Wish:Has(self.star.id) and "added to your wishlist: " or "removed from your wishlist: ")

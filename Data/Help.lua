@@ -52,6 +52,21 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.3.7", date = "2026-11-27", by = "Azr", items = {
+        "Auction House: prices follow Auctionator. When Auctionator's scan or a search sees an item after our last scan, its price shows (tagged \"Auctionator price\"), so a sold item shows what the next copy costs.",
+        "Cheap alerts: Ankh of Life, Lifestone and the items of your BiS set pop up an alert when one is for sale far under its usual price (the same rule as DEAL).",
+        "Auction House: the weapons sit in two rows (Main Hand, Off Hand, Shield, Ranged) so names and prices fit; Cloth / Leather / Mail / Plate moved to the top row so they stay inside the window; the Sort buttons now sort Deals too.",
+        "Off Hand and Shield compare with what is in your off hand (or your two-hander), in the Auction House and Easy upgrades: no more every-shield-is-an-upgrade with a two-hander on.",
+        "BiS Set: the 3D character is dressed only when the set changes (it reloaded every refresh and came out half drawn), with the weapons in their own hands.",
+        "BiS Set: right-click on a line undoes a swap without adding the item to the wishlist.",
+        "Dungeons: mouse over a loot item to see its tooltip (shift-click links it). The loot list shows only upgrades over what you wear, of the types switched on.",
+        "Dungeons: boss kills in a group are no longer logged as solos.",
+        "Talents: the three trees get their real width, and the build description has room for three lines.",
+        "Calculator: armor that can't be weighed yet says so, instead of showing +0.00.",
+        "Fixed: an error every 20 seconds after switching EN/PT or the theme with the Companion closed.",
+        "Portuguese: one-word translations no longer change parts of longer words or names; the loading note in the Auction House is translated.",
+        "Off Warriors the item scanner stays idle too.",
+    } },
     { version = "1.3.6", date = "2026-11-27", by = "Azr", items = {
         "The Companion comes on top when you open it or click it (another addon's window, like GuildOS's \"Since your last login\", could sit over it).",
         "BiS Set: the set buttons are wider, so \"Combat regen\" is no longer cut.",

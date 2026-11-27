@@ -472,6 +472,8 @@ local function BuildBis(page)
         model:SetPoint("TOPLEFT", inset, "TOPLEFT", ICON + 14, -6)
         model:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -(ICON + 14), ICON + 14)
         page.model = model
+        -- shown again (tab switch, window reopened): dress it fresh on the next refresh
+        model:SetScript("OnShow", function() page.dressSig = nil end)
     end
 
     -- right side: choices and totals
@@ -543,6 +545,7 @@ local function BuildBis(page)
     page.setList = Skin.List(page, 36, 8, function(parent)
         local r = Skin.ItemRow(parent, 36)
         r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        r.noRightStar = true      -- right-click here undoes a swap; the star button still stars
         r:SetScript("OnEnter", function(self)
             local b = self.entry and page.paper[self.entry.key]
             if b then PaperTooltip(b) end
@@ -596,6 +599,24 @@ local function BuildBis(page)
     return title
 end
 
+-- Puts the set on the model: armor first, then main hand and off hand in their
+-- own slots (so a shield never ends up in the main hand).
+local function DressModel(page)
+    local model, set = page.model, page.dressSet
+    if not (model and set) then return end
+    pcall(function()
+        model:Undress()
+        for _, key in ipairs(SET_ORDER) do
+            local it = set[key]
+            if it and key ~= "Ranged" and key ~= "MainHand" and key ~= "OffHand" then
+                model:TryOn(it.link or ("item:" .. it.id))
+            end
+        end
+        if set.MainHand then model:TryOn(set.MainHand.link or ("item:" .. set.MainHand.id), "MAINHANDSLOT") end
+        if set.OffHand then model:TryOn(set.OffHand.link or ("item:" .. set.OffHand.id), "SECONDARYHANDSLOT") end
+    end)
+end
+
 local function RefreshBis(page)
     local g = TRM:BisSettings()
     for _, b in ipairs(page.modeBtns) do b:SetSelected(b.key == g.bisPreset) end
@@ -623,19 +644,27 @@ local function RefreshBis(page)
         end
     end
 
-    -- dress the model
+    -- dress the model, only when the set changed: the tab refreshes often, and
+    -- reloading the model each time left it half drawn (black or missing parts)
     local model = page.model
     if model then
-        pcall(function()
-            model:SetUnit("player")
-            if g.bisPreset == "current" then return end      -- dressed as you are
-            model:Undress()
-            for key, it in pairs(set) do
-                if key ~= "Ranged" then
-                    model:TryOn(it.link or ("item:" .. it.id))
-                end
+        local links = { g.bisPreset or "" }
+        for _, key in ipairs(SET_ORDER) do
+            local it = set[key]
+            if it and key ~= "Ranged" then links[#links + 1] = key .. "=" .. (it.link or it.id) end
+        end
+        local sig = table.concat(links, ";")
+        if sig ~= page.dressSig then
+            page.dressSig = sig
+            page.dressSet = g.bisPreset ~= "current" and set or nil   -- Current gear: dressed as you are
+            if not page.dressHooked then
+                page.dressHooked = true
+                -- the player model loads in the background: dress it once it is ready
+                pcall(model.SetScript, model, "OnModelLoaded", function() DressModel(page) end)
             end
-        end)
+            pcall(model.SetUnit, model, "player")
+            DressModel(page)
+        end
     end
 
     -- regen with this set, keeping your current buffs and base Spirit

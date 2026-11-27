@@ -372,6 +372,9 @@ end
 function D:OnPullEnd(p)
     local boss, dungeon = self:BossInPull(p)
     if not boss then return end
+    -- in a group the kill says nothing about soloing it: not logged
+    local grouped = (IsInGroup and IsInGroup()) or (GetNumGroupMembers and (GetNumGroupMembers() or 0) > 1)
+    if grouped then return end
     local result = p.died and "died" or "solo"
     local log = self:Log(D.BossKey(dungeon.key, boss.name))
     table.insert(log, 1, {

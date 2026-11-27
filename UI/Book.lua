@@ -548,8 +548,10 @@ local function CreateBook()
     end)
     BK.book.tipStrip = strip
     if C_Timer and C_Timer.NewTicker then
-        C_Timer.NewTicker(20, function()
-            if BK.book:IsShown() and not strip:IsMouseOver() then ShowTabTip(BK.book.current) end
+        -- tied to this window: a rebuilt Companion cancels it (RebuildBook)
+        local book = BK.book
+        book.tipTicker = C_Timer.NewTicker(20, function()
+            if BK.book == book and book:IsShown() and not strip:IsMouseOver() then ShowTabTip(book.current) end
         end)
     end
 
@@ -724,7 +726,15 @@ end)
 -- /reload): the same tab opens again where it was.
 function TRM:RebuildBook()
     local wasShown, tab = BK.book and BK.book:IsShown(), BK.book and BK.book.current
-    if BK.book then BK.book:Hide() end
+    if BK.book then
+        BK.book:Hide()
+        if BK.book.tipTicker then BK.book.tipTicker:Cancel() end
+    end
+    -- the Home page's regen body goes with the old window
+    if TRM.homeBody then
+        TRM:DropRegenBody(TRM.homeBody)
+        TRM.homeBody = nil
+    end
     if BK.picker then BK.picker:Hide() end
     if searchResults then searchResults:Hide() end
     if BK.linkPopup then BK.linkPopup:Hide() end

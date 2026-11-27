@@ -47,6 +47,7 @@ end
 local function OfferTags(o)
     local tags = {}
     if o.best then tags[#tags + 1] = "|cff40ff40BEST DEAL|r" end
+    if o.live then tags[#tags + 1] = "|cff80c0ffAuctionator price|r" end
     if TRM.AH.IsDeal(o) then tags[#tags + 1] = string.format("|cffffd100%d%% under usual|r", o.dealPct) end
     if o.above then tags[#tags + 1] = "|cffff6060needs lvl " .. o.item.level .. "|r" end
     return table.concat(tags, "  ")
@@ -124,9 +125,11 @@ local function BuildAH(page)
     local gold = Skin.Text(page, "GameFontHighlightSmall")
     gold:SetPoint("LEFT", box, "RIGHT", 4, 0)
     gold:SetText("|cffffd700gold|r  |cff888888(0 = no limit)|r")
-    -- which armor types to list (the same switches as Spirit Gear)
+    -- which armor types to list (the same switches as Spirit Gear), on the top
+    -- row at the right: after the price filters it ran past the window edge
     page.armorBar = BK.ArmorToggles(page, function() TRM:RefreshAHTab() end)
-    page.armorBar:SetPoint("LEFT", gold, "RIGHT", 18, 0)
+    page.armorBar:SetPoint("TOPRIGHT", page, "TOPRIGHT", -8, -5)
+    page.status:SetPoint("RIGHT", page.armorBar, "LEFT", -10, 0)
 
     -- left: best upgrade per slot, laid out like the character panel (left
     -- column, right column, weapons along the bottom); Deals has its own button
@@ -147,10 +150,10 @@ local function BuildAH(page)
     local cells = {}
     for i, key in ipairs(AH_PANEL.left) do cells[#cells + 1] = { key = key, x = 8, y = -32 - (i - 1) * 44, w = colW } end
     for i, key in ipairs(AH_PANEL.right) do cells[#cells + 1] = { key = key, x = 16 + colW, y = -32 - (i - 1) * 44, w = colW } end
-    local nBottom = #AH_PANEL.bottom
-    local bw = (480 - 16 - 8 * (nBottom - 1)) / nBottom
+    -- weapons: two rows of two, as wide as the slots above (names and prices fit)
     for i, key in ipairs(AH_PANEL.bottom) do
-        cells[#cells + 1] = { key = key, x = 8 + (i - 1) * (bw + 8), y = -32 - 6 * 44 - 10, w = bw }
+        local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
+        cells[#cells + 1] = { key = key, x = 8 + col * (colW + 8), y = -32 - 6 * 44 - 10 - row * 44, w = colW }
     end
     for i, k in ipairs(cells) do
         local c = Skin.ItemRow(left, 40)
@@ -187,8 +190,8 @@ local function BuildAH(page)
 
     -- the total: what buying every checked upgrade would cost
     local cart = CreateFrame("Frame", nil, left, Skin.TEMPLATE)
-    -- the full width of the panel, under the weapons row (cells end at -32 - 6*44 - 10 - 40)
-    local cartTop = -32 - 6 * 44 - 10 - 40 - 14
+    -- the full width of the panel, under the two weapon rows (cells end at -32 - 7*44 - 10 - 40)
+    local cartTop = -32 - 7 * 44 - 10 - 40 - 14
     cart:SetPoint("TOPLEFT", left, "TOPLEFT", 8, cartTop)
     cart:SetPoint("TOPRIGHT", left, "TOPRIGHT", -8, cartTop)
     cart:SetHeight(62)
@@ -285,7 +288,10 @@ end
 
 -- Offers for one cell: Deals, one gear slot, or a weapon cell that joins two.
 local function PanelList(res, key, sort)
-    if key == "deals" then return res.deals end
+    if key == "deals" then
+        table.sort(res.deals, sort)      -- the Sort buttons apply to Deals too
+        return res.deals
+    end
     local pools = AH_COMBINED[key]
     if not pools then return res.byPool[key] or {} end
     local out = {}

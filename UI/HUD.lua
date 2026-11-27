@@ -420,6 +420,13 @@ function TRM:BuildRegenBody(parent, opts)
     return v
 end
 
+-- Stop refreshing a body whose window is thrown away (the Companion rebuilt).
+function TRM:DropRegenBody(v)
+    for i = #bodies, 1, -1 do
+        if bodies[i] == v then table.remove(bodies, i) end
+    end
+end
+
 -- Words that don't change every refresh (set again when the language changes).
 function TRM:ApplyBodyTexts(v)
     v.regen.restLabel:SetText(self:L("resting"))

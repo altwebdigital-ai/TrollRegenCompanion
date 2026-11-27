@@ -67,12 +67,40 @@ local GOLD_HEX, BRONZE = "ffcc4d", { 0.78, 0.63, 0.38 }
 
 -- Vertical flow inside a scroll frame: headers, lines, tip cards, link rows.
 local function NewFlow(content)
-    local f = { fs = {}, cards = {}, links = {}, nfs = 0, ncard = 0, nlink = 0, y = 0 }
+    local f = { fs = {}, cards = {}, links = {}, hovers = {}, nfs = 0, ncard = 0, nlink = 0, nhover = 0, y = 0 }
     function f:Reset()
         for _, x in ipairs(self.fs) do x:Hide() end
         for _, c in ipairs(self.cards) do c:Hide() end
         for _, b in ipairs(self.links) do b:Hide() end
-        self.nfs, self.ncard, self.nlink, self.y = 0, 0, 0, -4
+        for _, h in ipairs(self.hovers) do h:Hide() end
+        self.nfs, self.ncard, self.nlink, self.nhover, self.y = 0, 0, 0, 0, -4
+    end
+    -- the item's tooltip when the mouse is over the line just written
+    -- (shift-click links it in chat)
+    function f:ItemHover(fs, itemID)
+        self.nhover = self.nhover + 1
+        local h = self.hovers[self.nhover]
+        if not h then
+            h = CreateFrame("Button", nil, content)
+            h:SetScript("OnEnter", function(btn)
+                GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+                GameTooltip:SetHyperlink("item:" .. btn.itemID)
+                GameTooltip:Show()
+            end)
+            h:SetScript("OnLeave", GameTooltip_Hide)
+            h:SetScript("OnClick", function(btn)
+                if IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
+                    local _, link = TRM.API.GetItemInfo(btn.itemID)
+                    if link then ChatEdit_InsertLink(link) end
+                end
+            end)
+            self.hovers[self.nhover] = h
+        end
+        h.itemID = itemID
+        h:ClearAllPoints()
+        h:SetPoint("TOPLEFT", fs, "TOPLEFT")
+        h:SetSize(math.max(20, fs:GetStringWidth()), math.max(12, fs:GetStringHeight()))
+        h:Show()
     end
     function f:Width()
         return math.max(120, content:GetWidth() - 12)
@@ -289,20 +317,35 @@ local function RefreshDungeonDetail(page)
     end
 
     -- loot worth having
+    -- only upgrades over what you wear, of the armor/weapon types switched on
+    -- (necks, rings, trinkets and cloaks always pass the type switches)
     local loot = D:Loot(dungeon, boss)
     if #loot > 0 then
         flow:Header("Spirit / HP5 loot")
+        local shown = 0
         for _, l in ipairs(loot) do
-            local name, _, quality = TRM.API.GetItemInfo(l.id)
-            local hex = "ffffffff"
-            if quality and TRM.API.GetItemQualityColor then
-                local _, _, _, h = TRM.API.GetItemQualityColor(quality)
-                hex = h or hex
+            local name, link, quality = TRM.API.GetItemInfo(l.id)
+            local gain, item
+            if TRM.ItemUpgradeFor then gain, item = TRM.ItemUpgradeFor(link or ("item:" .. l.id)) end
+            -- item data not loaded yet: show it rather than hide a possible upgrade
+            local keep = not item or (TRM:ItemTypeAllowed(item) and (gain or 0) > 0.05)
+            if keep then
+                shown = shown + 1
+                local hex = "ffffffff"
+                if quality and TRM.API.GetItemQualityColor then
+                    local _, _, _, h = TRM.API.GetItemQualityColor(quality)
+                    hex = h or hex
+                end
+                local stats = {}
+                if l.spi > 0 then stats[#stats + 1] = l.spi .. " Spirit" end
+                if l.hp5 > 0 then stats[#stats + 1] = l.hp5 .. " HP5" end
+                if item and gain then stats[#stats + 1] = string.format("+%.0f score", gain) end
+                local fs = flow:Text(string.format("|c%s%s|r  |cff3fe08a%s|r", hex, name or ("item " .. l.id), table.concat(stats, ", ")), nil, nil, 3)
+                flow:ItemHover(fs, l.id)
             end
-            local stats = {}
-            if l.spi > 0 then stats[#stats + 1] = l.spi .. " Spirit" end
-            if l.hp5 > 0 then stats[#stats + 1] = l.hp5 .. " HP5" end
-            flow:Text(string.format("|c%s%s|r  |cff3fe08a%s|r", hex, name or ("item " .. l.id), table.concat(stats, ", ")), nil, nil, 3)
+        end
+        if shown == 0 then
+            flow:Text("Nothing here beats what you wear (or its type is switched off).", "GameFontDisableSmall", nil, 3)
         end
     end
 

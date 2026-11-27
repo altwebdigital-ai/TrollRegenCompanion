@@ -123,7 +123,7 @@ local function Toast()
     return toast
 end
 
--- kind: "loot" | "roll" | "other" | "ah" | "bags"
+-- kind: "loot" | "roll" | "other" | "ah" | "bags" | "cheap" (BiS / Ankh / Lifestone under its usual price)
 function W:Alert(id, kind, extra)
     if TRM.db.wishAlert == false then return end
     local key = id .. kind
@@ -135,6 +135,7 @@ function W:Alert(id, kind, extra)
         roll = "Wishlist item up for a roll!",
         other = "Wishlist item went to " .. (extra or "someone"),
         ah = "Wishlist item on the auction house" .. (extra and (": " .. extra) or ""),
+        cheap = "Cheap on the auction house" .. (extra and (": " .. extra) or ""),
         bags = "Wishlist: you got it!",
     }
     local t = Toast()

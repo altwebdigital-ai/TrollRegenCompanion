@@ -469,6 +469,8 @@ end
 local learned = {}
 local MAX_ITEM_ID = 400000      -- above every real item ID; anything higher is junk
 function Scanner:Learn(id)
+    -- the addon stays idle off Warriors (Core.lua): no scanning there either
+    if not TRM.ready then return end
     id = tonumber(id)
     if not id or id <= 0 or id > MAX_ITEM_ID or id ~= math.floor(id) or learned[id] then return end
     learned[id] = true

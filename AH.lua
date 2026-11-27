@@ -256,12 +256,14 @@ function AH:Finish(list, total)
     end
     s.items = list
     s.time = time()
+    TRM.db.ahLive = nil      -- this scan is newer than every price Auctionator saw before
     s.total = total
     s.source = self.source
     Status(nil)
     TRM:Print(string.format("auction scan done: %d Spirit / HP5 warrior items for sale.", #list))
     -- wishlist items for sale: an alert for each
     if TRM.Wish and TRM.Wish.CheckAuctions then TRM:Safe("wishlist auctions", TRM.Wish.CheckAuctions, TRM.Wish) end
+    TRM:Safe("cheap alerts", AH.CheckCheap, AH)
     if TRM.RefreshAHTab then TRM:RefreshAHTab() end
 end
 
@@ -301,11 +303,84 @@ local function Baseline(pool, eq)
         return sc("OneHand") + math.max(sc("Shield"), sc("SecondaryHand"))
     end
     if pool == "OneHand" and not has("OneHand") then return sc("TwoHand") end
+    -- off hand: a shield and an off-hand weapon go in the same slot, so either
+    -- one must beat what is there now; with a two-hander on, it must beat that
+    -- (the empty row used to score 0, so every one of them looked like an upgrade)
+    if pool == "Shield" or pool == "SecondaryHand" then
+        if has("TwoHand") then return sc("TwoHand") end
+        return math.max(sc("Shield"), sc("SecondaryHand"))
+    end
     return sc(pool)
 end
 AH.Baseline = Baseline
 
--- Lowest price of an item variant in the last scan: price, scan time, usual price.
+-------------------------------------------------------------------------------
+-- Auctionator prices: every price Auctionator records (its full scans and its
+-- searches) for an item on our list is kept with the time. When it is newer
+-- than our last scan, that price is shown instead (an item sold since then
+-- shows what the next copy costs).
+-------------------------------------------------------------------------------
+local liveKey, liveWant, liveFor = {}, {}, nil   -- our variant key <-> Auctionator db key
+local liveRefresh = false
+
+local function BuildLiveKeys()
+    local s = TRM.db.ah
+    if not (s and s.items and s.time) or liveFor == s.time then return end
+    local util = _G.Auctionator and Auctionator.Utilities
+    if not (util and util.DBKeyFromLink) then return end
+    liveFor = s.time
+    liveKey, liveWant = {}, {}
+    for _, e in ipairs(s.items) do
+        if e.k and e.l then
+            local k = e.k
+            -- the first key is the exact variant (with its suffix); the rest are broader
+            pcall(util.DBKeyFromLink, e.l, function(keys)
+                local key = keys and keys[1]
+                if key then
+                    liveKey[k] = key
+                    liveWant[key] = true
+                end
+            end)
+        end
+    end
+end
+
+local function OnAuctionatorPrice(_, dbKey, price)
+    if not (dbKey and price and price > 0) then return end
+    BuildLiveKeys()
+    if not liveWant[dbKey] then return end
+    TRM.db.ahLive = TRM.db.ahLive or {}
+    TRM.db.ahLive[dbKey] = { price, time() }
+    if not liveRefresh and C_Timer then
+        liveRefresh = true
+        C_Timer.After(1, function()
+            liveRefresh = false
+            TRM:Safe("cheap alerts", AH.CheckCheap, AH)
+            if TRM.RefreshAHTab then TRM:RefreshAHTab() end
+        end)
+    end
+end
+
+local liveHooked = false
+function AH:HookAuctionator()
+    if liveHooked then return end
+    local db = _G.Auctionator and Auctionator.Database
+    if not (db and db.SetPrice and hooksecurefunc) then return end
+    hooksecurefunc(db, "SetPrice", OnAuctionatorPrice)
+    liveHooked = true
+end
+
+-- Price of one saved entry: Auctionator's when it saw the item after our scan.
+-- Returns price, time seen.
+function AH:LivePrice(e, scanTime)
+    BuildLiveKeys()
+    local key = e.k and liveKey[e.k]
+    local live = key and TRM.db.ahLive and TRM.db.ahLive[key]
+    if live and live[2] > (scanTime or 0) then return live[1], live[2] end
+    return e.p, scanTime
+end
+
+-- Lowest price of an item variant: price, when it was seen, usual price.
 function AH:PriceFor(link)
     local s = TRM.db.ah
     if not (s and s.items and s.time) then return nil end
@@ -319,7 +394,10 @@ function AH:PriceFor(link)
     local name = TRM.API.GetItemInfo(link)
     if not name then return nil end
     local e = self.priceMap[(link:match("item:(%d+)") or "?") .. ":" .. name]
-    if e then return e.p, s.time, e.u end
+    if e then
+        local p, t = self:LivePrice(e, s.time)
+        return p, t, e.u
+    end
 end
 
 -- { byPool = { [pool] = offers }, deals = offers, pending = n, count = n }
@@ -336,23 +414,26 @@ function AH:Results()
     local byPool, all, pending = {}, {}, 0
     for _, e in ipairs(s.items) do
         local item, pools = TRM:MakeItem(nil, e.r, e.l)
+        -- Auctionator's newer price for this item, when it has one
+        local price, seen = self:LivePrice(e, s.time)
         if not item and pools == "notready" then
             pending = pending + 1
         elseif item and item.level <= level + ahead and TRM:ItemTypeAllowed(item)
             and not (item.name or ""):find(otherFaction)
-            and (maxPrice <= 0 or e.p <= maxPrice) then
+            and (maxPrice <= 0 or price <= maxPrice) then
             item.source = TRM.SourceFor(item.id, item.bind)
             for _, pool in ipairs(pools) do
                 local gain = item.score - Baseline(pool, eq)
                 if gain > 0.05 then
                     local o = {
-                        item = item, price = e.p, gain = gain, pool = pool,
-                        ratio = gain / math.max(e.p / 10000, 0.01),
+                        item = item, price = price, gain = gain, pool = pool,
+                        ratio = gain / math.max(price / 10000, 0.01),
                         usual = e.u,
                         above = item.level > level,
+                        live = seen ~= s.time,
                     }
                     if e.u and e.u > 0 then
-                        o.dealPct = math.floor((1 - e.p / e.u) * 100 + 0.5)
+                        o.dealPct = math.floor((1 - price / e.u) * 100 + 0.5)
                     end
                     byPool[pool] = byPool[pool] or {}
                     table.insert(byPool[pool], o)
@@ -391,6 +472,55 @@ AH.SORTS = {
 function AH.IsDeal(o)
     local pct = tonumber(TRM.db and TRM.db.ahDealPct) or DEAL_PCT
     return o.dealPct and o.dealPct >= pct and true or false
+end
+
+-------------------------------------------------------------------------------
+-- Cheap alerts: Ankh of Life, Lifestone and the items of your BiS set, when
+-- one is for sale far under its usual price (the same rule as DEAL). An item
+-- is told again only when it gets cheaper than the last time.
+-------------------------------------------------------------------------------
+local WATCH_NAMES = { ["Ankh of Life"] = true, ["Lifestone"] = true }
+local bisIDs, bisAt = {}, 0
+
+local function BisWatch()
+    if GetTime() - bisAt < 60 then return bisIDs end
+    bisAt = GetTime()
+    bisIDs = {}
+    local ok, set = pcall(TRM.BuildBisSet, TRM)
+    if ok and type(set) == "table" then
+        for _, it in pairs(set) do
+            if type(it) == "table" and it.id then bisIDs[it.id] = true end
+        end
+    end
+    return bisIDs
+end
+
+function AH:CheckCheap()
+    local s = TRM.db.ah
+    if not (s and s.items and s.time and TRM.Wish and TRM.Wish.Alert) then return end
+    local pct = tonumber(TRM.db.ahDealPct) or DEAL_PCT
+    local count = GetItemCount or (C_Item and C_Item.GetItemCount)
+    local bis = TRM.BuildBisSet and BisWatch() or {}
+    TRM.db.ahCheapTold = TRM.db.ahCheapTold or {}
+    local told, present = TRM.db.ahCheapTold, {}
+    for _, e in ipairs(s.items) do
+        if e.k then present[e.k] = true end
+    end
+    for k in pairs(told) do
+        if not present[k] then told[k] = nil end    -- gone from the auction house: forget it
+    end
+    for _, e in ipairs(s.items) do
+        local id = tonumber((e.k or ""):match("^(%d+):"))
+        local name = e.l and TRM.API.GetItemInfo(e.l)
+        if id and (bis[id] or (name and WATCH_NAMES[name])) and not (count and (count(id) or 0) > 0) then
+            local price = self:LivePrice(e, s.time)
+            if e.u and e.u > 0 and price and price <= e.u * (1 - pct / 100)
+                and (not told[e.k] or price < told[e.k]) then
+                told[e.k] = price
+                TRM.Wish:Alert(id, "cheap", string.format("%s (usually %s)", TRM.Money(price), TRM.Money(e.u)))
+            end
+        end
+    end
 end
 
 -------------------------------------------------------------------------------
@@ -458,6 +588,7 @@ function TRM:InitAH()
     f:SetScript("OnEvent", function(_, event)
         if event == "AUCTION_HOUSE_SHOW" then
             AH.open = true
+            TRM:Safe("auctionator prices", AH.HookAuctionator, AH)
             TRM:Safe("auction button", ShowAHButton, 0)
             if TRM.RefreshAHTab then TRM:RefreshAHTab() end
         elseif event == "AUCTION_HOUSE_CLOSED" then

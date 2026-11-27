@@ -575,7 +575,7 @@ local function BuildTalents(page)
     page.about:SetPoint("TOPLEFT", 6, -32)
     page.about:SetPoint("RIGHT", page, "RIGHT", -ORDER_W - 20, 0)
     page.about:SetJustifyV("TOP")
-    page.about:SetHeight(28)
+    page.about:SetHeight(40)      -- three lines: the longer builds wrap to 3 (more in PT)
     page.about:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
 
     -- the three trees
@@ -589,8 +589,10 @@ local function BuildTalents(page)
         local tw = math.floor((w - 16) / 3)
         for i, f in ipairs(page.trees) do
             f:ClearAllPoints()
-            f:SetPoint("TOPLEFT", (i - 1) * (tw + 8), -66)
-            f:SetPoint("BOTTOM", page, "BOTTOM", 0, 4)
+            -- left edge top and bottom, then the width (anchoring BOTTOM to the
+            -- page's centre fixed the width instead and squeezed the third tree away)
+            f:SetPoint("TOPLEFT", (i - 1) * (tw + 8), -78)
+            f:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", (i - 1) * (tw + 8), 4)
             f:SetWidth(tw)
         end
     end

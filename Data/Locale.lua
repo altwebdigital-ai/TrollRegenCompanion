@@ -59,7 +59,7 @@ local PHRASES = {
     { "Drops from ", "Cai de " }, { " plan|r (you are level ", "|r - plano (voce esta no nivel " }, { "Last scan ", "Ultimo scan ha " }, { " items for sale", " itens a venda" },
     { "No scan yet: open the auction house and press Scan AH.", "Nenhum scan ainda: abra o leilao e clique em Escanear leilao." },
     { "auction house closed", "leilao fechado" }, { "Upgrades for sale: ", "Upgrades a venda: " },
-    { "loading %d items", "carregando itens" }, { "BEST DEAL", "MELHOR OFERTA" }, { "most upgrade per gold", "mais upgrade por ouro" },
+    { "(loading ", "(carregando " }, { " items...)", " itens...)" }, { "BEST DEAL", "MELHOR OFERTA" }, { "most upgrade per gold", "mais upgrade por ouro" },
     { "under its usual price", "abaixo do preco de sempre" }, { "Click: find in AH", "Clique: achar no leilao" },
     { "gold|r  |cff888888(0 = no limit)", "ouro|r  |cff888888(0 = sem limite)" },
     { "Today|r ", "Hoje|r " }, { " fights saved", " lutas salvas" }, { " in combat ", " em combate " }, { "|r healed", "|r curado" },
@@ -81,10 +81,13 @@ local PHRASES = {
     { "soloed", "solado" }, { "died", "morreu" },
 }
 
--- precompute escaped patterns
+-- precompute escaped patterns. A one-word phrase ("estimate", "Tight") only
+-- matches the whole word, so "estimated" or a longer name is left alone.
 local PAT = {}
 for i, p in ipairs(PHRASES) do
-    PAT[i] = { p[1]:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1"), (p[2]:gsub("%%", "%%%%")), p[1] }
+    local pat = p[1]:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
+    if p[1]:find("^%a+$") then pat = "%f[%a]" .. pat .. "%f[%A]" end
+    PAT[i] = { pat, (p[2]:gsub("%%", "%%%%")), p[1] }
 end
 
 function TRM.Translate(text)
