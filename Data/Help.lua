@@ -52,6 +52,9 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.3.2", date = "2026-11-27", by = "Azr", items = {
+        "BiS Set: Level 60 while on Current gear switches to Combat regen, so the level 60 set shows. The button only lights up when a set is being built.",
+    } },
     { version = "1.3.1", date = "2026-11-27", by = "Azr", items = {
         "BiS Set: new Level 60 button plans the level 60 set from the items you've scanned (plate, no mail or leather), before you get there. Off: items up to your level, as before.",
         "The level 60 plan's regen uses the level 60 formula, without the calibration from your current level.",

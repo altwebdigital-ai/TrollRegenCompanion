@@ -507,6 +507,8 @@ local function BuildBis(page)
     page.lvlBtn = Skin.Button(page, "Level 60", 100, 20, function()
         local g = TRM:BisSettings()
         g.bisLevel60 = not g.bisLevel60 or nil
+        -- "Current gear" is what you wear: a level 60 plan needs a built set
+        if g.bisLevel60 and g.bisPreset == "current" then g.bisPreset = "combat" end
         TRM:RefreshBisTab()
     end, "Plan the level 60 set: items up to level 60 instead of your level. Off: items up to your level")
     page.lvlBtn:SetPoint("TOPLEFT", x + 312, -50)
@@ -599,8 +601,8 @@ local function RefreshBis(page)
     for _, b in ipairs(page.modeBtns) do b:SetSelected(b.key == g.bisPreset) end
     for _, b in ipairs(page.weaponBtns) do b:SetSelected(b.key == g.bisWeapon) end
     page.raidBtn:SetSelected(g.raids and true or false)
-    page.lvlBtn:SetSelected(g.bisLevel60 and true or false)
     local plan60 = g.bisLevel60 and g.bisPreset ~= "current"
+    page.lvlBtn:SetSelected(plan60 and true or false)
 
     local set, spi, hp5, mine, hit = TRM:BuildBisSet()
     local qColor = TRM.API.GetItemQualityColor
