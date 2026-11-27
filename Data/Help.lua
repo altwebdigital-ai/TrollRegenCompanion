@@ -56,6 +56,7 @@ TRM.Changelog = {
         "Or type the numbers: Spirit, Strength, Stamina, Agility and HP5 for each item (Agility counts as 2 armor a point; Strength shows in the score line).",
         "Open it with /trc calc, the coin button on the regen window, or the Calculator tab (which now lists your last comparisons).",
         "Options -> Display: turn the calculator window on or off.",
+        "Fixed: the Auction House shopping total was squeezed into a corner.",
     } },
     { version = "1.2.0", date = "2026-11-27", by = "Azr", items = {
         "Calculator tab: is it worth swapping? Your item vs the new one (shift-click or type Spirit, HP5, Stamina, armor): UPGRADE or not in hp/s, with a list of your last comparisons.",

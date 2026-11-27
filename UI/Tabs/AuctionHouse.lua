@@ -185,9 +185,10 @@ local function BuildAH(page)
 
     -- the total: what buying every checked upgrade would cost
     local cart = CreateFrame("Frame", nil, left, Skin.TEMPLATE)
-    cart:SetPoint("TOPLEFT", page.cells[#page.cells], "BOTTOMLEFT", 0, -14)
-    cart:SetPoint("RIGHT", left, "RIGHT", -8, 0)
-    cart:SetPoint("LEFT", left, "LEFT", 8, 0)
+    -- the full width of the panel, under the weapons row (cells end at -32 - 6*44 - 10 - 40)
+    local cartTop = -32 - 6 * 44 - 10 - 40 - 14
+    cart:SetPoint("TOPLEFT", left, "TOPLEFT", 8, cartTop)
+    cart:SetPoint("TOPRIGHT", left, "TOPRIGHT", -8, cartTop)
     cart:SetHeight(62)
     if cart.SetBackdrop then
         cart:SetBackdrop(Skin.ROUND_SM)
