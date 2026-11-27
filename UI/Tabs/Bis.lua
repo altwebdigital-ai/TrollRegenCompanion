@@ -47,6 +47,17 @@ function TRM:BisSettings()
     return g
 end
 
+-- The level the set is built for: yours, or 60 with the "Level 60" switch on
+-- (plan the endgame set before you get there).
+TRM.BIS_PLAN_LEVEL = 60
+function TRM:BisLevel()
+    local level = UnitLevel("player") or 1
+    if self:BisSettings().bisLevel60 then
+        return math.max(level, TRM.BIS_PLAN_LEVEL)
+    end
+    return level
+end
+
 -- How much one item is worth in the chosen mode.
 local function BisValue(it, mode, m)
     if mode == "score" then
@@ -75,7 +86,7 @@ function TRM:BisCandidates(key)
     local g = self:BisSettings()
     if key == "OffHand" and g.bisWeapon == "2h" then return {} end
     local index = self:BuildGearIndex()
-    local level = UnitLevel("player")
+    local level = self:BisLevel()
     local m = self:Model(100, 0)
     local otherFaction = UnitFactionGroup("player") == "Horde" and "Stormpike" or "Frostwolf"
     local out = {}
@@ -123,7 +134,7 @@ function TRM:BuildBisSet()
     local g = self:BisSettings()
     if g.bisPreset == "current" then return self:CurrentGearSet() end
     g.bisPicks = g.bisPicks or {}
-    local level = UnitLevel("player")
+    local level = self:BisLevel()
     local function pick(key, skipId)
         local list = self:BisCandidates(key)
         local want = g.bisPicks[key .. (key == "MainHand" and g.bisWeapon or "")]
@@ -369,11 +380,12 @@ end
 local function AddSuffixLine(key)
     local g = TRM:BisSettings()
     local k = (key == "MainHand" and g.bisWeapon == "2h") and "TwoHand" or key
-    local roll = SuffixRoll(k, UnitLevel("player"))
+    local roll = SuffixRoll(k, TRM:BisLevel())
     if roll then
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine("|cffffd100Spirit suffixes:|r " .. SUFFIX_NAMES, 1, 1, 1, true)
-        GameTooltip:AddLine("|cff3fe08a" .. roll .. " Spirit|r on this slot at your level", 1, 1, 1)
+        GameTooltip:AddLine("|cff3fe08a" .. roll .. " Spirit|r on this slot at "
+            .. (g.bisLevel60 and ("level " .. TRM.BIS_PLAN_LEVEL) or "your level"), 1, 1, 1)
     end
 end
 
@@ -382,7 +394,8 @@ local function PaperTooltip(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     if not it then
         GameTooltip:AddLine(self.label or "", 1, 1, 1)
-        GameTooltip:AddLine("Nothing found for this slot at your level yet.", 0.7, 0.7, 0.7, true)
+        GameTooltip:AddLine(TRM:BisSettings().bisLevel60 and "Nothing found for this slot at level 60 yet."
+            or "Nothing found for this slot at your level yet.", 0.7, 0.7, 0.7, true)
         GameTooltip:AddLine("|cffffd100Click:|r see the options", 1, 1, 1)
         AddSuffixLine(self.key)
         GameTooltip:Show()
@@ -491,6 +504,13 @@ local function BuildBis(page)
     end, "Raid loot (MC, Onyxia, ZG, BWL, AQ, Naxx, world bosses) is left out unless this is on")
     page.raidBtn:SetPoint("TOPLEFT", x + 208, -50)
 
+    page.lvlBtn = Skin.Button(page, "Level 60", 100, 20, function()
+        local g = TRM:BisSettings()
+        g.bisLevel60 = not g.bisLevel60 or nil
+        TRM:RefreshBisTab()
+    end, "Plan the level 60 set: items up to level 60 instead of your level. Off: items up to your level")
+    page.lvlBtn:SetPoint("TOPLEFT", x + 312, -50)
+
     page.resetBtn = Skin.Button(page, "Reset swaps", 100, 20, function()
         TRM:BisSettings().bisPicks = {}
         TRM:RefreshBisTab()
@@ -579,6 +599,8 @@ local function RefreshBis(page)
     for _, b in ipairs(page.modeBtns) do b:SetSelected(b.key == g.bisPreset) end
     for _, b in ipairs(page.weaponBtns) do b:SetSelected(b.key == g.bisWeapon) end
     page.raidBtn:SetSelected(g.raids and true or false)
+    page.lvlBtn:SetSelected(g.bisLevel60 and true or false)
+    local plan60 = g.bisLevel60 and g.bisPreset ~= "current"
 
     local set, spi, hp5, mine, hit = TRM:BuildBisSet()
     local qColor = TRM.API.GetItemQualityColor
@@ -619,7 +641,9 @@ local function RefreshBis(page)
     local _, gearSpi = TRM:EquippedSpirit()
     local _, gearHP5, buffHP5 = TRM:GetHP5()
     local nonGear = math.max(0, (cur.spirit or 0) - (gearSpi or 0))
-    local m = TRM:Model(nonGear + spi, (buffHP5 or 0) + hp5)
+    -- level 60 plan: the formula is measured at 60, so leave out the
+    -- calibration from your resting ticks at your current level
+    local m = TRM:Model(nonGear + spi, (buffHP5 or 0) + hp5, plan60)
     local function diff(a, b)
         local d = a - b
         return string.format(d >= 0 and "|cff3fe08a+%.1f|r" or "|cffff6060%.1f|r", d)
@@ -632,7 +656,8 @@ local function RefreshBis(page)
     else
         hitText = string.format("|cffffffff%.1f%% hit|r", hit)
     end
-    page.stats:SetText(string.format(
+    page.stats:SetText((plan60 and string.format("|cffffd100Level %d plan|r (you are level %d)\n",
+        TRM.BIS_PLAN_LEVEL, UnitLevel("player") or 1) or "") .. string.format(
         (g.bisPreset == "current" and "Your gear gives" or "Set gives") ..
         " |cffffffff%d Spirit|r, |cffffffff%d HP5|r, " .. hitText:gsub("%%", "%%%%") .. "\n" ..
         "Total with your buffs: |cffffffff%d Spirit|r, |cffffffff%d HP5|r\n\n" ..

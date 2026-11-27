@@ -29,6 +29,8 @@ local EXACT = {
     ["Mine"] = "Os meus", ["Most healed"] = "Mais curou", ["No epics"] = "Sem epicos", ["No fight selected"] = "Nenhuma luta escolhida",
     ["No player tip for this boss yet."] = "Ainda nao ha dica de jogador para este chefe.", ["None"] = "Nenhum",
     ["Nothing found for this slot at your level yet."] = "Nada encontrado para este slot no seu nivel ainda.",
+    ["Nothing found for this slot at level 60 yet."] = "Nada encontrado para este slot no nivel 60 ainda.",
+    ["Level 60"] = "Nivel 60",
     ["Nothing missing on your numbers."] = "Nada falta nos seus numeros.", ["Objective"] = "Objetivo",
     ["Pick a boss"] = "Escolha um chefe", ["Pick a fight on the left."] = "Escolha uma luta na esquerda.",
     ["Recent"] = "Recentes", ["Reset swaps"] = "Desfazer trocas", ["Scan AH"] = "Escanear leilao",
@@ -54,7 +56,7 @@ local EXACT = {
 
 local PHRASES = {
     { "Farm target:", "Alvo de farm:" }, { "none - pick a boss and press Set as farm target", "nenhum - escolha um chefe e clique em Definir como alvo" },
-    { "Drops from ", "Cai de " }, { "Last scan ", "Ultimo scan ha " }, { " items for sale", " itens a venda" },
+    { "Drops from ", "Cai de " }, { " plan|r (you are level ", "|r - plano (voce esta no nivel " }, { "Last scan ", "Ultimo scan ha " }, { " items for sale", " itens a venda" },
     { "No scan yet: open the auction house and press Scan AH.", "Nenhum scan ainda: abra o leilao e clique em Escanear leilao." },
     { "auction house closed", "leilao fechado" }, { "Upgrades for sale: ", "Upgrades a venda: " },
     { "loading %d items", "carregando itens" }, { "BEST DEAL", "MELHOR OFERTA" }, { "most upgrade per gold", "mais upgrade por ouro" },

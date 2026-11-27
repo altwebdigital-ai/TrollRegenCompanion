@@ -52,6 +52,10 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.3.1", date = "2026-11-27", by = "Azr", items = {
+        "BiS Set: new Level 60 button plans the level 60 set from the items you've scanned (plate, no mail or leather), before you get there. Off: items up to your level, as before.",
+        "The level 60 plan's regen uses the level 60 formula, without the calibration from your current level.",
+    } },
     { version = "1.3.0", date = "2026-11-27", by = "Azr", items = {
         "Portuguese across the Companion's tabs (buttons, titles, lists); switching EN/PT redraws the Companion. Item, boss and talent names stay as in the game.",
         "Home: fold any box with the [-] next to its title (regen, Appearance, Target farm, Krol'dok, Optimize, What your fights say); what's below moves up.",
