@@ -434,7 +434,7 @@ local function ShowAHButton(tries)
         ahButton:SetFrameStrata("HIGH")
         ahButton:SetScript("OnClick", function()
             -- opens the tab and runs the same scan as its Scan AH button
-            TRM:OpenBook("ah")
+            TRM:OpenBook("ah", true)
             if AH.open and not AH:Busy() then
                 if IsShiftKeyDown() then AH:Start(true) else AH:Start() end
             end

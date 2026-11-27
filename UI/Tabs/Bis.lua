@@ -479,11 +479,11 @@ local function BuildBis(page)
     local title = Header(page, "Best-in-slot set", x, -6)
     page.modeBtns = {}
     for i, d in ipairs(BIS_PRESETS) do
-        local b = Skin.Button(page, d[2], 79, 20, function()
+        local b = Skin.Button(page, d[2], 100, 20, function()
             TRM:BisSettings().bisPreset = d[1]
             TRM:RefreshBisTab()
         end, d[3])
-        b:SetPoint("TOPLEFT", x + (i - 1) * 82, -26)
+        b:SetPoint("TOPLEFT", x + (i - 1) * 104, -26)
         b.key = d[1]
         page.modeBtns[i] = b
     end

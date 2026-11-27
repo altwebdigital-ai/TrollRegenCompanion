@@ -52,6 +52,11 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.3.6", date = "2026-11-27", by = "Azr", items = {
+        "The Companion comes on top when you open it or click it (another addon's window, like GuildOS's \"Since your last login\", could sit over it).",
+        "BiS Set: the set buttons are wider, so \"Combat regen\" is no longer cut.",
+        "Fixed: Spirit Scan closed the Companion when the Auction House tab was already open.",
+    } },
     { version = "1.3.5", date = "2026-11-27", by = "Azr", items = {
         "Spirit Scan button on the auction house window now runs the scan too (it only opened the tab before). Shift-click: scan anyway.",
     } },

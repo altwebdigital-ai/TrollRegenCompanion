@@ -389,6 +389,8 @@ local function CreateBook()
         BK.book:SetPoint("CENTER")
     end
     BK.book:SetFrameStrata("HIGH")
+    -- other addons' windows share HIGH: clicking the Companion brings it on top
+    BK.book:SetToplevel(true)
     BK.book:SetClampedToScreen(true)
     BK.book:SetMovable(true)
     BK.book:SetResizable(true)
@@ -629,16 +631,18 @@ function TRM:SetBookScale(v)
     self:Print(string.format("Companion text size %d%%.", v * 100))
 end
 
-function TRM:OpenBook(tab)
+-- keepOpen: show the tab even when it is already open (no toggle)
+function TRM:OpenBook(tab, keepOpen)
     if not BK.book then
         CreateBook()
         BK.book:SetScale(TRM.db.bookScale or 1)
     end
-    if BK.book:IsShown() and BK.book.current == tab then
+    if not keepOpen and BK.book:IsShown() and BK.book.current == tab then
         BK.book:Hide()
         return
     end
     BK.book:Show()
+    BK.book:Raise()
     ShowTab(tab or BK.book.current or "home")
 end
 
