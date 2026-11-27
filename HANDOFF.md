@@ -1,0 +1,28 @@
+# Troll Regen Companion — handoff
+
+Made by **Azr** (inspired by KallTorak). Current version: **1.3.0** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
+Nothing below has been tested in-game by the assistant: every change was checked with the tools in `tools/` only.
+
+## How we work
+- **Every change:** add a line to `TRM.Changelog` in `Data/Help.lua` (newest first), bump `TRM.version` in `Core.lua` **and** `## Version` in the `.toc`, then `git commit` (author Azr, azr@localhost).
+- **No invented numbers.** Proc chances, uptimes and builds count only when measured in the player's fights or set by the player (`/trm assume`), or when a named source says so.
+- **Style "Iron & Parchment":** dark body, parchment beige accent, rounded windows, simple corner ticks, no brown row fills. Five colour themes (`UI/Skin.lua` → `Skin.THEMES`), switched live.
+- New files need a **full game restart**; edits to existing files only need `/reload`.
+
+## Checks before every commit
+Run from the addon folder (Python):
+```
+python tools/luacheck.py *.lua UI/*.lua UI/Tabs/*.lua Data/*.lua        # blocks and brackets balance
+python tools/escapes.py  *.lua UI/*.lua UI/Tabs/*.lua Data/*.lua        # no bad "\x" escapes in strings
+python tools/globals.py  *.lua UI/*.lua UI/Tabs/*.lua Data/*.lua         # global names; compare with tools/globals_baseline.txt
+```
+Also make sure no `.lua` file is empty. When a script edits a file: read it fully first, then write (never open for writing before reading).
+
+## Layout of the code
+- `Core.lua` regen model, pulls, slash commands (`/trc`, `/trm`) · `Smart.lua` damage taken, self heals, regen calibration, "worth it?" in hp/s, set bonuses (Krol'dok known set) · `SpecCompare.lua` Regen/Fury/Prot tooltip lines (user weights) · `Insights.lua` "What your fights say" · `QuestSource.lua` Questie quests, Map waypoint, Easy upgrades · `Wishlist.lua` wishlist + alerts · `Optimize.lua`.
+- `UI/Skin.lua` look + themes + translation hook · `UI/HUD.lua` floating regen window · `UI/Book.lua` the Companion window, search, shared helpers (`TRM.BookUI`) · `UI/Tabs/*.lua` one file per tab · `UI/CalcWindow.lua` "Worth swapping?" window.
+- `Data/Talents.lua` sourced builds (KallTorak, Ahlaundoh, Kungen's armory) · `Data/Help.lua` commands + changelog · `Data/Locale.lua` Portuguese.
+
+## Open items
+- **In-game test of 1.1.1 → 1.3.0** (new tabs Upgrades and Calculator, calculator window, AH shopping total, Map waypoint, foldable Home, PT translation, welcome screen, talent trees drawn from the trait API).
+- Tooltips (mouse-over) are still English with PT on; add strings to `Data/Locale.lua` as they show up.
