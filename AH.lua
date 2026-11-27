@@ -315,12 +315,20 @@ end
 AH.Baseline = Baseline
 
 -------------------------------------------------------------------------------
--- Auctionator prices: every price Auctionator records (its full scans and its
--- searches) for an item on our list is kept with the time. When it is newer
--- than our last scan, that price is shown instead (an item sold since then
--- shows what the next copy costs).
+-- Auctionator prices. The auction house's full list (our scan and Auctionator's
+-- full scan both read it) can be minutes old and still hold auctions already
+-- bought; a search shows what is really there. So:
+--   * every Auctionator search is read as it ends: each item variant on our
+--     list gets the lowest buyout the search found, by its exact name (suffix
+--     included), and a variant the search no longer finds while other copies of
+--     the same item are there is marked sold;
+--   * every price Auctionator records (its full scans too) is kept;
+--   * with nothing newer this session, Auctionator's own price from today wins
+--     over a scan of ours from an earlier day.
+-- TRM.db.ahLive[our key] = { price (0 = sold), time seen }.
 -------------------------------------------------------------------------------
-local liveKey, liveWant, liveFor = {}, {}, nil   -- our variant key <-> Auctionator db key
+local CALLER = "TrollRegenCompanion"
+local liveKey, liveFor = {}, nil   -- Auctionator db key -> our variant key
 local liveRefresh = false
 
 local function BuildLiveKeys()
@@ -329,54 +337,108 @@ local function BuildLiveKeys()
     local util = _G.Auctionator and Auctionator.Utilities
     if not (util and util.DBKeyFromLink) then return end
     liveFor = s.time
-    liveKey, liveWant = {}, {}
+    liveKey = {}
     for _, e in ipairs(s.items) do
         if e.k and e.l then
             local k = e.k
             -- the first key is the exact variant (with its suffix); the rest are broader
             pcall(util.DBKeyFromLink, e.l, function(keys)
                 local key = keys and keys[1]
-                if key then
-                    liveKey[k] = key
-                    liveWant[key] = true
-                end
+                if key then liveKey[key] = k end
             end)
         end
     end
 end
 
+local function LiveChanged()
+    if liveRefresh or not C_Timer then return end
+    liveRefresh = true
+    C_Timer.After(1, function()
+        liveRefresh = false
+        TRM:Safe("cheap alerts", AH.CheckCheap, AH)
+        if TRM.RefreshAHTab then TRM:RefreshAHTab() end
+    end)
+end
+
+local function SetLive(k, price)
+    TRM.db.ahLive = TRM.db.ahLive or {}
+    TRM.db.ahLive[k] = { price, time() }
+    LiveChanged()
+end
+
 local function OnAuctionatorPrice(_, dbKey, price)
     if not (dbKey and price and price > 0) then return end
     BuildLiveKeys()
-    if not liveWant[dbKey] then return end
-    TRM.db.ahLive = TRM.db.ahLive or {}
-    TRM.db.ahLive[dbKey] = { price, time() }
-    if not liveRefresh and C_Timer then
-        liveRefresh = true
-        C_Timer.After(1, function()
-            liveRefresh = false
-            TRM:Safe("cheap alerts", AH.CheckCheap, AH)
-            if TRM.RefreshAHTab then TRM:RefreshAHTab() end
-        end)
+    local k = liveKey[dbKey]
+    if k then SetLive(k, price) end
+end
+
+-- An Auctionator search ended: results = { { itemLink, info = GetAuctionItemInfo(...) }, ... }
+local function OnAuctionatorSearch(results)
+    local s = TRM.db.ah
+    if type(results) ~= "table" or not (s and s.items) then return end
+    local low, searched = {}, {}
+    for _, entry in ipairs(results) do
+        local link, info = entry.itemLink, entry.info
+        local id = type(link) == "string" and link:match("item:(%d+)")
+        if id and type(info) == "table" then
+            searched[id] = true
+            local count, buyout = tonumber(info[3]) or 0, tonumber(info[10]) or 0
+            local name = info[1] or TRM.API.GetItemInfo(link)
+            if name and count > 0 and buyout > 0 then
+                local key = id .. ":" .. name
+                local unit = math.ceil(buyout / count)
+                if not low[key] or unit < low[key] then low[key] = unit end
+            end
+        end
+    end
+    for _, e in ipairs(s.items) do
+        local id = e.k and e.k:match("^(%d+):")
+        if id and searched[id] then
+            -- found: its lowest price now; not found while the item was: sold
+            SetLive(e.k, low[e.k] or 0)
+        end
     end
 end
 
 local liveHooked = false
 function AH:HookAuctionator()
     if liveHooked then return end
-    local db = _G.Auctionator and Auctionator.Database
+    local A = _G.Auctionator
+    local db = A and A.Database
     if not (db and db.SetPrice and hooksecurefunc) then return end
     hooksecurefunc(db, "SetPrice", OnAuctionatorPrice)
+    if A.Search and A.Search.GroupResultsForDB then
+        hooksecurefunc(A.Search, "GroupResultsForDB", function(results)
+            TRM:Safe("auctionator search", OnAuctionatorSearch, results)
+        end)
+    end
     liveHooked = true
 end
 
--- Price of one saved entry: Auctionator's when it saw the item after our scan.
--- Returns price, time seen.
+-- Auctionator's own price for a link when it saw the item today (nil otherwise).
+local function AuctionatorToday(link)
+    local api = _G.Auctionator and Auctionator.API and Auctionator.API.v1
+    if not (link and api and api.GetAuctionPriceByItemLink and api.GetAuctionAgeByItemLink) then return nil end
+    local ok, age = pcall(api.GetAuctionAgeByItemLink, CALLER, link)
+    if not (ok and age == 0) then return nil end
+    local ok2, price = pcall(api.GetAuctionPriceByItemLink, CALLER, link)
+    if ok2 and type(price) == "number" and price > 0 then return price end
+end
+
+-- Price of one saved entry. Returns price (nil = sold since the scan), time seen.
 function AH:LivePrice(e, scanTime)
-    BuildLiveKeys()
-    local key = e.k and liveKey[e.k]
-    local live = key and TRM.db.ahLive and TRM.db.ahLive[key]
-    if live and live[2] > (scanTime or 0) then return live[1], live[2] end
+    scanTime = scanTime or 0
+    local live = e.k and TRM.db.ahLive and TRM.db.ahLive[e.k]
+    if live and live[2] > scanTime then
+        if live[1] == 0 then return nil, live[2] end
+        return live[1], live[2]
+    end
+    -- a scan of ours from an earlier day: Auctionator's price from today is newer
+    if date("%Y%m%d", scanTime) ~= date("%Y%m%d") then
+        local p = AuctionatorToday(e.l)
+        if p then return p, time() end
+    end
     return e.p, scanTime
 end
 
@@ -418,7 +480,7 @@ function AH:Results()
         local price, seen = self:LivePrice(e, s.time)
         if not item and pools == "notready" then
             pending = pending + 1
-        elseif item and item.level <= level + ahead and TRM:ItemTypeAllowed(item)
+        elseif item and price and item.level <= level + ahead and TRM:ItemTypeAllowed(item)
             and not (item.name or ""):find(otherFaction)
             and (maxPrice <= 0 or price <= maxPrice) then
             item.source = TRM.SourceFor(item.id, item.bind)
