@@ -2,7 +2,7 @@
 local ADDON_NAME, TRM = ...
 _G.TrollRegenCompanion = TRM
 
-TRM.version = "1.1.1"
+TRM.version = "1.2.0"
 TRM.color = "|cff3fe08a"
 TRM.MAX_PULLS = 100     -- pull history keeps only the most recent 100
 
@@ -153,6 +153,7 @@ local DEFAULTS = {
     scale = 1,
     alpha = 0.85,
     hudShown = true,
+    lightMode = true,       -- panels refresh once a second out of combat (4/s in combat)
     showBuffStrip = true,
     showOptional = false,
     minPullSeconds = 3,
@@ -270,7 +271,9 @@ function TRM:GetHP5()
 end
 
 -- Returns a table describing current regen for a given Spirit value.
-function TRM:Model(spirit, hp5)
+-- raw: the formula alone, without your measured calibration (Smart.lua
+-- compares real resting ticks against it).
+function TRM:Model(spirit, hp5, raw)
     local F = TRM.Guide.Formula
     local db = self.db or DEFAULTS
     spirit = spirit or self:GetSpirit()
@@ -278,7 +281,9 @@ function TRM:Model(spirit, hp5)
     local bonus = self.isTroll and db.trollBonus or 1
     local fraction = self.isTroll and db.combatFraction or 0
 
-    local baseTick = TRM.SpiritTick(spirit)
+    -- the formula is measured at 60; your own resting ticks correct it at your level
+    local factor = (not raw and self.RegenFactor) and self:RegenFactor() or 1
+    local baseTick = TRM.SpiritTick(spirit) * factor
     local oocTick = baseTick * bonus
     local combatTick = oocTick * fraction
     local hp5PerSec = hp5 / 5
@@ -298,7 +303,8 @@ function TRM:Model(spirit, hp5)
     m.oocPerMin = m.oocHPS * 60
     m.combatPerMin = m.combatHPS * 60
     -- Each extra point of Spirit is worth firstCoef up to 50 Spirit, spiritCoef past it.
-    local coef = (spirit or 0) < F.firstSpirit and F.firstCoef or F.spiritCoef
+    local coef = ((spirit or 0) < F.firstSpirit and F.firstCoef or F.spiritCoef) * factor
+    m.calibration = factor
     m.hpsPerSpiritCombat = coef * bonus * fraction / F.tickSeconds
     m.hpsPerSpiritOOC = coef * bonus / F.tickSeconds
     return m
@@ -634,6 +640,10 @@ ev:SetScript("OnEvent", function(_, event, arg1, ...)
         TRM.db = TrollRegenCompanionDB
         TRM.char = TrollRegenCompanionCharDB
         CopyDefaults(TRM.db, DEFAULTS)
+        -- first run: the language of the game client (EN/PT button changes it)
+        if TRM.db.lang == nil then
+            TRM.db.lang = (GetLocale and GetLocale() == "ptBR") and "pt" or "en"
+        end
         -- colour theme (Options -> Appearance): before any window is built
         if TRM.Skin and TRM.Skin.ApplyTheme then TRM.Skin.ApplyTheme(TRM.db.theme or "iron") end
         TRM.char.pulls = TRM.char.pulls or {}
@@ -808,9 +818,9 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
         TRM.Wish:Toggle(id)
         TRM:Print((TRM.Wish:Has(id) and "added to your wishlist: " or "removed from your wishlist: ") .. (select(2, TRM.API.GetItemInfo(id)) or ("item " .. id)))
     elseif cmd == "pulls" or cmd == "log" or cmd == "buffs" or cmd == "gear" or cmd == "bis" or cmd == "ah"
-        or cmd == "dungeons" or cmd == "dungeon" or cmd == "target" or cmd == "home" or cmd == "wishlist" or cmd == "wish" or cmd == "talents" or cmd == "talent" or cmd == "commands" or cmd == "help" or cmd == "changelog" then
+        or cmd == "dungeons" or cmd == "dungeon" or cmd == "target" or cmd == "home" or cmd == "wishlist" or cmd == "wish" or cmd == "talents" or cmd == "talent" or cmd == "commands" or cmd == "help" or cmd == "changelog" or cmd == "calc" or cmd == "calculator" then
         local tab = cmd
-        if cmd == "log" then tab = "pulls" elseif cmd == "dungeon" or cmd == "target" then tab = "dungeons" elseif cmd == "wish" then tab = "wishlist" elseif cmd == "talent" then tab = "talents" elseif cmd == "help" then tab = "commands" end
+        if cmd == "log" then tab = "pulls" elseif cmd == "dungeon" or cmd == "target" then tab = "dungeons" elseif cmd == "wish" then tab = "wishlist" elseif cmd == "talent" then tab = "talents" elseif cmd == "help" then tab = "commands" elseif cmd == "calculator" then tab = "calc" end
         TRM:OpenBook(tab)
     elseif cmd == "status" or cmd == "debug" then
         local missing = TRM:MissingFiles()

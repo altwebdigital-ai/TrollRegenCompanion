@@ -419,6 +419,76 @@ local function BuildHome(page)
     end)
     page.steps:SetPoint("TOPLEFT", page.startTitle, "BOTTOMLEFT", 0, -10)
     page.steps:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -4, 20)
+
+    -- first open only: three short steps over Home, then never again
+    local w = Skin.Panel(nil, page, 560, 300, 0.98)
+    w:SetFrameStrata("DIALOG")
+    w:SetPoint("CENTER", page, "CENTER", 0, 10)
+    w:EnableMouse(true)
+    w.logo = w:CreateTexture(nil, "ARTWORK")
+    w.logo:SetTexture(Skin.LOGO)
+    w.logo:SetSize(48, 48)
+    w.logo:SetPoint("TOPLEFT", 18, -16)
+    w.title = w:CreateFontString(nil, "OVERLAY")
+    w.title:SetFont("Fonts\\MORPHEUS.TTF", 20, "")
+    w.title:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
+    w.title:SetPoint("LEFT", w.logo, "RIGHT", 12, 4)
+    w.sub = Skin.Text(w, "GameFontDisableSmall")
+    w.sub:SetPoint("TOPLEFT", w.title, "BOTTOMLEFT", 0, -2)
+    w.steps = {}
+    local icons = { "Interface\\Icons\\Spell_Nature_Regenerate", "Interface\\Icons\\INV_Misc_Map_01", "Interface\\Icons\\INV_Misc_Note_01" }
+    for i = 1, 3 do
+        local ic = w:CreateTexture(nil, "ARTWORK")
+        ic:SetSize(30, 30)
+        ic:SetPoint("TOPLEFT", 22, -84 - (i - 1) * 56)
+        ic:SetTexture(icons[i])
+        ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        local h = Skin.Text(w, "GameFontNormal")
+        h:SetPoint("TOPLEFT", ic, "TOPRIGHT", 12, 0)
+        h:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
+        local t = Skin.Text(w, "GameFontHighlightSmall")
+        t:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -3)
+        t:SetPoint("RIGHT", w, "RIGHT", -22, 0)
+        t:SetJustifyV("TOP")
+        t:SetSpacing(2)
+        t:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
+        w.steps[i] = { h = h, t = t }
+    end
+    w.ok = Skin.Button(w, "", 130, 24, function()
+        TRM.char.welcomed = true
+        w:Hide()
+    end)
+    w.ok:SetSelected(true)
+    w.ok:SetPoint("BOTTOMRIGHT", -18, 16)
+    w:Hide()
+    page.welcome = w
+end
+
+local WELCOME = {
+    en = { title = "Welcome to Troll Regen", sub = "Three things and you're set",
+        { "Your regen, live", "The big number is how much you heal per second while fighting; resting is next to it. Hover them for the math." },
+        { "Pick a farm target", "In Target farm (or Dungeons) choose a boss: the add-on tells you what's missing to solo it and logs every try." },
+        { "Star what you want", "Click the star on any item (or right-click its row): you get an alert when it drops. The Commands tab lists everything." },
+        ok = "Got it" },
+    pt = { title = "Bem-vindo ao Troll Regen", sub = "Tres coisas e voce esta pronto",
+        { "Sua regen, ao vivo", "O numero grande e quanto voce cura por segundo lutando; descansando fica ao lado. Passe o mouse para ver a conta." },
+        { "Escolha um alvo de farm", "Em Alvo de farm (ou Dungeons) escolha um chefe: o addon diz o que falta para solar e salva cada tentativa." },
+        { "Marque o que voce quer", "Clique na estrela de um item (ou direito na linha): voce recebe um aviso quando ele cair. A aba Comandos lista tudo." },
+        ok = "Entendi" },
+}
+
+local function ShowWelcome(page)
+    local w = page.welcome
+    if TRM.char.welcomed then w:Hide() return end
+    local T = WELCOME[TRM.db.lang == "pt" and "pt" or "en"]
+    w.title:SetText(T.title)
+    w.sub:SetText(T.sub)
+    for i = 1, 3 do
+        w.steps[i].h:SetText(T[i][1])
+        w.steps[i].t:SetText(T[i][2])
+    end
+    w.ok:SetText(T.ok)
+    w:Show()
 end
 
 local function Ago(t)
@@ -431,6 +501,7 @@ local function Ago(t)
 end
 
 local function RefreshHome(page)
+    ShowWelcome(page)
     page.liveTitle:SetText(HL("live"))
     page.optTitle:SetText(HL("opt"))
     page.startTitle:SetText(HL("start"))

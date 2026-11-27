@@ -37,6 +37,42 @@ local function Header(parent, text, x, y)
 end
 BK.pages, BK.tabs = pages, tabs
 BK.SuffixRoll, BK.SUFFIX_NAMES, BK.Header = SuffixRoll, SUFFIX_NAMES, Header
+
+-- Armor types to show: Cloth / Leather / Mail / Plate, any mix. The same
+-- switches as Spirit Gear's "Types..." (one setting for the whole add-on).
+-- onChange runs after a click so the list can redraw.
+function BK.ArmorToggles(parent, onChange)
+    local bar = CreateFrame("Frame", nil, parent)
+    bar:SetSize(4 * 72 + 50, 20)
+    bar.label = Skin.Text(bar, "GameFontDisableSmall")
+    bar.label:SetPoint("LEFT", 0, 0)
+    bar.label:SetText("Show:")
+    bar.buttons = {}
+    local defs = {}
+    for _, d in ipairs(TRM.TYPE_DEFS.armor) do
+        if d.key ~= "shield" then defs[#defs + 1] = d end
+    end
+    local prev
+    for i, d in ipairs(defs) do
+        local b = Skin.Button(bar, d.label, 68, 20, function(btn)
+            TRM:SetTypeEnabled(d.key, not TRM:TypeEnabled(d))
+            btn:SetSelected(TRM:TypeEnabled(d))
+            if TRM.RefreshGearTab then TRM:RefreshGearTab() end
+            if onChange then onChange() end
+        end, "Click to show or hide " .. d.label:lower() .. " items (same switch as Spirit Gear > Types)")
+        if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("LEFT", bar.label, "RIGHT", 8, 0) end
+        b.def = d
+        bar.buttons[i] = b
+        prev = b
+    end
+    function bar:Update()
+        for _, b in ipairs(self.buttons) do b:SetSelected(TRM:TypeEnabled(b.def)) end
+    end
+    -- a switch flipped in another tab shows here when this page opens
+    bar:SetScript("OnShow", function(self) self:Update() end)
+    bar:Update()
+    return bar
+end
 local searchResults
 
 -- Tip strip in the footer: one short, sourced tip for the open tab, a new one
@@ -78,6 +114,7 @@ local TAB_DEFS = {
     { "dungeons", "Dungeons", "Interface\\Icons\\INV_Misc_Map_01" },
     { "talents", "Talents", "Interface\\Icons\\Ability_Warrior_DefensiveStance" },
     { "wishlist", "Wishlist", "Interface\\Icons\\INV_Misc_Note_01" },
+    { "calc", "Calculator", "Interface\\Icons\\INV_Misc_Gear_01" },
     { "commands", "Commands", "Interface\\Icons\\INV_Misc_Book_11" },
     { "changelog", "Changelog", "Interface\\Icons\\INV_Scroll_03" },
 }
@@ -387,6 +424,7 @@ local function CreateBook()
     title:SetPoint("TOPLEFT", emblem, "TOPRIGHT", 10, -3)
     title:SetText("Troll Regen Companion")
     local tag = Skin.Text(BK.book, "GameFontDisableSmall")
+    BK.book.tag = tag
     tag:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 1, -2)
     tag:SetText("Spirit  /  regen  /  solo")
     tag:SetTextColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3])
@@ -573,6 +611,7 @@ local function CreateBook()
     BK.BuildTalents(pages.talents)
     BK.BuildHome(pages.home)
     BK.BuildWishlist(pages.wishlist)
+    BK.BuildCalculator(pages.calc)
     BK.BuildCommands(pages.commands)
     BK.BuildChangelog(pages.changelog)
 end
@@ -608,7 +647,27 @@ function TRM:RefreshBook()
     self:Safe("log window", TRM.RefreshBookUnsafe, self)
 end
 
+-- Tab names and the header follow the EN/PT switch.
+local TAB_PT = {
+    home = "Inicio", pulls = "Lutas", buffs = "Buffs e comida", gear = "Equip. de Espirito", bis = "Melhor conjunto",
+    ah = "Leilao", dungeons = "Dungeons", talents = "Talentos", wishlist = "Wishlist", calc = "Calculadora",
+    commands = "Comandos", changelog = "Novidades",
+}
+local function ApplyLanguage()
+    local pt = TRM.db.lang == "pt"
+    for _, d in ipairs(TAB_DEFS) do
+        local t = tabs[d[1]]
+        if t then t.label:SetText(pt and TAB_PT[d[1]] or d[2]) end
+    end
+    local b = BK.book
+    if b.tag then b.tag:SetText(pt and "Espirito  /  regen  /  solo" or "Spirit  /  regen  /  solo") end
+    if b.search and b.search.hint then
+        b.search.hint:SetText(pt and "Buscar tudo: chefe, inimigo, item, buff..." or "Search everything: boss, enemy, item, buff...")
+    end
+end
+
 function TRM:RefreshBookUnsafe()
+    ApplyLanguage()
     if BK.book.current == "pulls" then
         BK.RefreshPulls(pages.pulls)
     elseif BK.book.current == "buffs" then
@@ -625,6 +684,8 @@ function TRM:RefreshBookUnsafe()
         BK.RefreshTalents(pages.talents)
     elseif BK.book.current == "home" then
         BK.RefreshHome(pages.home)
+    elseif BK.book.current == "calc" then
+        BK.RefreshCalculator(pages.calc)
     elseif BK.book.current == "commands" then
         BK.RefreshCommands(pages.commands)
     elseif BK.book.current == "changelog" then

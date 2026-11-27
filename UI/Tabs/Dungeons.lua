@@ -429,8 +429,8 @@ local function BuildDungeons(page)
     easy.empty:SetTextColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3])
     page.easy = easy
 
-    page.easyBtn = Skin.Button(page, "Easy upgrades", 140, 20, function()
-        if easy:IsShown() then easy:Hide() return end
+    -- fills the list (again after an armor type switch)
+    local function FillEasy()
         local quests, bosses = TRM:EasyUpgrades()
         local rows = {}
         if #quests > 0 then
@@ -448,6 +448,16 @@ local function BuildDungeons(page)
         easy.list.offset = 0
         easy.list:Refresh()
         easy.empty:SetText(#rows == 0 and "Nothing found right now: your gear already beats what the gear list knows near your level,\nor item data is still loading (open this again in a moment)." or "")
+        easy.types:Update()
+    end
+    -- which armor types to list: Cloth / Leather / Mail / Plate, any mix
+    easy.types = BK.ArmorToggles(easy, FillEasy)
+    easy.types:SetPoint("TOPRIGHT", easy, "TOPRIGHT", -40, -10)
+    easy.title:SetPoint("RIGHT", easy.types, "LEFT", -10, 0)
+    easy.title:SetWordWrap(false)
+    page.easyBtn = Skin.Button(page, "Easy upgrades", 140, 20, function()
+        if easy:IsShown() then easy:Hide() return end
+        FillEasy()
         easy:Show()
     end, "Quest rewards (guaranteed) and boss drops near your level that beat what you wear")
     page.easyBtn:SetPoint("RIGHT", page.clearBtn, "LEFT", -8, 0)

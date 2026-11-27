@@ -415,8 +415,24 @@ function TRM:GearList(slot, forDisplay)
     return out
 end
 
--- Score for an equipped item link (stats + HP5 from its tooltip).
+-- An item link's stats never change: read once, kept. The score is worked
+-- out again on every call (your weights can change).
+local statsCache, statsCount = {}, 0
 function TRM:LinkStats(link)
+    if not link then return self:LinkStatsRaw(link) end
+    local it = statsCache[link]
+    if not it then
+        it = self:LinkStatsRaw(link)
+        if statsCount > 3000 then wipe(statsCache) statsCount = 0 end
+        statsCache[link] = it
+        statsCount = statsCount + 1
+    end
+    it.score = self:ItemScore(it)
+    return it
+end
+
+-- Score for an equipped item link (stats + HP5 from its tooltip).
+function TRM:LinkStatsRaw(link)
     local GetItemStats = TRM.API.GetItemStats
     local st = (link and GetItemStats and GetItemStats(link)) or {}
     local it = {

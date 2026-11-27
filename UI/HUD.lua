@@ -480,6 +480,7 @@ function TRM:InitHUD()
         TRM.db.lang = (TRM.db.lang == "pt") and "en" or "pt"
         TRM:ApplyHUDTexts()
         TRM:RefreshHUD()
+        if TRM.RefreshBook then TRM:RefreshBook() end
     end)
     lang:SetPoint("RIGHT", book, "LEFT", -7, 0)
     Tip(lang, function() return TRM:L("lang") end)
@@ -762,6 +763,13 @@ function TRM:RegenTooltip(owner, combat)
     local per = combat and m.hpsPerSpiritCombat or m.hpsPerSpiritOOC
     GameTooltip:AddDoubleLine("+10 Spirit adds", string.format("%.2f hp/s", per * 10), 0.6, 0.6, 0.6, 0.6, 0.6, 0.6)
     GameTooltip:AddLine("Regen isn't in the combat log, so this is modeled from your Spirit.", 0.5, 0.5, 0.5, true)
+    local factor, ticks = TRM.RegenFactor and TRM:RegenFactor() or 1, 0
+    if TRM.RegenFactor then factor, ticks = TRM:RegenFactor() end
+    if ticks and ticks >= 15 then
+        GameTooltip:AddLine(string.format("Calibrated at your level from %d resting ticks: formula x%.2f.", ticks, factor), 0.4, 0.9, 0.5, true)
+    else
+        GameTooltip:AddLine(string.format("Calibrating: %d of 15 resting ticks measured at your level (rest below full health, no food).", ticks or 0), 0.6, 0.6, 0.6, true)
+    end
     if UnitLevel("player") < 60 then
         GameTooltip:AddLine("The formula is measured at level 60. Below 60 Spirit heals less per point " ..
             "(KallTorak: about 0.55 early, rising to 0.8 at 60), so this reads high for now.", 1, 0.6, 0.3, true)

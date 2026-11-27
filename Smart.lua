@@ -71,6 +71,78 @@ ev:SetScript("OnEvent", function(_, event)
     end
 end)
 
+-------------------------------------------------------------------------------
+-- Regen calibration: your real resting ticks against the formula.
+-- Out of combat, when your health rises by one regen tick (about 2 s after
+-- the last rise) and nothing healed you, the tick is compared with what the
+-- formula predicts for your Spirit and HP5. The average ratio, per level,
+-- corrects the formula (it is measured at 60; below 60 Spirit heals less).
+-- Ticks while eating, bandaging or after a heal are left out.
+-------------------------------------------------------------------------------
+local lastHealAt = 0
+local cal = CreateFrame("Frame")
+cal:RegisterEvent("UNIT_HEALTH")
+cal:RegisterEvent("PLAYER_REGEN_DISABLED")
+pcall(cal.RegisterEvent, cal, "COMBAT_LOG_EVENT_UNFILTERED")
+local lastHP, lastAt
+local function Eating()
+    if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return false end
+    for i = 1, 40 do
+        local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+        if not ok or not a then break end
+        local n = a.name
+        if type(n) == "string" and not (issecretvalue and issecretvalue(n))
+            and (n == "Food" or n == "Drink" or n == "Food & Drink" or n:find("Bandage") or n == "First Aid") then
+            return true
+        end
+    end
+    return false
+end
+cal:SetScript("OnEvent", function(_, event, unit)
+    if event == "COMBAT_LOG_EVENT_UNFILTERED" then
+        if not CombatLogGetCurrentEventInfo then return end
+        local ok, _, sub, _, _, _, _, _, destGUID = pcall(CombatLogGetCurrentEventInfo)
+        if ok and destGUID == playerGUID and (sub == "SPELL_HEAL" or sub == "SPELL_PERIODIC_HEAL") then
+            lastHealAt = GetTime()
+        end
+        return
+    end
+    if event == "PLAYER_REGEN_DISABLED" then lastHP = nil return end
+    if unit ~= "player" or not TRM.ready or TRM.pull or UnitAffectingCombat("player") then
+        lastHP = nil
+        return
+    end
+    local hp, maxHP = TRM.Health()
+    if not hp then return end
+    local now = GetTime()
+    if lastHP and hp > lastHP and hp < maxHP and now - lastHealAt > 3 then
+        local gap = now - lastAt
+        local F = TRM.Guide.Formula
+        if gap > F.tickSeconds * 0.75 and gap < F.tickSeconds * 1.3 and not Eating() then
+            local m = TRM:Model(TRM:GetSpirit(), TRM:GetHP5(), true)
+            local expected = m.oocTick + m.hp5PerSec * F.tickSeconds
+            local ratio = expected > 0 and (hp - lastHP) / expected or nil
+            -- far off = something else healed you (potion, food we missed): skip it
+            if ratio and ratio > 0.3 and ratio < 1.6 then
+                TRM.char.regenCal = TRM.char.regenCal or {}
+                local lvl = UnitLevel("player")
+                local c = TRM.char.regenCal[lvl] or { s = 0, n = 0 }
+                if c.n >= 200 then c.s = c.s * 199 / 200 c.n = 199 end      -- rolling: the latest 200 ticks
+                c.s, c.n = c.s + ratio, c.n + 1
+                TRM.char.regenCal[lvl] = c
+            end
+        end
+    end
+    if not lastHP or hp ~= lastHP then lastHP, lastAt = hp, now end
+end)
+
+-- The correction for your level: measured ratio once there are 15 ticks, else 1.
+function TRM:RegenFactor()
+    local c = self.char and self.char.regenCal and self.char.regenCal[UnitLevel("player")]
+    if not c or c.n < 15 then return 1, c and c.n or 0 end
+    return math.max(0.3, math.min(1.5, c.s / c.n)), c.n
+end
+
 -- Average damage taken per second over your recent measured fights.
 -- Returns phys, magic, fights, blocksPerSec (nil when nothing is measured).
 function S:DamageTaken()

@@ -129,6 +129,9 @@ local function BuildGear(page)
         TRM:RefreshGearTab()
     end, "Clear your pick for this slot and use the best item for your level")
     page.autoBtn:SetPoint("LEFT", page.typesBtn, "RIGHT", 4, 0)
+    -- armor types at a glance: Cloth / Leather / Mail / Plate, any mix
+    page.armorBar = BK.ArmorToggles(page)
+    page.armorBar:SetPoint("LEFT", page.autoBtn, "RIGHT", 14, 0)
 
     page.items = Skin.List(page, 36, 9, function(parent)
         local r = Skin.ItemRow(parent, 36)

@@ -33,7 +33,7 @@ local function FormatKB(kb)
 end
 TRM.FormatKB = FormatKB
 
-function TRM:Optimize()
+function TRM:Optimize(quiet)
     if InCombatLockdown and InCombatLockdown() then
         return { blocked = true, lines = { "Not in combat: try again when the fight ends." } }
     end
@@ -99,10 +99,25 @@ function TRM:Optimize()
         for _, d in ipairs(done) do lines[#lines + 1] = d end
     end
     self.char.lastOptimize = time()
+    if quiet then return { lines = lines, before = before, after = after, count = #done } end
     self:Print("optimized. " .. (before and after and string.format("Memory %s -> %s. ", FormatKB(before), FormatKB(after)) or "")
         .. (#done > 0 and table.concat(done, "; ") .. "." or "Nothing to trim."))
     return { lines = lines, before = before, after = after, count = #done }
 end
+
+-- Runs by itself, quietly, a few seconds after login when the last run is
+-- more than a week old.
+local auto = CreateFrame("Frame")
+auto:RegisterEvent("PLAYER_LOGIN")
+auto:SetScript("OnEvent", function()
+    C_Timer.After(15, function()
+        if not (TRM.ready and TRM.char) then return end
+        local last = TRM.char.lastOptimize or 0
+        if time() - last > 7 * 86400 and not (InCombatLockdown and InCombatLockdown()) then
+            TRM:Safe("auto optimize", TRM.Optimize, TRM, true)
+        end
+    end)
+end)
 
 function TRM:SetLightMode(on)
     self.db.lightMode = on and true or false

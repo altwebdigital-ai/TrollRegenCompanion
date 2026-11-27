@@ -123,6 +123,9 @@ local function BuildAH(page)
     local gold = Skin.Text(page, "GameFontHighlightSmall")
     gold:SetPoint("LEFT", box, "RIGHT", 4, 0)
     gold:SetText("|cffffd700gold|r  |cff888888(0 = no limit)|r")
+    -- which armor types to list (the same switches as Spirit Gear)
+    page.armorBar = BK.ArmorToggles(page, function() TRM:RefreshAHTab() end)
+    page.armorBar:SetPoint("LEFT", gold, "RIGHT", 18, 0)
 
     -- left: best upgrade per slot, laid out like the character panel (left
     -- column, right column, weapons along the bottom); Deals has its own button
@@ -160,8 +163,64 @@ local function BuildAH(page)
             if self.offer and self.key ~= "deals" then OfferTooltip(self) end
         end)
         c:SetScript("OnLeave", GameTooltip_Hide)
+        -- the shopping list: checked slots add up in the total below
+        local chk = CreateFrame("CheckButton", nil, c.fg, "UICheckButtonTemplate")
+        chk:SetSize(18, 18)
+        chk:SetPoint("BOTTOMLEFT", c.icon, "BOTTOMLEFT", -6, -6)
+        chk:SetFrameLevel(c.fg:GetFrameLevel() + 3)
+        chk:SetScript("OnClick", function(self)
+            TRM.char.ahSkip = TRM.char.ahSkip or {}
+            TRM.char.ahSkip[c.key] = (not self:GetChecked()) or nil
+            TRM:RefreshAHTab()
+        end)
+        chk:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText("Count this slot in the shopping total", 1, 1, 1)
+            GameTooltip:Show()
+        end)
+        chk:SetScript("OnLeave", GameTooltip_Hide)
+        c.check = chk
         page.cells[i] = c
     end
+
+    -- the total: what buying every checked upgrade would cost
+    local cart = CreateFrame("Frame", nil, left, Skin.TEMPLATE)
+    cart:SetPoint("TOPLEFT", page.cells[#page.cells], "BOTTOMLEFT", 0, -14)
+    cart:SetPoint("RIGHT", left, "RIGHT", -8, 0)
+    cart:SetPoint("LEFT", left, "LEFT", 8, 0)
+    cart:SetHeight(62)
+    if cart.SetBackdrop then
+        cart:SetBackdrop(Skin.ROUND_SM)
+        cart:SetBackdropColor(Skin.BEIGE_DEEP[1], Skin.BEIGE_DEEP[2], Skin.BEIGE_DEEP[3], 1)
+        cart:SetBackdropBorderColor(Skin.CARD_EDGE[1], Skin.CARD_EDGE[2], Skin.CARD_EDGE[3], 1)
+    end
+    cart.total = cart:CreateFontString(nil, "OVERLAY")
+    cart.total:SetFont("Fonts\\MORPHEUS.TTF", 17, "")
+    cart.total:SetPoint("TOPLEFT", 12, -10)
+    cart.total:SetPoint("RIGHT", -140, 0)
+    cart.total:SetJustifyH("LEFT")
+    cart.total:SetWordWrap(false)
+    cart.total:SetTextColor(Skin.INK[1], Skin.INK[2], Skin.INK[3])
+    cart.total:SetShadowOffset(0, 0)
+    cart.sub = cart:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    cart.sub:SetPoint("TOPLEFT", cart.total, "BOTTOMLEFT", 0, -5)
+    cart.sub:SetPoint("RIGHT", -140, 0)
+    cart.sub:SetJustifyH("LEFT")
+    cart.sub:SetWordWrap(false)
+    cart.sub:SetTextColor(Skin.INK_DIM[1], Skin.INK_DIM[2], Skin.INK_DIM[3])
+    cart.sub:SetShadowOffset(0, 0)
+    local function SetAll(on)
+        TRM.char.ahSkip = {}
+        if not on then
+            for _, c in ipairs(page.cells) do TRM.char.ahSkip[c.key] = true end
+        end
+        TRM:RefreshAHTab()
+    end
+    cart.all = Skin.Button(cart, "All", 58, 20, function() SetAll(true) end, "Check every slot")
+    cart.all:SetPoint("TOPRIGHT", -72, -10)
+    cart.none = Skin.Button(cart, "None", 58, 20, function() SetAll(false) end, "Uncheck every slot")
+    cart.none:SetPoint("LEFT", cart.all, "RIGHT", 4, 0)
+    page.cart = cart
 
     -- right: every option for the chosen slot (or all deals)
     page.listTitle = Skin.Text(page, "GameFontNormal")
@@ -256,10 +315,25 @@ local function RefreshAH(page)
 
     page.dealsBtn:SetText(string.format("Deals (%d)", #res.deals))
     page.dealsBtn:SetSelected(ahSelected == "deals")
+    local skip = TRM.char.ahSkip or {}
+    local cartN, cartPrice, cartGain, cartSpi, seenItem = 0, 0, 0, 0, {}
     for _, c in ipairs(page.cells) do
         local list = PanelList(res, c.key, sort)
         local top = list[1]
         local selected = c.key == ahSelected
+        -- shopping total: every checked slot's best offer (an item counted once)
+        c.check:SetShown(top ~= nil)
+        c.check:SetChecked(not skip[c.key])
+        if top and not skip[c.key] then
+            local id = top.item.link or top.item.id
+            if not seenItem[id] then
+                seenItem[id] = true
+                cartN = cartN + 1
+                cartPrice = cartPrice + (top.price or 0)
+                cartGain = cartGain + (top.gain or 0)
+                cartSpi = cartSpi + (top.item.spi or 0)
+            end
+        end
         if c.SetBackdropBorderColor then
             if selected then
                 c:SetBackdropBorderColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3], 1)
@@ -289,6 +363,20 @@ local function RefreshAH(page)
             c.right2:SetText("")
         end
     end
+
+    -- the estimate for what you checked
+    local cart = page.cart
+    local pt = TRM.db.lang == "pt"
+    if cartN > 0 then
+        cart.total:SetText(string.format(pt and "Comprar os marcados: %s" or "Buy the checked: %s", TRM.Money(cartPrice)))
+        cart.sub:SetText(string.format(pt and "%d itens  -  +%.0f de pontuacao  -  %d de Espirito nos itens  (precos do ultimo scan)"
+            or "%d items  -  +%.0f score  -  %d Spirit on them  (prices from your last scan)", cartN, cartGain, cartSpi))
+    else
+        cart.total:SetText(pt and "Nada marcado" or "Nothing checked")
+        cart.sub:SetText(pt and "Marque os slots acima para somar o que voce gastaria." or "Check the slots above to add up what you'd spend.")
+    end
+    cart.all:SetText(pt and "Todos" or "All")
+    cart.none:SetText(pt and "Nenhum" or "None")
 
     local list = PanelList(res, ahSelected, sort)
     page.showSlot = ahSelected == "deals" or AH_COMBINED[ahSelected] ~= nil
