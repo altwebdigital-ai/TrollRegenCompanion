@@ -399,6 +399,12 @@ local function BuildDisplay()
         "Every gain and loss in health per second: Spirit as regen, armor and Defense as the damage you no longer take (measured in your fights), set bonuses and procs included.",
         function() return TRM.db.tipSmart ~= false end,
         function(v) TRM.db.tipSmart = v end)
+    Check(p, "Calculator window (Worth swapping?)", "The small window you drag two items into to see if you gain or lose health per second. Off: it doesn't open and its button leaves the regen window.",
+        function() return TRM.db.calcWindow ~= false end,
+        function(v)
+            TRM.db.calcWindow = v
+            if TRM.hud and TRM.hud.calcBtn then TRM.hud.calcBtn:SetShown(v) end
+        end)
     Check(p, "Item tooltips: quest that rewards it", "Which quest gives the item, who starts it and where (map coordinates). Needs Questie.",
         function() return TRM.db.tipQuest ~= false end,
         function(v) TRM.db.tipQuest = v end)

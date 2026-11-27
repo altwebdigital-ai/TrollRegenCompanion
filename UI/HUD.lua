@@ -84,7 +84,7 @@ local TEXT = {
         locked = "Locked in place - click to unlock", unlocked = "Click to lock the window in place",
         o_pulls = "Fight history", o_buffs = "Spirit buffs & food", o_gear = "Spirit gear",
         o_bis = "Best gear set", o_ah = "Auction house: Spirit upgrades", o_dungeons = "Dungeons: solo targets",
-        o_home = "Open the Companion (/trc)",
+        o_home = "Open the Companion (/trc)", o_calc = "Worth swapping? Drag two items in (/trc calc)",
     },
     pt = {
         fighting = "EM LUTA", resting = "DESCANSANDO", bloodrage = "BLOODRAGE: SEM REGEN DE ESPIRITO",
@@ -101,7 +101,7 @@ local TEXT = {
         locked = "Travada no lugar - clique para destravar", unlocked = "Clique para travar a janela no lugar",
         o_pulls = "Historico de lutas", o_buffs = "Buffs e comida de Espirito", o_gear = "Equipamento de Espirito",
         o_bis = "Melhor conjunto", o_ah = "Leilao: melhorias de Espirito", o_dungeons = "Dungeons: alvos de solo",
-        o_home = "Abrir o Companion (/trc)",
+        o_home = "Abrir o Companion (/trc)", o_calc = "Compensa trocar? Arraste dois itens (/trc calc)",
     },
 }
 
@@ -476,13 +476,18 @@ function TRM:InitHUD()
     local book = Skin.IconButton(hud, "Interface\\Icons\\INV_Misc_Book_09", 13, function() return TRM:L("o_home") end,
         function() TRM:OpenBook("home") end)
     book:SetPoint("RIGHT", opts, "LEFT", -6, 0)
+    local calc = Skin.IconButton(hud, "Interface\\Icons\\INV_Misc_Coin_17", 13, function() return TRM:L("o_calc") end,
+        function() TRM:ToggleCalculator() end)
+    calc:SetPoint("RIGHT", book, "LEFT", -6, 0)
+    calc:SetShown(TRM.db.calcWindow ~= false)
+    hud.calcBtn = calc
     local lang = Pill(hud, 22, function()
         TRM.db.lang = (TRM.db.lang == "pt") and "en" or "pt"
         TRM:ApplyHUDTexts()
         TRM:RefreshHUD()
         if TRM.RefreshBook then TRM:RefreshBook() end
     end)
-    lang:SetPoint("RIGHT", book, "LEFT", -7, 0)
+    lang:SetPoint("RIGHT", calc, "LEFT", -7, 0)
     Tip(lang, function() return TRM:L("lang") end)
     hud.langBtn = lang
     local titleRule = Skin.Hairline(hud, Skin.LINE, 1)

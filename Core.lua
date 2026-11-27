@@ -2,7 +2,7 @@
 local ADDON_NAME, TRM = ...
 _G.TrollRegenCompanion = TRM
 
-TRM.version = "1.2.0"
+TRM.version = "1.2.1"
 TRM.color = "|cff3fe08a"
 TRM.MAX_PULLS = 100     -- pull history keeps only the most recent 100
 
@@ -782,6 +782,8 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
     end
     if cmd == "" or cmd == "toggle" or cmd == "hud" or cmd == "window" then
         TRM:ToggleHUD()
+    elseif cmd == "calc" or cmd == "calculator" then
+        TRM:OpenCalculator()
     elseif cmd == "wishtest" then
         -- preview the wishlist alert with an item from your wishlist (or your Hearthstone)
         local id = next(TRM.Wish:List()) or 6948
@@ -818,9 +820,9 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
         TRM.Wish:Toggle(id)
         TRM:Print((TRM.Wish:Has(id) and "added to your wishlist: " or "removed from your wishlist: ") .. (select(2, TRM.API.GetItemInfo(id)) or ("item " .. id)))
     elseif cmd == "pulls" or cmd == "log" or cmd == "buffs" or cmd == "gear" or cmd == "bis" or cmd == "ah"
-        or cmd == "dungeons" or cmd == "dungeon" or cmd == "target" or cmd == "home" or cmd == "wishlist" or cmd == "wish" or cmd == "talents" or cmd == "talent" or cmd == "commands" or cmd == "help" or cmd == "changelog" or cmd == "calc" or cmd == "calculator" then
+        or cmd == "dungeons" or cmd == "dungeon" or cmd == "target" or cmd == "home" or cmd == "wishlist" or cmd == "wish" or cmd == "talents" or cmd == "talent" or cmd == "commands" or cmd == "help" or cmd == "changelog" then
         local tab = cmd
-        if cmd == "log" then tab = "pulls" elseif cmd == "dungeon" or cmd == "target" then tab = "dungeons" elseif cmd == "wish" then tab = "wishlist" elseif cmd == "talent" then tab = "talents" elseif cmd == "help" then tab = "commands" elseif cmd == "calculator" then tab = "calc" end
+        if cmd == "log" then tab = "pulls" elseif cmd == "dungeon" or cmd == "target" then tab = "dungeons" elseif cmd == "wish" then tab = "wishlist" elseif cmd == "talent" then tab = "talents" elseif cmd == "help" then tab = "commands" end
         TRM:OpenBook(tab)
     elseif cmd == "status" or cmd == "debug" then
         local missing = TRM:MissingFiles()

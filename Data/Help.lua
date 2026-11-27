@@ -31,7 +31,7 @@ TRM.Commands = {
     { "/trm assume chance <n> | uptime <n>", "Proc numbers the game doesn't publish (counted only once you set them)", "Numeros de proc que o jogo nao publica (so contam quando voce define)" },
     { "/trc wish [item]", "Shift-click an item after it: add it to the wishlist", "Shift+clique num item depois: adiciona na wishlist" },
     { "/trc wishtest", "Preview the wishlist alert", "Mostra um exemplo do aviso da wishlist" },
-    { "/trc calc", "Quick calculator: is it worth swapping an item? (Spirit, HP5, Stamina, armor)", "Calculadora rapida: compensa trocar o item? (Espirito, HP5, Stamina, armadura)" },
+    { "/trc calc", "Worth swapping? Drag two items in, or type Spirit, Strength, Stamina, Agility, HP5", "Compensa trocar? Arraste dois itens, ou digite Espirito, Forca, Stamina, Agilidade, HP5" },
     { "/trm why <item>", "Why an item is or isn't in the gear list", "Por que um item esta ou nao na lista de equipamento" },
     { "/trm scan | rescan", "Gear scan progress | rebuild the Spirit gear list", "Progresso do scan | refaz a lista de equipamento de Espirito" },
     { "/trm export", "Save the full Spirit item list to the saved variables file", "Salva a lista completa de itens de Espirito no arquivo salvo" },
@@ -51,6 +51,12 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.2.1", date = "2026-11-27", by = "Azr", items = {
+        "New Worth swapping? window: drag the new item in and your item in that slot fills in by itself; a big YOU GAIN / YOU LOSE in hp/s.",
+        "Or type the numbers: Spirit, Strength, Stamina, Agility and HP5 for each item (Agility counts as 2 armor a point; Strength shows in the score line).",
+        "Open it with /trc calc, the coin button on the regen window, or the Calculator tab (which now lists your last comparisons).",
+        "Options -> Display: turn the calculator window on or off.",
+    } },
     { version = "1.2.0", date = "2026-11-27", by = "Azr", items = {
         "Calculator tab: is it worth swapping? Your item vs the new one (shift-click or type Spirit, HP5, Stamina, armor): UPGRADE or not in hp/s, with a list of your last comparisons.",
         "Auction House: check the slots you'd buy and see the total cost, items, score and Spirit (prices from your last scan).",
