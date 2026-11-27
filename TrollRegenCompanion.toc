@@ -42,6 +42,7 @@ UI\Tabs\Gear.lua
 UI\Tabs\Bis.lua
 UI\Tabs\AuctionHouse.lua
 UI\Tabs\Dungeons.lua
+UI\Tabs\Upgrades.lua
 UI\Tabs\Talents.lua
 UI\Tabs\Help.lua
 UI\Tabs\Home.lua

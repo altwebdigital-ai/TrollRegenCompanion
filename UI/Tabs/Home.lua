@@ -210,9 +210,7 @@ local function BuildHome(page)
     end)
     fc.open:SetPoint("BOTTOMLEFT", 10, 8)
     fc.easy = Skin.Button(fc, "Easy upgrades", 116, 20, function()
-        TRM:OpenBook("dungeons")
-        local dp = TRM.bookPages and TRM.bookPages.dungeons
-        if dp and dp.easyBtn and not (dp.easy and dp.easy:IsShown()) then dp.easyBtn:Click() end
+        TRM:OpenBook("upgrades")
     end, "Quest rewards (guaranteed) and boss drops near your level that beat what you wear")
     fc.easy:SetPoint("LEFT", fc.open, "RIGHT", 6, 0)
     fc.clear = Skin.Button(fc, "Clear", 60, 20, function() TRM.Dungeon:SetTarget(nil) end, "Clear the farm target")

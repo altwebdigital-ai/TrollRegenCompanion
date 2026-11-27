@@ -820,7 +820,7 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
         TRM.Wish:Toggle(id)
         TRM:Print((TRM.Wish:Has(id) and "added to your wishlist: " or "removed from your wishlist: ") .. (select(2, TRM.API.GetItemInfo(id)) or ("item " .. id)))
     elseif cmd == "pulls" or cmd == "log" or cmd == "buffs" or cmd == "gear" or cmd == "bis" or cmd == "ah"
-        or cmd == "dungeons" or cmd == "dungeon" or cmd == "target" or cmd == "home" or cmd == "wishlist" or cmd == "wish" or cmd == "talents" or cmd == "talent" or cmd == "commands" or cmd == "help" or cmd == "changelog" then
+        or cmd == "dungeons" or cmd == "dungeon" or cmd == "target" or cmd == "home" or cmd == "wishlist" or cmd == "wish" or cmd == "talents" or cmd == "talent" or cmd == "commands" or cmd == "help" or cmd == "changelog" or cmd == "upgrades" then
         local tab = cmd
         if cmd == "log" then tab = "pulls" elseif cmd == "dungeon" or cmd == "target" then tab = "dungeons" elseif cmd == "wish" then tab = "wishlist" elseif cmd == "talent" then tab = "talents" elseif cmd == "help" then tab = "commands" end
         TRM:OpenBook(tab)

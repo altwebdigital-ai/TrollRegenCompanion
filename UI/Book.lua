@@ -112,6 +112,7 @@ local TAB_DEFS = {
     { "bis", "BiS Set", "Interface\\Icons\\INV_Misc_Book_09" },
     { "ah", "Auction House", "Interface\\Icons\\INV_Misc_Coin_01" },
     { "dungeons", "Dungeons", "Interface\\Icons\\INV_Misc_Map_01" },
+    { "upgrades", "Easy upgrades", "Interface\\Icons\\INV_Misc_Bag_10" },
     { "talents", "Talents", "Interface\\Icons\\Ability_Warrior_DefensiveStance" },
     { "wishlist", "Wishlist", "Interface\\Icons\\INV_Misc_Note_01" },
     { "calc", "Calculator", "Interface\\Icons\\INV_Misc_Gear_01" },
@@ -608,6 +609,7 @@ local function CreateBook()
     BK.BuildBis(pages.bis)
     BK.BuildAH(pages.ah)
     BK.BuildDungeons(pages.dungeons)
+    BK.BuildUpgrades(pages.upgrades)
     BK.BuildTalents(pages.talents)
     BK.BuildHome(pages.home)
     BK.BuildWishlist(pages.wishlist)
@@ -650,7 +652,7 @@ end
 -- Tab names and the header follow the EN/PT switch.
 local TAB_PT = {
     home = "Inicio", pulls = "Lutas", buffs = "Buffs e comida", gear = "Equip. de Espirito", bis = "Melhor conjunto",
-    ah = "Leilao", dungeons = "Dungeons", talents = "Talentos", wishlist = "Wishlist", calc = "Calculadora",
+    ah = "Leilao", dungeons = "Dungeons", upgrades = "Upgrades faceis", talents = "Talentos", wishlist = "Wishlist", calc = "Calculadora",
     commands = "Comandos", changelog = "Novidades",
 }
 local function ApplyLanguage()
@@ -680,6 +682,8 @@ function TRM:RefreshBookUnsafe()
         BK.RefreshAH(pages.ah)
     elseif BK.book.current == "dungeons" then
         BK.RefreshDungeons(pages.dungeons)
+    elseif BK.book.current == "upgrades" then
+        BK.RefreshUpgrades(pages.upgrades)
     elseif BK.book.current == "talents" then
         BK.RefreshTalents(pages.talents)
     elseif BK.book.current == "home" then

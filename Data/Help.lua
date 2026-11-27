@@ -11,6 +11,7 @@ TRM.Commands = {
     { "/trm", "Show or hide the floating regen window", "Mostra ou esconde a janela flutuante de regen" },
     { "/trc hud", "Same as /trm: the floating window", "Igual ao /trm: a janela flutuante" },
     { "/trc pulls | buffs | gear | bis | ah | dungeons | talents | wishlist", "Open the Companion on that tab", "Abre o Companion nessa aba" },
+    { "/trc upgrades", "Easy upgrades: quest rewards (guaranteed) and boss drops near your level", "Upgrades faceis: recompensas de quest (garantidas) e drops de chefe perto do seu nivel" },
     { "/trc search <text>", "Search the whole add-on: bosses, enemies, items, buffs, talents", "Busca no addon todo: chefes, inimigos, itens, buffs, talentos" },
     { "/trm options", "Settings (also Options -> AddOns -> Troll Regen Companion)", "Opcoes (tambem em Opcoes -> AddOns -> Troll Regen Companion)" },
     { "/trm lock | unlock", "Lock the floating window in place", "Trava a janela flutuante no lugar" },
@@ -57,7 +58,8 @@ TRM.Changelog = {
         "Open it with /trc calc, the coin button on the regen window, or the Calculator tab (which now lists your last comparisons).",
         "Options -> Display: turn the calculator window on or off.",
         "Fixed: the Auction House shopping total was squeezed into a corner.",
-        "Dungeons: Easy upgrades shows it covers the dungeons (lit button, Back to dungeons) and closes when you leave the tab.",
+        "Easy upgrades has its own tab (under Dungeons, or /trc upgrades): it no longer covers the dungeon lists.",
+        "Map: always tells you where the quest giver is, and marks it even when Questie hasn't finished loading.",
     } },
     { version = "1.2.0", date = "2026-11-27", by = "Azr", items = {
         "Calculator tab: is it worth swapping? Your item vs the new one (shift-click or type Spirit, HP5, Stamina, armor): UPGRADE or not in hp/s, with a list of your last comparisons.",

@@ -137,6 +137,30 @@ local function ZoneDB()
     if ok and type(z) == "table" and z.GetUiMapIdByAreaId then return z end
 end
 
+-- The game's map for an area: Questie's table when it is ready, else the
+-- zone map with the same name (the game's own map list).
+local mapByName
+local function UiMapForArea(Z, areaId)
+    if Z then
+        local ok, id = pcall(Z.GetUiMapIdByAreaId, Z, areaId)
+        if ok and type(id) == "number" and id > 0 then return id end
+    end
+    local name = ZoneName(areaId)
+    if not (name and C_Map and C_Map.GetMapChildrenInfo) then return nil end
+    if not mapByName then
+        mapByName = {}
+        for _, root in ipairs({ 1414, 1415, 947 }) do          -- Kalimdor, Eastern Kingdoms, Azeroth
+            local ok, list = pcall(C_Map.GetMapChildrenInfo, root, nil, true)
+            if ok and type(list) == "table" then
+                for _, m in ipairs(list) do
+                    if m.name and not mapByName[m.name:lower()] then mapByName[m.name:lower()] = m.mapID end
+                end
+            end
+        end
+    end
+    return mapByName[name:lower()]
+end
+
 -- Puts the game's own waypoint (map pin + the arrow on screen) on the quest
 -- giver, or on the dungeon's entrance when the quest starts inside one.
 function Q:ShowOnMap(e)
@@ -152,7 +176,7 @@ function Q:ShowOnMap(e)
             label = string.format("the entrance of %s (the quest starts inside)", e.zone or "the dungeon")
         end
     end
-    local uiMap = Z and areaId and select(2, pcall(Z.GetUiMapIdByAreaId, Z, areaId))
+    local uiMap = areaId and UiMapForArea(Z, areaId)
     if type(uiMap) == "number" and x and y and C_Map and C_Map.SetUserWaypoint and UiMapPoint then
         local okP, point = pcall(UiMapPoint.CreateFromCoordinates, uiMap, x / 100, y / 100)
         if okP and point and pcall(C_Map.SetUserWaypoint, point) then
@@ -165,7 +189,10 @@ function Q:ShowOnMap(e)
             return true
         end
     end
-    TRM:Print(string.format("couldn't place a waypoint. %s: %s.", e.starter or e.name, Q.Where(e) or "location unknown"))
+    -- no pin possible: at least say where it is, and open that zone's map
+    local where = (label and ((ZoneName(areaId) or "?") .. (x and string.format(" (%.1f, %.1f)", x, y) or ""))) or Q.Where(e) or "location unknown"
+    TRM:Print(string.format("|cffffd100%s|r is in %s.", label or e.starter or e.name, where))
+    if type(uiMap) == "number" and OpenWorldMap then pcall(OpenWorldMap, uiMap) end
     return false
 end
 
