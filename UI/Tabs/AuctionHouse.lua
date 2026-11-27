@@ -223,6 +223,10 @@ local function BuildAH(page)
     cart.all:SetPoint("TOPRIGHT", -72, -10)
     cart.none = Skin.Button(cart, "None", 58, 20, function() SetAll(false) end, "Uncheck every slot")
     cart.none:SetPoint("LEFT", cart.all, "RIGHT", 4, 0)
+    -- Auctionator shopping list of the checked upgrades (only when it's installed)
+    cart.shop = Skin.Button(cart, "Shopping list", 120, 20, function() TRM:CartShoppingList(page) end,
+        "Make an Auctionator shopping list with the checked upgrades")
+    cart.shop:SetPoint("BOTTOMRIGHT", -8, 8)
     page.cart = cart
 
     -- right: every option for the chosen slot (or all deals)
@@ -292,6 +296,34 @@ local function PanelList(res, key, sort)
     return out
 end
 
+-- Makes an Auctionator shopping list with the best offer of every checked slot.
+function TRM:CartShoppingList(page)
+    if not self.AH:AuctionatorInstalled() then return end
+    local res = self.AH:Results()
+    local sort = self.AH.SORTS[self.db.ahSort or "value"] or self.AH.SORTS.value
+    local skip = self.char.ahSkip or {}
+    local names, seen = {}, {}
+    for _, c in ipairs(page.cells) do
+        if not skip[c.key] then
+            local top = PanelList(res, c.key, sort)[1]
+            if top and top.item.name and not seen[top.item.name] then
+                seen[top.item.name] = true
+                names[#names + 1] = top.item.name
+            end
+        end
+    end
+    if #names == 0 then
+        self:Print("Check a slot with an upgrade for sale first.")
+        return
+    end
+    local ok, err = pcall(Auctionator.API.v1.CreateShoppingList, "TrollRegenCompanion", "Troll Regen Companion", names)
+    if ok then
+        self:Print(string.format("Shopping list made in Auctionator: %d items. Open Auctionator > Shopping.", #names))
+    else
+        self:Print("Auctionator couldn't make the list (" .. tostring(err) .. ").")
+    end
+end
+
 local function RefreshAH(page)
     local AH = TRM.AH
     local s = AH:Saved()
@@ -318,6 +350,7 @@ local function RefreshAH(page)
 
     page.dealsBtn:SetText(string.format("Deals (%d)", #res.deals))
     page.dealsBtn:SetSelected(ahSelected == "deals")
+    page.cart.shop:SetShown(AH:AuctionatorInstalled())
     local skip = TRM.char.ahSkip or {}
     local cartN, cartPrice, cartGain, cartSpi, seenItem = 0, 0, 0, 0, {}
     for _, c in ipairs(page.cells) do

@@ -52,6 +52,9 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.3.4", date = "2026-11-27", by = "Azr", items = {
+        "Auction House: Shopping list button makes an Auctionator shopping list with the checked upgrades (shown only when Auctionator is installed).",
+    } },
     { version = "1.3.3", date = "2026-11-27", by = "Azr", items = {
         "Auction House: Off Hand is weapons only now, and Shield has its own button (shields were mixed in with the weapons).",
     } },
