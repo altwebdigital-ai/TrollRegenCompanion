@@ -426,22 +426,92 @@ function D:Loot(dungeon, boss)
     return found
 end
 
+-- Names compared loosely: case, punctuation and a leading "The" don't matter
+-- ("Mekgineer Thermaplugg" = "mekgineer thermaplugg", "The Stockade" = "Stockade").
+local function Norm(s)
+    s = tostring(s or ""):lower():gsub("^the ", ""):gsub("[^%w]", "")
+    return s
+end
+
+-- OneForAll's drop chances for a boss: { [itemID] = percent } or nil. Indexed
+-- once by loose names; a boss whose dungeon is named differently there is
+-- still found by its own name.
+local chanceIndex, chanceByBoss
+function D:ChanceTable(dungeon, boss)
+    local ofa = _G.OneForAll
+    local t = ofa and ofa.DUNGEON_DROP_CHANCE
+    if type(t) ~= "table" then return nil end
+    if not chanceIndex then
+        chanceIndex, chanceByBoss = {}, {}
+        for dn, bosses in pairs(t) do
+            if type(bosses) == "table" then
+                local nd = Norm(dn)
+                chanceIndex[nd] = chanceIndex[nd] or {}
+                for bn, items in pairs(bosses) do
+                    if type(items) == "table" then
+                        local nb = Norm(bn)
+                        chanceIndex[nd][nb] = items
+                        chanceByBoss[nb] = chanceByBoss[nb] or items
+                    end
+                end
+            end
+        end
+    end
+    local nb = Norm(boss.name)
+    for _, dn in ipairs({ dungeon.fdj, dungeon.name, dungeon.key }) do
+        local d = dn and chanceIndex[Norm(dn)]
+        if d and d[nb] then return d[nb] end
+    end
+    return chanceByBoss[nb]
+end
+
+-- DungeonJournal's record of a boss (npcID, displayID, loot), by name.
+function D:JournalBoss(dungeon, boss)
+    local fdj = _G.ForeverDungeonJournal_NS
+    local db = fdj and fdj.DB and fdj.DB[dungeon.fdj or dungeon.name]
+    local want = Norm(boss.name)
+    for _, b in ipairs(db and db.bosses or {}) do
+        if b.name and Norm(b.name) == want then return b end
+        for _, a in ipairs(b.aliases or {}) do
+            if Norm(a) == want then return b end
+        end
+    end
+end
+
+-- Put the boss's portrait on a texture: DungeonJournal's baked picture when it
+-- has one, else the game draws it from the creature's look. False when no look
+-- is known (the caller keeps its own icon).
+function D:Portrait(texture, dungeon, boss)
+    local fdj = _G.ForeverDungeonJournal_NS
+    local b = fdj and self:JournalBoss(dungeon, boss)
+    if not b then return false end
+    local display = b.displayID
+    if type(display) ~= "number" and fdj.STATIC_DISPLAY_IDS and b.npcID then
+        display = fdj.STATIC_DISPLAY_IDS[b.npcID]
+    end
+    if type(display) ~= "number" then return false end
+    texture:SetTexCoord(0, 1, 0, 1)
+    if fdj.SetBakedPortrait then
+        local ok, done = pcall(fdj.SetBakedPortrait, texture, display)
+        if ok and done then return true end
+    end
+    if SetPortraitTextureFromCreatureDisplayID then
+        local ok = pcall(SetPortraitTextureFromCreatureDisplayID, texture, display)
+        if ok then return true end
+    end
+    return false
+end
+
 -- The boss's whole loot table, read live from the add-ons that keep one
 -- (nothing copied): the drops from DungeonJournal (Exehn), the drop chances
 -- from OneForAll (Smoergi). Either alone is enough.
 -- Returns { { id, name, slot, chance, recipe }, ... }, gear first by chance.
 function D:LootTable(dungeon, boss)
     local list, seen = {}, {}
-    local dname = dungeon.fdj or dungeon.name
-    local ofa = _G.OneForAll
+    local chances = self:ChanceTable(dungeon, boss)
     local function Chance(id)
-        if not (ofa and ofa.GetDropChance) then return nil end
-        local ok, c = pcall(ofa.GetDropChance, dname, boss.name, id)
-        if ok and type(c) == "number" then return c end
-        if dname ~= dungeon.name then
-            ok, c = pcall(ofa.GetDropChance, dungeon.name, boss.name, id)
-            if ok and type(c) == "number" then return c end
-        end
+        local c = chances and chances[id]
+        if type(c) == "number" then return c end
     end
     local function add(id, name, slot)
         if type(id) ~= "number" or seen[id] then return end
@@ -450,20 +520,10 @@ function D:LootTable(dungeon, boss)
         list[#list + 1] = { id = id, name = name, slot = slot, chance = Chance(id),
             recipe = slot and slot:find("^Recipe") ~= nil }
     end
-    local want = boss.name:lower()
-    local fdj = _G.ForeverDungeonJournal_NS
-    local db = fdj and fdj.DB and fdj.DB[dname]
-    if db and db.bosses then
-        for _, b in ipairs(db.bosses) do
-            if b.name and b.name:lower() == want then
-                for _, l in ipairs(b.loot or {}) do add(l[1], l[2], l[3]) end
-            end
-        end
-    end
-    -- OneForAll alone: its chance table lists the drops too
-    local t = ofa and ofa.DUNGEON_DROP_CHANCE
-    local byBoss = t and (t[dname] or t[dungeon.name])
-    for id in pairs(byBoss and byBoss[boss.name] or {}) do add(id) end
+    local jb = self:JournalBoss(dungeon, boss)
+    for _, l in ipairs(jb and jb.loot or {}) do add(l[1], l[2], l[3]) end
+    -- drops OneForAll knows that DungeonJournal doesn't (or OneForAll alone)
+    for id in pairs(chances or {}) do add(id) end
     table.sort(list, function(a, b)
         if a.recipe ~= b.recipe then return not a.recipe end
         if (a.chance or -1) ~= (b.chance or -1) then return (a.chance or -1) > (b.chance or -1) end

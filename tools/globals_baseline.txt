@@ -99,3 +99,5 @@ UpdateAddOnMemoryUsage
 WorldFrame
 hooksecurefunc
 issecretvalue
+GetItemIcon
+SetPortraitTextureFromCreatureDisplayID

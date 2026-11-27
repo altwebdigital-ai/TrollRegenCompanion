@@ -52,6 +52,11 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.4.4", date = "2026-11-27", by = "Azr", items = {
+        "Dungeons: bosses show their portraits (DungeonJournal's), in the boss list and next to the boss's name.",
+        "Dungeons: new Loot table button on each boss: a window with every drop, its real item icon in its quality colour, slot, drop chance and +score when it is an upgrade. Mouse over for the tooltip, shift-click to link, star for the wishlist. The loot lines in the boss page show the icons too.",
+        "Fixed: drop chances missing. OneForAll's chances are now matched by boss name loosely (case, punctuation, a leading \"The\"), and found even when the dungeon is named differently.",
+    } },
     { version = "1.4.3", date = "2026-11-27", by = "Azr", items = {
         "Cheap alerts: the item is added by itself to an Auctionator shopping list called \"Troll Regen - Cheap\" (exact name), and the alert says so. The list is kept apart from the cart's \"Troll Regen Companion\" list.",
     } },

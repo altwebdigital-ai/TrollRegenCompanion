@@ -2,7 +2,7 @@
 ## Title: Troll Regen Companion
 ## Notes: Spirit-stacking Troll warrior companion: in and out of combat regen, pull log, Spirit buffs, Spirit gear, best-in-slot set and auction house upgrades.
 ## Author: Azr (inspired by KallTorak)
-## Version: 1.4.3
+## Version: 1.4.4
 ## IconTexture: Interface\AddOns\TrollRegenCompanion\Art\Logo
 ## OptionalDeps: QuestieDB, Questie
 ## SavedVariables: TrollRegenCompanionDB

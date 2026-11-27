@@ -243,6 +243,8 @@ local function RefreshDungeonDetail(page)
         det.sub:SetText("Choose a dungeon on the left, then a boss.")
         det.grade:SetText("")
         det.targetBtn:Hide()
+        det.lootBtn:Hide()
+        det.portrait:Hide()
         flow:Text("Each boss gets a solo check from your own numbers. Set one as your farm target and the regen window shows what's still missing.", nil, nil, 8)
         flow:Finish()
         return
@@ -258,6 +260,9 @@ local function RefreshDungeonDetail(page)
     local isTarget = t and t.dungeon == dungeon.key and t.boss == boss.name
     det.targetBtn:SetText(isTarget and "Clear farm target" or "Set as farm target")
     det.targetBtn:Show()
+    det.lootBtn:SetShown(#D:LootTable(dungeon, boss) > 0)
+    det.portrait:SetShown(D:Portrait(det.portrait, dungeon, boss))
+    if BK.lootWin and BK.lootWin:IsShown() then BK.ShowLootWindow(dungeon, boss) end
 
     -- what's missing: the first thing to read
     flow:Header("What you need")
@@ -382,7 +387,7 @@ local function RefreshDungeonDetail(page)
                 end
                 local chance = l.chance and string.format("|cffd8c9a3%s%%|r  ",
                     l.chance >= 1 and string.format("%.0f", l.chance) or string.format("%.2g", l.chance)) or ""
-                local fs = flow:Text(string.format("%s|c%s%s|r  |cff888888%s|r%s", chance, hex, name or l.name or ("item " .. l.id),
+                local fs = flow:Text(string.format("%s%s|c%s%s|r  |cff888888%s|r%s", chance, BK.ItemIconTag(l.id), hex, name or l.name or ("item " .. l.id),
                     l.slot or "", extra), nil, nil, 3)
                 flow:ItemHover(fs, l.id)
             end
@@ -421,6 +426,120 @@ local function RefreshDungeonDetail(page)
         end
     end
     flow:Finish()
+end
+
+-- An item's icon as an inline text tag (works before the item is cached).
+local function ItemIcon(id)
+    local get = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+    return get and get(id) or "Interface\\Icons\\INV_Misc_QuestionMark"
+end
+function BK.ItemIconTag(id)
+    return "|T" .. ItemIcon(id) .. ":16:16:0:0:64:64:5:59:5:59|t "
+end
+
+-- The loot table window: every drop of a boss as an item row, with the item's
+-- icon in its quality colour, the slot, the drop chance and +score when it
+-- beats what you wear. Mouse over: tooltip; shift-click: link; star: wishlist.
+local function LootWindow()
+    if BK.lootWin then return BK.lootWin end
+    local w = Skin.Panel("TRMLootTableWindow", UIParent, 440, 480)
+    w:SetPoint("CENTER", 220, 0)
+    w:SetFrameStrata("HIGH")
+    w:SetToplevel(true)
+    w:SetMovable(true)
+    w:EnableMouse(true)
+    w:RegisterForDrag("LeftButton")
+    w:SetScript("OnDragStart", w.StartMoving)
+    w:SetScript("OnDragStop", w.StopMovingOrSizing)
+    w:SetClampedToScreen(true)
+    tinsert(UISpecialFrames, "TRMLootTableWindow")
+    w.portrait = w:CreateTexture(nil, "ARTWORK")
+    w.portrait:SetSize(46, 46)
+    w.portrait:SetPoint("TOPLEFT", 12, -10)
+    w.title = Skin.Text(w, "GameFontNormalLarge")
+    Skin.TitleFont(w.title, 19)
+    w.title:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
+    w.title:SetPoint("TOPLEFT", w.portrait, "TOPRIGHT", 10, -4)
+    w.title:SetPoint("RIGHT", -36, 0)
+    w.title:SetWordWrap(false)
+    w.sub = Skin.Text(w, "GameFontDisableSmall")
+    w.sub:SetPoint("TOPLEFT", w.title, "BOTTOMLEFT", 0, -5)
+    w.sub:SetPoint("RIGHT", -36, 0)
+    local close = Skin.CloseButton(w, function() w:Hide() end)
+    close:SetPoint("TOPRIGHT", -8, -8)
+    w.list = Skin.List(w, 36, 10, function(parent)
+        local r = Skin.ItemRow(parent, 36)
+        r.noRightStar = false
+        r:SetScript("OnEnter", function(self)
+            if not self.itemID then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetHyperlink("item:" .. self.itemID)
+            GameTooltip:Show()
+        end)
+        r:SetScript("OnLeave", GameTooltip_Hide)
+        r:SetScript("OnClick", function(self)
+            if self.itemID and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
+                local _, link = TRM.API.GetItemInfo(self.itemID)
+                if link then ChatEdit_InsertLink(link) end
+            end
+        end)
+        return r
+    end, function(r, l)
+        r.itemID = l.id
+        local name, link, quality = TRM.API.GetItemInfo(l.id)
+        r.bar:SetValue(0)
+        r.icon:SetTexture(ItemIcon(l.id))
+        r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        r.icon:SetDesaturated(false)
+        local cr, cg, cb = 0.3, 0.3, 0.3
+        if quality and TRM.API.GetItemQualityColor then
+            cr, cg, cb = TRM.API.GetItemQualityColor(quality)
+        end
+        r.iconBorder:SetVertexColor(cr or 0.3, cg or 0.3, cb or 0.3, 1)
+        r.left:SetText(name or l.name or ("item " .. l.id))
+        r.left:SetTextColor(cr or 1, cg or 1, cb or 1)
+        r.sub:SetText(l.slot or "")
+        if l.chance then
+            r.right:SetText((l.chance >= 1 and string.format("%.0f", l.chance) or string.format("%.2g", l.chance)) .. "%")
+        else
+            r.right:SetText("|cff777777?|r")
+        end
+        local extra = ""
+        if not l.recipe and TRM.ItemUpgradeFor then
+            local gain, item = TRM.ItemUpgradeFor(link or ("item:" .. l.id))
+            if item and gain and gain > 0.05 and TRM:ItemTypeAllowed(item) then
+                extra = string.format("|cff3fe08a+%.0f score|r", gain)
+            end
+        end
+        r.right2:SetText(extra)
+        r:SetStar(l.id)
+    end)
+    w.list:SetPoint("TOPLEFT", 10, -66)
+    w.list:SetPoint("BOTTOMRIGHT", -10, 26)
+    w.foot = Skin.Text(w, "GameFontDisableSmall")
+    w.foot:SetPoint("BOTTOMLEFT", 12, 8)
+    w.foot:SetPoint("RIGHT", -12, 0)
+    w:Hide()
+    BK.lootWin = w
+    return w
+end
+
+function BK.ShowLootWindow(dungeon, boss)
+    local D = TRM.Dungeon
+    local w = LootWindow()
+    local list = D:LootTable(dungeon, boss)
+    w.title:SetText(boss.name)
+    w.sub:SetText(string.format("%s  -  level %s  -  %d drops", dungeon.name, boss.level and tostring(boss.level) or "?", #list))
+    w.portrait:SetShown(D:Portrait(w.portrait, dungeon, boss))
+    local src = {}
+    if _G.ForeverDungeonJournal_NS then src[#src + 1] = "DungeonJournal (Exehn)" end
+    if D:ChanceTable(dungeon, boss) then src[#src + 1] = "drop chances: OneForAll (Smoergi)" end
+    w.foot:SetText(#src > 0 and ("Source: " .. table.concat(src, ", ")) or "")
+    w.list.items = list
+    w.list.offset = 0
+    w.list:Refresh()
+    w:Show()
+    w:Raise()
 end
 
 local function BuildDungeons(page)
@@ -502,10 +621,14 @@ local function BuildDungeons(page)
             end
         end
         r.bar:SetValue(0)
-        r.icon:SetTexture(D.DOT[grade])
-        r.icon:SetTexCoord(0, 1, 0, 1)
         r.icon:SetDesaturated(false)
         r.iconBorder:SetVertexColor(0, 0, 0, 0)
+        -- the boss's portrait (DungeonJournal); the grade dot when none is known
+        local dg = D:Find(BK.dgSelected)
+        if not (dg and D:Portrait(r.icon, dg, b)) then
+            r.icon:SetTexture(D.DOT[grade])
+            r.icon:SetTexCoord(0, 1, 0, 1)
+        end
         local t = TRM.char.farmTarget
         local isTarget = t and t.dungeon == BK.dgSelected and t.boss == b.name
         r.left:SetText((isTarget and "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:13|t " or "") .. b.name)
@@ -530,15 +653,18 @@ local function BuildDungeons(page)
     det:SetPoint("TOPLEFT", 562, -32)
     det:SetPoint("BOTTOMRIGHT", -4, 4)
     page.detail = det
+    det.portrait = det:CreateTexture(nil, "ARTWORK")
+    det.portrait:SetSize(54, 54)
+    det.portrait:SetPoint("TOPLEFT", 8, -8)
     det.title = Skin.Text(det, "GameFontNormalLarge")
-    det.title:SetPoint("TOPLEFT", 10, -10)
+    det.title:SetPoint("TOPLEFT", det.portrait, "TOPRIGHT", 10, -2)
     det.title:SetPoint("RIGHT", -140, 0)
     det.title:SetWordWrap(false)
     det.sub = Skin.Text(det, "GameFontDisableSmall")
     det.sub:SetPoint("TOPLEFT", det.title, "BOTTOMLEFT", 0, -4)
     det.grade = Skin.Text(det, "GameFontHighlightLarge")
     det.grade:SetPoint("TOPLEFT", det.sub, "BOTTOMLEFT", 0, -6)
-    det.grade:SetPoint("RIGHT", -10, 0)
+    det.grade:SetPoint("RIGHT", -140, 0)
     det.targetBtn = Skin.Button(det, "Set as farm target", 126, 20, function()
         local t = TRM.char.farmTarget
         if t and t.dungeon == BK.dgSelected and t.boss == BK.bossSelected then
@@ -548,6 +674,12 @@ local function BuildDungeons(page)
         end
     end, "Your farm target shows in the regen window with what's still missing,\nand each fight with it is logged here.")
     det.targetBtn:SetPoint("TOPRIGHT", -10, -10)
+    det.lootBtn = Skin.Button(det, "Loot table", 126, 20, function()
+        local D = TRM.Dungeon
+        local boss, dungeon = D:Boss(BK.dgSelected, BK.bossSelected)
+        if boss then BK.ShowLootWindow(dungeon, boss) end
+    end, "Every drop of this boss with its icon and drop chance")
+    det.lootBtn:SetPoint("TOPRIGHT", det.targetBtn, "BOTTOMRIGHT", 0, -4)
     local scroll = CreateFrame("ScrollFrame", nil, det, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 6, -70)
     scroll:SetPoint("BOTTOMRIGHT", -28, 8)
