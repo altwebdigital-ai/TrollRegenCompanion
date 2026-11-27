@@ -557,6 +557,31 @@ local function BisWatch()
     return bisIDs
 end
 
+-- A cheap item goes on its own Auctionator shopping list ("Troll Regen - Cheap"),
+-- by its exact name, kept apart from the cart's list so neither wipes the other.
+AH.CHEAP_LIST = "Troll Regen - Cheap"
+function AH:AddToCheapList(name)
+    local api = _G.Auctionator and Auctionator.API and Auctionator.API.v1
+    if not (name and api and api.CreateShoppingList) then return false end
+    local search = name
+    if api.ConvertToSearchString then
+        local ok, s = pcall(api.ConvertToSearchString, CALLER, { searchString = name, isExact = true })
+        if ok and type(s) == "string" and s ~= "" then search = s end
+    end
+    local items = {}
+    if api.GetShoppingListItems then
+        local ok, list = pcall(api.GetShoppingListItems, CALLER, self.CHEAP_LIST)
+        if ok and type(list) == "table" then
+            for _, s in ipairs(list) do
+                if s == search then return true end      -- already there
+                items[#items + 1] = s
+            end
+        end
+    end
+    items[#items + 1] = search
+    return (pcall(api.CreateShoppingList, CALLER, self.CHEAP_LIST, items))
+end
+
 function AH:CheckCheap()
     local s = TRM.db.ah
     if not (s and s.items and s.time and TRM.Wish and TRM.Wish.Alert) then return end
@@ -579,7 +604,9 @@ function AH:CheckCheap()
             if e.u and e.u > 0 and price and price <= e.u * (1 - pct / 100)
                 and (not told[e.k] or price < told[e.k]) then
                 told[e.k] = price
-                TRM.Wish:Alert(id, "cheap", string.format("%s (usually %s)", TRM.Money(price), TRM.Money(e.u)))
+                local listed = name and self:AddToCheapList(name)
+                TRM.Wish:Alert(id, "cheap", string.format("%s (usually %s)%s", TRM.Money(price), TRM.Money(e.u),
+                    listed and " - on your Auctionator list \"" .. self.CHEAP_LIST .. "\"" or ""))
             end
         end
     end

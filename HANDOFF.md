@@ -1,6 +1,6 @@
 # Troll Regen Companion — handoff
 
-Made by **Azr** (inspired by KallTorak). Current version: **1.4.2** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
+Made by **Azr** (inspired by KallTorak). Current version: **1.4.3** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
 Nothing below has been tested in-game by the assistant: every change was checked with the tools in `tools/` only.
 
 ## How we work
@@ -24,5 +24,5 @@ Also make sure no `.lua` file is empty. When a script edits a file: read it full
 - `Data/Talents.lua` sourced builds (KallTorak, Ahlaundoh, Kungen's armory) · `Data/Help.lua` commands + changelog · `Data/Locale.lua` Portuguese.
 
 ## Open items
-- **In-game test of 1.1.1 → 1.4.2** (1.4.2: Dungeons loot table; 1.4.1: Auctionator search prices / sold items; 1.4.0: new look - rounded art, Cinzel / Alegreya Sans fonts; needs a full game restart) (BiS Level 60 button, new tabs Upgrades and Calculator, calculator window, AH shopping total, Map waypoint, foldable Home, PT translation, welcome screen, talent trees drawn from the trait API).
+- **In-game test of 1.1.1 → 1.4.3** (1.4.3: cheap items to Auctionator list; 1.4.2: Dungeons loot table; 1.4.1: Auctionator search prices / sold items; 1.4.0: new look - rounded art, Cinzel / Alegreya Sans fonts; needs a full game restart) (BiS Level 60 button, new tabs Upgrades and Calculator, calculator window, AH shopping total, Map waypoint, foldable Home, PT translation, welcome screen, talent trees drawn from the trait API).
 - Tooltips (mouse-over) are still English with PT on; add strings to `Data/Locale.lua` as they show up.

@@ -52,6 +52,9 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.4.3", date = "2026-11-27", by = "Azr", items = {
+        "Cheap alerts: the item is added by itself to an Auctionator shopping list called \"Troll Regen - Cheap\" (exact name), and the alert says so. The list is kept apart from the cart's \"Troll Regen Companion\" list.",
+    } },
     { version = "1.4.2", date = "2026-11-27", by = "Azr", items = {
         "Dungeons: every boss of every dungeon now shows its whole loot table, each drop with its chance, its slot and type, and +score when it is an upgrade for you; recipes listed below. Mouse over for the tooltip, shift-click to link.",
         "The drops come from DungeonJournal (Exehn) and the chances from OneForAll (Smoergi), read live when those add-ons are installed (either one is enough).",
