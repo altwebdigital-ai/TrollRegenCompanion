@@ -1,0 +1,323 @@
+-- Troll Regen Companion - Copyright (c) 2026 Azr. All rights reserved. Inspired by KallTorak. See LICENSE.txt.
+local _, TRM = ...
+local Skin = TRM.Skin
+local BK = TRM.BookUI
+local SuffixRoll, SUFFIX_NAMES, pages = BK.SuffixRoll, BK.SUFFIX_NAMES, BK.pages
+
+-------------------------------------------------------------------------------
+-- Gear page
+-------------------------------------------------------------------------------
+local selectedSlot = 1
+
+local function GearToggle(page, label, w, key, tip)
+    local b = Skin.Button(page, label, w, 18, function()
+        local g = TRM:GearSettings()
+        g[key] = not g[key]
+        TRM.gearIndex = nil
+        TRM:RefreshGearTab()
+    end, tip)
+    b.key = key
+    return b
+end
+
+local function GearRowTooltip(self)
+    local it = self.item
+    if not it then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if it.static then
+        -- the game doesn't know this item yet: show our stored tooltip
+        local r, g, b = 0, 0.44, 0.87
+        if TRM.API.GetItemQualityColor then r, g, b = TRM.API.GetItemQualityColor(it.quality or 3) end
+        GameTooltip:AddLine(it.name, r, g, b)
+        if it.bind == 1 then GameTooltip:AddLine("Binds when picked up", 1, 1, 1) end
+        GameTooltip:AddDoubleLine(_G[it.known.loc or ""] or "", it.armorType or "", 1, 1, 1, 1, 1, 1)
+        if it.armor > 0 then GameTooltip:AddLine(it.armor .. " Armor", 1, 1, 1) end
+        for _, st in ipairs({ { "str", "Strength" }, { "agi", "Agility" }, { "sta", "Stamina" }, { "spi", "Spirit" } }) do
+            if (it[st[1]] or 0) > 0 then GameTooltip:AddLine("+" .. it[st[1]] .. " " .. st[2], 1, 1, 1) end
+        end
+        if it.hitPct > 0 then GameTooltip:AddLine("Equip: Improves your chance to hit by " .. it.hitPct .. "%.", 0.12, 1, 0) end
+        if it.hp5 > 0 then GameTooltip:AddLine("Equip: Restores " .. it.hp5 .. " health per 5 sec.", 0.12, 1, 0) end
+        if it.reqLevel > 0 then GameTooltip:AddLine("Requires Level " .. it.reqLevel, 1, 1, 1) end
+        GameTooltip:AddLine("(Your game hasn't been sent this item yet; stats from our item list.)", 0.6, 0.6, 0.6, true)
+    else
+        GameTooltip:SetHyperlink("item:" .. it.id)
+    end
+    GameTooltip:AddLine(" ")
+    if it.source then
+        GameTooltip:AddDoubleLine("Source", it.source, 1, 0.82, 0, 1, 1, 1)
+    end
+    GameTooltip:AddDoubleLine("Regen warrior score", string.format("%.1f", it.score or 0), 1, 0.82, 0, 1, 1, 1)
+    local parts = {}
+    if (it.dps or 0) > 0 then parts[#parts + 1] = string.format("%.1f DPS (x%.1f)", it.dps, TRM:Weights().dps) end
+    if it.spi > 0 then parts[#parts + 1] = it.spi .. " Spi" end
+    if it.hp5 > 0 then parts[#parts + 1] = it.hp5 .. " HP5 (= " .. it.hp5 * 2 .. " Spi)" end
+    if it.sta > 0 then parts[#parts + 1] = it.sta .. " Sta" end
+    if it.str > 0 then parts[#parts + 1] = it.str .. " Str" end
+    if it.agi > 0 then parts[#parts + 1] = it.agi .. " Agi" end
+    if (it.hit or 0) + (it.hitPct or 0) > 0 then parts[#parts + 1] = "Hit" end
+    GameTooltip:AddLine(table.concat(parts, ", "), 0.7, 0.7, 0.7, true)
+    if it.estimated then
+        GameTooltip:AddLine("No required level (likely a quest reward): level shown is the item level.", 0.6, 0.6, 0.6, true)
+    end
+    GameTooltip:AddLine("|cffffd100Left-click:|r make this the slot's target", 1, 1, 1)
+    GameTooltip:AddLine("|cffffd100Right-click:|r " .. (it.hidden and "unhide" or "hide this item"), 1, 1, 1)
+    GameTooltip:Show()
+end
+
+local function BuildGear(page)
+    page.summary = Skin.Text(page, "GameFontHighlightSmall")
+    page.summary:SetPoint("TOPLEFT", 8, -6)
+    page.summary:SetPoint("RIGHT", -8, 0)
+    page.summary2 = Skin.Text(page, "GameFontDisableSmall")
+    page.summary2:SetPoint("TOPLEFT", 8, -20)
+    page.summary2:SetPoint("RIGHT", -8, 0)
+
+    page.slots = {}
+    for i, slot in ipairs(TRM.Slots) do
+        local r = Skin.BarRow(page, 20)
+        r:SetPoint("TOPLEFT", 32, -40 - (i - 1) * 22)
+        r:SetWidth(212)
+        r.icon = r:CreateTexture(nil, "ARTWORK")
+        r.icon:SetSize(20, 20)
+        r.icon:SetPoint("RIGHT", r, "LEFT", -3, 0)
+        r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        r.slotIndex = i
+        r:SetScript("OnClick", function(self)
+            selectedSlot = self.slotIndex
+            TRM:RefreshGearTab()
+        end)
+        page.slots[i] = r
+    end
+
+    -- sort buttons
+    local sortLabel = Skin.Text(page, "GameFontNormalSmall")
+    sortLabel:SetPoint("TOPLEFT", 262, -44)
+    sortLabel:SetText("Sort:")
+    page.sortBtns = {}
+    local prev = sortLabel
+    for _, def in ipairs(TRM.GEAR_SORTS) do
+        local b = Skin.Button(page, def[2], def[1] == "bind" and 76 or 58, 18, function()
+            TRM:GearSettings().sort = def[1]
+            TRM:RefreshGearTab()
+        end)
+        b:SetPoint("LEFT", prev, "RIGHT", 4, 0)
+        b.key = def[1]
+        page.sortBtns[#page.sortBtns + 1] = b
+        prev = b
+    end
+    page.raidBtn = GearToggle(page, "Raids", 54, "raids", "Show raid loot (MC, Onyxia, ZG, BWL, AQ, Naxx, world bosses)")
+    page.raidBtn:SetPoint("LEFT", prev, "RIGHT", 10, 0)
+    -- filter toggles
+    page.toggles = {
+        GearToggle(page, "Hide above level", 112, "hideAbove", "Only list items you can use now"),
+        GearToggle(page, "HP5 gear", 70, "hp5", "Include HP5 items (1 HP5 counts as 2 Spirit)"),
+        GearToggle(page, "Show hidden", 86, "showHidden", "Show items you hid (right-click to unhide)"),
+    }
+    page.toggles[1]:SetPoint("TOPLEFT", 262, -66)
+    page.toggles[2]:SetPoint("LEFT", page.toggles[1], "RIGHT", 4, 0)
+    page.toggles[3]:SetPoint("LEFT", page.toggles[2], "RIGHT", 4, 0)
+    page.typesBtn = Skin.Button(page, "Types...", 64, 18, function()
+        if TRM.OpenOptions then
+            BK.book:Hide()             -- the options panel opens underneath otherwise
+            TRM:OpenOptions("weapons")
+        end
+    end, "Choose which weapon and armor types are listed (Options -> Troll Regen Companion -> Weapons and armor)")
+    page.typesBtn:SetPoint("LEFT", page.toggles[3], "RIGHT", 4, 0)
+    page.autoBtn = Skin.Button(page, "Best for level", 104, 18, function()
+        local slot = TRM.Slots[selectedSlot]
+        TRM:GearSettings().targets[slot.key] = nil
+        TRM:RefreshGearTab()
+    end, "Clear your pick for this slot and use the best item for your level")
+    page.autoBtn:SetPoint("LEFT", page.typesBtn, "RIGHT", 4, 0)
+
+    page.items = Skin.List(page, 36, 9, function(parent)
+        local r = Skin.ItemRow(parent, 36)
+        r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        r:SetScript("OnEnter", GearRowTooltip)
+        r:SetScript("OnLeave", GameTooltip_Hide)
+        r:SetScript("OnClick", function(self, mouse)
+            local it = self.item
+            if not it then return end
+            if IsModifiedClick("CHATLINK") and it.link and ChatEdit_InsertLink then
+                ChatEdit_InsertLink(it.link)
+                return
+            end
+            local g = TRM:GearSettings()
+            local slot = TRM.Slots[selectedSlot]
+            if mouse == "RightButton" then
+                g.hidden[it.id] = not g.hidden[it.id] or nil
+                if g.targets[slot.key] == it.id then g.targets[slot.key] = nil end
+            else
+                g.targets[slot.key] = (g.targets[slot.key] ~= it.id) and it.id or nil
+            end
+            TRM:RefreshGearTab()
+            GearRowTooltip(self)
+        end)
+        return r
+    end, function(r, item)
+        r.item = item
+        r:SetStar(item.id)
+        local lvl = UnitLevel("player")
+        r.bar:SetValue((item.score or 0) / (page.maxScore or 1))
+        if item.hidden then
+            r.bar:SetStatusBarColor(0.3, 0.3, 0.3, 0.12)
+        elseif item.id == page.targetId then
+            r.bar:SetStatusBarColor(0.95, 0.75, 0.2, 0.28)
+        elseif item.level <= lvl then
+            r.bar:SetStatusBarColor(Skin.ACCENT[1], Skin.ACCENT[2], Skin.ACCENT[3], 0.16)
+        else
+            r.bar:SetStatusBarColor(0.4, 0.4, 0.4, 0.12)
+        end
+        local qr, qg, qb, hex = 1, 1, 1, "ffffffff"
+        if TRM.API.GetItemQualityColor then
+            local cr, cg, cb, h = TRM.API.GetItemQualityColor(item.quality or 1)
+            if cr then qr, qg, qb = cr, cg, cb end
+            hex = h or hex
+        end
+        if item.hidden then hex = "ff777777" end
+        r.icon:SetTexture(item.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+        r.icon:SetDesaturated(item.hidden and true or false)
+        r.iconBorder:SetVertexColor(qr, qg, qb, 1)
+        local mark = item.id == page.targetId and "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t " or ""
+        r.left:SetText(string.format("%s|c%s%s|r", mark, hex, item.name or "?"))
+        -- detail line: level (grey when above you), where it comes from, armor type
+        local lvColor = item.level <= lvl and "ffffffff" or "ffff6060"
+        local parts = { string.format("|c%slvl %s%d|r", lvColor, item.estimated and "~" or "", item.level) }
+        if item.source then parts[#parts + 1] = "|cffc8a060" .. item.source .. "|r" end
+        if item.armorType == "Mail" or item.armorType == "Leather" then parts[#parts + 1] = item.armorType end
+        if item.hidden then parts[#parts + 1] = "hidden" end
+        r.sub:SetText(table.concat(parts, "  -  "))
+        r.right:SetText(string.format("|cffffd100%.0f|r", item.score or 0))
+        local stats = {}
+        if (item.dps or 0) > 0 then stats[#stats + 1] = string.format("%.1f dps", item.dps) end
+        stats[#stats + 1] = "|cff3fe08a" .. item.spi .. " spi|r"
+        if item.hp5 > 0 then stats[#stats + 1] = "|cff3fe08a" .. item.hp5 .. " hp5|r" end
+        if (item.sta or 0) > 0 then stats[#stats + 1] = item.sta .. " sta" end
+        r.right2:SetText(table.concat(stats, "  "))
+    end)
+    page.items:SetPoint("TOPLEFT", 262, -92)
+    page.items:SetPoint("BOTTOMRIGHT", -8, 104)
+
+    page.notes = Skin.Text(page, "GameFontHighlightSmall")
+    page.notes:SetPoint("TOPLEFT", page.items, "BOTTOMLEFT", 0, -20)
+    page.notes:SetPoint("RIGHT", -10, 0)
+    page.notes:SetJustifyV("TOP")
+    page.notes:SetHeight(80)
+    page.notes:SetSpacing(2)
+end
+
+function TRM:RefreshGearTab()
+    local page = pages.gear
+    if not page or not page:IsShown() then
+        return
+    end
+    self:Safe("gear tab", TRM.RefreshGearTabUnsafe, self)
+end
+
+-- Which equipped weapon types belong to each weapon row, and a stand-in icon.
+local ROW_LOCS = {
+    OneHand = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true },
+    TwoHand = { INVTYPE_2HWEAPON = true },
+    SecondaryHand = { INVTYPE_WEAPON = true, INVTYPE_WEAPONOFFHAND = true },
+    Shield = { INVTYPE_SHIELD = true },
+}
+local ROW_ICONS = {
+    OneHand = "Interface\\Icons\\INV_Sword_04",
+    TwoHand = "Interface\\Icons\\INV_Sword_39",
+    SecondaryHand = "Interface\\Icons\\INV_Sword_05",
+    Shield = "Interface\\Icons\\INV_Shield_06",
+}
+
+function TRM:RefreshGearTabUnsafe()
+    local page = pages.gear
+    local g = self:GearSettings()
+    local level = UnitLevel("player")
+    local _, waiting = self:BuildGearIndex()
+    local equipped, total = self:EquippedSpirit()
+    local spirit = self:GetSpirit()
+    local m = self:Current()
+    page.summary:SetText(string.format("Spirit from gear: |cff3fe08a%d|r    Total Spirit: |cffffffff%d|r    Combat regen: |cffffffff%s|r per minute",
+        total, spirit, TRM.FormatNumber(m.combatPerMin)))
+    local status = ""
+    if TRM.Scanner then
+        local pct, found, done = TRM.Scanner:Progress()
+        if not done then
+            status = string.format("|cffffd100Scanning game data: %d%% (%d found)|r   ", pct, found)
+        elseif waiting > 0 then
+            status = string.format("|cffffd100loading %d item names...|r   ", waiting)
+        end
+    end
+    page.summary2:SetText(status .. "Score = Spirit + 2x HP5 + 0.75 Sta + 0.6 Str + 0.5 Agi + hit/crit, weapons + 3x DPS (/trm weight)")
+
+    for _, b in ipairs(page.sortBtns) do b:SetSelected(b.key == g.sort) end
+    for _, b in ipairs(page.toggles) do b:SetSelected(g[b.key] and true or false) end
+    page.raidBtn:SetSelected(g.raids and true or false)
+
+    for i, slot in ipairs(TRM.Slots) do
+        local r = page.slots[i]
+        local eq = equipped[slot.key]
+        local best = self:BestForSlot(slot, level)
+        local bestScore = best and best.score or 0
+        r.bar:SetValue(bestScore > 0 and math.min(1, eq.score / bestScore) or (eq.score > 0 and 1 or 0))
+        if i == selectedSlot then
+            r.bar:SetStatusBarColor(0.95, 0.75, 0.2, 0.55)
+        elseif bestScore > eq.score + 0.5 then
+            r.bar:SetStatusBarColor(0.55, 0.09, 0.12, 0.75)
+        else
+            r.bar:SetStatusBarColor(Skin.ACCENT[1], Skin.ACCENT[2], Skin.ACCENT[3], 0.45)
+        end
+        r.left:SetText(slot.label .. (g.targets[slot.key] and " |TInterface\\RaidFrame\\ReadyCheck-Ready:11|t" or ""))
+        -- Weapon rows share an inventory slot: only show the equipped item's
+        -- icon when it is that kind of weapon, else the row's best item, greyed.
+        local tex = GetInventoryItemTexture("player", slot.inv)
+        if tex and ROW_LOCS[slot.key] then
+            local link = GetInventoryItemLink("player", slot.inv)
+            local GetInstant = GetItemInfoInstant or (C_Item and C_Item.GetItemInfoInstant)
+            local loc = link and GetInstant and select(4, GetInstant(link))
+            if not (loc and ROW_LOCS[slot.key][loc]) then tex = nil end
+        end
+        local shown = tex or (best and best.icon) or ROW_ICONS[slot.key]
+        r.icon:SetTexture(shown or "Interface\\PaperDoll\\UI-Backpack-EmptySlot")
+        r.icon:SetDesaturated(not tex)
+        local up = bestScore > eq.score + 0.5 and string.format("  |cffff8060(+%.0f)|r", bestScore - eq.score) or ""
+        r.right:SetText(string.format("%.0f / %.0f%s", eq.score, bestScore, up))
+    end
+
+    local slot = TRM.Slots[selectedSlot]
+    local best, nextUp, manual = self:BestForSlot(slot, level)
+    page.targetId = best and best.id
+    local list = self:GearList(slot, true)
+    local maxScore = 1
+    for _, it in ipairs(list) do if (it.score or 0) > maxScore then maxScore = it.score end end
+    page.maxScore = maxScore
+    page.items.items = list
+    page.items:Refresh()
+    page.autoBtn:SetSelected(not manual)
+
+    local notes = {}
+    if best then
+        notes[#notes + 1] = string.format("|cff3fe08aTarget now%s:|r %s (score %.0f, %d spi%s, lvl %s%d)%s",
+            manual and " (your pick)" or "", best.name, best.score or 0, best.spi,
+            best.hp5 > 0 and (", " .. best.hp5 .. " hp5") or "", best.estimated and "~" or "", best.level,
+            best.source and ("  |cffaaaaaa" .. best.source .. "|r") or "")
+    end
+    if nextUp then
+        notes[#notes + 1] = string.format("|cffffd100Next upgrade:|r %s (score %.0f, lvl %s%d)", nextUp.name,
+            self:ItemScore(nextUp), nextUp.estimated and "~" or "", nextUp.level)
+    end
+    local roll = SuffixRoll(slot.key, level)
+    if roll then
+        notes[#notes + 1] = string.format("|cffffd100Spirit suffixes:|r %s  ->  |cff3fe08a%s Spirit|r on this slot at your level",
+            SUFFIX_NAMES, roll)
+    end
+    local ench = TRM.Guide.Enchants[slot.key]
+    if ench then
+        local parts = {}
+        for _, e in ipairs(ench) do parts[#parts + 1] = string.format("%s +%d", e[1], e[2]) end
+        notes[#notes + 1] = "|cffaaaaaaEnchants:|r " .. table.concat(parts, ", ")
+    end
+    page.notes:SetText(table.concat(notes, "\n"))
+end
+
+-- what the window and the other tabs call
+BK.BuildGear = BuildGear

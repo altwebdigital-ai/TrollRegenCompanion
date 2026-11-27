@@ -1,0 +1,234 @@
+-- Troll Regen Companion - Copyright (c) 2026 Azr. All rights reserved. Inspired by KallTorak. See LICENSE.txt.
+local _, TRM = ...
+local Skin = TRM.Skin
+local BK = TRM.BookUI
+local ShowLink = BK.ShowLink
+
+-------------------------------------------------------------------------------
+-- Wishlist: starred items, where they drop, their auction price, and Farm.
+-------------------------------------------------------------------------------
+local function BuildWishlist(page)
+    local title = Skin.Text(page, "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", 8, -6)
+    title:SetText("Wishlist")
+    page.hint = Skin.Text(page, "GameFontHighlightSmall")
+    page.hint:SetPoint("LEFT", title, "RIGHT", 12, 0)
+    page.hint:SetTextColor(0.75, 0.70, 0.58)
+    page.hint:SetText("Star items anywhere (click the star or right-click the row). Farm: the boss becomes your target. Map: the quest giver goes on your map.")
+
+    page.list = Skin.List(page, 44, 10, function(parent)
+        local r = Skin.ItemRow(parent, 44)
+        -- Farm (boss drop) or Map (quest reward, through Questie)
+        r.go = Skin.Button(r.fg, "Farm", 64, 22, function(btn)
+            if btn.quest then
+                TRM.Quest:ShowOnMap(btn.quest)
+            elseif btn.id then
+                TRM.Wish:Farm(btn.id)
+            end
+        end)
+        r.go:SetPoint("RIGHT", r, "RIGHT", -10, 0)
+        r.go:HookScript("OnEnter", function(btn)
+            GameTooltip:SetOwner(btn, "ANCHOR_TOP")
+            GameTooltip:SetText(btn.quest and "Put the quest giver on your world map (Questie)"
+                or "Make the boss that drops it your farm target", 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        -- Wowhead: the quest's page, to read player comments and tips
+        r.web = Skin.Button(r.fg, "Wowhead", 76, 22, function(btn)
+            if btn.quest then ShowLink(TRM.Quest.WowheadURL(btn.quest), btn) end
+        end)
+        r.web:SetPoint("RIGHT", r.go, "LEFT", -6, 0)
+        r.web:HookScript("OnEnter", function(btn)
+            GameTooltip:SetOwner(btn, "ANCHOR_TOP")
+            GameTooltip:SetText("The quest on Wowhead (copy the link): player comments and tips. Classic data - WoW Forever can differ.", 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        r.right:ClearAllPoints()
+        r.right:SetPoint("TOPRIGHT", r.web, "TOPLEFT", -10, 0)
+        r.right2:ClearAllPoints()
+        r.right2:SetPoint("BOTTOMRIGHT", r.web, "BOTTOMLEFT", -10, -2)
+        r:SetScript("OnClick", function(self)
+            if self.link and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then ChatEdit_InsertLink(self.link) end
+        end)
+        r:SetScript("OnEnter", function(self)
+            if not self.link then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetHyperlink(self.link)
+            -- the quest behind it: what to do and where
+            local q = self.quest
+            if q then
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine(string.format("Quest: %s%s", q.name, q.level and (" (lvl " .. q.level .. ")") or ""), 1, 0.82, 0)
+                if q.req then GameTooltip:AddLine("Available from level " .. q.req, 0.7, 0.7, 0.7) end
+                if q.starter then
+                    GameTooltip:AddLine("Starts: " .. q.starter .. (TRM.Quest.Where(q) and (", " .. TRM.Quest.Where(q)) or ""), 1, 1, 1, true)
+                end
+                if q.ender then
+                    GameTooltip:AddLine("Turn in: " .. q.ender .. (q.enderZone and (", " .. q.enderZone) or ""), 1, 1, 1, true)
+                end
+                if type(q.objectives) == "table" and #q.objectives > 0 then
+                    GameTooltip:AddLine(" ")
+                    GameTooltip:AddLine("Objective", 1, 0.82, 0)
+                    for _, line in ipairs(q.objectives) do GameTooltip:AddLine(line, 0.85, 0.85, 0.85, true) end
+                end
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine("Quest data: Questie", 0.5, 0.5, 0.5)
+            end
+            GameTooltip:Show()
+        end)
+        r:SetScript("OnLeave", GameTooltip_Hide)
+        return r
+    end, function(r, e)
+        -- a slot header ("Head  2 items"): a quiet line, no icon or buttons
+        local isHeader = e.header ~= nil
+        r.icon:SetShown(not isHeader)
+        r.iconBorder:SetShown(not isHeader)
+        r.sub:SetShown(not isHeader)
+        r.right:SetShown(not isHeader)
+        r.right2:SetShown(not isHeader)
+        r.bar:SetShown(not isHeader)
+        if r.SetBackdropColor then
+            if isHeader then
+                r:SetBackdropColor(0, 0, 0, 0)
+                r:SetBackdropBorderColor(0, 0, 0, 0)
+            else
+                r:SetBackdropColor(Skin.IRON_2[1], Skin.IRON_2[2], Skin.IRON_2[3], 0.97)
+                r:SetBackdropBorderColor(Skin.ROW_EDGE[1], Skin.ROW_EDGE[2], Skin.ROW_EDGE[3], 1)
+            end
+        end
+        if isHeader then
+            r.link, r.quest = nil, nil
+            r:SetStar(nil)
+            r.go:Hide()
+            r.web:Hide()
+            r.left:ClearAllPoints()
+            r.left:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 6, 6)
+            r.left:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+            r.left:SetText(string.format("%s%s|r  |cff77736a%d item%s|r", Skin.HEX.accent, e.header, e.n, e.n > 1 and "s" or ""))
+            r.light:SetShown(false)
+            if not r.rule then
+                r.rule = Skin.Hairline(r, Skin.LINE, 1, "ARTWORK")
+                r.rule:SetPoint("BOTTOMLEFT", 6, 2)
+                r.rule:SetPoint("BOTTOMRIGHT", -6, 2)
+            end
+            r.rule:Show()
+            return
+        end
+        if r.rule then r.rule:Hide() end
+        r.light:SetShown(true)
+        r.left:ClearAllPoints()
+        r.left:SetPoint("TOPLEFT", r, "TOPLEFT", 7 + (44 - 12) + 9, -5)
+        r.left:SetPoint("RIGHT", r.right, "LEFT", -8, 0)
+        local name, link, quality, iLevel, reqLevel, _, _, _, _, icon = TRM.API.GetItemInfo(e.id)
+        r.link = link
+        r:SetStar(e.id)
+        r.bar:SetValue(0)
+        r.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+        r.icon:SetDesaturated(false)
+        local hex, qr, qg, qb = "ffffffff", 1, 1, 1
+        if quality and TRM.API.GetItemQualityColor then
+            local cr, cg, cb, h = TRM.API.GetItemQualityColor(quality)
+            if cr then qr, qg, qb = cr, cg, cb end
+            hex = h or hex
+        end
+        r.iconBorder:SetVertexColor(qr, qg, qb, 1)
+        r.left:SetText(string.format("|c%s%s|r", hex, name or ("item " .. e.id)))
+        local boss, dungeon, source = TRM.Wish:DropFor(e.id)
+        -- a quest reward (Questie's database): the quest and where it starts
+        local quest = not boss and TRM.Quest and TRM.Quest:ForItem(e.id)[1] or nil
+        r.quest = quest
+        local where = boss and string.format("%s, %s", boss.name, dungeon.name)
+            or (quest and TRM.Quest.Line(quest)) or source or "drop not known yet"
+        local lvl = (iLevel or reqLevel) and TRM.EstimateLevel(iLevel, reqLevel)
+        r.sub:SetText((lvl and ("lvl " .. lvl .. "  -  ") or "") .. Skin.HEX.accent .. where .. "|r")
+        local price = link and TRM.AH and TRM.AH:PriceFor(link)
+        r.right:SetText(price and TRM.Money(price) or "")
+        if e.got then
+            r.right2:SetText("|cff3fe08aGot it|r")
+        elseif TRM.char.farmItem == e.id then
+            r.right2:SetText("|cffffcc4dFarming|r")
+        else
+            r.right2:SetText("")
+        end
+        r.go.id = e.id
+        r.go.quest = quest
+        r.go:SetText(quest and "Map" or "Farm")
+        r.go:SetShown(boss ~= nil or (quest ~= nil and quest.starterId ~= nil))
+        r.web.quest = quest
+        r.web:SetShown(quest ~= nil)
+        -- price and status sit right beside the last visible button (no gap
+        -- where a hidden button would be)
+        local anchor = (quest ~= nil and r.web) or (r.go:IsShown() and r.go) or nil
+        r.right:ClearAllPoints()
+        r.right2:ClearAllPoints()
+        if anchor then
+            r.right:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -10, 0)
+            r.right2:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMLEFT", -10, -2)
+        else
+            r.right:SetPoint("TOPRIGHT", r, "TOPRIGHT", -10, -5)
+            r.right2:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -10, 6)
+        end
+    end)
+    page.list:SetPoint("TOPLEFT", 4, -32)
+    page.list:SetPoint("BOTTOMRIGHT", -4, 22)
+
+    page.empty = Skin.Text(page, "GameFontHighlightLarge", nil, "CENTER")
+    page.empty:SetPoint("CENTER", 0, 30)
+    page.empty:SetTextColor(0.85, 0.79, 0.65)
+    page.empty:SetText("Your wishlist is empty.\nClick the star on any item to add it.")
+    page.emptyBtn = Skin.Button(page, "Find Spirit gear", 150, 24, function() TRM:OpenBook("gear") end)
+    page.emptyBtn:SetPoint("TOP", page.empty, "BOTTOM", 0, -14)
+end
+
+local function RefreshWishlist(page)
+    local items = {}
+    for id, e in pairs(TRM.Wish:List()) do
+        items[#items + 1] = { id = id, got = e.got, t = e.t }
+        if not TRM.API.GetItemInfo(id) and C_Item and C_Item.RequestLoadItemDataByID then
+            C_Item.RequestLoadItemDataByID(id)
+        end
+    end
+    -- grouped by equipment slot, in character-sheet order; inside a slot,
+    -- items you still need first, then the newest
+    local SLOT_ORDER = {
+        { "Head", { "INVTYPE_HEAD" } }, { "Neck", { "INVTYPE_NECK" } }, { "Shoulder", { "INVTYPE_SHOULDER" } },
+        { "Back", { "INVTYPE_CLOAK" } }, { "Chest", { "INVTYPE_CHEST", "INVTYPE_ROBE" } }, { "Wrist", { "INVTYPE_WRIST" } },
+        { "Hands", { "INVTYPE_HAND" } }, { "Waist", { "INVTYPE_WAIST" } }, { "Legs", { "INVTYPE_LEGS" } },
+        { "Feet", { "INVTYPE_FEET" } }, { "Rings", { "INVTYPE_FINGER" } }, { "Trinkets", { "INVTYPE_TRINKET" } },
+        { "One-Hand", { "INVTYPE_WEAPON", "INVTYPE_WEAPONMAINHAND" } }, { "Two-Hand", { "INVTYPE_2HWEAPON" } },
+        { "Off Hand", { "INVTYPE_WEAPONOFFHAND", "INVTYPE_HOLDABLE" } }, { "Shield", { "INVTYPE_SHIELD" } },
+        { "Ranged", { "INVTYPE_RANGED", "INVTYPE_RANGEDRIGHT", "INVTYPE_THROWN" } },
+    }
+    local slotOf = {}
+    for i, s in ipairs(SLOT_ORDER) do
+        for _, loc in ipairs(s[2]) do slotOf[loc] = i end
+    end
+    local groups = {}
+    for _, e in ipairs(items) do
+        local loc = select(9, TRM.API.GetItemInfo(e.id))
+        local g = slotOf[loc or ""] or (#SLOT_ORDER + 1)        -- not cached yet / other: last
+        groups[g] = groups[g] or {}
+        table.insert(groups[g], e)
+    end
+    local rows = {}
+    for g = 1, #SLOT_ORDER + 1 do
+        local list = groups[g]
+        if list then
+            table.sort(list, function(a, b)
+                if (a.got ~= nil) ~= (b.got ~= nil) then return a.got == nil end
+                return (a.t or 0) > (b.t or 0)
+            end)
+            rows[#rows + 1] = { header = SLOT_ORDER[g] and SLOT_ORDER[g][1] or "Other", n = #list }
+            for _, e in ipairs(list) do rows[#rows + 1] = e end
+        end
+    end
+    page.list.items = rows
+    page.list:Refresh()
+    local empty = #items == 0
+    page.empty:SetShown(empty)
+    page.emptyBtn:SetShown(empty)
+end
+
+-- what the window and the other tabs call
+BK.BuildWishlist = BuildWishlist
+BK.RefreshWishlist = RefreshWishlist

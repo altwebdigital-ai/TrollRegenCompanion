@@ -50,6 +50,15 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.1.1", date = "2026-11-27", by = "Azr", items = {
+        "Fixed: Home was half empty (Krol'dok card, Optimize, suggestions and Target farm didn't fill in).",
+        "Fixed: Easy upgrades suggested items you already have; rings and trinkets now compare with the weaker of your two.",
+        "Fixed: Easy upgrades boss drops never showed.",
+        "Map now sets the game's waypoint (map pin and arrow): on the quest giver, or on the dungeon entrance when the quest starts inside.",
+        "Easy upgrades only shows quests your race and class can take.",
+        "Wishlist: the Farming label sits next to its button.",
+        "Under the hood: the Companion's code is split into one file per tab.",
+    } },
     { version = "1.1.0", date = "2026-11-27", by = "Azr", items = {
         "New look, \"Iron & Parchment\": rounded windows, corner details, gradients, a faint WoW Forever scene and a new emblem.",
         "Five colour themes (Appearance on Home and in Options), switched at once without /reload.",

@@ -1,0 +1,681 @@
+-- Troll Regen Companion - Copyright (c) 2026 Azr. All rights reserved. Inspired by KallTorak. See LICENSE.txt.
+local _, TRM = ...
+local Skin = TRM.Skin
+local BK = TRM.BookUI
+local SuffixRoll, SUFFIX_NAMES, Header, pages = BK.SuffixRoll, BK.SUFFIX_NAMES, BK.Header, BK.pages
+
+-------------------------------------------------------------------------------
+-- BiS Set page: a character panel wearing the best item for each slot
+-------------------------------------------------------------------------------
+local PAPER_LEFT = { "Head", "Neck", "Shoulder", "Back", "Chest", "Wrist" }
+local PAPER_RIGHT = { "Hands", "Waist", "Legs", "Feet", "Finger0", "Finger1", "Trinket0", "Trinket1" }
+local SET_ORDER = {}
+for _, k in ipairs(PAPER_LEFT) do SET_ORDER[#SET_ORDER + 1] = k end
+for _, k in ipairs(PAPER_RIGHT) do SET_ORDER[#SET_ORDER + 1] = k end
+for _, k in ipairs({ "MainHand", "OffHand", "Ranged" }) do SET_ORDER[#SET_ORDER + 1] = k end
+local SET_LABELS = { MainHand = "Main Hand", OffHand = "Off Hand" }
+local EMPTY_TEX = {
+    Head = "Head", Neck = "Neck", Shoulder = "Shoulder", Back = "Chest", Chest = "Chest",
+    Wrist = "Wrists", Hands = "Hands", Waist = "Waist", Legs = "Legs", Feet = "Feet",
+    Finger0 = "Finger", Finger1 = "Finger", Trinket0 = "Trinket", Trinket1 = "Trinket",
+    MainHand = "MainHand", OffHand = "SecondaryHand", Ranged = "Ranged",
+}
+-- The three sets the tab offers. All of them rank by in-combat regen.
+local BIS_PRESETS = {
+    { "combat", "Combat regen", "Best regen while fighting: HP5 counts at its in-combat worth" },
+    { "noepic", "No epics", "Best combat regen using only rare and lower items" },
+    { "hit", "Hit cap", "Best combat regen that still reaches 6% hit (level 62 dungeon bosses)" },
+    { "current", "Current gear", "What you are wearing now, to compare against the sets" },
+}
+local PAPER_INV = { Head = 1, Neck = 2, Shoulder = 3, Back = 15, Chest = 5, Wrist = 9, Hands = 10,
+    Waist = 6, Legs = 7, Feet = 8, Finger0 = 11, Finger1 = 12, Trinket0 = 13, Trinket1 = 14,
+    MainHand = 16, OffHand = 17, Ranged = 18 }
+
+local function SlotByKey(key)
+    for i, s in ipairs(TRM.Slots) do
+        if s.key == key then return s, i end
+    end
+end
+
+function TRM:BisSettings()
+    local g = self:GearSettings()
+    g.bisWeapon = g.bisWeapon or "1h"
+    g.bisPreset = g.bisPreset or "combat"
+    g.bisMode = "combat"
+    g.bisNoEpic = g.bisPreset == "noepic" or nil
+    g.bisHitCap = g.bisPreset == "hit" and 6 or nil
+    return g
+end
+
+-- How much one item is worth in the chosen mode.
+local function BisValue(it, mode, m)
+    if mode == "score" then
+        return TRM:ItemScore(it)
+    end
+    local perSpirit = mode == "combat" and m.hpsPerSpiritCombat or m.hpsPerSpiritOOC
+    local hp5Worth = perSpirit > 0 and (0.2 / perSpirit) or 2
+    -- small tie-break on the overall score so equal-regen items pick the stronger one
+    return it.spi + it.hp5 * hp5Worth + TRM:ItemScore(it) * 0.001
+end
+
+-- Which item list a panel slot draws from.
+local function PoolFor(key, g)
+    if key == "Finger0" or key == "Finger1" then return "Finger", key end
+    if key == "Trinket0" or key == "Trinket1" then return "Trinket", key end
+    if key == "MainHand" then
+        if g.bisWeapon == "2h" then return "TwoHand", "TwoHand" end
+        return "OneHand", "OneHand"
+    end
+    if key == "OffHand" then return "Shield", "Shield" end
+    return key, key
+end
+
+-- Items for one panel slot, best first, at or below your level.
+function TRM:BisCandidates(key)
+    local g = self:BisSettings()
+    if key == "OffHand" and g.bisWeapon == "2h" then return {} end
+    local index = self:BuildGearIndex()
+    local level = UnitLevel("player")
+    local m = self:Model(100, 0)
+    local otherFaction = UnitFactionGroup("player") == "Horde" and "Stormpike" or "Frostwolf"
+    local out = {}
+    for _, it in ipairs(index[(PoolFor(key, g))] or {}) do
+        if not g.hidden[it.id] and it.level <= level
+            and not (g.bisNoEpic and (it.quality or 0) >= 4)
+            and not self:RaidHidden(it)
+            and not (level >= 40 and it.armorType == "Mail")   -- plate from 40 on
+            and not (level >= TRM.LEATHER_MAX_LEVEL and it.armorType == "Leather" and g.capLeather)
+            and self:ItemTypeAllowed(it)
+            and not (it.name or ""):find(otherFaction) then
+            it.bisValue = BisValue(it, g.bisMode, m)
+            out[#out + 1] = it
+        end
+    end
+    table.sort(out, function(a, b) return a.bisValue > b.bisValue end)
+    return out
+end
+
+-- Picks the set. Returns { [paperKey] = item } plus totals. Your own swaps
+-- (g.bisPicks) win over the automatic choice.
+-- What the player has on now, in the same shape as a built set.
+function TRM:CurrentGearSet()
+    local set, spi, hp5, hit = {}, 0, 0, 0
+    local GetInfo = TRM.API.GetItemInfo
+    for key, inv in pairs(PAPER_INV) do
+        local link = GetInventoryItemLink("player", inv)
+        if link then
+            local it = self:LinkStats(link)
+            local name, _, quality = GetInfo(link)
+            local id = tonumber(link:match("item:(%d+)"))
+            it.id, it.link, it.name, it.quality = id, link, name or "?", quality
+            it.icon = GetInventoryItemTexture("player", inv)
+            local known = id and self.gearIndexById and self.gearIndexById[id]
+            it.source = (known and known.source) or (id and TRM.SourceFor and TRM.SourceFor(id))
+            it.current = true
+            set[key] = it
+            spi, hp5, hit = spi + (it.spi or 0), hp5 + (it.hp5 or 0), hit + (it.hitPct or 0)
+        end
+    end
+    return set, spi, hp5, {}, hit
+end
+
+function TRM:BuildBisSet()
+    local g = self:BisSettings()
+    if g.bisPreset == "current" then return self:CurrentGearSet() end
+    g.bisPicks = g.bisPicks or {}
+    local level = UnitLevel("player")
+    local function pick(key, skipId)
+        local list = self:BisCandidates(key)
+        local want = g.bisPicks[key .. (key == "MainHand" and g.bisWeapon or "")]
+        if want then
+            for _, it in ipairs(list) do
+                if it.id == want then return it, true end
+            end
+        end
+        if g.bisMode == "score" then
+            local _, gearKey = PoolFor(key, g)
+            local slot = SlotByKey(gearKey)
+            local best = slot and self:BestForSlot(slot, level)
+            if best and best.id ~= skipId then return best end
+        end
+        for _, it in ipairs(list) do
+            if it.id ~= skipId then return it end
+        end
+    end
+    local set, mine = {}, {}
+    local function put(key, skipId)
+        local it, own = pick(key, skipId)
+        set[key], mine[key] = it, own
+        return it
+    end
+    for _, key in ipairs({ "Head", "Neck", "Shoulder", "Back", "Chest", "Wrist", "Hands", "Waist", "Legs", "Feet", "Ranged" }) do
+        put(key)
+    end
+    local r1 = put("Finger0")
+    put("Finger1", r1 and r1.id)
+    local t1 = put("Trinket0")
+    put("Trinket1", t1 and t1.id)
+    put("MainHand")
+    if g.bisWeapon ~= "2h" then put("OffHand") end
+    if g.bisHitCap then self:ApplyHitCap(set, mine, g) end
+    local spi, hp5, hit = 0, 0, 0
+    for _, it in pairs(set) do
+        spi, hp5, hit = spi + (it.spi or 0), hp5 + (it.hp5 or 0), hit + (it.hitPct or 0)
+    end
+    return set, spi, hp5, mine, hit
+end
+
+-- Hit cap: swap in hit pieces where they cost the least regen until the set
+-- reaches g.bisHitCap percent. Small search over slots, in tenths of a percent.
+function TRM:ApplyHitCap(set, mine, g)
+    local m = self:Model(100, 0)
+    local function val(it)
+        it.bisValue = it.bisValue or BisValue(it, g.bisMode, m)
+        return it.bisValue
+    end
+    local groups = {}
+    local function single(key)
+        if not set[key] and #self:BisCandidates(key) == 0 then return end
+        if mine[key] then
+            groups[#groups + 1] = { keys = { key }, opts = { { set[key] } } }
+            return
+        end
+        local opts, seen = {}, {}
+        local function add(it)
+            if it and not seen[it.id] then
+                seen[it.id] = true
+                opts[#opts + 1] = { it }
+            end
+        end
+        add(set[key])
+        for _, it in ipairs(self:BisCandidates(key)) do
+            if (it.hitPct or 0) > 0 then add(it) end
+        end
+        groups[#groups + 1] = { keys = { key }, opts = opts }
+    end
+    local function pair(k1, k2)
+        if mine[k1] or mine[k2] then        -- your swaps stay put
+            single(k1); single(k2)
+            return
+        end
+        local list, cand, seen = self:BisCandidates(k1), {}, {}
+        for i, it in ipairs(list) do
+            if (i <= 4 or (it.hitPct or 0) > 0) and not seen[it.id] then
+                seen[it.id] = true
+                cand[#cand + 1] = it
+            end
+        end
+        local opts = {}
+        for i = 1, #cand do
+            for j = i + 1, #cand do opts[#opts + 1] = { cand[i], cand[j] } end
+        end
+        if #opts == 0 and cand[1] then opts[1] = { cand[1] } end
+        if #opts > 0 then groups[#groups + 1] = { keys = { k1, k2 }, opts = opts } end
+    end
+    for _, key in ipairs({ "Head", "Neck", "Shoulder", "Back", "Chest", "Wrist", "Hands", "Waist", "Legs", "Feet", "Ranged", "MainHand" }) do
+        single(key)
+    end
+    if g.bisWeapon ~= "2h" then single("OffHand") end
+    pair("Finger0", "Finger1")
+    pair("Trinket0", "Trinket1")
+
+    -- best value for each hit total
+    local dp = { [0] = { v = 0, picks = {} } }
+    for gi, grp in ipairs(groups) do
+        local nd = {}
+        for h, st in pairs(dp) do
+            for oi, opt in ipairs(grp.opts) do
+                local hh, vv = h, st.v
+                for _, it in ipairs(opt) do
+                    hh = hh + math.floor((it.hitPct or 0) * 10 + 0.5)
+                    vv = vv + val(it)
+                end
+                if hh > 200 then hh = 200 end
+                if not nd[hh] or nd[hh].v < vv then
+                    local picks = {}
+                    for k, v in pairs(st.picks) do picks[k] = v end
+                    picks[gi] = oi
+                    nd[hh] = { v = vv, picks = picks }
+                end
+            end
+        end
+        dp = nd
+    end
+    local cap = g.bisHitCap * 10
+    local best, bestH, topH
+    for h, st in pairs(dp) do
+        if h >= cap and (not best or st.v > best.v) then best, bestH = st, h end
+        if not topH or h > topH then topH = h end
+    end
+    best = best or dp[topH]          -- cap out of reach: take the most hit there is
+    if not best then return end
+    for gi, grp in ipairs(groups) do
+        local opt = grp.opts[best.picks[gi] or 1]
+        for i, key in ipairs(grp.keys) do
+            set[key] = opt[i]
+        end
+    end
+end
+
+function TRM:SetBisPick(key, id)
+    local g = self:BisSettings()
+    g.bisPicks = g.bisPicks or {}
+    g.bisPicks[key .. (key == "MainHand" and g.bisWeapon or "")] = id
+    self:RefreshBisTab()
+end
+
+-------------------------------------------------------------------------------
+-- Slot picker: click a slot on the BiS panel to try other items in it
+-------------------------------------------------------------------------------
+local PICK_ROWS = 12
+
+local function CreatePicker()
+    BK.picker = Skin.Panel("TrollRegenCompanionBisPicker", UIParent, 330, PICK_ROWS * 19 + 64, 0.97)
+    BK.picker:SetFrameStrata("DIALOG")
+    BK.picker:SetClampedToScreen(true)
+    BK.picker:EnableMouse(true)
+    BK.picker:Hide()
+    tinsert(UISpecialFrames, "TrollRegenCompanionBisPicker")
+    BK.picker.title = Skin.Text(BK.picker, "GameFontNormal")
+    BK.picker.title:SetPoint("TOPLEFT", 10, -8)
+    local close = Skin.CloseButton(BK.picker, function() BK.picker:Hide() end)
+    close:SetPoint("TOPRIGHT", -2, -2)
+    BK.picker.hint = Skin.Text(BK.picker, "GameFontDisableSmall")
+    BK.picker.hint:SetPoint("TOPLEFT", 10, -24)
+    BK.picker.hint:SetText("HP/s vs your current pick: combat / out of combat")
+    BK.picker.list = Skin.List(BK.picker, 18, PICK_ROWS, function(parent)
+        local r = Skin.BarRow(parent, 18)
+        r:SetScript("OnEnter", function(self)
+            if not self.item then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            if self.item.static then
+                GameTooltip:AddLine(self.item.name, 0, 0.44, 0.87)
+            else
+                GameTooltip:SetHyperlink("item:" .. self.item.id)
+            end
+            if self.item.source then
+                GameTooltip:AddDoubleLine("Source", self.item.source, 1, 0.82, 0, 1, 1, 1)
+            end
+            GameTooltip:Show()
+        end)
+        r:SetScript("OnLeave", GameTooltip_Hide)
+        r:SetScript("OnClick", function(self)
+            if self.item then
+                TRM:SetBisPick(BK.picker.key, self.item.id)
+                BK.picker:Hide()
+            end
+        end)
+        return r
+    end, function(r, it)
+        r.item = it
+        local cur = BK.picker.current
+        local m = BK.picker.model
+        local dSpi = it.spi - (cur and cur.spi or 0)
+        local dHp5 = it.hp5 - (cur and cur.hp5 or 0)
+        local dc = dSpi * m.hpsPerSpiritCombat * BK.picker.spiritMult + dHp5 / 5
+        local dr = dSpi * m.hpsPerSpiritOOC * BK.picker.spiritMult + dHp5 / 5
+        local function fmt(v)
+            if math.abs(v) < 0.05 then return "|cff9999990.0|r" end
+            return string.format(v > 0 and "|cff3fe08a+%.1f|r" or "|cffff6060%.1f|r", v)
+        end
+        local hex = "ffffffff"
+        if TRM.API.GetItemQualityColor then
+            local _, _, _, h = TRM.API.GetItemQualityColor(it.quality or 1)
+            hex = h or hex
+        end
+        local icon = it.icon and ("|T" .. it.icon .. ":14:14:0:0:64:64:5:59:5:59|t ") or ""
+        local mark = (cur and cur.id == it.id) and "|TInterface\\RaidFrame\\ReadyCheck-Ready:13|t " or ""
+        local src = it.source and (" |cffc8a060" .. (it.source:match(",%s*(.+)$") or it.source) .. "|r") or ""
+        r.left:SetText(string.format("%s|cff999999%d|r %s|c%s%s|r%s", mark, it.level, icon, hex, it.name, src))
+        local st = {}
+        if it.spi > 0 then st[#st + 1] = it.spi .. "s" end
+        if it.hp5 > 0 then st[#st + 1] = it.hp5 .. "h" end
+        r.right:SetText(string.format("|cff3fe08a%s|r  %s / %s", table.concat(st, " "), fmt(dc), fmt(dr)))
+        r.bar:SetValue((it.bisValue or 0) / (BK.picker.maxValue or 1))
+        r.bar:SetStatusBarColor(Skin.ACCENT[1], Skin.ACCENT[2], Skin.ACCENT[3], (cur and cur.id == it.id) and 0.7 or 0.35)
+    end)
+    BK.picker.list:SetPoint("TOPLEFT", 8, -40)
+    BK.picker.list:SetPoint("RIGHT", BK.picker, "RIGHT", -8, 0)
+    BK.picker.list:SetHeight(PICK_ROWS * 19)
+    BK.picker.auto = Skin.Button(BK.picker, "Auto (best)", 100, 18, function()
+        TRM:SetBisPick(BK.picker.key, nil)
+        BK.picker:Hide()
+    end, "Go back to the automatic best item for this slot")
+    BK.picker.auto:SetPoint("BOTTOMLEFT", 8, 8)
+end
+
+local function OpenPicker(button)
+    if not BK.picker then CreatePicker() end
+    if BK.picker:IsShown() and BK.picker.key == button.key then
+        BK.picker:Hide()
+        return
+    end
+    local list = TRM:BisCandidates(button.key)
+    BK.picker.key = button.key
+    BK.picker.current = button.item
+    BK.picker.model = TRM:Model(100, 0)
+    BK.picker.spiritMult = 1
+    BK.picker.maxValue = list[1] and list[1].bisValue or 1
+    BK.picker.title:SetText((button.label or button.key) .. ": pick an item")
+    BK.picker.list.items = list
+    BK.picker.list.offset = 0
+    BK.picker.list:Refresh()
+    BK.picker:ClearAllPoints()
+    BK.picker:SetPoint("TOPLEFT", button, "TOPRIGHT", 6, 0)
+    BK.picker:Show()
+end
+
+-- "Spirit suffixes" line on the BiS slot tooltips.
+local function AddSuffixLine(key)
+    local g = TRM:BisSettings()
+    local k = (key == "MainHand" and g.bisWeapon == "2h") and "TwoHand" or key
+    local roll = SuffixRoll(k, UnitLevel("player"))
+    if roll then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("|cffffd100Spirit suffixes:|r " .. SUFFIX_NAMES, 1, 1, 1, true)
+        GameTooltip:AddLine("|cff3fe08a" .. roll .. " Spirit|r on this slot at your level", 1, 1, 1)
+    end
+end
+
+local function PaperTooltip(self)
+    local it = self.item
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if not it then
+        GameTooltip:AddLine(self.label or "", 1, 1, 1)
+        GameTooltip:AddLine("Nothing found for this slot at your level yet.", 0.7, 0.7, 0.7, true)
+        GameTooltip:AddLine("|cffffd100Click:|r see the options", 1, 1, 1)
+        AddSuffixLine(self.key)
+        GameTooltip:Show()
+        return
+    end
+    if it.static then
+        GameTooltip:AddLine(it.name, 0, 0.44, 0.87)
+        if it.spi > 0 then GameTooltip:AddLine("+" .. it.spi .. " Spirit", 1, 1, 1) end
+        if it.hp5 > 0 then GameTooltip:AddLine("Equip: Restores " .. it.hp5 .. " health per 5 sec.", 0.12, 1, 0) end
+    else
+        GameTooltip:SetHyperlink("item:" .. it.id)
+    end
+    GameTooltip:AddLine(" ")
+    if it.source then GameTooltip:AddDoubleLine("Source", it.source, 1, 0.82, 0, 1, 1, 1) end
+    if not it.current then
+        GameTooltip:AddLine("|cffffd100Click:|r try other items in this slot", 1, 1, 1)
+        GameTooltip:AddLine("|cffffd100Right-click:|r back to the automatic pick", 1, 1, 1)
+    end
+    AddSuffixLine(self.key)
+    GameTooltip:Show()
+end
+
+local function BuildBis(page)
+    local ICON = 34
+    local function MakeSlot(key, label)
+        local b = Skin.Icon(page, ICON)
+        b.key, b.label = key, label
+        b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        b:SetScript("OnEnter", PaperTooltip)
+        b:SetScript("OnLeave", GameTooltip_Hide)
+        b:SetScript("OnClick", function(self, mouse)
+            local it = self.item
+            if it and IsModifiedClick("CHATLINK") and it.link and ChatEdit_InsertLink then
+                ChatEdit_InsertLink(it.link)
+                return
+            end
+            if TRM:BisSettings().bisPreset == "current" then return end   -- your own gear
+            if mouse == "RightButton" then
+                TRM:SetBisPick(self.key, nil)    -- back to automatic
+                return
+            end
+            OpenPicker(self)
+        end)
+        b.mine = b:CreateTexture(nil, "OVERLAY")
+        b.mine:SetSize(12, 12)
+        b.mine:SetPoint("TOPRIGHT", 4, 4)
+        b.mine:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+        b.mine:Hide()
+        page.paper[key] = b
+        return b
+    end
+    page.paper = {}
+    local inset = Skin.Inset(page)
+    inset:SetWidth(380)
+    inset:SetPoint("TOPLEFT", 4, -4)
+    inset:SetPoint("BOTTOMLEFT", 4, 4)
+    page.inset = inset
+    for i, key in ipairs(PAPER_LEFT) do
+        local slot = SlotByKey(key)
+        MakeSlot(key, slot.label):SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -8 - (i - 1) * (ICON + 8))
+    end
+    for i, key in ipairs(PAPER_RIGHT) do
+        local slot = SlotByKey(key)
+        MakeSlot(key, slot.label):SetPoint("TOPRIGHT", inset, "TOPRIGHT", -8, -8 - (i - 1) * (ICON + 4))
+    end
+    local bottom = { { "MainHand", "Main Hand" }, { "OffHand", "Off Hand" }, { "Ranged", "Ranged" } }
+    for i, d in ipairs(bottom) do
+        MakeSlot(d[1], d[2]):SetPoint("BOTTOM", inset, "BOTTOM", (i - 2) * (ICON + 10), 8)
+    end
+
+    -- the character wearing the set
+    local ok, model = pcall(CreateFrame, "DressUpModel", nil, inset)
+    if ok and model then
+        model:SetPoint("TOPLEFT", inset, "TOPLEFT", ICON + 14, -6)
+        model:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -(ICON + 14), ICON + 14)
+        page.model = model
+    end
+
+    -- right side: choices and totals
+    local x = 400
+    local title = Header(page, "Best-in-slot set", x, -6)
+    page.modeBtns = {}
+    for i, d in ipairs(BIS_PRESETS) do
+        local b = Skin.Button(page, d[2], 79, 20, function()
+            TRM:BisSettings().bisPreset = d[1]
+            TRM:RefreshBisTab()
+        end, d[3])
+        b:SetPoint("TOPLEFT", x + (i - 1) * 82, -26)
+        b.key = d[1]
+        page.modeBtns[i] = b
+    end
+    page.weaponBtns = {}
+    for i, d in ipairs({ { "1h", "1H + Shield" }, { "2h", "Two-Hand" } }) do
+        local b = Skin.Button(page, d[2], 100, 20, function()
+            TRM:BisSettings().bisWeapon = d[1]
+            TRM:RefreshBisTab()
+        end)
+        b:SetPoint("TOPLEFT", x + (i - 1) * 104, -50)
+        b.key = d[1]
+        page.weaponBtns[i] = b
+    end
+    page.raidBtn = Skin.Button(page, "Include raids", 100, 20, function()
+        local g = TRM:BisSettings()
+        g.raids = not g.raids or nil
+        TRM:RefreshBisTab()
+    end, "Raid loot (MC, Onyxia, ZG, BWL, AQ, Naxx, world bosses) is left out unless this is on")
+    page.raidBtn:SetPoint("TOPLEFT", x + 208, -50)
+
+    page.resetBtn = Skin.Button(page, "Reset swaps", 100, 20, function()
+        TRM:BisSettings().bisPicks = {}
+        TRM:RefreshBisTab()
+    end, "Undo every item you swapped in by hand")
+    page.resetBtn:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", x, 6)
+    local tip = Skin.Text(page, "GameFontDisableSmall")
+    tip:SetPoint("LEFT", page.resetBtn, "RIGHT", 8, 0)
+    tip:SetPoint("RIGHT", page, "RIGHT", -10, 0)
+    tip:SetWordWrap(false)
+    tip:SetText("Click: swap  |  Right-click: undo")
+
+    page.stats = Skin.Text(page, "GameFontHighlight")
+    page.stats:SetPoint("TOPLEFT", x, -82)
+    page.stats:SetPoint("RIGHT", -10, 0)
+    page.stats:SetJustifyV("TOP")
+    page.stats:SetSpacing(3)
+
+    page.picks = Skin.Text(page, "GameFontHighlightSmall")
+    page.picks:SetPoint("BOTTOMLEFT", page.resetBtn, "TOPLEFT", 0, 10)
+    page.picks:SetPoint("RIGHT", -10, 0)
+    page.picks:SetJustifyV("BOTTOM")
+    page.picks:SetSpacing(2)
+
+    -- the set as a list: slot, item, where it drops, Spirit / HP5
+    local listTitle = Skin.Text(page, "GameFontNormal")
+    listTitle:SetPoint("TOPLEFT", x, -186)
+    listTitle:SetText("The set, slot by slot")
+    page.setList = Skin.List(page, 36, 8, function(parent)
+        local r = Skin.ItemRow(parent, 36)
+        r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        r:SetScript("OnEnter", function(self)
+            local b = self.entry and page.paper[self.entry.key]
+            if b then PaperTooltip(b) end
+        end)
+        r:SetScript("OnLeave", GameTooltip_Hide)
+        r:SetScript("OnClick", function(self, mouse)
+            local e = self.entry
+            if not e then return end
+            if IsModifiedClick("CHATLINK") and e.it.link and ChatEdit_InsertLink then
+                ChatEdit_InsertLink(e.it.link)
+                return
+            end
+            if TRM:BisSettings().bisPreset == "current" then return end
+            if mouse == "RightButton" then
+                TRM:SetBisPick(e.key, nil)
+            else
+                OpenPicker(page.paper[e.key])
+            end
+        end)
+        return r
+    end, function(r, e)
+        r.entry = e
+        local it = e.it
+        r:SetStar(it.id)
+        local qr, qg, qb, hex = 1, 1, 1, "ffffffff"
+        if TRM.API.GetItemQualityColor then
+            local cr, cg, cb, h = TRM.API.GetItemQualityColor(it.quality or 1)
+            if cr then qr, qg, qb = cr, cg, cb end
+            hex = h or hex
+        end
+        r.bar:SetValue(0)
+        r.icon:SetTexture(it.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+        r.icon:SetDesaturated(false)
+        r.iconBorder:SetVertexColor(qr, qg, qb, 1)
+        r.left:SetText(string.format("|c%s%s|r%s", hex, it.name or "?",
+            e.mine and "  |TInterface\\Buttons\\UI-CheckBox-Check:12|t" or ""))
+        local parts = { "|cffffd100" .. e.label .. "|r" }
+        if it.level then parts[#parts + 1] = string.format("lvl %s%d", it.estimated and "~" or "", it.level) end
+        if it.source then parts[#parts + 1] = "|cffc8a060" .. it.source .. "|r" end
+        r.sub:SetText(table.concat(parts, "  -  "))
+        local st = {}
+        if (it.spi or 0) > 0 then st[#st + 1] = it.spi .. " spi" end
+        if (it.hp5 or 0) > 0 then st[#st + 1] = it.hp5 .. " hp5" end
+        if (it.hitPct or 0) > 0 then st[#st + 1] = it.hitPct .. "% hit" end
+        r.right:SetText("|cff3fe08a" .. (#st > 0 and table.concat(st, "  ") or "-") .. "|r")
+        r.right2:SetText("")
+    end)
+    page.setList:SetPoint("TOPLEFT", x, -206)
+    page.setList:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -8, 92)
+    page:SetScript("OnShow", function() TRM:RefreshBisTab() end)
+    return title
+end
+
+local function RefreshBis(page)
+    local g = TRM:BisSettings()
+    for _, b in ipairs(page.modeBtns) do b:SetSelected(b.key == g.bisPreset) end
+    for _, b in ipairs(page.weaponBtns) do b:SetSelected(b.key == g.bisWeapon) end
+    page.raidBtn:SetSelected(g.raids and true or false)
+
+    local set, spi, hp5, mine, hit = TRM:BuildBisSet()
+    local qColor = TRM.API.GetItemQualityColor
+    for key, b in pairs(page.paper) do
+        local it = set[key]
+        b.item = it
+        b.mine:SetShown(mine[key] and true or false)
+        b:SetAlpha((key == "OffHand" and g.bisWeapon == "2h") and 0.35 or 1)
+        if it then
+            b.tex:SetTexture(it.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+            b.tex:SetDesaturated(false)
+            local r, gg, bb = 0.3, 0.3, 0.3
+            if qColor then r, gg, bb = qColor(it.quality or 1) end
+            b.border:SetColorTexture(r, gg, bb, 1)
+        else
+            b.tex:SetTexture("Interface\\PaperDoll\\UI-PaperDoll-Slot-" .. (EMPTY_TEX[key] or "Chest"))
+            b.border:SetColorTexture(0, 0, 0, 1)
+        end
+    end
+
+    -- dress the model
+    local model = page.model
+    if model then
+        pcall(function()
+            model:SetUnit("player")
+            if g.bisPreset == "current" then return end      -- dressed as you are
+            model:Undress()
+            for key, it in pairs(set) do
+                if key ~= "Ranged" then
+                    model:TryOn(it.link or ("item:" .. it.id))
+                end
+            end
+        end)
+    end
+
+    -- regen with this set, keeping your current buffs and base Spirit
+    local cur = TRM:Current()
+    local _, gearSpi = TRM:EquippedSpirit()
+    local _, gearHP5, buffHP5 = TRM:GetHP5()
+    local nonGear = math.max(0, (cur.spirit or 0) - (gearSpi or 0))
+    local m = TRM:Model(nonGear + spi, (buffHP5 or 0) + hp5)
+    local function diff(a, b)
+        local d = a - b
+        return string.format(d >= 0 and "|cff3fe08a+%.1f|r" or "|cffff6060%.1f|r", d)
+    end
+    local hitText
+    if g.bisHitCap then
+        local okCap = hit + 0.001 >= g.bisHitCap
+        hitText = string.format("%s%.1f%% hit|r (target %d%%%s)", okCap and "|cff3fe08a" or "|cffff6060",
+            hit, g.bisHitCap, okCap and "" or ", out of reach")
+    else
+        hitText = string.format("|cffffffff%.1f%% hit|r", hit)
+    end
+    page.stats:SetText(string.format(
+        (g.bisPreset == "current" and "Your gear gives" or "Set gives") ..
+        " |cffffffff%d Spirit|r, |cffffffff%d HP5|r, " .. hitText:gsub("%%", "%%%%") .. "\n" ..
+        "Total with your buffs: |cffffffff%d Spirit|r, |cffffffff%d HP5|r\n\n" ..
+        (g.bisPreset == "current" and "Your regen now:\n" or "Projected regen with this set:\n") ..
+        "  In combat:          |cffffffff%.1f HP/s|r  (%s vs now)\n" ..
+        "  Out of combat:   |cffffffff%.1f HP/s|r  (%s vs now)",
+        spi, hp5, nonGear + spi, (buffHP5 or 0) + hp5,
+        m.combatHPS, diff(m.combatHPS, cur.combatHPS), m.oocHPS, diff(m.oocHPS, cur.oocHPS)))
+
+    local swapped, missing = 0, 0
+    for key in pairs(page.paper) do
+        if mine[key] then swapped = swapped + 1 end
+        if not set[key] and not (key == "OffHand" and g.bisWeapon == "2h") then missing = missing + 1 end
+    end
+    local notes = {
+        string.format("|cffaaaaaaYour swaps: %d   Empty slots: %d   -   uses your current buffs and base Spirit.|r", swapped, missing),
+        "|cffaaaaaaClick a slot (or a line) to try other items there.|r",
+    }
+    page.picks:SetText(table.concat(notes, "\n"))
+
+    local rows = {}
+    for _, key in ipairs(SET_ORDER) do
+        local it = set[key]
+        if it then
+            local slot = SlotByKey(key)
+            rows[#rows + 1] = { key = key, it = it, mine = mine[key],
+                label = (slot and slot.label) or SET_LABELS[key] or key }
+        end
+    end
+    page.setList.items = rows
+    page.setList:Refresh()
+end
+
+function TRM:RefreshBisTab()
+    if BK.book and BK.book:IsShown() and BK.book.current == "bis" then
+        self:Safe("bis tab", RefreshBis, pages.bis)
+    end
+end
+
+-------------------------------------------------------------------------------
+-- Window
+-------------------------------------------------------------------------------
+
+-- what the window and the other tabs call
+BK.BuildBis = BuildBis
+BK.RefreshBis = RefreshBis

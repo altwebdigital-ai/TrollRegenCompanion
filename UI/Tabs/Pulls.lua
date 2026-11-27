@@ -1,0 +1,343 @@
+-- Troll Regen Companion - Copyright (c) 2026 Azr. All rights reserved. Inspired by KallTorak. See LICENSE.txt.
+local _, TRM = ...
+local Skin = TRM.Skin
+local BK = TRM.BookUI
+
+-------------------------------------------------------------------------------
+-- Pulls page: every fight, or grouped by enemy or by zone; a text filter;
+-- a detail panel in clear blocks.
+-------------------------------------------------------------------------------
+local pullSort = "recent"
+local pullView = "fights"         -- fights | enemy | zone
+local pullFilter = ""
+local selectedPull
+
+local function PullRate(p)
+    return (p.duration and p.duration > 0) and (p.effective / p.duration) or 0
+end
+
+local function Ago(t)
+    if not t or t == 0 then return "" end
+    local s = time() - t
+    if s < 3600 then return math.max(1, math.floor(s / 60)) .. "m ago" end
+    if s < 86400 then return math.floor(s / 3600) .. "h ago" end
+    return math.floor(s / 86400) .. "d ago"
+end
+
+local function PullMatches(p, f)
+    if f == "" then return true end
+    if (p.name or ""):lower():find(f, 1, true) or (p.zone or ""):lower():find(f, 1, true) then return true end
+    for _, n in ipairs(p.enemyNames or {}) do
+        if n:lower():find(f, 1, true) then return true end
+    end
+    return false
+end
+TRM.PullMatches = PullMatches
+
+-- groups: { key, label, sub, n, healed, time, best, deaths, last }
+local function GroupPulls(list, by)
+    local map, out = {}, {}
+    for _, p in ipairs(list) do
+        local k = by == "zone" and (p.zone ~= "" and p.zone or "Unknown zone") or (p.name or "?")
+        local g = map[k]
+        if not g then
+            g = { key = k, label = k, n = 0, healed = 0, time = 0, best = 0, deaths = 0, last = 0, zones = {} }
+            map[k] = g
+            out[#out + 1] = g
+        end
+        g.n = g.n + 1
+        g.healed = g.healed + (p.effective or 0)
+        g.time = g.time + (p.duration or 0)
+        g.best = math.max(g.best, PullRate(p))
+        if p.died then g.deaths = g.deaths + 1 end
+        g.last = math.max(g.last, p.date or 0)
+        if p.zone and p.zone ~= "" then g.zones[p.zone] = true end
+    end
+    return out
+end
+
+local function BuildPulls(page)
+    local listW = 470
+    page.summary = Skin.Text(page, "GameFontHighlight")
+    page.summary:SetPoint("TOPLEFT", 8, -4)
+    page.summary:SetPoint("RIGHT", -8, 0)
+    page.summary:SetWordWrap(false)
+
+    -- controls: view, filter, sort
+    page.view = Skin.Segmented(page, {
+        { "fights", "Each fight", "Every saved pull, newest first" },
+        { "enemy", "By enemy", "One line per enemy: fights, total healed, best hp/s" },
+        { "zone", "By zone", "One line per zone" },
+    }, 86, function(k)
+        pullView = k
+        TRM:RefreshBook()
+    end)
+    page.view:SetPoint("TOPLEFT", 8, -28)
+    page.filter = Skin.SearchBox(page, listW - page.view:GetWidth() - 12, "Filter: enemy or zone", function(t)
+        pullFilter = t
+        if page:IsShown() then TRM:RefreshBook() end
+    end)
+    page.filter:SetPoint("LEFT", page.view, "RIGHT", 10, 0)
+
+    local sorts = { { "recent", "Recent" }, { "healed", "Most healed" }, { "hps", "Best hp/s" }, { "long", "Longest" } }
+    page.sort = Skin.Segmented(page, sorts, 86, function(k)
+        pullSort = k
+        TRM:RefreshBook()
+    end)
+    page.sort:SetPoint("TOPLEFT", 8, -54)
+    page.sortHint = Skin.Text(page, "GameFontDisableSmall")
+    page.sortHint:SetPoint("LEFT", page.sort, "RIGHT", 10, 0)
+
+    -- column labels
+    page.colL = Skin.Text(page, "GameFontDisableSmall")
+    page.colL:SetPoint("TOPLEFT", 14, -82)
+    page.colR = Skin.Text(page, "GameFontDisableSmall", nil, "RIGHT")
+    page.colR:SetPoint("TOPRIGHT", page, "TOPLEFT", 8 + listW - 11, -82)
+
+    page.list = Skin.List(page, 22, 16, function(parent)
+        local r = Skin.BarRow(parent, 22)
+        r.when = Skin.Text(r.bar, "GameFontDisableSmall", nil, "RIGHT")
+        r.when:SetPoint("RIGHT", r.right, "LEFT", -10, 0)
+        r.left:SetPoint("RIGHT", r.when, "LEFT", -8, 0)
+        r:SetScript("OnClick", function(self)
+            if self.group then
+                -- a group drills into its fights
+                pullView = "fights"
+                page.filter:SetText(self.group.key)
+                selectedPull = nil
+            else
+                selectedPull = self.pull
+            end
+            TRM:RefreshBook()
+        end)
+        return r
+    end, function(r, e)
+        local maxV = page.maxValue or 1
+        if e.n then
+            -- group row
+            r.group, r.pull = e, nil
+            local v = pullSort == "hps" and e.best or (pullSort == "long" and e.time or e.healed)
+            r.bar:SetValue(maxV > 0 and v / maxV or 0)
+            r.bar:SetStatusBarColor(e.deaths > 0 and 0.5 or Skin.ACCENT[1], e.deaths > 0 and 0.08 or Skin.ACCENT[2],
+                e.deaths > 0 and 0.11 or Skin.ACCENT[3], 0.45)
+            r.left:SetText(string.format("%s  |cff8a8578%d fight%s|r%s", e.label, e.n, e.n > 1 and "s" or "",
+                e.deaths > 0 and ("  |cffd06050" .. e.deaths .. " died|r") or ""))
+            r.when:SetText(Ago(e.last))
+            r.right:SetText(string.format("%s  |cff8a8578/|r  |cff7fd99a%s|r  |cff8a8578best|r %.1f/s",
+                TRM.FormatTime(e.time), TRM.FormatNumber(e.healed), e.best))
+            return
+        end
+        r.group, r.pull = nil, e
+        local p = e
+        local v = pullSort == "hps" and PullRate(p) or (pullSort == "long" and p.duration or p.effective)
+        r.bar:SetValue(maxV > 0 and v / maxV or 0)
+        if p == selectedPull then
+            r.bar:SetStatusBarColor(0.95, 0.75, 0.2, 0.6)
+        elseif p.died then
+            r.bar:SetStatusBarColor(0.50, 0.08, 0.11, 0.70)
+        else
+            r.bar:SetStatusBarColor(Skin.ACCENT[1], Skin.ACCENT[2], Skin.ACCENT[3], 0.45)
+        end
+        local extra = (p.enemyCount or 0) > 1 and (" |cff8a8578+" .. (p.enemyCount - 1) .. "|r") or ""
+        local zone = (p.zone and p.zone ~= "" and not (p.name or ""):find(p.zone, 1, true)) and ("  |cff6f6a60" .. p.zone .. "|r") or ""
+        r.left:SetText(string.format("%s%s%s%s", p.died and "|cffd06050x|r " or "", p.name or "?", extra, zone))
+        r.when:SetText(Ago(p.date))
+        r.right:SetText(string.format("%s  |cff8a8578/|r  |cff7fd99a%s|r  |cff8a8578/|r  %.1f/s",
+            TRM.FormatTime(p.duration), TRM.FormatNumber(p.effective), PullRate(p)))
+    end)
+    page.list:SetPoint("TOPLEFT", 8, -98)
+    page.list:SetPoint("BOTTOMLEFT", 8, 24)
+    page.list:SetWidth(listW)
+
+    page.empty = Skin.Text(page, "GameFontHighlight", nil, "CENTER")
+    page.empty:SetPoint("TOP", page.list, "TOP", 0, -40)
+    page.empty:SetWidth(listW - 40)
+    page.empty:SetTextColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3])
+
+    -- detail panel, in blocks
+    local d = Skin.Inset(page)
+    d:SetPoint("TOPLEFT", listW + 20, -28)
+    d:SetPoint("BOTTOMRIGHT", -8, 8)
+    page.detail = d
+    d.title = Skin.Text(d, "GameFontNormalLarge")
+    d.title:SetPoint("TOPLEFT", 12, -12)
+    d.title:SetPoint("RIGHT", -12, 0)
+    d.title:SetWordWrap(false)
+    d.title:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
+    d.sub = Skin.Text(d, "GameFontDisableSmall")
+    d.sub:SetPoint("TOPLEFT", d.title, "BOTTOMLEFT", 0, -4)
+
+    -- the headline: healed, hp/s, time
+    d.big = {}
+    local labels = { "Regen healed", "Combat hp/s", "Combat time" }
+    for i = 1, 3 do
+        local col = CreateFrame("Frame", nil, d)
+        col:SetSize(110, 40)
+        col:SetPoint("TOPLEFT", 12 + (i - 1) * 118, -54)
+        col.v = Skin.Text(col, "GameFontHighlightLarge")
+        col.v:SetFont("Fonts\\ARIALN.TTF", 22, "")
+        col.v:SetPoint("TOPLEFT", 0, 0)
+        col.l = Skin.Text(col, "GameFontDisableSmall")
+        col.l:SetPoint("TOPLEFT", 0, -24)
+        col.l:SetText(labels[i])
+        d.big[i] = col
+    end
+
+    local function Block(title, y, n)
+        local h = Skin.Text(d, "GameFontNormal")
+        h:SetPoint("TOPLEFT", 12, y)
+        h:SetText(title)
+        h:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
+        local rule = Skin.Hairline(d, Skin.LINE, 1)
+        rule:SetPoint("TOPLEFT", 12, y - 16)
+        rule:SetPoint("RIGHT", d, "RIGHT", -12, 0)
+        local lines = {}
+        for i = 1, n do
+            local l = Skin.Text(d, "GameFontHighlightSmall")
+            l:SetPoint("TOPLEFT", 12, y - 22 - (i - 1) * 16)
+            l:SetTextColor(Skin.BEIGE_DIM[1] + 0.1, Skin.BEIGE_DIM[2] + 0.1, Skin.BEIGE_DIM[3] + 0.1)
+            local r = Skin.Text(d, "GameFontHighlightSmall", nil, "RIGHT")
+            r:SetPoint("TOPRIGHT", -12, y - 22 - (i - 1) * 16)
+            lines[i] = { l, r }
+        end
+        return lines
+    end
+    d.regen = Block("Regen", -104, 4)
+    d.you = Block("You at the pull", -104 - 22 - 4 * 16 - 14, 3)
+    local y3 = -104 - 2 * (22 + 14) - 7 * 16
+    local eh = Skin.Text(d, "GameFontNormal")
+    eh:SetPoint("TOPLEFT", 12, y3)
+    eh:SetText("Enemies and buffs")
+    eh:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
+    local er = Skin.Hairline(d, Skin.LINE, 1)
+    er:SetPoint("TOPLEFT", 12, y3 - 16)
+    er:SetPoint("RIGHT", d, "RIGHT", -12, 0)
+    d.extra = Skin.Text(d, "GameFontHighlightSmall")
+    d.extra:SetPoint("TOPLEFT", 12, y3 - 24)
+    d.extra:SetPoint("RIGHT", -12, 0)
+    d.extra:SetPoint("BOTTOM", d, "BOTTOM", 0, 36)
+    d.extra:SetJustifyV("TOP")
+    d.extra:SetSpacing(3)
+
+    d.delete = Skin.Button(d, "Delete pull", 96, 20, function()
+        if not selectedPull then return end
+        for i, p in ipairs(TRM.char.pulls) do
+            if p == selectedPull then
+                table.remove(TRM.char.pulls, i)
+                break
+            end
+        end
+        selectedPull = nil
+        TRM:RefreshBook()
+    end)
+    d.delete:SetPoint("BOTTOMRIGHT", -10, 10)
+    d.same = Skin.Button(d, "All fights vs this enemy", 170, 20, function()
+        if not selectedPull then return end
+        pullView = "fights"
+        page.filter:SetText(selectedPull.name or "")
+    end)
+    d.same:SetPoint("BOTTOMLEFT", 10, 10)
+end
+
+local function SetLine(lines, i, left, right)
+    lines[i][1]:SetText(left or "")
+    lines[i][2]:SetText(right or "")
+end
+
+-- Open the Pulls tab filtered (used by the global search).
+function TRM:ShowPullsFor(text, pull)
+    pullView = "fights"
+    selectedPull = pull
+    self:OpenBook("pulls")
+    local page = TRM.bookPages and TRM.bookPages.pulls
+    if page and page.filter then page.filter:SetText(text or "") end
+end
+
+local function RefreshPulls(page)
+    local pulls = TRM.char.pulls
+    local fights = {}
+    for i = 1, #pulls do
+        if PullMatches(pulls[i], pullFilter) then fights[#fights + 1] = pulls[i] end
+    end
+    local items = fights
+    if pullView ~= "fights" then items = GroupPulls(fights, pullView) end
+    local grouped = pullView ~= "fights"
+    local function val(e)
+        if grouped then
+            return pullSort == "hps" and e.best or (pullSort == "long" and e.time or (pullSort == "recent" and e.last or e.healed))
+        end
+        return pullSort == "hps" and PullRate(e) or (pullSort == "long" and (e.duration or 0) or (pullSort == "recent" and (e.date or 0) or (e.effective or 0)))
+    end
+    if pullSort ~= "recent" or grouped then
+        table.sort(items, function(a, b) return val(a) > val(b) end)
+    end
+    local maxV = 0
+    for _, e in ipairs(items) do
+        local v = grouped and (pullSort == "hps" and e.best or (pullSort == "long" and e.time or e.healed))
+            or (pullSort == "hps" and PullRate(e) or (pullSort == "long" and e.duration or e.effective))
+        if v > maxV then maxV = v end
+    end
+    page.maxValue = maxV
+    page.view:Select(pullView)
+    page.sort:Select(pullSort)
+    page.list.items = items
+    page.list:Refresh()
+    page.colL:SetText(grouped and (pullView == "zone" and "ZONE" or "ENEMY") or "FIGHT")
+    page.colR:SetText(grouped and "TIME  /  HEALED  /  BEST" or "TIME  /  HEALED  /  HP/S")
+    page.sortHint:SetText(pullFilter ~= "" and string.format("%d of %d fights match", #fights, #pulls) or "")
+    if #items == 0 then
+        page.empty:SetText(#pulls == 0 and "No fights saved yet.\nFight something: each pull is saved when combat ends."
+            or ("Nothing matches \"" .. pullFilter .. "\".\nClear the filter to see every fight."))
+        page.empty:Show()
+    else
+        page.empty:Hide()
+    end
+
+    local s = TRM.session
+    page.summary:SetText(string.format("" .. Skin.HEX.accent .. "Today|r  %d fights  |cff55524c/|r  %s in combat  |cff55524c/|r  |cff7fd99a%s|r healed      |cff8a8578%d fights saved|r",
+        s.pulls, TRM.FormatTime(s.time), TRM.FormatNumber(s.effective), #pulls))
+
+    local d = page.detail
+    local p = selectedPull
+    if not p or not PullMatches(p, pullFilter) then p = fights[1] end
+    selectedPull = p
+    if not p then
+        d.title:SetText("No fight selected")
+        d.sub:SetText("Pick a fight on the left.")
+        for i = 1, 3 do d.big[i].v:SetText("-") end
+        for i = 1, 4 do SetLine(d.regen, i) end
+        for i = 1, 3 do SetLine(d.you, i) end
+        d.extra:SetText("")
+        d.delete:Hide()
+        d.same:Hide()
+        return
+    end
+    d.delete:Show()
+    d.same:Show()
+    d.title:SetText((p.died and "|cffd06050Died:|r " or "") .. (p.name or "?"))
+    d.sub:SetText(string.format("#%d  -  %s  -  %s  -  level %d", p.id or 0, date("%b %d %H:%M", p.date or 0), p.zone or "", p.level or 0))
+    d.big[1].v:SetText("|cff7fd99a" .. TRM.FormatNumber(p.effective) .. "|r")
+    d.big[2].v:SetText(string.format("%.1f", p.combatHPS or p.avgHPS or 0))
+    d.big[3].v:SetText(TRM.FormatTime(p.duration))
+    local ticks = p.tickCount or math.floor((p.duration or 0) / 2)
+    SetLine(d.regen, 1, "Ticks (every 2.02 s)", tostring(ticks))
+    SetLine(d.regen, 2, "Healed per tick", ticks > 0 and string.format("%.1f", p.effective / ticks) or "-")
+    SetLine(d.regen, 3, "Per minute", TRM.FormatNumber((p.combatHPS or p.avgHPS or 0) * 60))
+    if p.bloodrages then
+        SetLine(d.regen, 4, "|cffd06050Bloodrage|r (" .. p.bloodrages .. "x)",
+            string.format("|cffd06050-%s regen|r", TRM.FormatNumber(p.bloodrageLost or 0)))
+    else
+        SetLine(d.regen, 4, "Bloodrage", "|cff8a8578none|r")
+    end
+    SetLine(d.you, 1, "Spirit", tostring(p.spirit or 0))
+    SetLine(d.you, 2, "HP5", tostring(p.hp5 or 0))
+    SetLine(d.you, 3, "Spirit buffs", string.format("%d", p.buffCount or 0))
+    local enemies = p.enemyNames and #p.enemyNames > 0 and table.concat(p.enemyNames, ", ") or "-"
+    local buffs = p.buffs and #p.buffs > 0 and table.concat(p.buffs, ", ") or "none"
+    d.extra:SetText("" .. Skin.HEX.accent .. "Enemies (" .. (p.enemyCount or 0) .. "):|r " .. enemies .. "\n" .. Skin.HEX.accent .. "Buffs:|r " .. buffs
+        .. (p.target and ("\n" .. Skin.HEX.accent .. "Boss attempt:|r " .. p.target .. " - " .. (p.targetResult == "solo" and "|cff7fd99asolo|r" or "|cffd06050died|r")) or ""))
+end
+
+-- what the window and the other tabs call
+BK.BuildPulls = BuildPulls
+BK.RefreshPulls = RefreshPulls

@@ -129,27 +129,44 @@ function Q.Line(e)
 end
 
 -- Pin the quest giver on the world map through Questie (all its spawns).
+-- Questie's zone helpers (area -> map, dungeon -> entrance), when loaded.
+local function ZoneDB()
+    local loader = rawget(_G, "QuestieLoader")
+    if not loader then return nil end
+    local ok, z = pcall(loader.ImportModule, loader, "ZoneDB")
+    if ok and type(z) == "table" and z.GetUiMapIdByAreaId then return z end
+end
+
+-- Puts the game's own waypoint (map pin + the arrow on screen) on the quest
+-- giver, or on the dungeon's entrance when the quest starts inside one.
 function Q:ShowOnMap(e)
     if not (e and e.starterId) then return false end
-    local loader = rawget(_G, "QuestieLoader")
-    local questie = rawget(_G, "Questie")
-    if not (loader and questie and questie.API and questie.API.RegisterOnReady) then
-        TRM:Print("Questie isn't loaded: " .. (Q.Where(e) or "location unknown") .. ".")
-        return false
-    end
-    questie.API.RegisterOnReady(function()
-        local ok, map = pcall(loader.ImportModule, loader, "QuestieMap")
-        if not ok or type(map) ~= "table" then return end
-        local title = e.name
-        local body = string.format("Starts the quest %s (lvl %s) - reward for your wishlist", e.name, tostring(e.level or "?"))
-        if e.starterKind == "npc" and map.ShowNPC then
-            pcall(map.ShowNPC, map, e.starterId, nil, nil, title, body)
-        elseif e.starterKind == "object" and map.ShowObject then
-            pcall(map.ShowObject, map, e.starterId, nil, nil, title, body)
+    local Z = ZoneDB()
+    local areaId, x, y, label = e.areaId, e.x, e.y, nil
+    if Z and areaId and not x and Z.GetDungeonLocation then
+        -- inside an instance: its entrance { {zoneAreaId, x, y}, ... }
+        local ok, loc = pcall(Z.GetDungeonLocation, Z, areaId)
+        local first = ok and type(loc) == "table" and loc[1]
+        if type(first) == "table" and first[2] then
+            areaId, x, y = first[1], first[2], first[3]
+            label = string.format("the entrance of %s (the quest starts inside)", e.zone or "the dungeon")
         end
-    end)
-    TRM:Print(string.format("%s marked on your map: %s.", e.starter or e.name, Q.Where(e) or "see the map"))
-    return true
+    end
+    local uiMap = Z and areaId and select(2, pcall(Z.GetUiMapIdByAreaId, Z, areaId))
+    if type(uiMap) == "number" and x and y and C_Map and C_Map.SetUserWaypoint and UiMapPoint then
+        local okP, point = pcall(UiMapPoint.CreateFromCoordinates, uiMap, x / 100, y / 100)
+        if okP and point and pcall(C_Map.SetUserWaypoint, point) then
+            if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
+                pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true)
+            end
+            if OpenWorldMap then pcall(OpenWorldMap, uiMap) end
+            local where = ZoneName(areaId) or e.zone or "?"
+            TRM:Print(string.format("waypoint set: %s - %s (%.1f, %.1f).", label or e.starter or e.name, where, x, y))
+            return true
+        end
+    end
+    TRM:Print(string.format("couldn't place a waypoint. %s: %s.", e.starter or e.name, Q.Where(e) or "location unknown"))
+    return false
 end
 
 -- A Wowhead link to read comments and tips (Classic data; WoW Forever can differ).
@@ -169,11 +186,26 @@ function TRM:EasyUpgrades()
     local level = UnitLevel("player")
     local eq = self:EquippedSpirit()
     local quests, bosses, seen = {}, {}, {}
+    -- rings and trinkets: an upgrade must beat the weaker of the two you wear
+    local weakest = {}
     for _, slot in ipairs(TRM.Slots) do
-        local src = index[slot.pool or slot.key] or {}
-        local cur = eq[slot.key] and eq[slot.key].score or 0
+        local pool = slot.pool or slot.key
+        local sc = eq[slot.key] and eq[slot.key].score or 0
+        if weakest[pool] == nil or sc < weakest[pool] then weakest[pool] = sc end
+    end
+    -- never suggest what you already have (equipped, bags or bank)
+    local count = GetItemCount or (C_Item and C_Item.GetItemCount)
+    local function Owned(id)
+        if not count then return false end
+        local ok, n = pcall(count, id, true)
+        return ok and (n or 0) > 0
+    end
+    for _, slot in ipairs(TRM.Slots) do
+        local pool = slot.pool or slot.key
+        local src = index[pool] or {}
+        local cur = weakest[pool] or 0
         for _, it in ipairs(src) do
-            if not seen[it.id] and it.level and it.level <= level + 2 and it.level >= level - 12
+            if not seen[it.id] and not Owned(it.id) and it.level and it.level <= level + 2 and it.level >= level - 12
                 and self:ItemTypeAllowed(it) and (it.score or 0) > cur + 0.5 then
                 local e = { it = it, gain = it.score - cur, slot = slot.label }
                 local q = Q:Available() and Q:ForItem(it.id)[1] or nil
@@ -182,7 +214,8 @@ function TRM:EasyUpgrades()
                     e.quest = q
                     quests[#quests + 1] = e
                 else
-                    local boss, dungeon = TRM.Wish and TRM.Wish:DropFor(it.id)
+                    local boss, dungeon
+                    if TRM.Wish then boss, dungeon = TRM.Wish:DropFor(it.id) end
                     if boss and dungeon and level >= (dungeon.min or 0) - 3 and level <= (dungeon.max or 99) + 5 then
                         seen[it.id] = true
                         e.boss, e.dungeon = boss, dungeon
