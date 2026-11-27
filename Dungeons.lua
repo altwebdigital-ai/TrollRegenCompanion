@@ -426,6 +426,52 @@ function D:Loot(dungeon, boss)
     return found
 end
 
+-- The boss's whole loot table, read live from the add-ons that keep one
+-- (nothing copied): the drops from DungeonJournal (Exehn), the drop chances
+-- from OneForAll (Smoergi). Either alone is enough.
+-- Returns { { id, name, slot, chance, recipe }, ... }, gear first by chance.
+function D:LootTable(dungeon, boss)
+    local list, seen = {}, {}
+    local dname = dungeon.fdj or dungeon.name
+    local ofa = _G.OneForAll
+    local function Chance(id)
+        if not (ofa and ofa.GetDropChance) then return nil end
+        local ok, c = pcall(ofa.GetDropChance, dname, boss.name, id)
+        if ok and type(c) == "number" then return c end
+        if dname ~= dungeon.name then
+            ok, c = pcall(ofa.GetDropChance, dungeon.name, boss.name, id)
+            if ok and type(c) == "number" then return c end
+        end
+    end
+    local function add(id, name, slot)
+        if type(id) ~= "number" or seen[id] then return end
+        seen[id] = true
+        slot = type(slot) == "string" and slot or nil
+        list[#list + 1] = { id = id, name = name, slot = slot, chance = Chance(id),
+            recipe = slot and slot:find("^Recipe") ~= nil }
+    end
+    local want = boss.name:lower()
+    local fdj = _G.ForeverDungeonJournal_NS
+    local db = fdj and fdj.DB and fdj.DB[dname]
+    if db and db.bosses then
+        for _, b in ipairs(db.bosses) do
+            if b.name and b.name:lower() == want then
+                for _, l in ipairs(b.loot or {}) do add(l[1], l[2], l[3]) end
+            end
+        end
+    end
+    -- OneForAll alone: its chance table lists the drops too
+    local t = ofa and ofa.DUNGEON_DROP_CHANCE
+    local byBoss = t and (t[dname] or t[dungeon.name])
+    for id in pairs(byBoss and byBoss[boss.name] or {}) do add(id) end
+    table.sort(list, function(a, b)
+        if a.recipe ~= b.recipe then return not a.recipe end
+        if (a.chance or -1) ~= (b.chance or -1) then return (a.chance or -1) > (b.chance or -1) end
+        return a.id < b.id
+    end)
+    return list
+end
+
 function TRM:InitDungeons()
     if self.OnPullEnd and hooksecurefunc then
         hooksecurefunc(self, "OnPullEnd", function(_, p) TRM:Safe("dungeon attempt", D.OnPullEnd, D, p) end)

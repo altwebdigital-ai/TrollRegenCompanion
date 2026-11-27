@@ -352,6 +352,50 @@ local function RefreshDungeonDetail(page)
         end
     end
 
+    -- the whole loot table: every drop with its chance
+    local all = D:LootTable(dungeon, boss)
+    if #all > 0 then
+        flow:Header("Loot table")
+        local recipes = 0
+        for _, l in ipairs(all) do
+            if l.recipe then
+                recipes = recipes + 1
+                if recipes == 1 then flow:Text("Recipes", "GameFontNormalSmall", BRONZE, 8) end
+                local name = TRM.API.GetItemInfo(l.id)
+                local chance = l.chance and string.format("|cffd8c9a3%s%%|r  ", string.format("%.2g", l.chance)) or ""
+                local fs = flow:Text(string.format("%s%s  |cff888888%s|r", chance, name or l.name or ("item " .. l.id),
+                    (l.slot or ""):gsub("^Recipe, ", "")), "GameFontHighlightSmall", { 0.75, 0.72, 0.66 }, 2)
+                flow:ItemHover(fs, l.id)
+            else
+                local name, link, quality = TRM.API.GetItemInfo(l.id)
+                local hex = "ffffffff"
+                if quality and TRM.API.GetItemQualityColor then
+                    local _, _, _, h = TRM.API.GetItemQualityColor(quality)
+                    hex = h or hex
+                end
+                local extra = ""
+                if TRM.ItemUpgradeFor then
+                    local gain, item = TRM.ItemUpgradeFor(link or ("item:" .. l.id))
+                    if item and gain and gain > 0.05 and TRM:ItemTypeAllowed(item) then
+                        extra = string.format("  |cff3fe08a+%.0f score|r", gain)
+                    end
+                end
+                local chance = l.chance and string.format("|cffd8c9a3%s%%|r  ",
+                    l.chance >= 1 and string.format("%.0f", l.chance) or string.format("%.2g", l.chance)) or ""
+                local fs = flow:Text(string.format("%s|c%s%s|r  |cff888888%s|r%s", chance, hex, name or l.name or ("item " .. l.id),
+                    l.slot or "", extra), nil, nil, 3)
+                flow:ItemHover(fs, l.id)
+            end
+        end
+        local src = {}
+        if _G.ForeverDungeonJournal_NS then src[#src + 1] = "DungeonJournal (Exehn)" end
+        if _G.OneForAll and _G.OneForAll.GetDropChance then src[#src + 1] = "drop chances: OneForAll (Smoergi)" end
+        flow:Text("Source: " .. table.concat(src, ", "), "GameFontNormalSmall", BRONZE, 5)
+    elseif not (_G.ForeverDungeonJournal_NS or _G.OneForAll) then
+        flow:Header("Loot table")
+        flow:Text("Install DungeonJournal or OneForAll to see every drop of this boss here.", "GameFontDisableSmall", nil, 4)
+    end
+
     -- your tries
     local log = TRM.char.dungeonLog and TRM.char.dungeonLog[key]
     flow:Header("Your tries")

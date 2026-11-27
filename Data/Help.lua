@@ -52,6 +52,10 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.4.2", date = "2026-11-27", by = "Azr", items = {
+        "Dungeons: every boss of every dungeon now shows its whole loot table, each drop with its chance, its slot and type, and +score when it is an upgrade for you; recipes listed below. Mouse over for the tooltip, shift-click to link.",
+        "The drops come from DungeonJournal (Exehn) and the chances from OneForAll (Smoergi), read live when those add-ons are installed (either one is enough).",
+    } },
     { version = "1.4.1", date = "2026-11-27", by = "Azr", items = {
         "Auction House: real prices from Auctionator. Every Auctionator search (Shopping list too) now updates the items on our list by their exact name, suffix included; an item the search no longer finds is taken off as sold. The full auction list can be minutes old and still hold auctions already bought, the search is what is really there.",
         "Auction House: with no newer search this session, Auctionator's price from today replaces a scan of ours from an earlier day.",
