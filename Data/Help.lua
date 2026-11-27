@@ -52,6 +52,9 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.3.3", date = "2026-11-27", by = "Azr", items = {
+        "Auction House: Off Hand is weapons only now, and Shield has its own button (shields were mixed in with the weapons).",
+    } },
     { version = "1.3.2", date = "2026-11-27", by = "Azr", items = {
         "BiS Set: Level 60 while on Current gear switches to Combat regen, so the level 60 set shows. The button only lights up when a set is being built.",
     } },

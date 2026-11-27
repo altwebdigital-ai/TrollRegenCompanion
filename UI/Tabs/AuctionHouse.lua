@@ -13,13 +13,14 @@ local POOL_LABEL = {}
 for _, row in ipairs(TRM.AH and TRM.AH.ROWS or {}) do POOL_LABEL[row.pool] = row.label end
 
 -- The slot grid follows the character panel: left column, right column, and
--- the weapons along the bottom (main hand and off hand each join two lists).
+-- the weapons along the bottom. Main hand joins one-hand and two-hand; Off Hand
+-- is weapons only, and Shield has its own button.
 local AH_PANEL = {
     left = { "Head", "Neck", "Shoulder", "Back", "Chest", "Wrist" },
     right = { "Hands", "Waist", "Legs", "Feet", "Finger", "Trinket" },
-    bottom = { "MainHand", "OffHand", "Ranged" },
+    bottom = { "MainHand", "OffHand", "Shield", "Ranged" },
 }
-local AH_COMBINED = { MainHand = { "OneHand", "TwoHand" }, OffHand = { "SecondaryHand", "Shield" } }
+local AH_COMBINED = { MainHand = { "OneHand", "TwoHand" }, OffHand = { "SecondaryHand" } }
 local AH_LABEL = { MainHand = "Main Hand", OffHand = "Off Hand", Finger = "Rings", Trinket = "Trinkets" }
 local AH_INV = { MainHand = 16, OffHand = 17 }
 for _, row in ipairs(TRM.AH and TRM.AH.ROWS or {}) do
@@ -146,7 +147,8 @@ local function BuildAH(page)
     local cells = {}
     for i, key in ipairs(AH_PANEL.left) do cells[#cells + 1] = { key = key, x = 8, y = -32 - (i - 1) * 44, w = colW } end
     for i, key in ipairs(AH_PANEL.right) do cells[#cells + 1] = { key = key, x = 16 + colW, y = -32 - (i - 1) * 44, w = colW } end
-    local bw = (480 - 16 - 16) / 3
+    local nBottom = #AH_PANEL.bottom
+    local bw = (480 - 16 - 8 * (nBottom - 1)) / nBottom
     for i, key in ipairs(AH_PANEL.bottom) do
         cells[#cells + 1] = { key = key, x = 8 + (i - 1) * (bw + 8), y = -32 - 6 * 44 - 10, w = bw }
     end
