@@ -52,6 +52,12 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.3.0", date = "2026-11-27", by = "Azr", items = {
+        "Portuguese across the Companion's tabs (buttons, titles, lists); switching EN/PT redraws the Companion. Item, boss and talent names stay as in the game.",
+        "Home: fold any box with the [-] next to its title (regen, Appearance, Target farm, Krol'dok, Optimize, What your fights say); what's below moves up.",
+        "Krol'dok heal on block measured: with 4+ pieces on, your real proc heals in fights replace the unknown chance.",
+        "Your own heals (item and set procs) are recorded per fight.",
+    } },
     { version = "1.2.1", date = "2026-11-27", by = "Azr", items = {
         "New Worth swapping? window: drag the new item in and your item in that slot fills in by itself; a big YOU GAIN / YOU LOSE in hp/s.",
         "Or type the numbers: Spirit, Strength, Stamina, Agility and HP5 for each item (Agility counts as 2 armor a point; Strength shows in the score line).",

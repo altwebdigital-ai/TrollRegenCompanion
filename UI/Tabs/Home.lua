@@ -418,6 +418,71 @@ local function BuildHome(page)
     page.steps:SetPoint("TOPLEFT", page.startTitle, "BOTTOMLEFT", 0, -10)
     page.steps:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -4, 20)
 
+    -- Folding: a [-] / [+] after each title hides that box and lets what is
+    -- below move up. Saved per character.
+    local liveH, scH, optH = live:GetHeight(), sc:GetHeight(), opt:GetHeight()
+    function page.Folded(key)
+        return TRM.char.homeFold and TRM.char.homeFold[key] or false
+    end
+    local function FoldButton(title, key)
+        local b = CreateFrame("Button", nil, page)
+        b:SetSize(16, 16)
+        b:SetPoint("LEFT", title, "RIGHT", 8, 0)
+        b.bg = Skin.Fill(b, Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 0.5, "BORDER")
+        b.bg:SetAllPoints()
+        b.in1 = Skin.Fill(b, Skin.IRON[1], Skin.IRON[2], Skin.IRON[3], 1, "ARTWORK")
+        b.in1:SetPoint("TOPLEFT", 1, -1)
+        b.in1:SetPoint("BOTTOMRIGHT", -1, 1)
+        b.h = Skin.Fill(b, Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1, "OVERLAY")
+        b.h:SetSize(8, 2)
+        b.h:SetPoint("CENTER")
+        b.v = Skin.Fill(b, Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1, "OVERLAY")
+        b.v:SetSize(2, 8)
+        b.v:SetPoint("CENTER")
+        b:SetScript("OnClick", function()
+            TRM.char.homeFold = TRM.char.homeFold or {}
+            TRM.char.homeFold[key] = not page.Folded(key) or nil
+            TRM:RefreshBook()
+        end)
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(page.Folded(key) and (TRM.db.lang == "pt" and "Abrir" or "Open")
+                or (TRM.db.lang == "pt" and "Recolher" or "Fold"), 1, 1, 1)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", GameTooltip_Hide)
+        return b
+    end
+    page.folds = {
+        live = FoldButton(page.liveTitle, "live"), look = FoldButton(page.lookTitle, "look"),
+        farm = FoldButton(page.farmTitle, "farm"), set = FoldButton(page.setTitle, "set"),
+        opt = FoldButton(page.optTitle, "opt"), ins = FoldButton(page.insTitle, "ins"),
+    }
+    function page.Relayout()
+        local F = page.Folded
+        for key, b in pairs(page.folds) do b.v:SetShown(F(key)) end         -- "+" when folded
+        live:SetShown(not F("live"))
+        live:SetHeight(F("live") and 1 or liveH)
+        for _, s in ipairs(page.looks) do s:SetShown(not F("look")) end
+        page.lookName:SetShown(not F("look"))
+        page.farmTitle:ClearAllPoints()
+        if F("look") then
+            page.farmTitle:SetPoint("TOPLEFT", page.lookTitle, "BOTTOMLEFT", 0, -18)
+        else
+            page.farmTitle:SetPoint("TOPLEFT", page.looks[1], "BOTTOMLEFT", 6, -16)
+        end
+        fc:ClearAllPoints()
+        fc:SetPoint("TOPLEFT", page.farmTitle, "BOTTOMLEFT", -6, -10)
+        fc:SetShown(not F("farm"))
+        sc:SetShown(not F("set"))
+        sc:SetHeight(F("set") and 1 or scH)
+        opt:SetShown(not F("opt"))
+        opt:SetHeight(F("opt") and 1 or optH)
+        page.insights:SetShown(not F("ins"))
+        page.insNote:SetShown(not F("ins"))
+        if F("ins") then page.insEmpty:Hide() end
+    end
+
     -- first open only: three short steps over Home, then never again
     local w = Skin.Panel(nil, page, 560, 300, 0.98)
     w:SetFrameStrata("DIALOG")
@@ -614,7 +679,10 @@ local function RefreshHome(page)
         sc.rows[1]:SetText(string.format(L2("Armor %+d (%s)%s", "Armadura %+d (%s)%s"), sum.armor,
             sum.fromPieces > 0 and L2("pieces + 2-piece bonus", "pecas + bonus de 2") or L2("+100 at 2 pieces", "+100 com 2 pecas"),
             sum.armorPct and string.format(L2("  ->  about %.0f%% less physical damage", "  ->  cerca de %.0f%% menos dano fisico"), sum.armorPct) or ""))
-        if sum.heal then
+        if sum.heal and sum.heal.measured then
+            sc.rows[2]:SetText(string.format(L2("Heal on block (%d pieces): |cff1f6b2emeasured %+.2f hp/s|r from %d procs in your fights",
+                "Cura ao bloquear (%d pecas): |cff1f6b2emedido %+.2f hp/s|r em %d procs nas suas lutas"), sum.heal.n, sum.heal.measured, sum.heal.procs))
+        elseif sum.heal then
             sc.rows[2]:SetText(string.format(L2("Heal on block (%d pieces): 14-22, x2 in Strongholds and cities%s", "Cura ao bloquear (%d pecas): 14-22, x2 em Strongholds e cidades%s"),
                 sum.heal.n, sum.heal.hps and string.format(L2("  ->  ~%+.1f hp/s (your chance: %d%%)", "  ->  ~%+.1f hp/s (sua chance: %d%%)"), sum.heal.hps, A.procChance * 100)
                     or (sum.heal.bps and string.format(L2("  ->  you block %.2f/s; proc chance not published", "  ->  voce bloqueia %.2f/s; chance do proc nao publicada"), sum.heal.bps))
@@ -664,11 +732,14 @@ local function RefreshHome(page)
     page.insights:ClearAllPoints()
     page.insights:SetPoint("TOPLEFT", page.insTitle, "BOTTOMLEFT", 0, -10)
     page.insights:SetPoint("RIGHT", page, "RIGHT", -4, 0)
-    if finished then
+    if page.Folded("ins") then
+        page.insights:SetHeight(1)
+    elseif finished then
         page.insights:SetPoint("BOTTOM", page, "BOTTOM", 0, 20)
     else
         page.insights:SetHeight(3 * 54 - 2)
     end
+    page.Relayout()
 end
 
 -- what the window and the other tabs call

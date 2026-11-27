@@ -41,8 +41,21 @@ ev:SetScript("OnEvent", function(_, event)
     local p = TRM.pull
     if not p or not CombatLogGetCurrentEventInfo then return end
     local ok, err = pcall(function()
-        local _, sub, _, _, _, _, _, destGUID, _, _, _, a12, _, a14, a15, a16, a17 = CombatLogGetCurrentEventInfo()
+        local _, sub, _, srcGUID, _, _, _, destGUID, _, _, _, a12, a13, a14, a15, a16, a17 = CombatLogGetCurrentEventInfo()
         if destGUID ~= playerGUID then return end
+        -- heals you give yourself (item and set procs), by name: counted per
+        -- pull so a proc's real value can be measured. Regen isn't logged.
+        if (sub == "SPELL_HEAL" or sub == "SPELL_PERIODIC_HEAL") and srcGUID == playerGUID then
+            if type(a13) == "string" and not (issecretvalue and issecretvalue(a13)) and Usable(a15) then
+                p.heals = p.heals or {}
+                local h = p.heals[a13] or { n = 0, amt = 0, eff = 0 }
+                h.n = h.n + 1
+                h.amt = h.amt + a15
+                h.eff = h.eff + a15 - (Usable(a16) and a16 or 0)
+                p.heals[a13] = h
+            end
+            return
+        end
         local amount, school
         if sub == "SWING_DAMAGE" then
             amount, school = a12, 1
@@ -143,6 +156,41 @@ function TRM:RegenFactor()
     return math.max(0.3, math.min(1.5, c.s / c.n)), c.n
 end
 
+-- Your own heals over recent fights, by name: { [name] = { n, avg, hps, effHps } }
+-- (hps = healing per second of combat, effHps = without overhealing).
+function S:SelfHeals()
+    local out, time = {}, 0
+    for i, p in ipairs(TRM.char.pulls or {}) do
+        if i > 40 then break end
+        if p.dmgMeasured and (p.duration or 0) > 0 then
+            time = time + p.duration
+            for name, h in pairs(p.heals or {}) do
+                local o = out[name] or { n = 0, amt = 0, eff = 0 }
+                o.n, o.amt, o.eff = o.n + h.n, o.amt + h.amt, o.eff + h.eff
+                out[name] = o
+            end
+        end
+    end
+    if time <= 0 then return {} end
+    for _, o in pairs(out) do
+        o.avg = o.amt / math.max(1, o.n)
+        o.hps, o.effHps = o.amt / time, o.eff / time
+    end
+    return out
+end
+
+-- The measured value of a "heal for lo to hi" proc: the self-heal whose
+-- average fits that range (or twice it, where it is doubled), seen 3+ times.
+function S:MeasuredProc(lo, hi)
+    local best
+    for name, o in pairs(self:SelfHeals()) do
+        if o.n >= 3 and o.avg >= lo * 0.9 and o.avg <= hi * 2 * 1.1 then
+            if not best or o.n > best.n then best = o best.name = name end
+        end
+    end
+    return best
+end
+
 -- Average damage taken per second over your recent measured fights.
 -- Returns phys, magic, fights, blocksPerSec (nil when nothing is measured).
 function S:DamageTaken()
@@ -233,6 +281,7 @@ function S:SetInfo(link)
                 -- "Chance on block to heal for 14 to 22. Healing is doubled in Strongholds and Cities."
                 local lo, hi = l:match("heal for (%d+) to (%d+)")
                 if lo then
+                    b.healLo, b.healHi = tonumber(lo), tonumber(hi)
                     b.healAvg = (tonumber(lo) + tonumber(hi)) / 2
                     b.onBlock = l:find("block") ~= nil
                     b.doubledIn = l:find("doubled in") and l:match("doubled in ([^%.]+)") or nil
@@ -369,7 +418,12 @@ function S:Verdict(link)
             local double = b.doubledIn and (zone:find("stronghold") or zone:find("city") or zone:find("orgrimmar")
                 or zone:find("undercity") or zone:find("thunder bluff"))
             local heal = b.healAvg * (double and 2 or 1)
-            if b.onBlock and blocksPerSec and A.procChance then
+            -- already wearing enough pieces: the proc's real healing, measured
+            local m = b.healLo and (v.setNow or 0) >= b.n and self:MeasuredProc(b.healLo, b.healHi)
+            if m then
+                v.procHPS = v.procHPS + m.effHps
+                table.insert(v.procLines, { string.format("  heal on block (%d pieces): measured, %d procs in your fights", b.n, m.n), m.effHps })
+            elseif b.onBlock and blocksPerSec and A.procChance then
                 local h = blocksPerSec * A.procChance * heal
                 v.procHPS = v.procHPS + h
                 table.insert(v.procLines, { string.format("  heal on block (%d pieces): %.2f blocks/s x %d%% x %d%s", b.n, blocksPerSec,
@@ -458,7 +512,7 @@ S.KNOWN = {
             { n = 2, text = "+100 Armor.", armor = 100 },
             { n = 3, text = "Increased Defense +5.", def = 5 },
             { n = 4, text = "Chance on block to heal for 14 to 22. Healing is doubled in Strongholds and Cities.",
-              proc = true, healAvg = 18, onBlock = true, doubledIn = "strongholds and cities" },
+              proc = true, healAvg = 18, healLo = 14, healHi = 22, onBlock = true, doubledIn = "strongholds and cities" },
             { n = 5, text = "Taking damage has a high chance to increase your Stamina by 1 for 30 sec, stacking up to 20 times.",
               proc = true, staStack = 20 },
         },
@@ -593,6 +647,10 @@ function S:SetSummary(setName)
         armor, def = armor + (b.armor or 0), def + (b.def or 0)
         if b.healAvg then
             r.heal = { avg = b.healAvg, n = b.n, hps = (bps and A.procChance) and bps * A.procChance * b.healAvg or nil, bps = bps }
+            if r.worn >= b.n and b.healLo then
+                local m = self:MeasuredProc(b.healLo, b.healHi)
+                if m then r.heal.measured, r.heal.procs, r.heal.name = m.effHps, m.n, m.name end
+            end
         end
         if b.staStack then r.staHP, r.staN = b.staStack * 10, b.n end
     end

@@ -354,6 +354,14 @@ function Skin.CloseButton(parent, onClick)
     return b
 end
 
+-- Texts made here follow the EN/PT switch (Data/Locale.lua).
+local function Translated(set)
+    return function(self, t, ...)
+        if TRM.Translate then t = TRM.Translate(t) end
+        return set(self, t, ...)
+    end
+end
+
 function Skin.Text(parent, font, size, justify)
     local fs = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
     if size then
@@ -361,6 +369,7 @@ function Skin.Text(parent, font, size, justify)
         fs:SetFont(path, size, flags)
     end
     fs:SetJustifyH(justify or "LEFT")
+    fs.SetText = Translated(fs.SetText)
     return fs
 end
 
@@ -377,6 +386,7 @@ function Skin.Button(parent, label, w, h, onClick, tip)
     fs:SetWordWrap(false)
     b:SetFontString(fs)
     b.text = fs
+    b.SetText = Translated(b.SetText)
     b:SetText(label)
     b:SetScript("OnClick", onClick)
     local function paint(self)

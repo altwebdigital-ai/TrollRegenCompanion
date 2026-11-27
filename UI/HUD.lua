@@ -485,7 +485,8 @@ function TRM:InitHUD()
         TRM.db.lang = (TRM.db.lang == "pt") and "en" or "pt"
         TRM:ApplyHUDTexts()
         TRM:RefreshHUD()
-        if TRM.RefreshBook then TRM:RefreshBook() end
+        -- the Companion is rebuilt so every text switches language
+        if TRM.RebuildBook then TRM:RebuildBook() elseif TRM.RefreshBook then TRM:RefreshBook() end
     end)
     lang:SetPoint("RIGHT", calc, "LEFT", -7, 0)
     Tip(lang, function() return TRM:L("lang") end)
