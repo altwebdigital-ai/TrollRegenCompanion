@@ -91,7 +91,7 @@ Skin.THEMES = {
         TAB = { 0.220, 0.133, 0.098 }, TAB_ON = { 0.300, 0.190, 0.115 },
         TAB_TEXT = { 0.86, 0.78, 0.56 }, TAB_TEXT_ON = { 0.95, 0.82, 0.40 },
         BTN_TEXT = { 0.92, 0.85, 0.66 }, BTN_TEXT_ON = { 1.00, 0.86, 0.60 },
-        BTN = { 0.215, 0.145, 0.098 }, BTN_HI = { 0.300, 0.205, 0.130 },
+        BTN = { 0.215, 0.145, 0.098 }, BTN_HI = { 0.300, 0.205, 0.130 }, BTN_SEL = { 0.330, 0.215, 0.115 },
     },
     iron = {
         name = "Iron & Parchment", pt = "Ferro e Pergaminho",
@@ -511,6 +511,37 @@ function Skin.Vignette(f, size, alpha, inset, layer)
     side("TOPRIGHT", "BOTTOMRIGHT", true, 0, alpha)       -- right
 end
 
+-- An icon or portrait sitting in a round gold ring (our orn_ring art). The
+-- ring's band hides a square icon's corners, so no mask is needed: size the
+-- picture to `inner` (about 0.62 of the ring for square icons, 0.70 for the
+-- game's round portraits). Returns the ring texture.
+function Skin.RingIcon(parent, icon, ringSize, inner)
+    local r = parent:CreateTexture(nil, "OVERLAY", nil, 3)
+    r:SetTexture(ART.ring)
+    r:SetSize(ringSize, ringSize)
+    r:SetPoint("CENTER", icon, "CENTER", 0, 0)
+    icon:SetSize(inner, inner)
+    return r
+end
+
+-- A small round badge with a number (a level), in a gold ring.
+function Skin.Badge(parent, size)
+    local b = CreateFrame("Frame", nil, parent)
+    b:SetSize(size, size)
+    b.disc = b:CreateTexture(nil, "ARTWORK")
+    b.disc:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+    b.disc:SetPoint("CENTER")
+    b.disc:SetSize(size * 0.78, size * 0.78)
+    b.disc:SetVertexColor(0.08, 0.05, 0.03, 1)
+    b.ring = b:CreateTexture(nil, "OVERLAY")
+    b.ring:SetTexture(ART.ring)
+    b.ring:SetAllPoints()
+    b.text = Skin.Text(b, "GameFontHighlightSmall", nil, "CENTER")
+    b.text:SetPoint("CENTER", 0, 0)
+    b.text:SetTextColor(1, 0.92, 0.75)
+    return b
+end
+
 -- Gilded corner brackets on all four corners of f.
 function Skin.Corners4(f, size, inset)
     local o = OrnamentLayer(f)
@@ -770,10 +801,16 @@ function Skin.Button(parent, label, w, h, onClick, tip)
     local function paint(self)
         local on, enabled, over = self.selected, self:IsEnabled(), self.over
         if self.SetBackdropColor and Skin.Bevel() then
-            -- Gold & Wine: dark tile with a bronze edge and gold letters; on =
-            -- wine red with a gold edge
-            if on then
-                local c = over and Skin.RED_HI or Skin.RED
+            -- Gold & Wine: a brown tile with a bronze edge; a switch that is on
+            -- keeps its tile but gets a gold edge and gold letters (like the open
+            -- tab); wine red is kept for the main action of a screen (SetPrimary)
+            local t = Skin.THEMES.ascension
+            if self.primary then
+                local c = (over or on) and Skin.RED_HI or Skin.RED
+                self:SetBackdropColor(c[1], c[2], c[3], enabled and 1 or 0.5)
+                self:SetBackdropBorderColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1)
+            elseif on then
+                local c = over and t.BTN_HI or t.BTN_SEL
                 self:SetBackdropColor(c[1], c[2], c[3], enabled and 1 or 0.5)
                 self:SetBackdropBorderColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1)
             else
@@ -798,12 +835,12 @@ function Skin.Button(parent, label, w, h, onClick, tip)
             self.text:SetTextColor(0.42, 0.41, 0.39)
         elseif Skin.Bevel() then
             local t = Skin.THEMES.ascension
-            local c = on and t.BTN_TEXT_ON or t.BTN_TEXT
+            local c = self.primary and t.BTN_TEXT_ON or (on and Skin.GOLD) or t.BTN_TEXT
             self.text:SetTextColor(c[1], c[2], c[3])
             self.text:SetShadowOffset(1, -1)
             -- lacquer: the red is darker at the top; a plain tile is lit at the top
             if self.gloss then
-                if on then
+                if self.primary then
                     Skin.Gradient(self.gloss, { 0, 0, 0, 0.30 }, { 1, 0.25, 0.15, 0.06 })
                 else
                     Skin.Gradient(self.gloss, { 1, 0.90, 0.65, 0.12 }, { 0, 0, 0, 0.28 })
@@ -837,6 +874,11 @@ function Skin.Button(parent, label, w, h, onClick, tip)
     end)
     function b:SetSelected(on)
         self.selected = on
+        paint(self)
+    end
+    -- the main action of a screen: wine red in the Gold & Wine theme
+    function b:SetPrimary(on)
+        self.primary = on and true or nil
         paint(self)
     end
     paint(b)

@@ -40,7 +40,7 @@ local function BuildCalculator(page)
     card.text:SetShadowOffset(0, 0)
     card.open = Skin.Button(card, "", 160, 28, function() TRM:OpenCalculator() end)
     card.open:SetPoint("RIGHT", -18, 0)
-    card.open:SetSelected(true)
+    card.open:SetPrimary(true)
     page.card = card
 
     -- the last comparisons

@@ -232,6 +232,7 @@ local function BuildAH(page)
     cart.shop = Skin.Button(cart, "Shopping list", 120, 20, function() TRM:CartShoppingList(page) end,
         "Make an Auctionator shopping list with the checked upgrades")
     cart.shop:SetPoint("BOTTOMRIGHT", -8, 8)
+    cart.shop:SetPrimary(true)
     page.cart = cart
 
     -- right: every option for the chosen slot (or all deals)

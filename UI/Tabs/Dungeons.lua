@@ -315,6 +315,8 @@ local function RefreshDungeonDetail(page)
         det.targetBtn:Hide()
         det.lootBtn:Hide()
         det.portrait:Hide()
+        det.ring:Hide()
+        det.badge:Hide()
         flow:Text("Each boss gets a solo check from your own numbers. Set one as your farm target and the regen window shows what's still missing.", nil, nil, 8)
         flow:Finish()
         return
@@ -324,14 +326,21 @@ local function RefreshDungeonDetail(page)
     local grade, reasons, needs = D:Estimate(boss, p)
     local measured, solos, deaths = D:Measured(key)
     det.title:SetText(boss.name)
-    det.sub:SetText(string.format("%s  -  level %s", dungeon.name, boss.level and tostring(boss.level) or "?"))
+    det.title:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
+    det.sub:SetText(string.format("%s  |cff7e7c77|||r  Level %s", dungeon.name, boss.level and tostring(boss.level) or "?"))
     det.grade:SetText(GradeText(measured or grade, measured ~= nil))
     local t = TRM.char.farmTarget
     local isTarget = t and t.dungeon == dungeon.key and t.boss == boss.name
     det.targetBtn:SetText(isTarget and "Clear farm target" or "Set as farm target")
     det.targetBtn:Show()
     det.lootBtn:SetShown(#D:LootTable(dungeon, boss) > 0)
-    det.portrait:SetShown(D:Portrait(det.portrait, dungeon, boss))
+    if not D:Portrait(det.portrait, dungeon, boss) then
+        det.portrait:SetTexture(dungeon.icon or "Interface\\Icons\\INV_Misc_Map_01")
+    end
+    det.portrait:Show()
+    det.ring:Show()
+    det.badge.text:SetText(boss.level and tostring(boss.level) or "?")
+    det.badge:Show()
     if BK.lootWin and BK.lootWin:IsShown() then BK.ShowLootWindow(dungeon, boss) end
 
     -- what's missing: the first thing to read
@@ -470,8 +479,14 @@ local function RefreshDungeonDetail(page)
                 end
                 local chance = l.chance and string.format("|cffd8c9a3%s%%|r  ",
                     l.chance >= 1 and string.format("%.0f", l.chance) or string.format("%.2g", l.chance)) or ""
+                local y0 = flow.y
                 local fs = flow:Text(string.format("%s%s|c%s%s|r  |cff9c9c9c%s|r%s", chance, BK.ItemIconTag(l.id), hex, name or l.name or ("item " .. l.id),
                     l.slot or "", extra), nil, nil, 3)
+                -- one line per drop: a long slot is cut, the tooltip has it all
+                fs:SetWordWrap(false)
+                if fs.SetMaxLines then fs:SetMaxLines(1) end
+                local _, size = fs:GetFont()
+                flow.y = y0 - 4 - math.max(16, (size or 13) + 3)
                 flow:ItemHover(fs, l.id)
             end
         end
@@ -643,8 +658,9 @@ local function BuildDungeons(page)
     page.easyBtn:SetPoint("RIGHT", page.clearBtn, "LEFT", -8, 0)
 
     -- dungeons, lowest level first
-    page.dungeons = Skin.List(page, 34, 10, function(parent)
-        local r = Skin.ItemRow(parent, 34)
+    page.dungeons = Skin.List(page, 40, 10, function(parent)
+        local r = Skin.ItemRow(parent, 40)
+        r.ring = Skin.RingIcon(r.fg, r.icon, 34, 21)
         r:SetScript("OnClick", function(self)
             BK.dgSelected = self.dungeon.key
             BK.bossSelected = nil
@@ -671,12 +687,14 @@ local function BuildDungeons(page)
         r.bar:SetValue(0)
         r.icon:SetTexture(d.icon or "Interface\\Icons\\INV_Misc_Map_01")
         r.icon:SetDesaturated(false)
-        r.iconBorder:SetVertexColor(0.3, 0.3, 0.3, 1)
+        r.iconBorder:SetVertexColor(0, 0, 0, 0)
         local lvl = UnitLevel("player")
         local inRange = lvl >= d.min - 2 and lvl <= d.max
-        r.left:SetText((inRange and "|cffffffff" or "|cffaaaaaa") .. d.name .. "|r")
-        r.sub:SetText(string.format("lvl %d-%d  -  %d bosses  -  %s", d.min, d.max, #d.bosses,
-            TRM.Dungeon.TipText(TRM.Dungeon:TipCount(d))))
+        r.left:SetText((inRange and "|cffffffff" or "|cffc8c0b0") .. d.name .. "|r")
+        -- short: levels and bosses; tips only when there are some
+        local tips = TRM.Dungeon:TipCount(d)
+        r.sub:SetText(string.format("Level %d-%d  |cff7e7c77|||r  %d bosses%s", d.min, d.max, #d.bosses,
+            (tips and tips > 0) and ("  |cff7e7c77|||r  " .. TRM.Dungeon.TipText(tips)) or ""))
         r.right:SetText("")
         r.right2:SetText("")
     end)
@@ -687,14 +705,15 @@ local function BuildDungeons(page)
     -- bosses of the chosen dungeon
     page.bossTitle = Skin.Text(page, "GameFontNormal")
     page.bossTitle:SetPoint("TOPLEFT", 266, -34)
-    page.bosses = Skin.List(page, 34, 10, function(parent)
-        local r = Skin.ItemRow(parent, 34)
+    page.bosses = Skin.List(page, 40, 10, function(parent)
+        local r = Skin.ItemRow(parent, 40)
+        r.ring = Skin.RingIcon(r.fg, r.icon, 34, 25)
         r:SetScript("OnClick", function(self)
             BK.bossSelected = self.boss.name
             TRM:RefreshBook()
         end)
         return r
-    end, function(r, b)
+    end, function(r, b, index)
         r.boss = b
         local D = TRM.Dungeon
         local grade, measured = D:Grade(BK.dgSelected, b, page.player)
@@ -715,10 +734,14 @@ local function BuildDungeons(page)
             r.icon:SetTexture(D.DOT[grade])
             r.icon:SetTexCoord(0, 1, 0, 1)
         end
+        r.icon:SetSize(25, 25)
         local t = TRM.char.farmTarget
         local isTarget = t and t.dungeon == BK.dgSelected and t.boss == b.name
-        r.left:SetText((isTarget and "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:13|t " or "") .. b.name)
-        r.sub:SetText(string.format("lvl %s  -  %s", b.level and tostring(b.level) or "?", D.TipText(D:BossTipCount(b.name))))
+        r.left:SetText(string.format("|cff9c8a66%d.|r  %s%s", index or 0,
+            isTarget and "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:13|t " or "", b.name))
+        local tips = D:BossTipCount(b.name)
+        r.sub:SetText(string.format("Level %s%s", b.level and tostring(b.level) or "?",
+            tips > 0 and ("  |cff7e7c77|||r  " .. D.TipText(tips)) or ""))
         r.right:SetText("|cff" .. D.COLOR[grade] .. D.LABEL[grade] .. "|r")
         -- real numbers beat the estimate: show the last try
         local log = TRM.char.dungeonLog and TRM.char.dungeonLog[D.BossKey(BK.dgSelected, b.name)]
@@ -740,10 +763,14 @@ local function BuildDungeons(page)
     det:SetPoint("BOTTOMRIGHT", -4, 4)
     page.detail = det
     det.portrait = det:CreateTexture(nil, "ARTWORK")
-    det.portrait:SetSize(54, 54)
-    det.portrait:SetPoint("TOPLEFT", 8, -8)
+    det.portrait:SetPoint("TOPLEFT", 16, -14)
+    -- the portrait in a big gold ring, a level badge on its lower left
+    det.ring = Skin.RingIcon(det, det.portrait, 72, 50)
+    det.badge = Skin.Badge(det, 24)
+    det.badge:SetPoint("CENTER", det.ring, "BOTTOMLEFT", 10, 10)
+    det.badge:SetFrameLevel(det:GetFrameLevel() + 5)
     det.title = Skin.Text(det, "GameFontNormalLarge")
-    det.title:SetPoint("TOPLEFT", det.portrait, "TOPRIGHT", 10, -2)
+    det.title:SetPoint("TOPLEFT", det.portrait, "TOPRIGHT", 22, -2)
     det.title:SetPoint("RIGHT", -10, 0)
     det.title:SetWordWrap(false)
     det.sub = Skin.Text(det, "GameFontDisableSmall")
@@ -763,7 +790,15 @@ local function BuildDungeons(page)
         end
     end, "Your farm target shows in the regen window with what's still missing,\nand each fight with it is logged here.")
     -- the buttons sit under the header, so the boss's name gets the whole width
-    det.targetBtn:SetPoint("TOPLEFT", det.portrait, "BOTTOMLEFT", 0, -8)
+    det.targetBtn:SetPoint("TOPLEFT", det.portrait, "BOTTOMLEFT", -6, -16)
+    det.targetBtn:SetPrimary(true)
+    -- a gold rule closing the header, fading to the right
+    det.rule = det:CreateTexture(nil, "ARTWORK")
+    det.rule:SetTexture(Skin.FLAT)
+    det.rule:SetHeight(1)
+    det.rule:SetPoint("TOPLEFT", det.targetBtn, "BOTTOMLEFT", 0, -8)
+    det.rule:SetPoint("RIGHT", det, "RIGHT", -12, 0)
+    det.rule:SetVertexColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3], 0.55)
     det.lootBtn = Skin.Button(det, "Loot table", 126, 20, function()
         local D = TRM.Dungeon
         local boss, dungeon = D:Boss(BK.dgSelected, BK.bossSelected)
@@ -771,7 +806,7 @@ local function BuildDungeons(page)
     end, "Every drop of this boss with its icon and drop chance")
     det.lootBtn:SetPoint("LEFT", det.targetBtn, "RIGHT", 6, 0)
     local scroll = CreateFrame("ScrollFrame", nil, det, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 6, -100)
+    scroll:SetPoint("TOPLEFT", 6, -132)
     scroll:SetPoint("BOTTOMRIGHT", -28, 8)
     local content = CreateFrame("Frame", nil, scroll)
     content:SetSize(300, 10)
@@ -784,10 +819,23 @@ local function BuildDungeons(page)
     page.flow = NewFlow(content)
     page.flow.onToggle = function() TRM:Safe("dungeon detail", RefreshDungeonDetail, page) end
 
-    local note = Skin.Text(page, "GameFontDisableSmall")
-    note:SetPoint("BOTTOMLEFT", 8, 6)
-    note:SetPoint("RIGHT", det, "LEFT", -10, 0)
-    note:SetText("Grades are estimates until you fight the boss. Data: DungeonJournal (Exehn).")
+    -- (1.5.8) the old footer note ran into the list's count; the grade line
+    -- already says "(estimate)" and the loot section names its sources
+    -- a slim scroll bar: no grey arrow buttons, a gold thumb
+    local bar = scroll.ScrollBar or (scroll.GetName and scroll:GetName() and _G[scroll:GetName() .. "ScrollBar"])
+    if bar then
+        for _, k in ipairs({ "ScrollUpButton", "ScrollDownButton" }) do
+            local b = bar[k] or (bar.GetName and bar:GetName() and _G[bar:GetName() .. k])
+            if b then b:SetAlpha(0); b:EnableMouse(false); b:SetSize(1, 1) end
+        end
+        local thumb = bar.GetThumbTexture and bar:GetThumbTexture()
+        if thumb then
+            thumb:SetTexture(Skin.FLAT)
+            thumb:SetVertexColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3], 0.55)
+            thumb:SetWidth(4)
+        end
+        bar:SetWidth(6)
+    end
 end
 
 local function RefreshDungeons(page)

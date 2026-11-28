@@ -52,6 +52,12 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.5.8", date = "2026-11-28", by = "Azr", items = {
+        "Dungeons, after OneForAll's and DungeonJournal's journals: each dungeon's icon and each boss's portrait sit in a round gold ring; bosses are numbered (1. Houndmaster Loksey) with their level under the name; shorter lines (tips only when there are some).",
+        "Dungeons: the boss header has a big ringed portrait with a level badge, the name in gold, Set as farm target as the red main action, and a gold rule; the boss page scrolls with a slim gold bar (no grey arrows); each drop of the loot table stays on one line.",
+        "Fixed: the note at the foot of Dungeons ran into the list's count - it is gone (the grade already says \"estimate\" and the loot names its sources).",
+        "Gold & Wine: a switch that is on no longer turns red - it keeps its brown tile with a gold edge and gold letters; wine red is kept for each screen's main action (Set as farm target, Shopping list, Open the calculator).",
+    } },
     { version = "1.5.7", date = "2026-11-28", by = "Azr", items = {
         "Dungeons: the boss page is an accordion - each part (What you need, Why this grade, The boss, How players beat it, Spirit / HP5 loot, Loot table, Your tries, Watch) has its own icon, a count and a [+]/[-] to fold it; what you fold stays folded. The long parts (why, tips, tries, videos) start folded.",
         "Dungeons: every dungeon in the list shows its own icon (from DungeonJournal); Spirit / HP5 loot lines show the item icon; shorter texts.",
