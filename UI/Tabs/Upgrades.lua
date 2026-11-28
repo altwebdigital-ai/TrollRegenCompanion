@@ -8,6 +8,10 @@ local BK = TRM.BookUI
 -- weights, up to 2 levels above you, that are easy to get:
 --   guaranteed  quest rewards (Questie's database), with Map to find the giver
 --   boss drops  from the Dungeons tab's bosses near your level, with Farm
+--   craft       (1.7.0) crafted items, from OneForAll's recipes, with where
+--               the recipe comes from and Map to its vendor
+-- (1.7.0) a level range button (up to +0 / +2 / +5 / +10 levels above you),
+-- and an icon on every group header.
 -- Cloth / Leather / Mail / Plate switches choose the armor types listed.
 -------------------------------------------------------------------------------
 local function PT() return TRM.db and TRM.db.lang == "pt" end
@@ -20,6 +24,17 @@ local function BuildUpgrades(page)
     page.title:SetPoint("TOPLEFT", 6, -4)
     page.types = BK.ArmorToggles(page, function() TRM:RefreshBook() end)
     page.types:SetPoint("TOPRIGHT", page, "TOPRIGHT", -6, -4)
+    page.range = Skin.Button(page, "", 118, 22, function()
+        local steps = { 0, 2, 5, 10 }
+        local cur, nxt = tonumber(TRM.db.upgradeAhead) or 2, 2
+        for i, v in ipairs(steps) do
+            if v == cur then nxt = steps[i % #steps + 1] end
+        end
+        TRM.db.upgradeAhead = nxt
+        page.at = nil
+        TRM:RefreshBook()
+    end, L("How far above your level to look: +0, +2, +5 or +10 levels.", "Até quantos níveis acima do seu procurar: +0, +2, +5 ou +10."))
+    page.range:SetPoint("RIGHT", page.types, "LEFT", -10, 0)
     page.note = Skin.Text(page, "GameFontDisableSmall")
     page.note:SetPoint("TOPLEFT", page.title, "BOTTOMLEFT", 0, -4)
     page.note:SetPoint("RIGHT", page, "RIGHT", -6, 0)
@@ -29,12 +44,14 @@ local function BuildUpgrades(page)
         local r = Skin.ItemRow(parent, 40)
         r.go = Skin.Button(r.fg, L("Map", "Mapa"), 64, 20, function(btn)
             if btn.quest then TRM.Quest:ShowOnMap(btn.quest)
+            elseif btn.craft then TRM.Craft.ShowVendor(btn.craft.e)
             elseif btn.boss then TRM.Dungeon:SetTarget(btn.dungeon.key, btn.boss.name) end
         end)
         r.go:SetPoint("RIGHT", r, "RIGHT", -10, 0)
         r.go:HookScript("OnEnter", function(btn)
             GameTooltip:SetOwner(btn, "ANCHOR_TOP")
             GameTooltip:SetText(btn.quest and L("Mark the quest giver on your map", "Marcar no mapa quem dá a missão")
+                or btn.craft and L("Mark the recipe vendor on your map", "Marcar no mapa o vendedor da receita")
                 or L("Make this boss your farm target", "Fazer deste chefe o seu alvo de farm"), 1, 1, 1)
             GameTooltip:Show()
         end)
@@ -52,7 +69,7 @@ local function BuildUpgrades(page)
         return r
     end, function(r, e)
         local header = e.header ~= nil
-        r.icon:SetShown(not header)
+        r.icon:SetShown(not header or e.icon ~= nil)
         r.iconBorder:SetShown(not header)
         r.sub:SetShown(not header)
         r.right:SetShown(not header)
@@ -66,6 +83,10 @@ local function BuildUpgrades(page)
         if header then
             r.link = nil
             r:SetStar(nil)
+            if e.icon then
+                r.icon:SetTexture(e.icon)
+                r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            end
             r.left:SetText(Skin.HEX.accent .. e.header .. "|r  |cffa09d97" .. e.sub .. "|r")
             return
         end
@@ -81,11 +102,17 @@ local function BuildUpgrades(page)
             hex = h or hex
         end
         r.left:SetText(string.format("|c%s%s|r  |cffa09d97%s|r", hex, it.name, TRM.Translate(e.slot)))
+        r.go.craft = nil
         if e.quest then
             r.sub:SetText(Skin.HEX.accent .. TRM.Quest.Line(e.quest) .. "|r")
             r.go:SetText(L("Map", "Mapa"))
             r.go.quest, r.go.boss, r.go.dungeon = e.quest, nil, nil
             r.go:SetShown(e.quest.starterId ~= nil)
+        elseif e.craft then
+            r.sub:SetText(Skin.HEX.accent .. TRM.Craft.Line(e.craft) .. "|r")
+            r.go:SetText(L("Map", "Mapa"))
+            r.go.quest, r.go.boss, r.go.dungeon, r.go.craft = nil, nil, nil, e.craft
+            r.go:SetShown(TRM.Craft.Vendor(e.craft.e) ~= nil)
         else
             r.sub:SetText(Skin.HEX.accent .. string.format(L("Drops from %s, %s (lvl %d-%d)", "Cai de %s, %s (nível %d-%d)"),
                 e.boss.name, e.dungeon.name, e.dungeon.min, e.dungeon.max) .. "|r")
@@ -106,25 +133,36 @@ end
 -- the list is worked out again at most every 5 s (it reads the whole gear list)
 local function RefreshUpgrades(page)
     page.title:SetText(L("Easy upgrades", "Melhorias fáceis"))
-    page.note:SetText(L("Better than what you wear by your Regen weights, up to 2 levels above you.  +N = score gained.  Quests from Questie",
-        "Melhor do que o que você usa pelos seus pesos de Regen, até 2 níveis acima.  +N = pontuação ganha.  Missões do Questie")
-        .. (TRM.Quest:Available() and "" or L(" (not loaded: no quest list)", " (não carregado: sem lista de missões)")))
+    local ahead = tonumber(TRM.db.upgradeAhead) or 2
+    page.range:SetText(string.format(L("Up to +%d levels", "Até +%d níveis"), ahead))
+    page.note:SetText(string.format(L("Better than what you wear by your Regen weights, up to %d levels above you.  +N = score gained.  Quests from Questie",
+        "Melhor do que o que você usa pelos seus pesos de Regen, até %d níveis acima.  +N = pontuação ganha.  Missões do Questie"), ahead)
+        .. (TRM.Quest:Available() and "" or L(" (not loaded: no quest list)", " (não carregado: sem lista de missões)"))
+        .. (TRM.Craft and TRM.Craft:Available() and L(", recipes from OneForAll", ", receitas do OneForAll") or ""))
     page.types:Update()
     local key = table.concat({ tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[1])), tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[2])),
         tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[3])), tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[4])) }, ",")
     if not page.at or GetTime() - page.at > 5 or page.key ~= key then
         page.at, page.key = GetTime(), key
-        local quests, bosses = TRM:EasyUpgrades()
+        local quests, bosses, crafts = TRM:EasyUpgrades()
+        crafts = crafts or {}
         local rows = {}
         if #quests > 0 then
             rows[#rows + 1] = { header = L("Guaranteed: quest rewards", "Garantidos: recompensas de missão"),
+                icon = "Interface\\Icons\\INV_Misc_Note_02",
                 sub = string.format(L("%d for your level", "%d para o seu nível"), #quests) }
             for i = 1, math.min(#quests, 20) do rows[#rows + 1] = quests[i] end
         end
         if #bosses > 0 then
             rows[#rows + 1] = { header = L("Boss drops near your level", "Loot de chefes perto do seu nível"),
+                icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
                 sub = string.format(L("%d bosses in the Dungeons tab", "%d chefes na aba Masmorras"), #bosses) }
             for i = 1, math.min(#bosses, 20) do rows[#rows + 1] = bosses[i] end
+        end
+        if #crafts > 0 then
+            rows[#rows + 1] = { header = L("Crafted", "Craft"), icon = TRM.Craft.HEADER_ICON,
+                sub = string.format(L("%d you or a crafter can make", "%d que você ou um artesão pode fazer"), #crafts) }
+            for i = 1, math.min(#crafts, 20) do rows[#rows + 1] = crafts[i] end
         end
         page.rows = rows
         page.list.offset = 0

@@ -212,6 +212,8 @@ function TRM:EasyUpgrades()
     local index = self.BuildGearIndex and self:BuildGearIndex()
     if not index then return {}, {} end
     local level = UnitLevel("player")
+    -- (1.7.0) how far above your level to look: set on the Easy upgrades tab
+    local ahead = tonumber(self.db.upgradeAhead) or 2
     local eq = self:EquippedSpirit()
     local quests, bosses, seen = {}, {}, {}
     -- rings and trinkets: an upgrade must beat the weaker of the two you wear
@@ -235,7 +237,7 @@ function TRM:EasyUpgrades()
         -- and off-hand items), the same rule as the Auction House tab
         local cur = (TRM.AH and TRM.AH.Baseline) and TRM.AH.Baseline(pool, eq) or weakest[pool] or 0
         for _, it in ipairs(src) do
-            if not seen[it.id] and not Owned(it.id) and it.level and it.level <= level + 2 and it.level >= level - 12
+            if not seen[it.id] and not Owned(it.id) and it.level and it.level <= level + ahead and it.level >= level - 12
                 and self:ItemTypeAllowed(it) and (it.score or 0) > cur + 0.5 then
                 local e = { it = it, gain = it.score - cur, slot = slot.label }
                 local q = Q:Available() and Q:ForItem(it.id)[1] or nil
@@ -258,7 +260,17 @@ function TRM:EasyUpgrades()
     local function byGain(a, b) return a.gain > b.gain end
     table.sort(quests, byGain)
     table.sort(bosses, byGain)
-    return quests, bosses
+    -- (1.7.0) crafted upgrades (OneForAll's recipes), not already listed above
+    local crafts = {}
+    if TRM.Craft then
+        for _, c in ipairs((TRM.Craft:Upgrades(ahead))) do
+            if not seen[c.it.id] then
+                seen[c.it.id] = true
+                crafts[#crafts + 1] = { it = c.it, gain = c.gain, slot = c.it.equipLoc and _G[c.it.equipLoc] or "", craft = c }
+            end
+        end
+    end
+    return quests, bosses, crafts
 end
 
 TRM.loadedFiles = TRM.loadedFiles or {}

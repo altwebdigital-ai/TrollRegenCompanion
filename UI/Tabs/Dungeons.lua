@@ -297,6 +297,7 @@ local ICON = {
     loot = "Interface\\Icons\\INV_Misc_Bag_10",
     tries = "Interface\\Icons\\INV_Misc_PocketWatch_01",
     watch = "Interface\\Icons\\INV_Misc_Spyglass_02",
+    recipe = "Interface\\Icons\\INV_Scroll_03",
 }
 
 local function IsVideoOnly(e)
@@ -443,68 +444,85 @@ local function RefreshDungeonDetail(page)
         end
     end
 
-    -- the whole loot table: every drop with its chance
-    local all = D:LootTable(dungeon, boss)
-    if #all > 0 and not flow:Section("loot", L2("Loot table", "Tabela de loot"), ICON.loot, #all) then
-        -- folded: nothing more to write
-        all = {}
+    -- the whole loot table: every drop with its chance. (1.7.0) Recipes have
+    -- a section of their own below, folded behind its [+].
+    local all, recs = {}, {}
+    for _, l in ipairs(D:LootTable(dungeon, boss)) do
+        if l.recipe then recs[#recs + 1] = l else all[#all + 1] = l end
     end
-    if #all > 0 then
-        local recipes, MAX_RECIPES = 0, 6     -- a long recipe list is in the Loot table window
+    local src = {}
+    if _G.ForeverDungeonJournal_NS then src[#src + 1] = "DungeonJournal (Exehn)" end
+    if _G.OneForAll and _G.OneForAll.GetDropChance then src[#src + 1] = L2("drop chances: OneForAll (Smoergi)", "chances de drop: OneForAll (Smoergi)") end
+    if #all > 0 and flow:Section("loot", L2("Loot table", "Tabela de loot"), ICON.loot, #all) then
         for _, l in ipairs(all) do
-            if l.recipe then recipes = recipes + 1 end
+            local name, link, quality = TRM.API.GetItemInfo(l.id)
+            local hex = "ffffffff"
+            if quality and TRM.API.GetItemQualityColor then
+                local _, _, _, h = TRM.API.GetItemQualityColor(quality)
+                hex = h or hex
+            end
+            local extra = ""
+            if TRM.ItemUpgradeFor then
+                local gain, item = TRM.ItemUpgradeFor(link or ("item:" .. l.id))
+                if item and gain and gain > 0.05 and TRM:ItemTypeAllowed(item) then
+                    extra = string.format(L2("  |cff3fe08a+%.0f score|r", "  |cff3fe08a+%.0f de pontuação|r"), gain)
+                end
+            end
+            local chance = l.chance and string.format("|cffd8c9a3%s%%|r  ",
+                l.chance >= 1 and string.format("%.0f", l.chance) or string.format("%.2g", l.chance)) or ""
+            local y0 = flow.y
+            local fs = flow:Text(string.format("%s%s|c%s%s|r  |cff9c9c9c%s|r%s", chance, BK.ItemIconTag(l.id), hex, name or l.name or ("item " .. l.id),
+                l.slot or "", extra), nil, nil, 3)
+            -- one line per drop: a long slot is cut, the tooltip has it all
+            fs:SetWordWrap(false)
+            if fs.SetMaxLines then fs:SetMaxLines(1) end
+            local _, size = fs:GetFont()
+            flow.y = y0 - 4 - math.max(16, (size or 13) + 3)
+            flow:ItemHover(fs, l.id)
         end
-        local totalRecipes = recipes
-        recipes = 0
-        for _, l in ipairs(all) do
-            if l.recipe and recipes >= MAX_RECIPES then
-                recipes = recipes + 1
-            elseif l.recipe then
-                recipes = recipes + 1
-                if recipes == 1 then flow:Text(L2("Recipes", "Receitas"), "GameFontNormalSmall", BRONZE, 8) end
-                local name = TRM.API.GetItemInfo(l.id)
-                local chance = l.chance and string.format("|cffd8c9a3%s%%|r  ", string.format("%.2g", l.chance)) or ""
-                local fs = flow:Text(string.format("%s%s  |cff9c9c9c%s|r", chance, name or l.name or ("item " .. l.id),
-                    (l.slot or ""):gsub("^Recipe, ", "")), "GameFontHighlightSmall", { 0.75, 0.72, 0.66 }, 2)
-                flow:ItemHover(fs, l.id)
-            else
-                local name, link, quality = TRM.API.GetItemInfo(l.id)
+        flow:Text(L2("Source: ", "Fonte: ") .. table.concat(src, ", "), "GameFontNormalSmall", BRONZE, 5)
+    elseif #all == 0 and #recs == 0 and not (_G.ForeverDungeonJournal_NS or _G.OneForAll) then
+        flow:Section("loot", L2("Loot table", "Tabela de loot"), ICON.loot)
+        flow:Text(L2("Install DungeonJournal or OneForAll to see every drop of this boss here.", "Instale o DungeonJournal ou o OneForAll para ver aqui todos os drops deste chefe."), "GameFontDisableSmall", nil, 4)
+    end
+
+    -- recipes: folded by default; each one with what it makes (OneForAll),
+    -- the profession and skill, and +score when the item beats what you wear
+    if #recs > 0 and flow:Section("recipes", L2("Recipes", "Receitas"), ICON.recipe, #recs, true) then
+        local C = TRM.Craft
+        for _, l in ipairs(recs) do
+            local name = TRM.API.GetItemInfo(l.id) or l.name or ("item " .. l.id)
+            local chance = l.chance and string.format("|cffd8c9a3%s%%|r  ", string.format("%.2g", l.chance)) or ""
+            local r = C and C:ForRecipe(l.id)
+            local line
+            if r and r.e.i then
+                local made, mlink, mq = TRM.API.GetItemInfo(r.e.i)
                 local hex = "ffffffff"
-                if quality and TRM.API.GetItemQualityColor then
-                    local _, _, _, h = TRM.API.GetItemQualityColor(quality)
+                if mq and TRM.API.GetItemQualityColor then
+                    local _, _, _, h = TRM.API.GetItemQualityColor(mq)
                     hex = h or hex
                 end
                 local extra = ""
                 if TRM.ItemUpgradeFor then
-                    local gain, item = TRM.ItemUpgradeFor(link or ("item:" .. l.id))
+                    local gain, item = TRM.ItemUpgradeFor(mlink or ("item:" .. r.e.i))
                     if item and gain and gain > 0.05 and TRM:ItemTypeAllowed(item) then
                         extra = string.format(L2("  |cff3fe08a+%.0f score|r", "  |cff3fe08a+%.0f de pontuação|r"), gain)
                     end
                 end
-                local chance = l.chance and string.format("|cffd8c9a3%s%%|r  ",
-                    l.chance >= 1 and string.format("%.0f", l.chance) or string.format("%.2g", l.chance)) or ""
-                local y0 = flow.y
-                local fs = flow:Text(string.format("%s%s|c%s%s|r  |cff9c9c9c%s|r%s", chance, BK.ItemIconTag(l.id), hex, name or l.name or ("item " .. l.id),
-                    l.slot or "", extra), nil, nil, 3)
-                -- one line per drop: a long slot is cut, the tooltip has it all
-                fs:SetWordWrap(false)
-                if fs.SetMaxLines then fs:SetMaxLines(1) end
-                local _, size = fs:GetFont()
-                flow.y = y0 - 4 - math.max(16, (size or 13) + 3)
-                flow:ItemHover(fs, l.id)
+                line = string.format("%s%s|cffd8c9a3%s|r  ->  %s|c%s%s|r%s\n|cff9c9c9c%s%s %s|r", chance, BK.ItemIconTag(l.id), name,
+                    BK.ItemIconTag(r.e.i), hex, made or r.e.n or ("item " .. r.e.i), extra,
+                    C.ProfTag(r.prof), C.ProfName(r.prof), r.e.req and tostring(r.e.req) or "")
+            else
+                line = string.format("%s%s|cffd8c9a3%s|r  |cff9c9c9c%s|r", chance, BK.ItemIconTag(l.id), name, ((l.slot or ""):gsub("^Recipe, ", "")))
             end
+            local fs = flow:Text(line, "GameFontHighlightSmall", { 0.85, 0.82, 0.76 }, 5)
+            flow:ItemHover(fs, l.id)
         end
-        if totalRecipes > MAX_RECIPES then
-            flow:Text(string.format(L2("+%d more recipes: press Loot table above", "+%d receitas: clique em Tabela de loot acima"), totalRecipes - MAX_RECIPES),
-                "GameFontDisableSmall", nil, 2)
+        if not (C and C:Available()) then
+            flow:Text(L2("Install OneForAll to see what each recipe makes.", "Instale o OneForAll para ver o que cada receita faz."), "GameFontDisableSmall", nil, 4)
         end
-        local src = {}
-        if _G.ForeverDungeonJournal_NS then src[#src + 1] = "DungeonJournal (Exehn)" end
-        if _G.OneForAll and _G.OneForAll.GetDropChance then src[#src + 1] = L2("drop chances: OneForAll (Smoergi)", "chances de drop: OneForAll (Smoergi)") end
-        flow:Text(L2("Source: ", "Fonte: ") .. table.concat(src, ", "), "GameFontNormalSmall", BRONZE, 5)
-    elseif not (_G.ForeverDungeonJournal_NS or _G.OneForAll) then
-        flow:Section("loot", L2("Loot table", "Tabela de loot"), ICON.loot)
-        flow:Text(L2("Install DungeonJournal or OneForAll to see every drop of this boss here.", "Instale o DungeonJournal ou o OneForAll para ver aqui todos os drops deste chefe."), "GameFontDisableSmall", nil, 4)
+        flow:Text(L2("Source: ", "Fonte: ") .. table.concat(src, ", ") .. (C and C:Available() and L2(", recipes: OneForAll (Smoergi)", ", receitas: OneForAll (Smoergi)") or ""),
+            "GameFontNormalSmall", BRONZE, 5)
     end
 
     -- your tries

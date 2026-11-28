@@ -101,3 +101,5 @@ hooksecurefunc
 issecretvalue
 GetItemIcon
 SetPortraitTextureFromCreatureDisplayID
+GetNumSkillLines
+GetSkillLineInfo

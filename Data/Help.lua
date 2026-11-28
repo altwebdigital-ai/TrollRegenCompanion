@@ -52,6 +52,11 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.7.0", date = "2026-11-28", by = "Azr", items = {
+        "Crafting: every recipe of the game read live from OneForAll (what it makes, profession, skill, where the recipe comes from). Easy upgrades gets a Crafted group - crafted Spirit / HP5 upgrades for you, with your skill, the recipe's vendor or drop, and Map to mark the vendor.",
+        "Easy upgrades: a level range button (up to +0, +2, +5 or +10 levels above you) and an icon on every group.",
+        "Dungeons: recipes leave the loot table for a Recipes section of their own, folded behind its [+]. Each recipe shows its icon, the item it makes, the profession and skill, and +score when that item beats what you wear.",
+    } },
     { version = "1.6.1", date = "2026-11-28", by = "Azr", items = {
         "Auction house upgrades move to Spirit Watch, its own add-on: with it on, the Auction House tab, the floating window's coin, the Home card and /trm ah open Spirit Watch - upgrades as cards, who sells each one, how long they have had it, what it cost them, and an offer ready to whisper. The scan and the Spirit / HP5 scores stay here.",
         "The Spirit Scan button no longer sits on Auctionator's tabs: with Spirit Watch it is replaced by a round icon in the auction house title bar; without it, it moves to the title bar, next to the close button.",

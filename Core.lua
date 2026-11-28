@@ -3,7 +3,7 @@ local ADDON_NAME, TRM = ...
 _G.TrollRegenCompanion = TRM
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
-TRM.version = "1.6.1"
+TRM.version = "1.7.0"
 TRM.color = "|cff3fe08a"
 TRM.MAX_PULLS = 100     -- pull history keeps only the most recent 100
 
@@ -736,7 +736,7 @@ ev:SetScript("OnEvent", function(_, event, arg1, ...)
 end)
 
 -- Files that mark themselves loaded on their last line (TRM.loadedFiles).
-local CHECKED_FILES = { "AH.lua", "Tooltip.lua", "Dungeons.lua", "Data/Dungeons.lua", "Wishlist.lua", "Optimize.lua", "Insights.lua", "UI/Book.lua", "Options.lua" }
+local CHECKED_FILES = { "AH.lua", "Tooltip.lua", "Dungeons.lua", "Data/Dungeons.lua", "Wishlist.lua", "Craft.lua", "Optimize.lua", "Insights.lua", "UI/Book.lua", "Options.lua" }
 function TRM:MissingFiles()
     local out = {}
     for _, f in ipairs(CHECKED_FILES) do
