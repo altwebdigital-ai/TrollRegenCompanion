@@ -52,6 +52,10 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.5.2", date = "2026-11-28", by = "Azr", items = {
+        "Gold & Wine retuned from colours measured on the reference windows: warm near-black body, tab tiles darker than the window with grey-bronze edges, the open tab black-red with a gold edge and gold letters, buttons with light beige letters, and \"on\" buttons in deep lacquer red (darker at the top) with peach-gold letters.",
+        "Gold & Wine: content panes are a lighter warm brown so the dark rows stand out on them; fields and edges use the measured metal tones.",
+    } },
     { version = "1.5.1", date = "2026-11-28", by = "Azr", items = {
         "New default look, Gold & Wine: warm black windows with a gold frame and a fine gilded line inside, light from the top fading to black.",
         "Gold & Wine: the sidebar tabs are dark tiles with the icon in a gold frame; the open tab gets a gold edge, a warm glow and gold letters.",

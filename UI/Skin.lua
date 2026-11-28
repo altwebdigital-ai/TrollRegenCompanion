@@ -74,14 +74,21 @@ Skin.THEMES = {
     -- the default since 1.5.1: warm black, gold-bronze edges, dark tiles with a
     -- gold-ringed icon, wine-red buttons for what's on (style = "bevel")
     ascension = {
+        -- colours measured from the reference shots: tools/design/ascension-reference.json
         name = "Gold & Wine", pt = "Ouro e Vinho", style = "bevel",
         desc = "Warm black with gold edges and wine-red buttons.", descPt = "Preto quente com bordas douradas e botoes vinho.",
-        IRON = { 0.065, 0.050, 0.036 }, IRON_2 = { 0.120, 0.092, 0.062 }, IRON_3 = { 0.185, 0.140, 0.090 },
-        LINE = { 0.30, 0.23, 0.13 }, BEIGE = { 0.98, 0.80, 0.38 }, BEIGE_DEEP = { 0.83, 0.75, 0.59 },
-        BEIGE_DIM = { 0.70, 0.61, 0.46 }, TEXT = { 0.96, 0.92, 0.84 }, INK = { 0.20, 0.12, 0.05 },
-        INK_DIM = { 0.40, 0.28, 0.14 }, GOLD = { 1.00, 0.82, 0.32 },
-        EDGE = { 0.74, 0.58, 0.28 }, ROW_EDGE = { 0.34, 0.26, 0.14 }, BTN_EDGE = { 0.62, 0.47, 0.22 },
-        RED = { 0.50, 0.06, 0.04 }, RED_HI = { 0.68, 0.10, 0.06 }, ART_TINT = { 1, 0.86, 0.62 },
+        IRON = { 0.071, 0.055, 0.047 }, IRON_2 = { 0.105, 0.085, 0.072 }, IRON_3 = { 0.160, 0.125, 0.100 },
+        LINE = { 0.30, 0.27, 0.24 }, BEIGE = { 0.816, 0.722, 0.478 }, BEIGE_DEEP = { 0.765, 0.702, 0.588 },
+        BEIGE_DIM = { 0.66, 0.62, 0.55 }, TEXT = { 0.90, 0.87, 0.81 }, INK = { 0.20, 0.13, 0.06 },
+        INK_DIM = { 0.42, 0.31, 0.18 }, GOLD = { 0.886, 0.784, 0.318 },
+        EDGE = { 0.624, 0.525, 0.333 }, CARD_EDGE = { 0.36, 0.325, 0.275 }, ROW_EDGE = { 0.30, 0.275, 0.255 },
+        BTN_EDGE = { 0.341, 0.278, 0.216 }, INSET = { 0.140, 0.120, 0.105 },
+        FIELD = { 0.078, 0.082, 0.063 }, FIELD_EDGE = { 0.235, 0.227, 0.220 },
+        RED = { 0.36, 0.01, 0.00 }, RED_HI = { 0.50, 0.03, 0.02 }, ART_TINT = { 1, 0.86, 0.62 },
+        -- Gold & Wine extras: tab tiles and button letters
+        TAB = { 0.035, 0.035, 0.035 }, TAB_ON = { 0.067, 0.024, 0.020 },
+        TAB_TEXT = { 0.75, 0.72, 0.66 }, TAB_TEXT_ON = { 0.792, 0.718, 0.490 },
+        BTN_TEXT = { 0.82, 0.78, 0.70 }, BTN_TEXT_ON = { 0.847, 0.580, 0.400 },
     },
     iron = {
         name = "Iron & Parchment", pt = "Ferro e Pergaminho",
@@ -663,12 +670,18 @@ function Skin.Button(parent, label, w, h, onClick, tip)
         if not enabled then
             self.text:SetTextColor(0.42, 0.41, 0.39)
         elseif Skin.Bevel() then
-            if on then
-                self.text:SetTextColor(1, 0.93, 0.76)
-            else
-                self.text:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
-            end
+            local t = Skin.THEMES.ascension
+            local c = on and t.BTN_TEXT_ON or t.BTN_TEXT
+            self.text:SetTextColor(c[1], c[2], c[3])
             self.text:SetShadowOffset(1, -1)
+            -- lacquer: the red is darker at the top; a plain tile is lit at the top
+            if self.gloss then
+                if on then
+                    Skin.Gradient(self.gloss, { 0, 0, 0, 0.30 }, { 1, 0.25, 0.15, 0.06 })
+                else
+                    Skin.Gradient(self.gloss, { 1, 0.95, 0.8, 0.08 }, { 0, 0, 0, 0.22 })
+                end
+            end
         elseif on then
             self.text:SetTextColor(Skin.INK[1], Skin.INK[2], Skin.INK[3])
             self.text:SetShadowOffset(0, 0)
@@ -835,17 +848,18 @@ function Skin.Tab(parent, label, icon, w, onClick)
         b.ring:SetSize(28, 28)
         function b:SetSelected(on)
             self.selected = on
+            local t = Skin.THEMES.ascension
             if on then
-                self:SetBackdropColor(Skin.IRON_3[1], Skin.IRON_3[2], Skin.IRON_3[3], 1)
+                self:SetBackdropColor(t.TAB_ON[1], t.TAB_ON[2], t.TAB_ON[3], 1)
                 self:SetBackdropBorderColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1)
-                Skin.Gradient(self.glow, { 1, 0.8, 0.35, 0.16 }, { 0, 0, 0, 0.18 })
-                self.label:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
+                Skin.Gradient(self.glow, { 0.9, 0.7, 0.3, 0.14 }, { 0.5, 0.1, 0.05, 0.10 })
+                self.label:SetTextColor(t.TAB_TEXT_ON[1], t.TAB_TEXT_ON[2], t.TAB_TEXT_ON[3])
                 self.ring:SetVertexColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1)
             else
-                self:SetBackdropColor(Skin.IRON_2[1], Skin.IRON_2[2], Skin.IRON_2[3], 1)
+                self:SetBackdropColor(t.TAB[1], t.TAB[2], t.TAB[3], 1)
                 self:SetBackdropBorderColor(Skin.ROW_EDGE[1], Skin.ROW_EDGE[2], Skin.ROW_EDGE[3], 1)
-                Skin.Gradient(self.glow, { 1, 0.9, 0.7, 0.05 }, { 0, 0, 0, 0.20 })
-                self.label:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
+                Skin.Gradient(self.glow, { 1, 0.9, 0.7, 0.04 }, { 0, 0, 0, 0.15 })
+                self.label:SetTextColor(t.TAB_TEXT[1], t.TAB_TEXT[2], t.TAB_TEXT[3])
                 self.ring:SetVertexColor(Skin.EDGE[1], Skin.EDGE[2], Skin.EDGE[3], 1)
             end
             self.label:SetShadowOffset(1, -1)
