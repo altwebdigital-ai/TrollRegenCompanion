@@ -3,6 +3,8 @@ local _, TRM = ...
 local Skin = TRM.Skin
 local BK = TRM.BookUI
 
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
+
 -------------------------------------------------------------------------------
 -- Buffs page
 -------------------------------------------------------------------------------
@@ -36,7 +38,8 @@ local function BuildBuffs(page)
     br.text:SetPoint("LEFT", br.title, "RIGHT", 10, 0)
     br.text:SetPoint("RIGHT", -6, 0)
     br.text:SetJustifyH("LEFT")
-    br.text:SetText("turns off ALL Spirit regen for 10 sec after each cast, before or mid pull. Only HP5 keeps ticking.")
+    br.text:SetText(L2("turns off ALL Spirit regen for 10 sec after each cast, before or mid pull. Only HP5 keeps ticking.",
+        "desliga TODA a regen de Espírito por 10 segundos depois de cada uso, antes ou no meio da luta. Só o HP5 continua curando."))
     page.bloodrage = br
 
     page.rows = {}
@@ -63,11 +66,11 @@ local function BuildBuffs(page)
             TRM:BuffTooltip(self.cat, self)
             if self.cat.options then
                 GameTooltip:AddLine(" ")
-                GameTooltip:AddLine("All options:", 1, 0.82, 0)
+                GameTooltip:AddLine(L2("All options:", "Todas as opções:"), 1, 0.82, 0)
                 local lvl = UnitLevel("player")
                 for _, o in ipairs(self.cat.options) do
                     local ok = o[2] <= lvl
-                    GameTooltip:AddDoubleLine(string.format("%s (%d)", o[1], o[2]), o[3],
+                    GameTooltip:AddDoubleLine(string.format("%s (%d)", o[1], o[2]), TRM.Translate(o[3]),
                         ok and 1 or 0.5, ok and 1 or 0.5, ok and 1 or 0.5, 0.6, 0.9, 0.6)
                 end
                 GameTooltip:Show()
@@ -85,9 +88,10 @@ local function RefreshBuffs(page)
     local spirit, base, pos = TRM:GetSpirit()
     local hp5, gear5, buff5 = TRM:GetHP5()
     local m = TRM:Current()
-    page.summary:SetText(string.format("Spirit %d  (base %d, gear/enchants %d, buffs +%d)    HP5 %d  (gear %d, buffs %d)    +%d buff Spirit = +%.1f combat hp/s",
+    page.summary:SetText(string.format(L2("Spirit %d  (base %d, gear/enchants %d, buffs +%d)    HP5 %d  (gear %d, buffs %d)    +%d buff Spirit = +%.1f combat hp/s",
+            "Espírito %d  (base %d, equipamento/encantamentos %d, buffs +%d)    HP5 %d  (equipamento %d, buffs %d)    +%d de Espírito dos buffs = +%.1f hp/s em combate"),
         spirit, base - 0, math.max(0, spirit - base - pos), pos, hp5, gear5, buff5, pos, pos * m.hpsPerSpiritCombat))
-    page.toggle:SetText(TRM.db.showOptional and "Hide optional" or "Show optional")
+    page.toggle:SetText(TRM.db.showOptional and L2("Hide optional", "Esconder opcionais") or L2("Show optional", "Mostrar opcionais"))
     for i, r in ipairs(page.rows) do
         local cat = cats[i]
         r.cat = cat
@@ -96,18 +100,18 @@ local function RefreshBuffs(page)
             local on = s and s.have
             r.icon.tex:SetTexture((s and s.auras[1] and s.auras[1].icon) or cat.icon)
             r.icon.tex:SetDesaturated(not on)
-            r.label:SetText(cat.label .. (cat.optional and " |cff9d9d9d(optional)|r" or ""))
+            r.label:SetText(cat.label .. (cat.optional and L2(" |cff9d9d9d(optional)|r", " |cff9d9d9d(opcional)|r") or ""))
             if on and s.auras[1] then
                 local a = s.auras[1]
-                local left = (a.expires and a.expires > 0) and (" - " .. TRM.FormatTime(a.expires - GetTime()) .. " left") or ""
-                r.status:SetText("|cff3fe08aActive:|r " .. a.name .. left)
+                local left = (a.expires and a.expires > 0) and (L2(" - ", " - faltam ") .. TRM.FormatTime(a.expires - GetTime()) .. L2(" left", "")) or ""
+                r.status:SetText(L2("|cff3fe08aActive:|r ", "|cff3fe08aAtivo:|r ") .. a.name .. left)
                 r.bg:SetVertexColor(0.2, 0.9, 0.4, 0.07)
             elseif on then
-                r.status:SetText("|cff3fe08aActive|r " .. (cat.note or ""))
+                r.status:SetText(L2("|cff3fe08aActive|r ", "|cff3fe08aAtivo|r ") .. (cat.note or ""))
                 r.bg:SetVertexColor(0.2, 0.9, 0.4, 0.07)
             else
                 local best = TRM:BestOption(cat)
-                r.status:SetText("|cffff6e62Missing|r" .. (best and ("  ->  " .. best[1] .. " |cff9c9c9c(" .. best[3] .. ")|r") or ""))
+                r.status:SetText(L2("|cffff6e62Missing|r", "|cffff6e62Faltando|r") .. (best and ("  ->  " .. best[1] .. " |cff9c9c9c(" .. best[3] .. ")|r") or ""))
                 r.bg:SetVertexColor(1, 0.3, 0.3, 0.06)
             end
             r:Show()

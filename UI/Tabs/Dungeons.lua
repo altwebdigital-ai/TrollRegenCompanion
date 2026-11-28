@@ -3,6 +3,8 @@ local _, TRM = ...
 local Skin = TRM.Skin
 local BK = TRM.BookUI
 
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
+
 -------------------------------------------------------------------------------
 -- Dungeons page: pick a farm target, see a solo estimate from your own numbers,
 -- what's missing, and tips that each carry their author and link.
@@ -19,7 +21,7 @@ local function ShowLink(url, anchor)
         BK.linkPopup:EnableMouse(true)
         local label = Skin.Text(BK.linkPopup, "GameFontNormalSmall")
         label:SetPoint("TOPLEFT", 12, -9)
-        label:SetText("Ctrl+C to copy  -  Esc to close")
+        label:SetText(L2("Ctrl+C to copy  -  Esc to close", "Ctrl+C para copiar  -  Esc para fechar"))
         local box = CreateFrame("EditBox", nil, BK.linkPopup, "InputBoxTemplate")
         box:SetPoint("BOTTOMLEFT", 16, 9)
         box:SetPoint("BOTTOMRIGHT", -12, 9)
@@ -199,7 +201,7 @@ local function NewFlow(content)
         local b = self.links[self.nlink]
         if not b then
             b = Skin.Button(content, "Link", 40, 16, function(btn) ShowLink(btn.url, btn) end,
-                "Show the link to copy it")
+                L2("Show the link to copy it", "Mostra o link para copiar"))
             self.links[self.nlink] = b
         end
         b.url = url
@@ -238,7 +240,7 @@ local function NewFlow(content)
             c.meta:SetJustifyH("LEFT")
             c.meta:SetPoint("TOPLEFT", c.body, "BOTTOMLEFT", 0, -5)
             c.meta:SetTextColor(BRONZE[1], BRONZE[2], BRONZE[3])
-            c.link = Skin.Button(c, "Link", 40, 16, function(btn) ShowLink(btn.url, btn) end, "Show the link to copy it")
+            c.link = Skin.Button(c, "Link", 40, 16, function(btn) ShowLink(btn.url, btn) end, L2("Show the link to copy it", "Mostra o link para copiar"))
             c.link:SetPoint("LEFT", c.meta, "RIGHT", 8, 0)
             c:EnableMouse(true)
             c:SetScript("OnEnter", function(self)
@@ -258,9 +260,9 @@ local function NewFlow(content)
         c:SetPoint("TOPLEFT", 4, self.y)
         c:SetWidth(w)
         c.body:SetWidth(w - 16)
-        c.body:SetText(short ~= full and (short .. "  |cffa99b7e(more)|r") or short)
+        c.body:SetText(short ~= full and (short .. L2("  |cffa99b7e(more)|r", "  |cffa99b7e(mais)|r")) or short)
         local s = entry.source
-        c.meta:SetText("- " .. (s.author or "?") .. (time and ("  -  video " .. time) or ""))
+        c.meta:SetText("- " .. (s.author or "?") .. (time and (L2("  -  video ", "  -  vídeo ") .. time) or ""))
         c.link.url = s.url
         local h = 7 + c.body:GetStringHeight() + 5 + math.max(16, c.meta:GetStringHeight()) + 7
         c:SetHeight(h)
@@ -276,14 +278,14 @@ end
 local function GradeText(grade, measured)
     local D = TRM.Dungeon
     return string.format("|cff%s%s|r%s", D.COLOR[grade], D.LABEL[grade],
-        measured and " |cffaaaaaa(tested)|r" or " |cff9c9c9c(estimate)|r")
+        measured and L2(" |cffaaaaaa(tested)|r", " |cffaaaaaa(testado)|r") or L2(" |cff9c9c9c(estimate)|r", " |cff9c9c9c(estimativa)|r"))
 end
 
 local TIP_KINDS = {
-    { "tip", "How players beat it", "Interface\\Icons\\INV_Misc_Book_11" },
-    { "route", "Getting there", "Interface\\Icons\\INV_Misc_Map_01" },
-    { "consumes", "Consumables", "Interface\\Icons\\INV_Potion_01" },
-    { "gear", "Gear", "Interface\\Icons\\INV_Chest_Plate06" },
+    { "tip", "How players beat it", "Interface\\Icons\\INV_Misc_Book_11", "Como os jogadores vencem" },
+    { "route", "Getting there", "Interface\\Icons\\INV_Misc_Map_01", "Como chegar" },
+    { "consumes", "Consumables", "Interface\\Icons\\INV_Potion_01", "Consumíveis" },
+    { "gear", "Gear", "Interface\\Icons\\INV_Chest_Plate06", "Equipamento" },
 }
 
 -- section icons on the boss page (the game's own icons)
@@ -317,7 +319,8 @@ local function RefreshDungeonDetail(page)
         det.portrait:Hide()
         det.ring:Hide()
         det.badge:Hide()
-        flow:Text("Each boss gets a solo check from your own numbers. Set one as your farm target and the regen window shows what's still missing.", nil, nil, 8)
+        flow:Text(L2("Each boss gets a solo check from your own numbers. Set one as your farm target and the regen window shows what's still missing.",
+            "Cada chefe ganha uma avaliação de solo com os seus números. Defina um como alvo de farm e a janela de regen mostra o que ainda falta."), nil, nil, 8)
         flow:Finish()
         return
     end
@@ -327,7 +330,7 @@ local function RefreshDungeonDetail(page)
     local measured, solos, deaths = D:Measured(key)
     det.title:SetText(boss.name)
     det.title:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
-    det.sub:SetText(string.format("%s  |cff7e7c77|||r  Level %s", dungeon.name, boss.level and tostring(boss.level) or "?"))
+    det.sub:SetText(string.format(L2("%s  |cff7e7c77|||r  Level %s", "%s  |cff7e7c77|||r  Nível %s"), dungeon.name, boss.level and tostring(boss.level) or "?"))
     det.grade:SetText(GradeText(measured or grade, measured ~= nil))
     local t = TRM.char.farmTarget
     local isTarget = t and t.dungeon == dungeon.key and t.boss == boss.name
@@ -344,25 +347,26 @@ local function RefreshDungeonDetail(page)
     if BK.lootWin and BK.lootWin:IsShown() then BK.ShowLootWindow(dungeon, boss) end
 
     -- what's missing: the first thing to read
-    flow:Section("need", "What you need", ICON.need)
+    flow:Section("need", L2("What you need", "O que você precisa"), ICON.need)
     local parts = {}
     for _, n in ipairs(needs) do
         if not n.info then parts[#parts + 1] = n.text:gsub(" %(.-%)$", "") end
     end
     if #parts == 0 then
-        flow:Text("Nothing missing on your numbers.", "GameFontHighlightLarge", { 0.4, 0.95, 0.5 }, 4)
+        flow:Text(L2("Nothing missing on your numbers.", "Não falta nada nos seus números."), "GameFontHighlightLarge", { 0.4, 0.95, 0.5 }, 4)
     else
         flow:Text(table.concat(parts, "   |cff897a6b-|r   "), "GameFontHighlightLarge", { 1, 0.62, 0.52 }, 4)
     end
     for _, n in ipairs(needs) do
-        if n.info then flow:Text(n.text .. "  |cff9c9c9c(for reference)|r", "GameFontHighlightSmall", { 0.75, 0.7, 0.6 }, 3) end
+        if n.info then flow:Text(n.text .. L2("  |cff9c9c9c(for reference)|r", "  |cff9c9c9c(para referência)|r"), "GameFontHighlightSmall", { 0.75, 0.7, 0.6 }, 3) end
     end
     if measured then
-        flow:Text(string.format("Your tries: |cff3fe08a%d solo|r, |cffff6e5f%d died|r (last 5). They outweigh the estimate.", solos, deaths),
+        flow:Text(string.format(L2("Your tries: |cff3fe08a%d solo|r, |cffff6e5f%d died|r (last 5). They outweigh the estimate.",
+            "Suas tentativas: |cff3fe08a%d solo|r, |cffff6e5f%d morte(s)|r (últimas 5). Elas valem mais que a estimativa."), solos, deaths),
             "GameFontHighlightSmall", nil, 6)
     end
     -- the why behind the grade: folded by default (it's the long part)
-    if #reasons > 0 and flow:Section("why", "Why this grade", ICON.why, #reasons, true) then
+    if #reasons > 0 and flow:Section("why", L2("Why this grade", "Por que esta nota"), ICON.why, #reasons, true) then
         for _, r in ipairs(reasons) do
             flow:Text("- " .. r, "GameFontHighlightSmall", { 0.80, 0.75, 0.65 }, 4)
         end
@@ -371,10 +375,10 @@ local function RefreshDungeonDetail(page)
     -- the boss itself
     local mech = D:MechanicsFor(boss.name)
     if #mech > 0 then
-        if flow:Section("boss", "The boss", ICON.boss, #mech) then
+        if flow:Section("boss", L2("The boss", "O chefe"), ICON.boss, #mech) then
             for _, e in ipairs(mech) do flow:Text("- " .. e.text, nil, nil, 4) end
             local s = mech[1].source
-            local line = flow:Text("Source: " .. s.author .. ", group guide", "GameFontNormalSmall", BRONZE, 6)
+            local line = flow:Text(L2("Source: ", "Fonte: ") .. s.author .. L2(", group guide", ", guia de grupo"), "GameFontNormalSmall", BRONZE, 6)
             flow:LinkButton(line, s.url)
             flow.y = flow.y - 4
         end
@@ -389,8 +393,8 @@ local function RefreshDungeonDetail(page)
         if IsVideoOnly(e) then watch[#watch + 1] = e else tips[#tips + 1] = e end
     end
     if #tips == 0 then
-        if flow:Section("tip", "How players beat it", TIP_KINDS[1][3], 0, true) then
-            flow:Text("No player tip for this boss yet.", nil, { 0.70, 0.68, 0.62 }, 4)
+        if flow:Section("tip", L2("How players beat it", "Como os jogadores vencem"), TIP_KINDS[1][3], 0, true) then
+            flow:Text(L2("No player tip for this boss yet.", "Ainda não há dica de jogador para este chefe."), nil, { 0.70, 0.68, 0.62 }, 4)
         end
     else
         local byKind = {}
@@ -401,7 +405,7 @@ local function RefreshDungeonDetail(page)
         end
         for _, kd in ipairs(TIP_KINDS) do
             local list = byKind[kd[1]]
-            if list and flow:Section(kd[1], kd[2], kd[3], #list) then
+            if list and flow:Section(kd[1], L2(kd[2], kd[4]), kd[3], #list) then
                 for _, e in ipairs(list) do flow:Card(e) end
             end
         end
@@ -411,7 +415,7 @@ local function RefreshDungeonDetail(page)
     -- only upgrades over what you wear, of the armor/weapon types switched on
     -- (necks, rings, trinkets and cloaks always pass the type switches)
     local loot = D:Loot(dungeon, boss)
-    if #loot > 0 and flow:Section("spirit", "Spirit / HP5 loot", ICON.spirit, #loot) then
+    if #loot > 0 and flow:Section("spirit", L2("Spirit / HP5 loot", "Loot de Espírito / HP5"), ICON.spirit, #loot) then
         local shown = 0
         for _, l in ipairs(loot) do
             local name, link, quality = TRM.API.GetItemInfo(l.id)
@@ -427,21 +431,21 @@ local function RefreshDungeonDetail(page)
                     hex = h or hex
                 end
                 local stats = {}
-                if l.spi > 0 then stats[#stats + 1] = l.spi .. " Spirit" end
+                if l.spi > 0 then stats[#stats + 1] = l.spi .. L2(" Spirit", " de Espírito") end
                 if l.hp5 > 0 then stats[#stats + 1] = l.hp5 .. " HP5" end
-                if item and gain then stats[#stats + 1] = string.format("+%.0f score", gain) end
+                if item and gain then stats[#stats + 1] = string.format(L2("+%.0f score", "+%.0f de pontuação"), gain) end
                 local fs = flow:Text(string.format("%s|c%s%s|r  |cff3fe08a%s|r", BK.ItemIconTag(l.id), hex, name or ("item " .. l.id), table.concat(stats, ", ")), nil, nil, 4)
                 flow:ItemHover(fs, l.id)
             end
         end
         if shown == 0 then
-            flow:Text("Nothing here beats what you wear (or its type is switched off).", "GameFontDisableSmall", nil, 3)
+            flow:Text(L2("Nothing here beats what you wear (or its type is switched off).", "Nada aqui é melhor do que você usa (ou o tipo está desligado)."), "GameFontDisableSmall", nil, 3)
         end
     end
 
     -- the whole loot table: every drop with its chance
     local all = D:LootTable(dungeon, boss)
-    if #all > 0 and not flow:Section("loot", "Loot table", ICON.loot, #all) then
+    if #all > 0 and not flow:Section("loot", L2("Loot table", "Tabela de loot"), ICON.loot, #all) then
         -- folded: nothing more to write
         all = {}
     end
@@ -457,7 +461,7 @@ local function RefreshDungeonDetail(page)
                 recipes = recipes + 1
             elseif l.recipe then
                 recipes = recipes + 1
-                if recipes == 1 then flow:Text("Recipes", "GameFontNormalSmall", BRONZE, 8) end
+                if recipes == 1 then flow:Text(L2("Recipes", "Receitas"), "GameFontNormalSmall", BRONZE, 8) end
                 local name = TRM.API.GetItemInfo(l.id)
                 local chance = l.chance and string.format("|cffd8c9a3%s%%|r  ", string.format("%.2g", l.chance)) or ""
                 local fs = flow:Text(string.format("%s%s  |cff9c9c9c%s|r", chance, name or l.name or ("item " .. l.id),
@@ -474,7 +478,7 @@ local function RefreshDungeonDetail(page)
                 if TRM.ItemUpgradeFor then
                     local gain, item = TRM.ItemUpgradeFor(link or ("item:" .. l.id))
                     if item and gain and gain > 0.05 and TRM:ItemTypeAllowed(item) then
-                        extra = string.format("  |cff3fe08a+%.0f score|r", gain)
+                        extra = string.format(L2("  |cff3fe08a+%.0f score|r", "  |cff3fe08a+%.0f de pontuação|r"), gain)
                     end
                 end
                 local chance = l.chance and string.format("|cffd8c9a3%s%%|r  ",
@@ -491,35 +495,36 @@ local function RefreshDungeonDetail(page)
             end
         end
         if totalRecipes > MAX_RECIPES then
-            flow:Text(string.format("+%d more recipes: press Loot table above", totalRecipes - MAX_RECIPES),
+            flow:Text(string.format(L2("+%d more recipes: press Loot table above", "+%d receitas: clique em Tabela de loot acima"), totalRecipes - MAX_RECIPES),
                 "GameFontDisableSmall", nil, 2)
         end
         local src = {}
         if _G.ForeverDungeonJournal_NS then src[#src + 1] = "DungeonJournal (Exehn)" end
-        if _G.OneForAll and _G.OneForAll.GetDropChance then src[#src + 1] = "drop chances: OneForAll (Smoergi)" end
-        flow:Text("Source: " .. table.concat(src, ", "), "GameFontNormalSmall", BRONZE, 5)
+        if _G.OneForAll and _G.OneForAll.GetDropChance then src[#src + 1] = L2("drop chances: OneForAll (Smoergi)", "chances de drop: OneForAll (Smoergi)") end
+        flow:Text(L2("Source: ", "Fonte: ") .. table.concat(src, ", "), "GameFontNormalSmall", BRONZE, 5)
     elseif not (_G.ForeverDungeonJournal_NS or _G.OneForAll) then
-        flow:Section("loot", "Loot table", ICON.loot)
-        flow:Text("Install DungeonJournal or OneForAll to see every drop of this boss here.", "GameFontDisableSmall", nil, 4)
+        flow:Section("loot", L2("Loot table", "Tabela de loot"), ICON.loot)
+        flow:Text(L2("Install DungeonJournal or OneForAll to see every drop of this boss here.", "Instale o DungeonJournal ou o OneForAll para ver aqui todos os drops deste chefe."), "GameFontDisableSmall", nil, 4)
     end
 
     -- your tries
     local log = TRM.char.dungeonLog and TRM.char.dungeonLog[key]
-    if not flow:Section("tries", "Your tries", ICON.tries, log and #log or 0, not (log and #log > 0)) then
+    if not flow:Section("tries", L2("Your tries", "Suas tentativas"), ICON.tries, log and #log or 0, not (log and #log > 0)) then
         -- folded
     elseif not log or #log == 0 then
-        flow:Text("None yet: fight it and it logs itself (alive = solo, dead = loss).", nil, { 0.70, 0.68, 0.62 }, 4)
+        flow:Text(L2("None yet: fight it and it logs itself (alive = solo, dead = loss).", "Nenhuma ainda: lute com ele e a tentativa fica salva sozinha (vivo = solo, morto = derrota)."), nil, { 0.70, 0.68, 0.62 }, 4)
     else
         for i = 1, math.min(#log, 6) do
             local a = log[i]
-            flow:Text(string.format("%s  -  |cff%s%s|r in %s  -  level %d, %d Spirit, %d HP5%s", date("%b %d %H:%M", a.t or 0),
-                a.r == "solo" and "3fe08a" or "ff6a5a", a.r == "solo" and "solo" or "died", TRM.FormatTime(a.d or 0),
+            flow:Text(string.format(L2("%s  -  |cff%s%s|r in %s  -  level %d, %d Spirit, %d HP5%s", "%s  -  |cff%s%s|r em %s  -  nível %d, %d de Espírito, %d HP5%s"),
+                date(L2("%b %d %H:%M", "%d/%m %H:%M"), a.t or 0),
+                a.r == "solo" and "3fe08a" or "ff6a5a", a.r == "solo" and "solo" or L2("died", "morreu"), TRM.FormatTime(a.d or 0),
                 a.lvl or 0, a.spi or 0, a.hp5 or 0, a.hps and string.format(", %.1f hp/s", a.hps) or ""), nil, nil, 3)
         end
     end
 
     -- videos with no written tips: one quiet line each
-    if #watch > 0 and flow:Section("watch", "Watch", ICON.watch, #watch, true) then
+    if #watch > 0 and flow:Section("watch", L2("Watch", "Assistir"), ICON.watch, #watch, true) then
         for _, e in ipairs(watch) do
             local line = flow:Text(e.source.title or e.source.author, "GameFontHighlightSmall", { 0.8, 0.75, 0.65 }, 4)
             flow:LinkButton(line, e.source.url)
@@ -609,7 +614,7 @@ local function LootWindow()
         if not l.recipe and TRM.ItemUpgradeFor then
             local gain, item = TRM.ItemUpgradeFor(link or ("item:" .. l.id))
             if item and gain and gain > 0.05 and TRM:ItemTypeAllowed(item) then
-                extra = string.format("|cff3fe08a+%.0f score|r", gain)
+                extra = string.format(L2("|cff3fe08a+%.0f score|r", "|cff3fe08a+%.0f de pontuação|r"), gain)
             end
         end
         r.right2:SetText(extra)
@@ -630,12 +635,12 @@ function BK.ShowLootWindow(dungeon, boss)
     local w = LootWindow()
     local list = D:LootTable(dungeon, boss)
     w.title:SetText(boss.name)
-    w.sub:SetText(string.format("%s  -  level %s  -  %d drops", dungeon.name, boss.level and tostring(boss.level) or "?", #list))
+    w.sub:SetText(string.format(L2("%s  -  level %s  -  %d drops", "%s  -  nível %s  -  %d drops"), dungeon.name, boss.level and tostring(boss.level) or "?", #list))
     w.portrait:SetShown(D:Portrait(w.portrait, dungeon, boss))
     local src = {}
     if _G.ForeverDungeonJournal_NS then src[#src + 1] = "DungeonJournal (Exehn)" end
-    if D:ChanceTable(dungeon, boss) then src[#src + 1] = "drop chances: OneForAll (Smoergi)" end
-    w.foot:SetText(#src > 0 and ("Source: " .. table.concat(src, ", ")) or "")
+    if D:ChanceTable(dungeon, boss) then src[#src + 1] = L2("drop chances: OneForAll (Smoergi)", "chances de drop: OneForAll (Smoergi)") end
+    w.foot:SetText(#src > 0 and (L2("Source: ", "Fonte: ") .. table.concat(src, ", ")) or "")
     w.list.items = list
     w.list.offset = 0
     w.list:Refresh()
@@ -654,7 +659,8 @@ local function BuildDungeons(page)
 
     -- Easy upgrades has its own tab now
     page.easyBtn = Skin.Button(page, "Easy upgrades", 140, 20, function() TRM:OpenBook("upgrades") end,
-        "Quest rewards (guaranteed) and boss drops near your level that beat what you wear")
+        L2("Quest rewards (guaranteed) and boss drops near your level that beat what you wear",
+            "Recompensas de missão (garantidas) e drops de chefes perto do seu nível que são melhores do que você usa"))
     page.easyBtn:SetPoint("RIGHT", page.clearBtn, "LEFT", -8, 0)
 
     -- dungeons, lowest level first
@@ -693,7 +699,7 @@ local function BuildDungeons(page)
         r.left:SetText((inRange and "|cffffffff" or "|cffc8c0b0") .. d.name .. "|r")
         -- short: levels and bosses; tips only when there are some
         local tips = TRM.Dungeon:TipCount(d)
-        r.sub:SetText(string.format("Level %d-%d  |cff7e7c77|||r  %d bosses%s", d.min, d.max, #d.bosses,
+        r.sub:SetText(string.format(L2("Level %d-%d  |cff7e7c77|||r  %d bosses%s", "Nível %d-%d  |cff7e7c77|||r  %d chefes%s"), d.min, d.max, #d.bosses,
             (tips and tips > 0) and ("  |cff7e7c77|||r  " .. TRM.Dungeon.TipText(tips)) or ""))
         r.right:SetText("")
         r.right2:SetText("")
@@ -740,17 +746,17 @@ local function BuildDungeons(page)
         r.left:SetText(string.format("|cff9c8a66%d.|r  %s%s", index or 0,
             isTarget and "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:13|t " or "", b.name))
         local tips = D:BossTipCount(b.name)
-        r.sub:SetText(string.format("Level %s%s", b.level and tostring(b.level) or "?",
+        r.sub:SetText(string.format(L2("Level %s%s", "Nível %s%s"), b.level and tostring(b.level) or "?",
             tips > 0 and ("  |cff7e7c77|||r  " .. D.TipText(tips)) or ""))
-        r.right:SetText("|cff" .. D.COLOR[grade] .. D.LABEL[grade] .. "|r")
+        r.right:SetText("|cff" .. D.COLOR[grade] .. L2(D.LABEL[grade], D.LABEL_PT[grade]) .. "|r")
         -- real numbers beat the estimate: show the last try
         local log = TRM.char.dungeonLog and TRM.char.dungeonLog[D.BossKey(BK.dgSelected, b.name)]
         local last = log and log[1]
         if last then
-            r.right2:SetText(string.format("|cff%s%s|r |cffa09c92%s, %d Spi|r", last.r == "solo" and "7fd99a" or "d06050",
-                last.r == "solo" and "soloed" or "died", TRM.FormatTime(last.d or 0), last.spi or 0))
+            r.right2:SetText(string.format(L2("|cff%s%s|r |cffa09c92%s, %d Spi|r", "|cff%s%s|r |cffa09c92%s, %d de Espírito|r"), last.r == "solo" and "7fd99a" or "d06050",
+                last.r == "solo" and L2("soloed", "solado") or L2("died", "morreu"), TRM.FormatTime(last.d or 0), last.spi or 0))
         else
-            r.right2:SetText("|cffa09d97estimate|r")
+            r.right2:SetText(L2("|cffa09d97estimate|r", "|cffa09d97estimativa|r"))
         end
     end)
     page.bosses:SetPoint("TOPLEFT", 262, -52)
@@ -788,7 +794,8 @@ local function BuildDungeons(page)
         else
             TRM.Dungeon:SetTarget(BK.dgSelected, BK.bossSelected)
         end
-    end, "Your farm target shows in the regen window with what's still missing,\nand each fight with it is logged here.")
+    end, L2("Your farm target shows in the regen window with what's still missing,\nand each fight with it is logged here.",
+        "O seu alvo de farm aparece na janela de regen com o que ainda falta,\ne cada luta com ele fica salva aqui."))
     -- the buttons sit under the header, so the boss's name gets the whole width
     det.targetBtn:SetPoint("TOPLEFT", det.portrait, "BOTTOMLEFT", -6, -16)
     det.targetBtn:SetPrimary(true)
@@ -799,11 +806,11 @@ local function BuildDungeons(page)
     det.rule:SetPoint("TOPLEFT", det.targetBtn, "BOTTOMLEFT", 0, -8)
     det.rule:SetPoint("RIGHT", det, "RIGHT", -12, 0)
     det.rule:SetVertexColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3], 0.55)
-    det.lootBtn = Skin.Button(det, "Loot table", 126, 20, function()
+    det.lootBtn = Skin.Button(det, L2("Loot table", "Tabela de loot"), 126, 20, function()
         local D = TRM.Dungeon
         local boss, dungeon = D:Boss(BK.dgSelected, BK.bossSelected)
         if boss then BK.ShowLootWindow(dungeon, boss) end
-    end, "Every drop of this boss with its icon and drop chance")
+    end, L2("Every drop of this boss with its icon and drop chance", "Todos os drops deste chefe, com ícone e chance de drop"))
     det.lootBtn:SetPoint("LEFT", det.targetBtn, "RIGHT", 6, 0)
     local scroll = CreateFrame("ScrollFrame", nil, det, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 6, -132)
@@ -859,17 +866,18 @@ local function RefreshDungeons(page)
 
     local name, text = D:TargetLine()
     if name then
-        page.targetLine:SetText("|cffffd100Farm target:|r " .. name .. "  -  " .. text)
+        page.targetLine:SetText(L2("|cffffd100Farm target:|r ", "|cffffd100Alvo de farm:|r ") .. name .. "  -  " .. text)
         page.clearBtn:Show()
     else
-        page.targetLine:SetText("|cffffd100Farm target:|r |cff9c9c9cnone - pick a boss and press Set as farm target|r")
+        page.targetLine:SetText(L2("|cffffd100Farm target:|r |cff9c9c9cnone - pick a boss and press Set as farm target|r",
+            "|cffffd100Alvo de farm:|r |cff9c9c9cnenhum - escolha um chefe e clique em Definir como alvo de farm|r"))
         page.clearBtn:Hide()
     end
 
     page.dungeons.items = list
     page.dungeons:Refresh()
     local d = D:Find(BK.dgSelected)
-    page.bossTitle:SetText(d and (d.name .. "  |cff9c9c9clvl " .. d.min .. "-" .. d.max .. "|r") or "")
+    page.bossTitle:SetText(d and (d.name .. L2("  |cff9c9c9clvl ", "  |cff9c9c9cnível ") .. d.min .. "-" .. d.max .. "|r") or "")
     page.bosses.items = d and d.bosses or {}
     page.bosses:Refresh()
     RefreshDungeonDetail(page)

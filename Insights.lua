@@ -52,9 +52,9 @@ RULES[#RULES + 1] = function(pulls, out)
     if #bare < 3 then
         if #buffed >= MIN_PULLS and #bare == 0 then
             out[#out + 1] = { key = "buffs", tone = "good", icon = "Interface\\Icons\\Spell_Nature_Regeneration",
-                title = T("Buffed every fight", "Buffado em todas as lutas"),
+                title = T("Buffed every fight", "Com buff em todas as lutas"),
                 text = T(string.format("All of your last %d fights started with at least one Spirit buff. Keep it up.", #buffed),
-                    string.format("Suas ultimas %d lutas comecaram com pelo menos um buff de Espirito. Continue assim.", #buffed)) }
+                    string.format("Suas últimas %d lutas começaram com pelo menos um buff de Espírito. Continue assim.", #buffed)) }
         end
         return
     end
@@ -66,11 +66,11 @@ RULES[#RULES + 1] = function(pulls, out)
     if gain and gain > 0.05 then
         text = T(string.format("%d of your last %d fights started with no Spirit buff. Buffed fights regen about %.1f hp/s, bare ones %.1f (+%d%%).",
                 #bare, #pulls, rf, rb, math.floor(gain * 100 + 0.5)),
-            string.format("%d das suas ultimas %d lutas comecaram sem buff de Espirito. Com buff a regen fica em %.1f hp/s, sem buff %.1f (+%d%%).",
+            string.format("%d das suas últimas %d lutas começaram sem buff de Espírito. Com buff a regeneração fica em %.1f hp/s, sem buff em %.1f (+%d%%).",
                 #bare, #pulls, rf, rb, math.floor(gain * 100 + 0.5)))
     else
         text = T(string.format("%d of your last %d fights started with no Spirit buff. Food and buffs are the cheapest regen you can get.", #bare, #pulls),
-            string.format("%d das suas ultimas %d lutas comecaram sem buff de Espirito. Comida e buffs sao a regen mais barata que existe.", #bare, #pulls))
+            string.format("%d das suas últimas %d lutas começaram sem buff de Espírito. Comida e buffs são a regeneração mais barata que existe.", #bare, #pulls))
     end
     out[#out + 1] = { key = "buffs", tone = share > 0.4 and "warn" or "tip", icon = "Interface\\Icons\\INV_Misc_Food_15",
         title = T("Fighting without buffs", "Lutando sem buffs"), text = text, weight = share * 3,
@@ -89,10 +89,10 @@ RULES[#RULES + 1] = function(pulls, out)
     end
     if uses < 2 or lost < 50 then return end
     out[#out + 1] = { key = "bloodrage", tone = "warn", icon = "Interface\\Icons\\Ability_Racial_BloodRage",
-        title = T("Bloodrage is costing you regen", "Bloodrage esta custando regen"),
+        title = T("Bloodrage is costing you regen", "O Bloodrage está custando regeneração"),
         text = T(string.format("Used %d times in %d fights: about %s Spirit regen lost (no Spirit ticks while it's up). Save it for when you're rage-starved.",
                 uses, fights, Num(lost)),
-            string.format("Usado %d vezes em %d lutas: cerca de %s de regen de Espirito perdida (sem ticks de Espirito enquanto dura). Guarde para quando faltar raiva.",
+            string.format("Usado %d vezes em %d lutas: cerca de %s de regeneração de Espírito perdida (sem ticks de Espírito enquanto dura). Guarde para quando faltar raiva.",
                 uses, fights, Num(lost))),
         weight = math.min(3, lost / 500) }
 end
@@ -112,17 +112,17 @@ RULES[#RULES + 1] = function(pulls, out)
     if waste < 0.01 then return end
     if waste >= 0.30 then
         out[#out + 1] = { key = "waste", tone = "tip", icon = "Interface\\Icons\\Ability_Rogue_Sprint",
-            title = T("You can pull faster", "Da para puxar mais rapido"),
+            title = T("You can pull faster", "Dá para puxar mais rápido"),
             text = T(string.format("%d%% of your regen ticked while you were already at full health. Chain the next pull sooner: you heal during it.",
                     math.floor(waste * 100 + 0.5)),
-                string.format("%d%% da sua regen caiu com a vida ja cheia. Puxe o proximo grupo antes: voce cura durante a luta.",
+                string.format("%d%% da sua regeneração caiu com a vida já cheia. Puxe o próximo grupo antes: você se cura durante a luta.",
                     math.floor(waste * 100 + 0.5))),
             weight = waste * 2 }
     elseif waste <= 0.08 and n >= 10 then
         out[#out + 1] = { key = "waste", tone = "good", icon = "Interface\\Icons\\Spell_Nature_Rejuvenation",
             title = T("Every tick counts", "Cada tick conta"),
             text = T("Almost none of your regen is wasted at full health: your pace matches your healing.",
-                "Quase nada da sua regen e desperdicada com vida cheia: seu ritmo combina com sua cura.") }
+                "Quase nada da sua regeneração é desperdiçada com a vida cheia: seu ritmo combina com a sua cura.") }
     end
 end
 
@@ -153,16 +153,16 @@ RULES[#RULES + 1] = function(pulls, out)
     if sw and sd and sw > sd + 5 then
         text = T(string.format("You died %d time%s to %s at about %d Spirit and beat it at about %d. Aim for %d+ before trying again.",
                 #worst.died, #worst.died > 1 and "s" or "", wk, sd, sw, math.ceil(sw / 5) * 5),
-            string.format("Voce morreu %d vez%s para %s com cerca de %d de Espirito e venceu com cerca de %d. Chegue a %d+ antes de tentar de novo.",
+            string.format("Você morreu %d vez%s para %s com cerca de %d de Espírito e venceu com cerca de %d. Chegue a %d+ antes de tentar de novo.",
                 #worst.died, #worst.died > 1 and "es" or "", wk, sd, sw, math.ceil(sw / 5) * 5))
     else
         text = T(string.format("%d death%s in your last %d fights, %d of them to %s (at about %d Spirit).",
                 deaths, deaths > 1 and "s" or "", #pulls, #worst.died, wk, sd or 0),
-            string.format("%d morte%s nas suas ultimas %d lutas, %d delas para %s (com cerca de %d de Espirito).",
+            string.format("%d morte%s nas suas últimas %d lutas, %d delas para %s (com cerca de %d de Espírito).",
                 deaths, deaths > 1 and "s" or "", #pulls, #worst.died, wk, sd or 0))
     end
     out[#out + 1] = { key = "deaths", tone = "warn", icon = "Interface\\Icons\\Ability_Rogue_FeignDeath",
-        title = T("Where you die", "Onde voce morre"), text = text, weight = 2 + #worst.died,
+        title = T("Where you die", "Onde você morre"), text = text, weight = 2 + #worst.died,
         action = { T("Fights", "Lutas"), function() TRM:ShowPullsFor(wk) end } }
 end
 
@@ -180,22 +180,22 @@ RULES[#RULES + 1] = function(pulls, out)
     local ds = s2 - s1
     if ds >= 5 and r2 > r1 + 0.1 then
         out[#out + 1] = { key = "progress", tone = "good", icon = "Interface\\Icons\\Spell_Holy_DivineSpirit",
-            title = T("You're getting stronger", "Voce esta ficando mais forte"),
+            title = T("You're getting stronger", "Você está ficando mais forte"),
             text = T(string.format("Spirit %d -> %d across your saved fights; combat regen %.1f -> %.1f hp/s.", s1, s2, r1, r2),
-                string.format("Espirito %d -> %d nas suas lutas salvas; regen em combate %.1f -> %.1f hp/s.", s1, s2, r1, r2)) }
+                string.format("Espírito %d -> %d nas suas lutas salvas; regeneração em combate %.1f -> %.1f hp/s.", s1, s2, r1, r2)) }
     elseif ds >= 5 then
         -- more Spirit, but the fights themselves didn't regen more: something eats the gain
         out[#out + 1] = { key = "progress", tone = "tip", icon = "Interface\\Icons\\Spell_Holy_DivineSpirit",
-            title = T("More Spirit, same regen", "Mais Espirito, mesma regen"),
+            title = T("More Spirit, same regen", "Mais Espírito, mesma regeneração"),
             text = T(string.format("Spirit %d -> %d, but your fights still regen %.1f -> %.1f hp/s. Bloodrage and fights without buffs are eating the gain.", s1, s2, r1, r2),
-                string.format("Espirito %d -> %d, mas suas lutas seguem em %.1f -> %.1f hp/s. Bloodrage e lutas sem buff estao comendo o ganho.", s1, s2, r1, r2)),
+                string.format("Espírito %d -> %d, mas suas lutas seguem em %.1f -> %.1f hp/s. O Bloodrage e as lutas sem buff estão comendo o ganho.", s1, s2, r1, r2)),
             weight = 1.5 }
     elseif ds <= -5 then
         out[#out + 1] = { key = "progress", tone = "warn", icon = "Interface\\Icons\\Spell_Holy_DivineSpirit",
-            title = T("Spirit went down", "Seu Espirito caiu"),
+            title = T("Spirit went down", "Seu Espírito caiu"),
             text = T(string.format("Your recent fights average %d Spirit, your older ones %d. A gear swap or a missing buff?", s2, s1),
-                string.format("Suas lutas recentes tem em media %d de Espirito, as antigas %d. Trocou equipamento ou falta um buff?", s2, s1)),
-            weight = 2, action = { T("Gear", "Equip."), function() TRM:OpenBook("gear") end } }
+                string.format("Suas lutas recentes têm em média %d de Espírito, as antigas %d. Trocou de equipamento ou falta um buff?", s2, s1)),
+            weight = 2, action = { T("Gear", "Equipamento"), function() TRM:OpenBook("gear") end } }
     end
 end
 
@@ -226,7 +226,7 @@ RULES[#RULES + 1] = function(_, out)
                     out[#out + 1] = { key = "boss:" .. key, tone = "good", icon = "Interface\\Icons\\Ability_Warrior_BattleShout",
                         title = string.format("%s (%s)", bossName, dungeon.name),
                         text = T(string.format("%d solo, %d died. Your wins came at about %d Spirit, your losses at %d.", wins, losses, sw, sl),
-                            string.format("%d solo, %d morte%s. Voce venceu com cerca de %d de Espirito e perdeu com %d.", wins, losses, losses > 1 and "s" or "", sw, sl)),
+                            string.format("%d solo, %d morte%s. Você venceu com cerca de %d de Espírito e perdeu com %d.", wins, losses, losses > 1 and "s" or "", sw, sl)),
                         weight = 1.5, action = go }
                 elseif losses > 0 then
                     local _, _, needs = D:Estimate(boss)
@@ -239,7 +239,7 @@ RULES[#RULES + 1] = function(_, out)
                         text = T(string.format("%d tr%s, no solo yet. %s", losses, losses > 1 and "ies" or "y",
                                 #parts > 0 and ("Still missing: " .. table.concat(parts, ", ") .. ".") or "Your numbers look ready: check the boss tips."),
                             string.format("%d tentativa%s, nenhum solo ainda. %s", losses, losses > 1 and "s" or "",
-                                #parts > 0 and ("Ainda falta: " .. table.concat(parts, ", ") .. ".") or "Seus numeros parecem prontos: veja as dicas do chefe.")),
+                                #parts > 0 and ("Ainda falta: " .. table.concat(parts, ", ") .. ".") or "Seus números parecem prontos: veja as dicas do chefe.")),
                         weight = 2.5, action = go }
                 end
             end
@@ -258,7 +258,7 @@ RULES[#RULES + 1] = function(_, out)
         local text
         if not plan.phys then
             text = T(string.format("To weigh %s's armor against Spirit I need your damage taken: fight a few times with the add-on on.", plan.name),
-                string.format("Para pesar a armadura do %s contra Espirito preciso do dano que voce toma: lute algumas vezes com o addon ligado.", plan.name))
+                string.format("Para pesar a armadura do %s contra Espírito eu preciso do dano que você leva: lute algumas vezes com o addon ligado.", plan.name))
         else
             local A = S:Assumptions()
             local win = plan.total > 0
@@ -267,19 +267,19 @@ RULES[#RULES + 1] = function(_, out)
                     plan.procHPS > 0 and string.format(", heal on block %+.1f (your chance %d%%)", plan.procHPS, (A.procChance or 0) * 100) or "",
                     plan.total, win and "the set wins" or "more Spirit wins",
                     (win and plan.spiritToMatch) and string.format(" - it's worth about %d Spirit to you.", plan.spiritToMatch) or "."),
-                string.format("Set completo vs suas pecas: %+d Espirito (%+.1f hp/s de regen), %+d armadura e %+d Defesa (%+.1f hp/s de dano a menos)%s. Saldo %+.1f hp/s: %s%s",
+                string.format("Conjunto completo contra as suas peças: %+d de Espírito (%+.1f hp/s de regeneração), %+d de armadura e %+d de Defesa (%+.1f hp/s de dano a menos)%s. Saldo %+.1f hp/s: %s%s",
                     plan.dSpi, plan.regen, plan.dArmor, plan.dDef, (plan.armorHPS or 0) + (plan.defHPS or 0),
                     plan.procHPS > 0 and string.format(", cura ao bloquear %+.1f (sua chance %d%%)", plan.procHPS, (A.procChance or 0) * 100) or "",
-                    plan.total, win and "o set ganha" or "mais Espirito ganha",
-                    (win and plan.spiritToMatch) and string.format(" - ele vale uns %d de Espirito para voce.", plan.spiritToMatch) or "."))
+                    plan.total, win and "o conjunto ganha" or "mais Espírito ganha",
+                    (win and plan.spiritToMatch) and string.format(" - ele vale uns %d de Espírito para você.", plan.spiritToMatch) or "."))
             if plan.found < plan.pieces then
                 text = text .. T(string.format(" (%d of %d pieces known so far.)", plan.found, plan.pieces),
-                    string.format(" (%d de %d pecas conhecidas ate agora.)", plan.found, plan.pieces))
+                    string.format(" (%d de %d peças conhecidas até agora.)", plan.found, plan.pieces))
             end
         end
         out[#out + 1] = { key = "set", tone = (plan.phys and plan.total > 0) and "tip" or "good",
             icon = "Interface\\Icons\\INV_Chest_Plate06",
-            title = T(plan.name .. " or more Spirit?", plan.name .. " ou mais Espirito?"), text = text, weight = 4 }
+            title = T(plan.name .. " or more Spirit?", plan.name .. " ou mais Espírito?"), text = text, weight = 4 }
     end
     -- the exchange rate behind it
     local r = S:ExchangeRate()
@@ -288,7 +288,7 @@ RULES[#RULES + 1] = function(_, out)
             title = T("Your exchange rate", "Sua taxa de troca"),
             text = T(string.format("For you, 100 armor is worth about %.0f Spirit (%.2f vs %.2f hp/s per 10 Spirit), from %.1f physical damage/s over %d fights.",
                     r.armorInSpirit, r.arm100, r.spi10, r.phys, r.fights),
-                string.format("Para voce, 100 de armadura valem uns %.0f de Espirito (%.2f contra %.2f hp/s a cada 10 de Espirito), de %.1f de dano fisico/s em %d lutas.",
+                string.format("Para você, 100 de armadura valem uns %.0f de Espírito (%.2f contra %.2f hp/s a cada 10 de Espírito), com %.1f de dano físico/s em %d lutas.",
                     r.armorInSpirit, r.arm100, r.spi10, r.phys, r.fights)),
             weight = 0.5 }
     end

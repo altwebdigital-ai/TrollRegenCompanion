@@ -10,6 +10,7 @@ local _, TRM = ...
 -- price is flagged as a deal.
 
 local AH = {}
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 TRM.AH = AH
 
 local COOLDOWN = 15 * 60        -- the server allows one full scan per 15 minutes
@@ -78,10 +79,10 @@ end
 -------------------------------------------------------------------------------
 function AH:Start(force)
     if not self.open then
-        return Status("Open the auction house first.")
+        return Status(L2("Open the auction house first.", "Abra a casa de leilões primeiro."))
     end
     if not (C_AuctionHouse and C_AuctionHouse.ReplicateItems) then
-        return Status("This client has no full auction house scan.")
+        return Status(L2("This client has no full auction house scan.", "Este cliente não tem varredura completa da casa de leilões."))
     end
     if self:Busy() then return end
     local left = self:CooldownLeft()
@@ -89,7 +90,8 @@ function AH:Start(force)
         if HasData() then
             return self:Read("last scan")
         end
-        return Status(string.format("A new full scan is possible in %d:%02d (server limit of one per 15 min).",
+        return Status(string.format(L2("A new full scan is possible in %d:%02d (server limit of one per 15 min).",
+            "Uma nova varredura completa será possível em %d:%02d (o servidor permite uma a cada 15 minutos)."),
             math.floor(left / 60), left % 60))
     end
 
@@ -109,7 +111,7 @@ function AH:Start(force)
             ref:InitiateScan()
         end)
         if not ok then
-            TRM:Print("Auctionator couldn't scan (" .. tostring(err) .. "); scanning directly.")
+            TRM:Print(L2("Auctionator couldn't scan (", "O Auctionator não conseguiu varrer (") .. tostring(err) .. L2("); scanning directly.", "); varrendo diretamente."))
         end
     end
     if not ok then
@@ -119,17 +121,17 @@ function AH:Start(force)
     if not ok then
         self.state = "idle"
         TRM.db.ahLastScan = previous       -- nothing reached the server: no 15 min wait
-        return Status("Couldn't start a scan: " .. tostring(err))
+        return Status(L2("Couldn't start a scan: ", "Não foi possível começar a varredura: ") .. tostring(err))
     end
     self.source = source
-    Status("Scanning with " .. source .. " - waiting for the server...")
+    Status(string.format(L2("Scanning with %s - waiting for the server...", "Varrendo com %s - esperando o servidor..."), source))
     C_Timer.After(RESPONSE_TIMEOUT, function()
         if self.token == token and self.state == "waiting" then
             self.state = "idle"
             if HasData() then
                 self:Read("last scan")
             else
-                Status("No answer from the server - the scan is probably on cooldown.")
+                Status(L2("No answer from the server - the scan is probably on cooldown.", "Sem resposta do servidor - a varredura provavelmente está em recarga."))
             end
         end
     end)
@@ -178,11 +180,11 @@ function AH:Read(source)
             end
         end
         read = stop + 1
-        Status(string.format("Reading auctions... %d / %d", read, total))
+        Status(string.format(L2("Reading auctions... %d / %d", "Lendo os leilões... %d / %d"), read, total))
         if read < total then
             C_Timer.After(0, batch)
         elseif #waiting > 0 then
-            Status(string.format("Loading %d items from the server...", #waiting))
+            Status(string.format(L2("Loading %d items from the server...", "Carregando %d itens do servidor..."), #waiting))
             C_Timer.After(LOAD_WAIT, function()
                 if self.token ~= token then return end
                 for _, w in ipairs(waiting) do consider(w[1], w[2]) end
@@ -216,7 +218,7 @@ function AH:Read(source)
                 end
             end
             pos = stop + 1
-            Status(string.format("Checking gear... %d / %d", math.min(pos - 1, #links), #links))
+            Status(string.format(L2("Checking gear... %d / %d", "Conferindo os equipamentos... %d / %d"), math.min(pos - 1, #links), #links))
             if pos <= #links then
                 C_Timer.After(0, step)
             else
@@ -230,7 +232,7 @@ function AH:Read(source)
 
     if total == 0 then
         self.state = "idle"
-        return Status("The auction house data is empty.")
+        return Status(L2("The auction house data is empty.", "Os dados da casa de leilões estão vazios."))
     end
     batch()
 end
@@ -242,7 +244,7 @@ function AH:Finish(list, total)
     local s = self:Saved()
     if #list == 0 and #s.items > 0 then
         -- no Spirit gear at all is no real picture of the auction house: keep the last one
-        return Status("This scan had no Spirit gear in it - keeping the previous results.")
+        return Status(L2("This scan had no Spirit gear in it - keeping the previous results.", "Esta varredura não tinha equipamento de Espírito - os resultados anteriores ficam."))
     end
     -- price history: the usual price is judged from earlier scans only
     local hist = TRM.db.ahHistory
@@ -260,7 +262,8 @@ function AH:Finish(list, total)
     s.total = total
     s.source = self.source
     Status(nil)
-    TRM:Print(string.format("auction scan done: %d Spirit / HP5 warrior items for sale.", #list))
+    TRM:Print(string.format(L2("auction scan done: %d Spirit / HP5 warrior items for sale.",
+        "varredura do leilão concluída: %d itens de Espírito / HP5 para guerreiro à venda."), #list))
     -- wishlist items for sale: an alert for each
     if TRM.Wish and TRM.Wish.CheckAuctions then TRM:Safe("wishlist auctions", TRM.Wish.CheckAuctions, TRM.Wish) end
     TRM:Safe("cheap alerts", AH.CheckCheap, AH)
@@ -617,7 +620,7 @@ end
 -------------------------------------------------------------------------------
 function AH:Search(item)
     if not (item and item.name and AuctionHouseFrame and AuctionHouseFrame:IsShown()) then
-        return TRM:Print("open the auction house to search for " .. tostring(item and item.name))
+        return TRM:Print(L2("open the auction house to search for ", "abra a casa de leilões para procurar ") .. tostring(item and item.name))
     end
     pcall(function()
         if AuctionHouseFrameDisplayMode then
@@ -646,7 +649,7 @@ local function ShowAHButton(tries)
     if not ahButton then
         ahButton = CreateFrame("Button", "TrollRegenCompanionAHButton", host, "UIPanelButtonTemplate")
         ahButton:SetSize(110, 22)
-        ahButton:SetText("Spirit Scan")
+        ahButton:SetText(L2("Spirit Scan", "Buscar Espírito"))
         -- under the window's bottom-right corner: the space above the window is
         -- where Auctionator and others put their own buttons
         ahButton:SetPoint("TOPRIGHT", host, "BOTTOMRIGHT", -6, -2)
@@ -661,7 +664,8 @@ local function ShowAHButton(tries)
         ahButton:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
             GameTooltip:AddLine("Troll Regen Companion", 1, 0.82, 0)
-            GameTooltip:AddLine("Spirit & HP5 upgrades for sale, and deals under the usual price.", 1, 1, 1, true)
+            GameTooltip:AddLine(L2("Spirit & HP5 upgrades for sale, and deals under the usual price.",
+                "Melhorias de Espírito e HP5 à venda, e ofertas abaixo do preço normal."), 1, 1, 1, true)
             GameTooltip:Show()
         end)
         ahButton:SetScript("OnLeave", GameTooltip_Hide)
@@ -685,7 +689,7 @@ function TRM:InitAH()
             if AH.state ~= "idle" then
                 AH.token = (AH.token or 0) + 1
                 AH.state = "idle"
-                Status("The auction house closed before the scan finished.")
+                Status(L2("The auction house closed before the scan finished.", "A casa de leilões fechou antes de a varredura terminar."))
             elseif TRM.RefreshAHTab then
                 TRM:RefreshAHTab()
             end

@@ -3,6 +3,8 @@ local _, TRM = ...
 local Skin = TRM.Skin
 local BK = TRM.BookUI
 
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
+
 -------------------------------------------------------------------------------
 -- Pulls page: every fight, or grouped by enemy or by zone; a text filter;
 -- a detail panel in clear blocks.
@@ -19,9 +21,9 @@ end
 local function Ago(t)
     if not t or t == 0 then return "" end
     local s = time() - t
-    if s < 3600 then return math.max(1, math.floor(s / 60)) .. "m ago" end
-    if s < 86400 then return math.floor(s / 3600) .. "h ago" end
-    return math.floor(s / 86400) .. "d ago"
+    if s < 3600 then return L2("", "há ") .. math.max(1, math.floor(s / 60)) .. L2("m ago", " min") end
+    if s < 86400 then return L2("", "há ") .. math.floor(s / 3600) .. L2("h ago", " h") end
+    return L2("", "há ") .. math.floor(s / 86400) .. L2("d ago", " d")
 end
 
 local function PullMatches(p, f)
@@ -38,7 +40,7 @@ TRM.PullMatches = PullMatches
 local function GroupPulls(list, by)
     local map, out = {}, {}
     for _, p in ipairs(list) do
-        local k = by == "zone" and (p.zone ~= "" and p.zone or "Unknown zone") or (p.name or "?")
+        local k = by == "zone" and (p.zone ~= "" and p.zone or L2("Unknown zone", "Zona desconhecida")) or (p.name or "?")
         local g = map[k]
         if not g then
             g = { key = k, label = k, n = 0, healed = 0, time = 0, best = 0, deaths = 0, last = 0, zones = {} }
@@ -65,15 +67,15 @@ local function BuildPulls(page)
 
     -- controls: view, filter, sort
     page.view = Skin.Segmented(page, {
-        { "fights", "Each fight", "Every saved pull, newest first" },
-        { "enemy", "By enemy", "One line per enemy: fights, total healed, best hp/s" },
-        { "zone", "By zone", "One line per zone" },
+        { "fights", "Each fight", L2("Every saved pull, newest first", "Todas as lutas salvas, da mais nova para a mais antiga") },
+        { "enemy", "By enemy", L2("One line per enemy: fights, total healed, best hp/s", "Uma linha por inimigo: lutas, total curado, melhor hp/s") },
+        { "zone", "By zone", L2("One line per zone", "Uma linha por zona") },
     }, 86, function(k)
         pullView = k
         TRM:RefreshBook()
     end)
     page.view:SetPoint("TOPLEFT", 8, -28)
-    page.filter = Skin.SearchBox(page, listW - page.view:GetWidth() - 12, "Filter: enemy or zone", function(t)
+    page.filter = Skin.SearchBox(page, listW - page.view:GetWidth() - 12, L2("Filter: enemy or zone", "Filtro: inimigo ou zona"), function(t)
         pullFilter = t
         if page:IsShown() then TRM:RefreshBook() end
     end)
@@ -120,10 +122,10 @@ local function BuildPulls(page)
             r.bar:SetValue(maxV > 0 and v / maxV or 0)
             r.bar:SetStatusBarColor(e.deaths > 0 and 0.5 or Skin.ACCENT[1], e.deaths > 0 and 0.08 or Skin.ACCENT[2],
                 e.deaths > 0 and 0.11 or Skin.ACCENT[3], 0.45)
-            r.left:SetText(string.format("%s  |cffa09c92%d fight%s|r%s", e.label, e.n, e.n > 1 and "s" or "",
-                e.deaths > 0 and ("  |cffdb867a" .. e.deaths .. " died|r") or ""))
+            r.left:SetText(string.format(L2("%s  |cffa09c92%d fight%s|r%s", "%s  |cffa09c92%d luta%s|r%s"), e.label, e.n, e.n > 1 and "s" or "",
+                e.deaths > 0 and ("  |cffdb867a" .. e.deaths .. L2(" died|r", (e.deaths > 1 and " mortes|r" or " morte|r"))) or ""))
             r.when:SetText(Ago(e.last))
-            r.right:SetText(string.format("%s  |cffa09c92/|r  |cff7fd99a%s|r  |cffa09c92best|r %.1f/s",
+            r.right:SetText(string.format(L2("%s  |cffa09c92/|r  |cff7fd99a%s|r  |cffa09c92best|r %.1f/s", "%s  |cffa09c92/|r  |cff7fd99a%s|r  |cffa09c92melhor|r %.1f/s"),
                 TRM.FormatTime(e.time), TRM.FormatNumber(e.healed), e.best))
             return
         end
@@ -169,7 +171,7 @@ local function BuildPulls(page)
 
     -- the headline: healed, hp/s, time
     d.big = {}
-    local labels = { "Regen healed", "Combat hp/s", "Combat time" }
+    local labels = { L2("Regen healed", "Curado pela regen"), L2("Combat hp/s", "Hp/s em combate"), L2("Combat time", "Tempo de combate") }
     for i = 1, 3 do
         local col = CreateFrame("Frame", nil, d)
         col:SetSize(110, 40)
@@ -203,11 +205,11 @@ local function BuildPulls(page)
         return lines
     end
     d.regen = Block("Regen", -104, 4)
-    d.you = Block("You at the pull", -104 - 22 - 4 * 16 - 14, 3)
+    d.you = Block(L2("You at the pull", "Você no início da luta"), -104 - 22 - 4 * 16 - 14, 3)
     local y3 = -104 - 2 * (22 + 14) - 7 * 16
     local eh = Skin.Text(d, "GameFontNormal")
     eh:SetPoint("TOPLEFT", 12, y3)
-    eh:SetText("Enemies and buffs")
+    eh:SetText(L2("Enemies and buffs", "Inimigos e buffs"))
     eh:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
     local er = Skin.Hairline(d, Skin.LINE, 1)
     er:SetPoint("TOPLEFT", 12, y3 - 16)
@@ -219,7 +221,7 @@ local function BuildPulls(page)
     d.extra:SetJustifyV("TOP")
     d.extra:SetSpacing(3)
 
-    d.delete = Skin.Button(d, "Delete pull", 96, 20, function()
+    d.delete = Skin.Button(d, L2("Delete pull", "Apagar luta"), 96, 20, function()
         if not selectedPull then return end
         for i, p in ipairs(TRM.char.pulls) do
             if p == selectedPull then
@@ -231,7 +233,7 @@ local function BuildPulls(page)
         TRM:RefreshBook()
     end)
     d.delete:SetPoint("BOTTOMRIGHT", -10, 10)
-    d.same = Skin.Button(d, "All fights vs this enemy", 170, 20, function()
+    d.same = Skin.Button(d, L2("All fights vs this enemy", "Todas as lutas contra este inimigo"), 170, 20, function()
         if not selectedPull then return end
         pullView = "fights"
         page.filter:SetText(selectedPull.name or "")
@@ -282,19 +284,21 @@ local function RefreshPulls(page)
     page.sort:Select(pullSort)
     page.list.items = items
     page.list:Refresh()
-    page.colL:SetText(grouped and (pullView == "zone" and "ZONE" or "ENEMY") or "FIGHT")
-    page.colR:SetText(grouped and "TIME  /  HEALED  /  BEST" or "TIME  /  HEALED  /  HP/S")
-    page.sortHint:SetText(pullFilter ~= "" and string.format("%d of %d fights match", #fights, #pulls) or "")
+    page.colL:SetText(grouped and (pullView == "zone" and L2("ZONE", "ZONA") or L2("ENEMY", "INIMIGO")) or L2("FIGHT", "LUTA"))
+    page.colR:SetText(grouped and L2("TIME  /  HEALED  /  BEST", "TEMPO  /  CURADO  /  MELHOR") or L2("TIME  /  HEALED  /  HP/S", "TEMPO  /  CURADO  /  HP/S"))
+    page.sortHint:SetText(pullFilter ~= "" and string.format(L2("%d of %d fights match", "%d de %d lutas batem com o filtro"), #fights, #pulls) or "")
     if #items == 0 then
-        page.empty:SetText(#pulls == 0 and "No fights saved yet.\nFight something: each pull is saved when combat ends."
-            or ("Nothing matches \"" .. pullFilter .. "\".\nClear the filter to see every fight."))
+        page.empty:SetText(#pulls == 0 and L2("No fights saved yet.\nFight something: each pull is saved when combat ends.",
+                "Nenhuma luta salva ainda.\nLute com algo: cada luta é salva quando o combate acaba.")
+            or (L2("Nothing matches \"", "Nada bate com \"") .. pullFilter .. L2("\".\nClear the filter to see every fight.", "\".\nLimpe o filtro para ver todas as lutas.")))
         page.empty:Show()
     else
         page.empty:Hide()
     end
 
     local s = TRM.session
-    page.summary:SetText(string.format("" .. Skin.HEX.accent .. "Today|r  %d fights  |cff7e7c77/|r  %s in combat  |cff7e7c77/|r  |cff7fd99a%s|r healed      |cffa09c92%d fights saved|r",
+    page.summary:SetText(string.format("" .. Skin.HEX.accent .. L2("Today|r  %d fights  |cff7e7c77/|r  %s in combat  |cff7e7c77/|r  |cff7fd99a%s|r healed      |cffa09c92%d fights saved|r",
+            "Hoje|r  %d lutas  |cff7e7c77/|r  %s em combate  |cff7e7c77/|r  |cff7fd99a%s|r curado      |cffa09c92%d lutas salvas|r"),
         s.pulls, TRM.FormatTime(s.time), TRM.FormatNumber(s.effective), #pulls))
 
     local d = page.detail
@@ -302,8 +306,8 @@ local function RefreshPulls(page)
     if not p or not PullMatches(p, pullFilter) then p = fights[1] end
     selectedPull = p
     if not p then
-        d.title:SetText("No fight selected")
-        d.sub:SetText("Pick a fight on the left.")
+        d.title:SetText(L2("No fight selected", "Nenhuma luta escolhida"))
+        d.sub:SetText(L2("Pick a fight on the left.", "Escolha uma luta à esquerda."))
         for i = 1, 3 do d.big[i].v:SetText("-") end
         for i = 1, 4 do SetLine(d.regen, i) end
         for i = 1, 3 do SetLine(d.you, i) end
@@ -314,28 +318,28 @@ local function RefreshPulls(page)
     end
     d.delete:Show()
     d.same:Show()
-    d.title:SetText((p.died and "|cffdb867aDied:|r " or "") .. (p.name or "?"))
-    d.sub:SetText(string.format("#%d  -  %s  -  %s  -  level %d", p.id or 0, date("%b %d %H:%M", p.date or 0), p.zone or "", p.level or 0))
+    d.title:SetText((p.died and L2("|cffdb867aDied:|r ", "|cffdb867aMorreu:|r ") or "") .. (p.name or "?"))
+    d.sub:SetText(string.format(L2("#%d  -  %s  -  %s  -  level %d", "#%d  -  %s  -  %s  -  nível %d"), p.id or 0, date(L2("%b %d %H:%M", "%d/%m %H:%M"), p.date or 0), p.zone or "", p.level or 0))
     d.big[1].v:SetText("|cff7fd99a" .. TRM.FormatNumber(p.effective) .. "|r")
     d.big[2].v:SetText(string.format("%.1f", p.combatHPS or p.avgHPS or 0))
     d.big[3].v:SetText(TRM.FormatTime(p.duration))
     local ticks = p.tickCount or math.floor((p.duration or 0) / 2)
-    SetLine(d.regen, 1, "Ticks (every 2.02 s)", tostring(ticks))
-    SetLine(d.regen, 2, "Healed per tick", ticks > 0 and string.format("%.1f", p.effective / ticks) or "-")
-    SetLine(d.regen, 3, "Per minute", TRM.FormatNumber((p.combatHPS or p.avgHPS or 0) * 60))
+    SetLine(d.regen, 1, L2("Ticks (every 2.02 s)", "Ticks (a cada 2,02 s)"), tostring(ticks))
+    SetLine(d.regen, 2, L2("Healed per tick", "Curado por tick"), ticks > 0 and string.format("%.1f", p.effective / ticks) or "-")
+    SetLine(d.regen, 3, L2("Per minute", "Por minuto"), TRM.FormatNumber((p.combatHPS or p.avgHPS or 0) * 60))
     if p.bloodrages then
         SetLine(d.regen, 4, "|cffdb867aBloodrage|r (" .. p.bloodrages .. "x)",
             string.format("|cffdb867a-%s regen|r", TRM.FormatNumber(p.bloodrageLost or 0)))
     else
-        SetLine(d.regen, 4, "Bloodrage", "|cffa09c92none|r")
+        SetLine(d.regen, 4, "Bloodrage", L2("|cffa09c92none|r", "|cffa09c92nenhum|r"))
     end
-    SetLine(d.you, 1, "Spirit", tostring(p.spirit or 0))
+    SetLine(d.you, 1, L2("Spirit", "Espírito"), tostring(p.spirit or 0))
     SetLine(d.you, 2, "HP5", tostring(p.hp5 or 0))
-    SetLine(d.you, 3, "Spirit buffs", string.format("%d", p.buffCount or 0))
+    SetLine(d.you, 3, L2("Spirit buffs", "Buffs de Espírito"), string.format("%d", p.buffCount or 0))
     local enemies = p.enemyNames and #p.enemyNames > 0 and table.concat(p.enemyNames, ", ") or "-"
-    local buffs = p.buffs and #p.buffs > 0 and table.concat(p.buffs, ", ") or "none"
-    d.extra:SetText("" .. Skin.HEX.accent .. "Enemies (" .. (p.enemyCount or 0) .. "):|r " .. enemies .. "\n" .. Skin.HEX.accent .. "Buffs:|r " .. buffs
-        .. (p.target and ("\n" .. Skin.HEX.accent .. "Boss attempt:|r " .. p.target .. " - " .. (p.targetResult == "solo" and "|cff7fd99asolo|r" or "|cffdb867adied|r")) or ""))
+    local buffs = p.buffs and #p.buffs > 0 and table.concat(p.buffs, ", ") or L2("none", "nenhum")
+    d.extra:SetText("" .. Skin.HEX.accent .. L2("Enemies (", "Inimigos (") .. (p.enemyCount or 0) .. "):|r " .. enemies .. "\n" .. Skin.HEX.accent .. "Buffs:|r " .. buffs
+        .. (p.target and ("\n" .. Skin.HEX.accent .. L2("Boss attempt:|r ", "Tentativa no chefe:|r ") .. p.target .. " - " .. (p.targetResult == "solo" and "|cff7fd99asolo|r" or L2("|cffdb867adied|r", "|cffdb867amorreu|r"))) or ""))
 end
 
 -- what the window and the other tabs call

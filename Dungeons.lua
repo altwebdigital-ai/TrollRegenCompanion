@@ -14,8 +14,11 @@ local _, TRM = ...
 local D = {}
 TRM.Dungeon = D
 
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
+
 D.SOLO, D.TIGHT, D.NOT = "solo", "tight", "not"
 D.LABEL = { solo = "Soloable", tight = "Tight", ["not"] = "Not yet" }
+D.LABEL_PT = { solo = "Dá para solar", tight = "Apertado", ["not"] = "Ainda não" }
 D.COLOR = { solo = "3fe08a", tight = "ffd100", ["not"] = "ff6a5a" }
 D.DOT = {
     solo = "Interface\\COMMON\\Indicator-Green",
@@ -159,9 +162,9 @@ end
 -- "6 tips, 1 video" / "no tips yet"
 function D.TipText(tips, videos)
     local parts = {}
-    if tips > 0 then parts[#parts + 1] = tips .. " tip" .. (tips > 1 and "s" or "") end
-    if videos > 0 then parts[#parts + 1] = videos .. " video" .. (videos > 1 and "s" or "") end
-    if #parts == 0 then return "|cffa09d97no tips yet|r" end
+    if tips > 0 then parts[#parts + 1] = tips .. L2(" tip", " dica") .. (tips > 1 and "s" or "") end
+    if videos > 0 then parts[#parts + 1] = videos .. L2(" video", " vídeo") .. (videos > 1 and "s" or "") end
+    if #parts == 0 then return L2("|cffa09d97no tips yet|r", "|cffa09d97sem dicas ainda|r") end
     return "|cff7fd99a" .. table.concat(parts, ", ") .. "|r"
 end
 
@@ -231,16 +234,17 @@ function D:Estimate(boss, p)
     if gap then
         if gap >= 3 then
             worst(D.NOT)
-            reasons[#reasons + 1] = string.format("Boss is %d levels above you.", gap)
-            needs[#needs + 1] = { what = "levels", value = gap - 2, text = string.format("%d more levels", gap - 2) }
+            reasons[#reasons + 1] = string.format(L2("Boss is %d levels above you.", "O chefe está %d níveis acima de você."), gap)
+            needs[#needs + 1] = { what = "levels", value = gap - 2, text = string.format(L2("%d more levels", "mais %d níveis"), gap - 2) }
         elseif gap >= 1 then
             worst(D.TIGHT)
-            reasons[#reasons + 1] = string.format("Boss is %d level%s above you.", gap, gap > 1 and "s" or "")
+            reasons[#reasons + 1] = (gap > 1 and string.format(L2("Boss is %d levels above you.", "O chefe está %d níveis acima de você."), gap)
+                or L2("Boss is 1 level above you.", "O chefe está 1 nível acima de você."))
         else
-            reasons[#reasons + 1] = "Boss is at or below your level."
+            reasons[#reasons + 1] = L2("Boss is at or below your level.", "O chefe está no seu nível ou abaixo.")
         end
     else
-        reasons[#reasons + 1] = "Boss level unknown: graded on regen only."
+        reasons[#reasons + 1] = L2("Boss level unknown: graded on regen only.", "Nível do chefe desconhecido: nota só pela regen.")
     end
 
     -- in-combat regen vs the guide's 25% of max HP per minute
@@ -248,7 +252,8 @@ function D:Estimate(boss, p)
         local pct = p.combatHPS * 60 / p.maxHP
         local goal = F.targetPctPerMin
         local ratio = pct / goal
-        reasons[#reasons + 1] = string.format("In-combat regen %.0f%% of max HP per minute (guide goal %.0f%%).",
+        reasons[#reasons + 1] = string.format(L2("In-combat regen %.0f%% of max HP per minute (guide goal %.0f%%).",
+            "Regen em combate de %.0f%% da vida máxima por minuto (meta do guia: %.0f%%)."),
             pct * 100, goal * 100)
         if ratio < 0.6 then
             worst(D.NOT)
@@ -259,12 +264,13 @@ function D:Estimate(boss, p)
             local need = TRM:SpiritForCombatPct(p.maxHP, goal, p.hp5)
             if need and need > p.spirit then
                 needs[#needs + 1] = { what = "spirit", value = need - p.spirit,
-                    text = string.format("+%.0f Spirit (for %.0f%%/min)", need - p.spirit, goal * 100) }
+                    text = string.format(L2("+%.0f Spirit (for %.0f%%/min)", "+%.0f de Espírito (para %.0f%%/min)"), need - p.spirit, goal * 100) }
             end
         end
     else
         worst(D.TIGHT)
-        reasons[#reasons + 1] = "The game hides your max health: regen % can't be checked (use /trc regen <max HP>)."
+        reasons[#reasons + 1] = L2("The game hides your max health: regen % can't be checked (use /trc regen <max HP>).",
+            "O jogo esconde a sua vida máxima: não dá para conferir a regen em % (use /trc regen <vida máxima>).")
     end
 
     -- hit cap, only where the guide gives a number
@@ -273,10 +279,10 @@ function D:Estimate(boss, p)
         if cap then
             if p.hit + 0.001 < cap then
                 if grade == D.SOLO then worst(D.TIGHT) end
-                reasons[#reasons + 1] = string.format("Hit %.1f%% under the %.0f%% cap for this boss.", p.hit, cap)
-                needs[#needs + 1] = { what = "hit", value = cap - p.hit, text = string.format("+%.1f%% hit", cap - p.hit) }
+                reasons[#reasons + 1] = string.format(L2("Hit %.1f%% under the %.0f%% cap for this boss.", "Acerto de %.1f%%, abaixo do limite de %.0f%% para este chefe."), p.hit, cap)
+                needs[#needs + 1] = { what = "hit", value = cap - p.hit, text = string.format(L2("+%.1f%% hit", "+%.1f%% de acerto"), cap - p.hit) }
             else
-                reasons[#reasons + 1] = string.format("Hit %.1f%% reaches the %.0f%% cap.", p.hit, cap)
+                reasons[#reasons + 1] = string.format(L2("Hit %.1f%% reaches the %.0f%% cap.", "Acerto de %.1f%% chega ao limite de %.0f%%."), p.hit, cap)
             end
         end
     end
@@ -285,7 +291,7 @@ function D:Estimate(boss, p)
     if boss.level and p.defense then
         local skill = boss.level * 5
         if p.defense < skill then
-            needs[#needs + 1] = { what = "defense", text = string.format("+%d defense (boss attack skill %d)", skill - p.defense, skill), info = true }
+            needs[#needs + 1] = { what = "defense", text = string.format(L2("+%d defense (boss attack skill %d)", "+%d de defesa (perícia de ataque do chefe: %d)"), skill - p.defense, skill), info = true }
         end
     end
     return grade, reasons, needs
@@ -334,10 +340,10 @@ end
 function D:SetTarget(dungeonKey, bossName)
     if dungeonKey then
         TRM.char.farmTarget = { dungeon = dungeonKey, boss = bossName }
-        TRM:Print("farm target: " .. bossName .. ". The regen window now shows what's missing for it.")
+        TRM:Print(L2("farm target: ", "alvo de farm: ") .. bossName .. L2(". The regen window now shows what's missing for it.", ". A janela de regen agora mostra o que falta para ele."))
     else
         TRM.char.farmTarget = nil
-        TRM:Print("farm target cleared.")
+        TRM:Print(L2("farm target cleared.", "alvo de farm removido."))
     end
     if TRM.RefreshHUD then TRM:RefreshHUD() end
     if TRM.RefreshBook then TRM:RefreshBook() end
@@ -357,9 +363,9 @@ function D:TargetLine()
     local g = measured or grade
     local text
     if #parts > 0 then
-        text = "need " .. table.concat(parts, ", ")
+        text = L2("need ", "falta ") .. table.concat(parts, ", ")
     else
-        text = "|cff" .. D.COLOR[g] .. D.LABEL[g] .. (measured and "" or " (estimate)") .. "|r"
+        text = "|cff" .. D.COLOR[g] .. L2(D.LABEL[g], D.LABEL_PT[g]) .. (measured and "" or L2(" (estimate)", " (estimativa)")) .. "|r"
     end
     return boss.name, text, g
 end
@@ -421,8 +427,9 @@ function D:OnPullEnd(p)
     while #log > 20 do table.remove(log) end
     p.target = boss.name
     p.targetResult = result
-    TRM:Print(string.format("%s (%s): |cff%s%s|r in %s with %d Spirit - saved to Dungeons.", boss.name, dungeon.name,
-        result == "solo" and "3fe08a" or "ff6a5a", result == "solo" and "solo" or "died", TRM.FormatTime(p.duration or 0), p.spirit or 0))
+    TRM:Print(string.format(L2("%s (%s): |cff%s%s|r in %s with %d Spirit - saved to Dungeons.",
+        "%s (%s): |cff%s%s|r em %s com %d de Espírito - salvo em Masmorras."), boss.name, dungeon.name,
+        result == "solo" and "3fe08a" or "ff6a5a", result == "solo" and "solo" or L2("died", "morreu"), TRM.FormatTime(p.duration or 0), p.spirit or 0))
     -- the window refreshed before this hook ran: show the new try now
     if TRM.RefreshBook then TRM:RefreshBook() end
     if TRM.RefreshHUD then TRM:RefreshHUD() end

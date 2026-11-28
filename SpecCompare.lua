@@ -17,12 +17,12 @@ local C = {}
 TRM.SpecCompare = C
 
 C.PROFILES = {
-    { key = "regen", name = "Regen", pt = "Regen" },
+    { key = "regen", name = "Regen", pt = "Regeneração" },
     -- A regen troll first: Spirit and HP5 take your Regen weights in both
     -- (see C:Weights); the combat stats below come after them.
-    { key = "fury", name = "Fury", pt = "Fury",
+    { key = "fury", name = "Fury", pt = "Fúria",
       w = { str = 0.6, ap = 0.3, agi = 0.4, critPct = 8, hitPct = 8, sta = 0.4, dps = 3.0 } },
-    { key = "prot", name = "Protection", pt = "Protection",
+    { key = "prot", name = "Protection", pt = "Proteção",
       w = { sta = 0.75, armor = 0.03, def = 0.6, agi = 0.4, str = 0.3, ap = 0.15, dodgePct = 6, parryPct = 6,
             blockPct = 5, blockValue = 0.25, hitPct = 4 } },
 }
@@ -38,6 +38,8 @@ local SLOTS = {
 }
 
 local ARMOR_NAME = { "Cloth", "Leather", "Mail", "Plate" }
+local ARMOR_NAME_PT = { "tecido", "couro", "malha", "placas" }
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 local ARMOR_SLOTS = {
     INVTYPE_HEAD = true, INVTYPE_SHOULDER = true, INVTYPE_CHEST = true, INVTYPE_ROBE = true, INVTYPE_WAIST = true,
     INVTYPE_LEGS = true, INVTYPE_FEET = true, INVTYPE_WRIST = true, INVTYPE_HAND = true,
@@ -116,7 +118,7 @@ function C:Compare(link)
     if classID == 4 and ARMOR_SLOTS[equipLoc] and subclassID and subclassID >= 1 and subclassID <= 4 then
         local best = C.BestArmor()
         if subclassID < best then
-            out.armorWarn = string.format("Not your armor type (you can wear %s)", ARMOR_NAME[best])
+            out.armorWarn = string.format(L2("Not your armor type (you can wear %s)", "Não é o seu tipo de armadura (você pode usar %s)"), L2(ARMOR_NAME[best], ARMOR_NAME_PT[best]))
         end
     end
 
@@ -178,7 +180,7 @@ function C:AddLines(tooltip, link, Head)
             if p > 0.05 then cr, cg, cb = 0.3, 1, 0.4 elseif p < -0.05 then cr, cg, cb = 1, 0.35, 0.3 end
             tooltip:AddDoubleLine(row.name, string.format("%+.1f%%", p), 1, 1, 1, cr, cg, cb)
         elseif row.newSlot then
-            tooltip:AddDoubleLine(row.name, "empty slot", 1, 1, 1, 0.3, 1, 0.4)
+            tooltip:AddDoubleLine(row.name, L2("empty slot", "espaço vazio"), 1, 1, 1, 0.3, 1, 0.4)
         end
     end
 end

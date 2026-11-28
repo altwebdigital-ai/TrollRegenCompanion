@@ -1,5 +1,6 @@
 -- Troll Regen Companion - Copyright (c) 2026 Azr. All rights reserved. Inspired by KallTorak. See LICENSE.txt.
 local _, TRM = ...
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
 -- /trm export: writes every Spirit item the scanner found, with name, slot,
 -- armor type, levels and stats, into the saved variables file
@@ -50,12 +51,12 @@ function TRM:ExportItems(attempt)
     local list, missing = Build()
     if missing > 0 and attempt < 6 and C_Timer then
         if attempt == 1 then
-            self:Print(string.format("loading %d item names from the server...", missing))
+            self:Print(string.format(L2("loading %d item names from the server...", "carregando %d nomes de itens do servidor..."), missing))
         end
         C_Timer.After(2, function() TRM:ExportItems(attempt + 1) end)
         return
     end
     self.db.export = { date = date("%Y-%m-%d %H:%M"), count = #list, items = list }
-    self:Print(string.format("exported %d Spirit items%s. Type /reload (or log out) to save the file.",
-        #list, missing > 0 and string.format(" (%d still loading, run again to include them)", missing) or ""))
+    self:Print(string.format(L2("exported %d Spirit items%s. Type /reload (or log out) to save the file.", "%d itens de Espírito exportados%s. Digite /reload (ou saia do jogo) para salvar o arquivo."),
+        #list, missing > 0 and string.format(L2(" (%d still loading, run again to include them)", " (%d ainda carregando, rode de novo para incluí-los)"), missing) or ""))
 end

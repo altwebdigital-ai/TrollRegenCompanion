@@ -3,6 +3,7 @@ local _, TRM = ...
 local Skin = TRM.Skin
 local BK = TRM.BookUI
 local pages = BK.pages
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
 -------------------------------------------------------------------------------
 -- Auction House page: Spirit / HP5 upgrades for sale (AH.lua does the scanning)
@@ -31,7 +32,7 @@ end
 local function FormatAgo(sec)
     if sec < 3600 then return string.format("%d min", math.max(1, math.floor(sec / 60))) end
     if sec < 86400 then return string.format("%d h", math.floor(sec / 3600)) end
-    return string.format("%d days", math.floor(sec / 86400))
+    return string.format(L2("%d days", "%d dias"), math.floor(sec / 86400))
 end
 
 local function QualityOf(it)
@@ -46,10 +47,10 @@ end
 
 local function OfferTags(o)
     local tags = {}
-    if o.best then tags[#tags + 1] = "|cff40ff40BEST DEAL|r" end
-    if o.live then tags[#tags + 1] = "|cff80c0ffAuctionator price|r" end
-    if TRM.AH.IsDeal(o) then tags[#tags + 1] = string.format("|cffffd100%d%% under usual|r", o.dealPct) end
-    if o.above then tags[#tags + 1] = "|cffff6d6dneeds lvl " .. o.item.level .. "|r" end
+    if o.best then tags[#tags + 1] = L2("|cff40ff40BEST DEAL|r", "|cff40ff40MELHOR OFERTA|r") end
+    if o.live then tags[#tags + 1] = L2("|cff80c0ffAuctionator price|r", "|cff80c0ffpreço do Auctionator|r") end
+    if TRM.AH.IsDeal(o) then tags[#tags + 1] = string.format(L2("|cffffd100%d%% under usual|r", "|cffffd100%d%% abaixo do normal|r"), o.dealPct) end
+    if o.above then tags[#tags + 1] = L2("|cffff6d6dneeds lvl ", "|cffff6d6dprecisa do nível ") .. o.item.level .. "|r" end
     return table.concat(tags, "  ")
 end
 
@@ -60,22 +61,23 @@ local function OfferTooltip(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     if it.link then GameTooltip:SetHyperlink(it.link) else GameTooltip:AddLine(it.name or "?") end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddDoubleLine("Buyout", TRM.Money(o.price), 1, 0.82, 0, 1, 1, 1)
+    GameTooltip:AddDoubleLine(L2("Buyout", "Arremate"), TRM.Money(o.price), 1, 0.82, 0, 1, 1, 1)
     if o.usual then
-        GameTooltip:AddDoubleLine("Usual price (earlier scans)", TRM.Money(o.usual), 1, 0.82, 0, 1, 1, 1)
+        GameTooltip:AddDoubleLine(L2("Usual price (earlier scans)", "Preço normal (varreduras anteriores)"), TRM.Money(o.usual), 1, 0.82, 0, 1, 1, 1)
     end
-    GameTooltip:AddDoubleLine("Upgrade over what you wear", string.format("+%.1f score", o.gain), 1, 0.82, 0, 0.3, 1, 0.5)
-    GameTooltip:AddDoubleLine("Upgrade per gold", string.format("%.1f", o.ratio), 1, 0.82, 0, 1, 1, 1)
-    if it.source then GameTooltip:AddDoubleLine("Source", it.source, 1, 0.82, 0, 1, 1, 1) end
-    GameTooltip:AddLine("|cffffd100Click:|r find it in the auction house (Buy tab)", 1, 1, 1)
-    GameTooltip:AddLine("|cffffd100Shift-click:|r link it in chat", 1, 1, 1)
+    GameTooltip:AddDoubleLine(L2("Upgrade over what you wear", "Melhoria sobre o que você usa"), string.format(L2("+%.1f score", "+%.1f de pontuação"), o.gain), 1, 0.82, 0, 0.3, 1, 0.5)
+    GameTooltip:AddDoubleLine(L2("Upgrade per gold", "Melhoria por ouro"), string.format("%.1f", o.ratio), 1, 0.82, 0, 1, 1, 1)
+    if it.source then GameTooltip:AddDoubleLine(L2("Source", "Fonte"), TRM.Translate(it.source), 1, 0.82, 0, 1, 1, 1) end
+    GameTooltip:AddLine(L2("|cffffd100Click:|r find it in the auction house (Buy tab)", "|cffffd100Clique:|r procurar na casa de leilões (aba Comprar)"), 1, 1, 1)
+    GameTooltip:AddLine(L2("|cffffd100Shift-click:|r link it in chat", "|cffffd100Shift-clique:|r colocar o link no chat"), 1, 1, 1)
     GameTooltip:Show()
 end
 
 local function BuildAH(page)
     page.scanBtn = Skin.Button(page, "Scan AH", 100, 22, function()
         if IsShiftKeyDown() then TRM.AH:Start(true) else TRM.AH:Start() end
-    end, "Full scan of the auction house (one per 15 minutes).\nWithin that wait it re-reads the last scan.\nShift-click: try a new scan anyway.")
+    end, L2("Full scan of the auction house (one per 15 minutes).\nWithin that wait it re-reads the last scan.\nShift-click: try a new scan anyway.",
+        "Varredura completa da casa de leilões (uma a cada 15 minutos).\nNesse intervalo, relê a última varredura.\nShift-clique: tentar uma nova varredura mesmo assim."))
     page.scanBtn:SetPoint("TOPLEFT", 8, -4)
     page.status = Skin.Text(page, "GameFontHighlightSmall")
     page.status:SetPoint("LEFT", page.scanBtn, "RIGHT", 10, 0)
@@ -101,7 +103,7 @@ local function BuildAH(page)
     page.aheadBtn = Skin.Button(page, "Up to +5 levels", 104, 18, function()
         TRM.db.ahAhead = not TRM.db.ahAhead
         TRM:RefreshAHTab()
-    end, "Also list items you can wear within the next 5 levels")
+    end, L2("Also list items you can wear within the next 5 levels", "Listar também os itens que você poderá usar nos próximos 5 níveis"))
     page.aheadBtn:SetPoint("LEFT", prev, "RIGHT", 12, 0)
     local priceLabel = Skin.Text(page, "GameFontNormalSmall")
     priceLabel:SetPoint("LEFT", page.aheadBtn, "RIGHT", 14, 0)
@@ -144,7 +146,7 @@ local function BuildAH(page)
     page.dealsBtn = Skin.Button(left, "Deals", 120, 20, function()
         ahSelected = "deals"
         TRM:RefreshAHTab()
-    end, "The best value in every slot, and items far under their usual price")
+    end, L2("The best value in every slot, and items far under their usual price", "O melhor custo-benefício em cada espaço, e itens bem abaixo do preço normal"))
     page.dealsBtn:SetPoint("TOPRIGHT", -8, -5)
     page.cells = {}
     local colW = (480 - 24) / 2
@@ -181,7 +183,7 @@ local function BuildAH(page)
         end)
         chk:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText("Count this slot in the shopping total", 1, 1, 1)
+            GameTooltip:SetText(L2("Count this slot in the shopping total", "Contar este espaço no total de compras"), 1, 1, 1)
             GameTooltip:Show()
         end)
         chk:SetScript("OnLeave", GameTooltip_Hide)
@@ -224,13 +226,13 @@ local function BuildAH(page)
         end
         TRM:RefreshAHTab()
     end
-    cart.all = Skin.Button(cart, "All", 58, 20, function() SetAll(true) end, "Check every slot")
+    cart.all = Skin.Button(cart, "All", 58, 20, function() SetAll(true) end, L2("Check every slot", "Marcar todos os espaços"))
     cart.all:SetPoint("TOPRIGHT", -72, -10)
-    cart.none = Skin.Button(cart, "None", 58, 20, function() SetAll(false) end, "Uncheck every slot")
+    cart.none = Skin.Button(cart, "None", 58, 20, function() SetAll(false) end, L2("Uncheck every slot", "Desmarcar todos os espaços"))
     cart.none:SetPoint("LEFT", cart.all, "RIGHT", 4, 0)
     -- Auctionator shopping list of the checked upgrades (only when it's installed)
-    cart.shop = Skin.Button(cart, "Shopping list", 120, 20, function() TRM:CartShoppingList(page) end,
-        "Make an Auctionator shopping list with the checked upgrades")
+    cart.shop = Skin.Button(cart, L2("Shopping list", "Lista de compras"), 120, 20, function() TRM:CartShoppingList(page) end,
+        L2("Make an Auctionator shopping list with the checked upgrades", "Criar uma lista de compras do Auctionator com as melhorias marcadas"))
     cart.shop:SetPoint("BOTTOMRIGHT", -8, 8)
     cart.shop:SetPrimary(true)
     page.cart = cart
@@ -270,14 +272,14 @@ local function BuildAH(page)
         r.icon:SetDesaturated(false)
         r.iconBorder:SetVertexColor(qr, qg, qb, 1)
         r.left:SetText(string.format("|c%s%s|r", hex, it.name or "?"))
-        local parts = { string.format("lvl %s%d", it.estimated and "~" or "", it.level) }
-        if page.showSlot then parts[#parts + 1] = POOL_LABEL[o.pool] or o.pool end
+        local parts = { string.format(L2("lvl %s%d", "nível %s%d"), it.estimated and "~" or "", it.level) }
+        if page.showSlot then parts[#parts + 1] = TRM.Translate(POOL_LABEL[o.pool] or o.pool) end
         local tags = OfferTags(o)
         if tags ~= "" then parts[#parts + 1] = tags end
         r.sub:SetText(table.concat(parts, "  -  "))
         r.right:SetText(TRM.Money(o.price))
         local st = { string.format("|cff3fe08a+%.0f|r", o.gain) }
-        if it.spi > 0 then st[#st + 1] = it.spi .. " spi" end
+        if it.spi > 0 then st[#st + 1] = it.spi .. L2(" spi", " de Espírito") end
         if it.hp5 > 0 then st[#st + 1] = it.hp5 .. " hp5" end
         r.right2:SetText(table.concat(st, "  "))
     end)
@@ -286,7 +288,8 @@ local function BuildAH(page)
     local legend = Skin.Text(page, "GameFontDisableSmall")
     legend:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 494, 6)
     legend:SetPoint("RIGHT", -8, 0)
-    legend:SetText("|cff40ff40BEST DEAL|r most upgrade per gold   -   |cffffd100Gold|r under its usual price   -   Click: find in AH")
+    legend:SetText(L2("|cff40ff40BEST DEAL|r most upgrade per gold   -   |cffffd100Gold|r under its usual price   -   Click: find in AH",
+        "|cff40ff40MELHOR OFERTA|r mais melhoria por ouro   -   |cffffd100Dourado|r abaixo do preço normal   -   Clique: procurar no leilão"))
 end
 
 -- Offers for one cell: Deals, one gear slot, or a weapon cell that joins two.
@@ -322,14 +325,15 @@ function TRM:CartShoppingList(page)
         end
     end
     if #names == 0 then
-        self:Print("Check a slot with an upgrade for sale first.")
+        self:Print(L2("Check a slot with an upgrade for sale first.", "Marque primeiro um espaço com uma melhoria à venda."))
         return
     end
     local ok, err = pcall(Auctionator.API.v1.CreateShoppingList, "TrollRegenCompanion", "Troll Regen Companion", names)
     if ok then
-        self:Print(string.format("Shopping list made in Auctionator: %d items. Open Auctionator > Shopping.", #names))
+        self:Print(string.format(L2("Shopping list made in Auctionator: %d items. Open Auctionator > Shopping.",
+            "Lista de compras criada no Auctionator: %d itens. Abra Auctionator > Shopping."), #names))
     else
-        self:Print("Auctionator couldn't make the list (" .. tostring(err) .. ").")
+        self:Print(L2("Auctionator couldn't make the list (", "O Auctionator não conseguiu criar a lista (") .. tostring(err) .. ").")
     end
 end
 
@@ -339,12 +343,12 @@ local function RefreshAH(page)
     local status = AH.status
     if not status then
         if s.time then
-            status = string.format("Last scan %s ago  -  %d Spirit / HP5 items for sale%s", FormatAgo(time() - s.time),
-                #s.items, s.source and ("  |cff9c9c9c(" .. s.source .. ")|r") or "")
+            status = string.format(L2("Last scan %s ago  -  %d Spirit / HP5 items for sale%s", "Última varredura há %s  -  %d itens de Espírito / HP5 à venda%s"),
+                FormatAgo(time() - s.time), #s.items, s.source and ("  |cff9c9c9c(" .. TRM.Translate(s.source) .. ")|r") or "")
         else
-            status = "No scan yet: open the auction house and press Scan AH."
+            status = L2("No scan yet: open the auction house and press Scan AH.", "Nenhuma varredura ainda: abra a casa de leilões e clique em Escanear leilão.")
         end
-        if not AH.open then status = status .. "  |cff9c9c9c- auction house closed|r" end
+        if not AH.open then status = status .. L2("  |cff9c9c9c- auction house closed|r", "  |cff9c9c9c- casa de leilões fechada|r") end
     end
     page.status:SetText(status)
     page.scanBtn:SetEnabled(AH.open and not AH:Busy())
@@ -357,7 +361,7 @@ local function RefreshAH(page)
     local sort = AH.SORTS[sortKey] or AH.SORTS.value
     for _, list in pairs(res.byPool) do table.sort(list, sort) end
 
-    page.dealsBtn:SetText(string.format("Deals (%d)", #res.deals))
+    page.dealsBtn:SetText(string.format(L2("Deals (%d)", "Ofertas (%d)"), #res.deals))
     page.dealsBtn:SetSelected(ahSelected == "deals")
     page.cart.shop:SetShown(AH:AuctionatorInstalled())
     local skip = TRM.char.ahSkip or {}
@@ -393,7 +397,7 @@ local function RefreshAH(page)
             c.icon:SetTexture(top.item.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
             c.icon:SetDesaturated(false)
             c.iconBorder:SetVertexColor(qr, qg, qb, 1)
-            c.left:SetText(c.label .. (AH.IsDeal(top) and "  |cffffd100DEAL|r" or ""))
+            c.left:SetText(TRM.Translate(c.label) .. (AH.IsDeal(top) and L2("  |cffffd100DEAL|r", "  |cffffd100OFERTA|r") or ""))
             c.sub:SetText(string.format("|c%s%s|r", hex, top.item.name or "?"))
             c.right:SetText(TRM.Money(top.price))
             c.right2:SetText(string.format("|cff3fe08a+%.0f|r", top.gain))
@@ -402,7 +406,7 @@ local function RefreshAH(page)
             c.icon:SetTexture(GetInventoryItemTexture("player", c.inv) or "Interface\\PaperDoll\\UI-Backpack-EmptySlot")
             c.icon:SetDesaturated(true)
             c.iconBorder:SetVertexColor(0.3, 0.3, 0.3, 1)
-            c.left:SetText("|cff9c9c9c" .. c.label .. "|r")
+            c.left:SetText("|cff9c9c9c" .. TRM.Translate(c.label) .. "|r")
             c.sub:SetText("no upgrade for sale")
             c.right:SetText("")
             c.right2:SetText("")
@@ -414,11 +418,11 @@ local function RefreshAH(page)
     local pt = TRM.db.lang == "pt"
     if cartN > 0 then
         cart.total:SetText(string.format(pt and "Comprar os marcados: %s" or "Buy the checked: %s", TRM.Money(cartPrice)))
-        cart.sub:SetText(string.format(pt and "%d itens  -  +%.0f de pontuacao  -  %d de Espirito nos itens  (precos do ultimo scan)"
+        cart.sub:SetText(string.format(pt and "%d itens  -  +%.0f de pontuação  -  %d de Espírito nos itens  (preços da última varredura)"
             or "%d items  -  +%.0f score  -  %d Spirit on them  (prices from your last scan)", cartN, cartGain, cartSpi))
     else
         cart.total:SetText(pt and "Nada marcado" or "Nothing checked")
-        cart.sub:SetText(pt and "Marque os slots acima para somar o que voce gastaria." or "Check the slots above to add up what you'd spend.")
+        cart.sub:SetText(pt and "Marque os espaços acima para somar o que você gastaria." or "Check the slots above to add up what you'd spend.")
     end
     cart.all:SetText(pt and "Todos" or "All")
     cart.none:SetText(pt and "Nenhum" or "None")
@@ -428,9 +432,9 @@ local function RefreshAH(page)
     local maxRatio = 0
     for _, o in ipairs(list) do if o.ratio > maxRatio then maxRatio = o.ratio end end
     page.maxRatio = maxRatio
-    local title = ahSelected == "deals" and "Deals"
-        or ("Upgrades for sale: " .. (AH_LABEL[ahSelected] or POOL_LABEL[ahSelected] or ahSelected))
-    if res.pending > 0 then title = title .. string.format("  |cff9c9c9c(loading %d items...)|r", res.pending) end
+    local title = ahSelected == "deals" and L2("Deals", "Ofertas")
+        or (L2("Upgrades for sale: ", "Melhorias à venda: ") .. TRM.Translate(AH_LABEL[ahSelected] or POOL_LABEL[ahSelected] or ahSelected))
+    if res.pending > 0 then title = title .. string.format(L2("  |cff9c9c9c(loading %d items...)|r", "  |cff9c9c9c(carregando %d itens...)|r"), res.pending) end
     page.listTitle:SetText(title)
     page.list.items = list
     page.list:Refresh()

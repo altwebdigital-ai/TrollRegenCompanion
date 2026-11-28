@@ -79,7 +79,7 @@ local function BuildCalculator(page)
         r.e = e
         local up, even = e.total > 0.005, math.abs(e.total) <= 0.005
         r.mark:SetVertexColor(even and 0.6 or (up and 0.45 or 0.85), even and 0.6 or (up and 0.88 or 0.35), even and 0.6 or (up and 0.55 or 0.3), 1)
-        r.text:SetText(string.format("%s  |cffa09d97%s|r  %s", e.new, L("vs", "vs"), e.old))
+        r.text:SetText(string.format("%s  |cffa09d97%s|r  %s", e.new, L("vs", "contra"), e.old))
         r.verdict:SetText(string.format("%s  %+.2f hp/s%s",
             even and L("|cffbbbbbbEVEN|r", "|cffbbbbbbEMPATE|r") or (up and L("|cff7fd99aGAIN|r", "|cff7fd99aGANHA|r") or L("|cffdb867aLOSE|r", "|cffdb867aPERDE|r")),
             e.total, (e.hp or 0) ~= 0 and string.format("  |cffa09c92%+d HP|r", e.hp) or ""))
@@ -98,15 +98,15 @@ local function RefreshCalculator(page)
     local card = page.card
     card.head:SetText(L("Worth swapping?", "Compensa trocar?"))
     card.text:SetText(L("Open the window and drag the new item in: your item in that slot fills in by itself, and you see right away if you gain or lose health per second.",
-        "Abra a janela e arraste o item novo: o seu item daquele slot entra sozinho, e voce ve na hora se ganha ou perde vida por segundo."))
+        "Abra a janela e arraste o item novo: o seu item daquele espaço entra sozinho, e você vê na hora se ganha ou perde vida por segundo."))
     local enabled = TRM.db.calcWindow ~= false
-    card.open:SetText(enabled and L("Open the window", "Abrir a janela") or L("Off in Options", "Desligada nas Opcoes"))
+    card.open:SetText(enabled and L("Open the window", "Abrir a janela") or L("Off in Options", "Desligada nas Opções"))
     card.open:SetEnabled(enabled)
-    page.logTitle:SetText(L("Your last comparisons  (click one to open it again)", "Suas ultimas comparacoes  (clique para abrir de novo)"))
+    page.logTitle:SetText(L("Your last comparisons  (click one to open it again)", "Suas últimas comparações  (clique para abrir de novo)"))
     local items = TRM.char.calcLog or {}
     page.log.items = items
     page.log:Refresh()
-    page.empty:SetText(#items == 0 and L("No comparison yet.", "Nenhuma comparacao ainda.") or "")
+    page.empty:SetText(#items == 0 and L("No comparison yet.", "Nenhuma comparação ainda.") or "")
 end
 
 BK.BuildCalculator = BuildCalculator

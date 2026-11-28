@@ -78,7 +78,7 @@ Skin.THEMES = {
         -- colours measured from the reference shots: tools/design/ascension-reference.json
         -- (1.5.4: warm wood and leather browns; gold only on ornaments, edges and titles)
         name = "Gold & Wine", pt = "Ouro e Vinho", style = "bevel",
-        desc = "Warm wood browns, gold ornaments, wine-red buttons.", descPt = "Marrom madeira quente, ornamentos dourados, botoes vinho.",
+        desc = "Warm wood browns, gold ornaments, wine-red buttons.", descPt = "Marrom madeira quente, ornamentos dourados, botões vinho.",
         IRON = { 0.120, 0.085, 0.065 }, IRON_2 = { 0.205, 0.128, 0.092 }, IRON_3 = { 0.270, 0.180, 0.120 },
         LINE = { 0.30, 0.20, 0.11 }, BEIGE = { 0.816, 0.680, 0.400 }, BEIGE_DEEP = { 0.765, 0.710, 0.565 },
         BEIGE_DIM = { 0.70, 0.62, 0.48 }, TEXT = { 0.93, 0.88, 0.78 }, INK = { 0.20, 0.13, 0.06 },
@@ -142,7 +142,7 @@ Skin.THEMES = {
     },
     arcane = {
         name = "Arcane", pt = "Arcano", style = "bevel",
-        desc = "Deep indigo, silver ornaments, violet buttons.", descPt = "Indigo profundo, ornamentos de prata, botoes violeta.",
+        desc = "Deep indigo, silver ornaments, violet buttons.", descPt = "Índigo profundo, ornamentos de prata, botões violeta.",
         IRON = { 0.058, 0.050, 0.098 }, IRON_2 = { 0.110, 0.090, 0.180 }, IRON_3 = { 0.160, 0.130, 0.260 },
         LINE = { 0.220, 0.190, 0.340 }, BEIGE = { 0.800, 0.750, 0.980 }, BEIGE_DEEP = { 0.780, 0.760, 0.880 },
         BEIGE_DIM = { 0.640, 0.610, 0.780 }, TEXT = { 0.940, 0.930, 0.990 }, INK = { 0.110, 0.070, 0.250 },
@@ -156,7 +156,7 @@ Skin.THEMES = {
     },
     classic = {
         name = "Blizzard Classic", pt = "Classico Blizzard", style = "bevel",
-        desc = "Black stone, bright gold, red buttons - close to the game.", descPt = "Pedra preta, ouro vivo, botoes vermelhos - perto do jogo.",
+        desc = "Black stone, bright gold, red buttons - close to the game.", descPt = "Pedra preta, ouro vivo, botões vermelhos - perto do jogo.",
         IRON = { 0.040, 0.038, 0.035 }, IRON_2 = { 0.090, 0.084, 0.074 }, IRON_3 = { 0.140, 0.128, 0.108 },
         LINE = { 0.260, 0.220, 0.140 }, BEIGE = { 1.000, 0.820, 0.100 }, BEIGE_DEEP = { 0.860, 0.770, 0.560 },
         BEIGE_DIM = { 0.720, 0.640, 0.460 }, TEXT = { 1.000, 1.000, 1.000 }, INK = { 0.200, 0.120, 0.030 },
@@ -186,7 +186,7 @@ Skin.THEMES = {
     },
     pirate = {
         name = "Pirate", pt = "Pirata", style = "bevel",
-        desc = "Tarred ship planks, rope and brass, sea-green and crimson.", descPt = "Tabuas de navio, corda e latao, verde-mar e carmim.",
+        desc = "Tarred ship planks, rope and brass, sea-green and crimson.", descPt = "Tábuas de navio, corda e latão, verde-mar e carmim.",
         IRON = { 0.085, 0.065, 0.050 }, IRON_2 = { 0.170, 0.120, 0.080 }, IRON_3 = { 0.240, 0.170, 0.110 },
         LINE = { 0.300, 0.220, 0.140 }, BEIGE = { 0.360, 0.860, 0.800 }, BEIGE_DEEP = { 0.860, 0.780, 0.600 },
         BEIGE_DIM = { 0.740, 0.660, 0.520 }, TEXT = { 0.960, 0.910, 0.800 }, INK = { 0.200, 0.130, 0.060 },
@@ -247,6 +247,10 @@ function Skin.ApplyTheme(key)
     end
     Skin.theme = Skin.THEMES[key] and key or "iron"
     Skin.style = t.style or "pill"
+    if Skin.SetCanonColours then
+        local function hex(c) return string.format("%02x%02x%02x", math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5)) end
+        Skin.SetCanonColours(hex(Skin.GOLD), hex(Skin.BEIGE_DIM))
+    end
     Skin.T = setmetatable({}, { __index = function(_, k)
         local v = t[k]
         if v == nil then v = Skin.THEMES.ascension[k] end
@@ -528,7 +532,10 @@ end
 function Skin.TitleFont(fs, size)
     local T = Skin.T
     if T and Skin.Bevel() and T.TITLE_FONT then
-        fs:SetFont(T.TITLE_FONT, math.floor(size * (T.TITLE_SCALE or 1) + 0.5), "")
+        -- Skurri has no accented letters: Portuguese titles use Morpheus
+        local path = T.TITLE_FONT
+        if TRM.db and TRM.db.lang == "pt" and path == "Fonts\\SKURRI.TTF" then path = "Fonts\\MORPHEUS.TTF" end
+        fs:SetFont(path, math.floor(size * (T.TITLE_SCALE or 1) + 0.5), "")
         return fs
     end
     if Skin.OwnFonts() then
@@ -665,7 +672,7 @@ function Skin.Flourish(f, w, minH)
     t:SetTexture(OrnArt("flourish"))
     Skin.Orn(t, true)
     t:SetSize(w or 96, (w or 96) / 4)
-    t:SetPoint("CENTER", f, "TOP", 0, 0)
+    t:SetPoint("CENTER", f, "TOP", 0, 4)     -- mostly above the edge, clear of the first row
     f.flourish = t
     local function fit()
         local h, fw = f:GetHeight() or 0, f:GetWidth() or 0
@@ -725,7 +732,7 @@ function Skin.Panel(name, parent, w, h, alpha)
         -- a fine gold line just inside the wood, like a gilded frame
         local gild = Skin.Nine(f, "line", 6, "BACKGROUND", -4, { fw + 1, fw + 1, fw + 1, fw + 1 })
         gild:SetRGBA(t.ORN[1], t.ORN[2], t.ORN[3], 0.45)
-        Skin.Corners4(f, 34, fw - 2)
+        Skin.Corners4(f, 28, 1)      -- (1.6.0) smaller, sitting on the frame, clear of the content
     else
         Skin.Gradient(f.sheen, { 0.16, 0.165, 0.18, 0.55 }, { 0, 0, 0, 0.35 })
     end
@@ -743,7 +750,7 @@ function Skin.Inset(parent, w, h)
     if Skin.Bevel() then
         Skin.Surface(f, Skin.T.BODY_TEX or "leather", 0.40, 2, "BACKGROUND", -3)
         Skin.Vignette(f, 22, 0.30, 2)
-        Skin.Flourish(f, 96, 140)
+        Skin.Flourish(f, 76, 140)
     end
     return f
 end
@@ -823,11 +830,27 @@ end
 -- Item quality colours made for the game's black read dim on our coloured
 -- backgrounds: rare blue and epic purple get a lighter shade of their hue
 -- (4.5:1 or better on every theme's tiles).
-local ON_DARK = { ["0070dd"] = "4da3ff", ["0070DD"] = "4da3ff", a335ee = "c27bff", A335EE = "c27bff" }
+local ON_DARK = { ["0070dd"] = "4da3ff", a335ee = "c27bff" }
+
+-- (1.6.0) Colour discipline: the tabs grew a dozen near-identical greens,
+-- reds, golds and greys. Each now folds into one colour with one meaning:
+--   good (green), bad (red), label (the theme's gold), secondary (the theme's
+--   dim text). Item quality colours, white and separators are left alone.
+local CANON = {}
+local GOOD, BAD = "6fdc8c", "ff7a6a"
+for _, h in ipairs({ "3fe08a", "7fd99a", "7ba884", "40ff40", "4cff66" }) do CANON[h] = GOOD end
+for _, h in ipairs({ "db867a", "ff6d6d", "ff6e62", "ff6e5f", "ff6e60", "ff8060", "e8a080", "ff6060", "ff6a5a", "ff5a4d" }) do CANON[h] = BAD end
+local LABELS = { "ffd100", "ffd700", "ffcc4d" }
+local DIMS = { "9c9c9c", "a09c92", "a09d97", "a09d96", "aaaaaa", "bbbbbb", "c7c7cf", "c8c0b0", "a99b82", "a99b7e", "9c8a66", "c8a060", "888888", "999999" }
+function Skin.SetCanonColours(gold, dim)
+    for _, h in ipairs(LABELS) do CANON[h] = gold end
+    for _, h in ipairs(DIMS) do CANON[h] = dim end
+end
 local function Brighten(t)
     if type(t) ~= "string" or not t:find("|c", 1, true) then return t end
     return (t:gsub("|c(%x%x)(%x%x%x%x%x%x)", function(a, rgb)
-        local n = ON_DARK[rgb]
+        rgb = rgb:lower()
+        local n = CANON[rgb] or ON_DARK[rgb]
         return n and ("|c" .. a .. n) or nil
     end))
 end
@@ -973,7 +996,7 @@ function Skin.Button(parent, label, w, h, onClick, tip)
         paint(self)
         if tip then
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText(tip, 1, 1, 1, 1, true)
+            GameTooltip:SetText((TRM.Translate or tostring)(tip), 1, 1, 1, 1, true)
             GameTooltip:Show()
         end
     end)
@@ -1127,12 +1150,12 @@ function Skin.Tab(parent, label, icon, w, onClick)
         b.glow:SetPoint("BOTTOMRIGHT", -2, 2)
         -- the icon cut round inside a metal ring (gold when open, silver when not)
         b.ring:SetAlpha(0)
-        b.icon:SetSize(24, 24)
+        b.icon:SetSize(21, 21)
         local round = pcall(b.icon.SetMask, b.icon, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
-        if not round then b.icon:SetSize(17, 17) end
+        if not round then b.icon:SetSize(15, 15) end
         b.metal = b:CreateTexture(nil, "OVERLAY")
         b.metal:SetTexture(ART.ring)
-        b.metal:SetSize(36, 36)
+        b.metal:SetSize(31, 31)
         b.metal:SetPoint("CENTER", b.icon, "CENTER", 0, 0)
         function b:SetSelected(on)
             self.selected = on
@@ -1301,8 +1324,9 @@ function Skin.ItemRow(parent, h)
         self:SetScale(1.15)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         local on = TRM.Wish and TRM.Wish:Has(self.id)
-        GameTooltip:SetText(on and "On your wishlist" or "Add to your wishlist", 1, 0.85, 0.2)
-        GameTooltip:AddLine(on and "Click the star or right-click the row to remove." or "Click the star or right-click the row.", 0.8, 0.8, 0.8)
+        local tr = TRM.Translate or tostring
+        GameTooltip:SetText(tr(on and "On your wishlist" or "Add to your wishlist"), 1, 0.85, 0.2)
+        GameTooltip:AddLine(tr(on and "Click the star or right-click the row to remove." or "Click the star or right-click the row."), 0.8, 0.8, 0.8)
         GameTooltip:Show()
     end)
     star:SetScript("OnLeave", function(self)

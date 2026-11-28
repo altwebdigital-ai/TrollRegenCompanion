@@ -80,28 +80,28 @@ local TEXT = {
         solo = "Solo %s:", ready = "READY", almost = "ALMOST", notyet = "NOT YET", measured = "tested",
         need = "need %s", nSpirit = "+%d Spirit", nHit = "+%.1f%% hit", nLevels = "+%d levels",
         fold = "Click to fold", unfold = "Click to unfold", rightClick = "Right-click: choose what shows",
-        options = "Options", lang = "Language: English  |cff9c9c9c(click for Portugues)|r",
+        options = "Options", lang = "Language: English  |cff9c9c9c(click for Português)|r",
         locked = "Locked in place - click to unlock", unlocked = "Click to lock the window in place",
         o_pulls = "Fight history", o_buffs = "Spirit buffs & food", o_gear = "Spirit gear",
         o_bis = "Best gear set", o_ah = "Auction house: Spirit upgrades", o_dungeons = "Dungeons: solo targets",
         o_home = "Open the Companion (/trc)", o_calc = "Worth swapping? Drag two items in (/trc calc)",
     },
     pt = {
-        fighting = "EM LUTA", resting = "DESCANSANDO", bloodrage = "BLOODRAGE: SEM REGEN DE ESPIRITO",
+        fighting = "EM COMBATE", resting = "DESCANSANDO", bloodrage = "BLOODRAGE: SEM REGEN DE ESPÍRITO",
         perMin = "%s por minuto", fullIn = "cheio em %s",
-        sec_pull = "Luta atual", sec_stats = "Espirito e hoje", sec_buffs = "Buffs", sec_footer = "Atalhos",
-        fightTime = "tempo de luta", healed = "curado", lastFight = "ultima: %s", noFight = "nenhuma luta ainda", now = "agora",
-        spirit = "Espirito", fromBuffs = "+%d de buffs", today = "Hoje", fights = "lutas",
+        sec_pull = "Luta atual", sec_stats = "Espírito e hoje", sec_buffs = "Buffs", sec_footer = "Atalhos",
+        fightTime = "tempo de luta", healed = "curados", lastFight = "última: %s", noFight = "nenhuma luta ainda", now = "agora",
+        spirit = "Espírito", fromBuffs = "+%d de buffs", today = "Hoje", fights = "lutas",
         active = "%s de %d ativos",
-        soloNone = "Sem alvo de solo - escolha um chefe em Dungeons",
-        solo = "Solar %s:", ready = "PRONTO", almost = "QUASE", notyet = "AINDA NAO", measured = "testado",
-        need = "falta %s", nSpirit = "+%d Espirito", nHit = "+%.1f%% de acerto", nLevels = "+%d niveis",
-        fold = "Clique para recolher", unfold = "Clique para abrir", rightClick = "Botao direito: escolher o que aparece",
-        options = "Opcoes", lang = "Idioma: Portugues  |cff9c9c9c(clique para English)|r",
+        soloNone = "Sem alvo de solo - escolha um chefe em Masmorras",
+        solo = "Solar %s:", ready = "PRONTO", almost = "QUASE", notyet = "AINDA NÃO", measured = "testado",
+        need = "falta %s", nSpirit = "+%d de Espírito", nHit = "+%.1f%% de acerto", nLevels = "+%d níveis",
+        fold = "Clique para recolher", unfold = "Clique para abrir", rightClick = "Botão direito: escolher o que aparece",
+        options = "Opções", lang = "Idioma: Português  |cff9c9c9c(clique para English)|r",
         locked = "Travada no lugar - clique para destravar", unlocked = "Clique para travar a janela no lugar",
-        o_pulls = "Historico de lutas", o_buffs = "Buffs e comida de Espirito", o_gear = "Equipamento de Espirito",
-        o_bis = "Melhor conjunto", o_ah = "Leilao: melhorias de Espirito", o_dungeons = "Dungeons: alvos de solo",
-        o_home = "Abrir o Companion (/trc)", o_calc = "Compensa trocar? Arraste dois itens (/trc calc)",
+        o_pulls = "Histórico de lutas", o_buffs = "Buffs e comida de Espírito", o_gear = "Equipamento de Espírito",
+        o_bis = "Melhor conjunto", o_ah = "Leilão: melhorias de Espírito", o_dungeons = "Masmorras: alvos de solo",
+        o_home = "Abrir o Companion (/trc)", o_calc = "Vale a pena trocar? Arraste dois itens (/trc calc)",
     },
 }
 
@@ -109,6 +109,8 @@ function TRM:L(key)
     local lang = (self.db and self.db.lang) or "en"
     return (TEXT[lang] and TEXT[lang][key]) or TEXT.en[key] or key
 end
+
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
 local SECTIONS = {
     { key = "regen", label = "Regen (in / out of combat)" },
@@ -160,7 +162,7 @@ end
 function TRM:SetLocked(on)
     self.db.locked = on and true or false
     self:ApplyLayout()
-    self:Print(on and "window locked." or "window unlocked.")
+    self:Print(on and L2("window locked.", "janela travada.") or L2("window unlocked.", "janela destravada."))
 end
 
 function TRM:ToggleHUD()
@@ -750,42 +752,44 @@ function TRM:RegenTooltip(owner, combat)
     local m = self:Current()
     local F = TRM.Guide.Formula
     GameTooltip:SetOwner(owner, "ANCHOR_BOTTOMRIGHT")
-    GameTooltip:AddLine(combat and "In-combat regen (estimated)" or "Out-of-combat regen (estimated)", BEIGE[1], BEIGE[2], BEIGE[3])
-    GameTooltip:AddDoubleLine("Spirit", m.spirit, 1, 1, 1, 1, 1, 1)
-    GameTooltip:AddDoubleLine("Base tick (9.48 + Spirit x0.758)", string.format("%.1f", m.baseTick), 0.8, 0.8, 0.8, 1, 1, 1)
+    GameTooltip:AddLine(combat and L2("In-combat regen (estimated)", "Regen em combate (estimativa)") or L2("Out-of-combat regen (estimated)", "Regen fora de combate (estimativa)"), BEIGE[1], BEIGE[2], BEIGE[3])
+    GameTooltip:AddDoubleLine(L2("Spirit", "Espírito"), m.spirit, 1, 1, 1, 1, 1, 1)
+    GameTooltip:AddDoubleLine(L2("Base tick (9.48 + Spirit x0.758)", "Tick base (9,48 + Espírito x0,758)"), string.format("%.1f", m.baseTick), 0.8, 0.8, 0.8, 1, 1, 1)
     if m.bloodrage then
-        GameTooltip:AddLine("Bloodrage is up: Spirit regen is off, only HP5 is ticking", 1, 0.4, 0.3, true)
+        GameTooltip:AddLine(L2("Bloodrage is up: Spirit regen is off, only HP5 is ticking", "Bloodrage ativo: a regen de Espírito para, só o HP5 continua"), 1, 0.4, 0.3, true)
     end
     if self.isTroll then
-        GameTooltip:AddDoubleLine(string.format("Troll bonus x%.2f", self.db.trollBonus), string.format("%.1f", m.oocTick), 0.8, 0.8, 0.8, 1, 1, 1)
+        GameTooltip:AddDoubleLine(string.format(L2("Troll bonus x%.2f", "Bônus de Troll x%.2f"), self.db.trollBonus), string.format("%.1f", m.oocTick), 0.8, 0.8, 0.8, 1, 1, 1)
     end
     if combat then
-        GameTooltip:AddDoubleLine(string.format("In combat x%.2f", self.isTroll and self.db.combatFraction or 0), string.format("%.1f / tick", m.combatTick), 0.8, 0.8, 0.8, 1, 1, 1)
+        GameTooltip:AddDoubleLine(string.format(L2("In combat x%.2f", "Em combate x%.2f"), self.isTroll and self.db.combatFraction or 0), string.format(L2("%.1f / tick", "%.1f por tick"), m.combatTick), 0.8, 0.8, 0.8, 1, 1, 1)
     end
-    GameTooltip:AddDoubleLine("Tick every", F.tickSeconds .. " sec", 0.8, 0.8, 0.8, 1, 1, 1)
-    GameTooltip:AddDoubleLine("HP5 (gear + Troll's Blood)", string.format("%d  (%.1f/s)", m.hp5, m.hp5PerSec), 0.8, 0.8, 0.8, 1, 1, 1)
+    GameTooltip:AddDoubleLine(L2("Tick every", "Tick a cada"), F.tickSeconds .. L2(" sec", " s"), 0.8, 0.8, 0.8, 1, 1, 1)
+    GameTooltip:AddDoubleLine(L2("HP5 (gear + Troll's Blood)", "HP5 (equipamento + Troll's Blood)"), string.format("%d  (%.1f/s)", m.hp5, m.hp5PerSec), 0.8, 0.8, 0.8, 1, 1, 1)
     GameTooltip:AddLine(" ")
     local hps = combat and m.combatHPS or m.oocHPS
-    GameTooltip:AddDoubleLine("Per second", string.format("%.2f", hps), 1, 1, 1, 0.3, 1, 0.5)
-    GameTooltip:AddDoubleLine("Per 5 seconds", string.format("%.0f", hps * 5), 1, 1, 1, 0.3, 1, 0.5)
-    GameTooltip:AddDoubleLine("Per minute", string.format("%.0f", hps * 60), 1, 1, 1, 0.3, 1, 0.5)
+    GameTooltip:AddDoubleLine(L2("Per second", "Por segundo"), string.format("%.2f", hps), 1, 1, 1, 0.3, 1, 0.5)
+    GameTooltip:AddDoubleLine(L2("Per 5 seconds", "A cada 5 segundos"), string.format("%.0f", hps * 5), 1, 1, 1, 0.3, 1, 0.5)
+    GameTooltip:AddDoubleLine(L2("Per minute", "Por minuto"), string.format("%.0f", hps * 60), 1, 1, 1, 0.3, 1, 0.5)
     local _, maxHP = TRM.Health()
     if maxHP and maxHP > 0 then
-        GameTooltip:AddDoubleLine("% max HP per minute", string.format("%.1f%%", hps * 60 / maxHP * 100), 1, 1, 1, 0.3, 1, 0.5)
+        GameTooltip:AddDoubleLine(L2("% max HP per minute", "% da vida máxima por minuto"), string.format("%.1f%%", hps * 60 / maxHP * 100), 1, 1, 1, 0.3, 1, 0.5)
     end
     local per = combat and m.hpsPerSpiritCombat or m.hpsPerSpiritOOC
-    GameTooltip:AddDoubleLine("+10 Spirit adds", string.format("%.2f hp/s", per * 10), 0.6, 0.6, 0.6, 0.6, 0.6, 0.6)
-    GameTooltip:AddLine("Regen isn't in the combat log, so this is modeled from your Spirit.", 0.5, 0.5, 0.5, true)
+    GameTooltip:AddDoubleLine(L2("+10 Spirit adds", "+10 de Espírito somam"), string.format("%.2f hp/s", per * 10), 0.6, 0.6, 0.6, 0.6, 0.6, 0.6)
+    GameTooltip:AddLine(L2("Regen isn't in the combat log, so this is modeled from your Spirit.", "A regen não aparece no registro de combate, então ela é calculada pelo seu Espírito."), 0.5, 0.5, 0.5, true)
     local factor, ticks = TRM.RegenFactor and TRM:RegenFactor() or 1, 0
     if TRM.RegenFactor then factor, ticks = TRM:RegenFactor() end
     if ticks and ticks >= 15 then
-        GameTooltip:AddLine(string.format("Calibrated at your level from %d resting ticks: formula x%.2f.", ticks, factor), 0.4, 0.9, 0.5, true)
+        GameTooltip:AddLine(string.format(L2("Calibrated at your level from %d resting ticks: formula x%.2f.", "Calibrada no seu nível com %d ticks de descanso: fórmula x%.2f."), ticks, factor), 0.4, 0.9, 0.5, true)
     else
-        GameTooltip:AddLine(string.format("Calibrating: %d of 15 resting ticks measured at your level (rest below full health, no food).", ticks or 0), 0.6, 0.6, 0.6, true)
+        GameTooltip:AddLine(string.format(L2("Calibrating: %d of 15 resting ticks measured at your level (rest below full health, no food).", "Calibrando: %d de 15 ticks de descanso medidos no seu nível (descanse sem a vida cheia, sem comida)."), ticks or 0), 0.6, 0.6, 0.6, true)
     end
     if UnitLevel("player") < 60 then
-        GameTooltip:AddLine("The formula is measured at level 60. Below 60 Spirit heals less per point " ..
-            "(KallTorak: about 0.55 early, rising to 0.8 at 60), so this reads high for now.", 1, 0.6, 0.3, true)
+        GameTooltip:AddLine(L2("The formula is measured at level 60. Below 60 Spirit heals less per point " ..
+            "(KallTorak: about 0.55 early, rising to 0.8 at 60), so this reads high for now.",
+            "A fórmula foi medida no nível 60. Abaixo do 60 o Espírito cura menos por ponto " ..
+            "(KallTorak: cerca de 0,55 no começo, subindo até 0,8 no 60), então por enquanto este valor fica alto."), 1, 0.6, 0.3, true)
     end
     GameTooltip:Show()
 end
@@ -972,7 +976,7 @@ function TRM:ShowSectionMenu()
         menu:EnableMouse(true)
         local t = Font(menu, FONT_WORD, 12, BEIGE)
         t:SetPoint("TOPLEFT", 12, -10)
-        t:SetText("Show in the window")
+        t:SetText(L2("Show in the window", "Mostrar na janela"))
         menu.checks = {}
         for i, s in ipairs(SECTIONS) do
             local cb = CreateFrame("CheckButton", nil, menu, "UICheckButtonTemplate")
@@ -980,7 +984,7 @@ function TRM:ShowSectionMenu()
             cb:SetPoint("TOPLEFT", 10, -26 - (i - 1) * 22)
             local label = Font(menu, FONT_WORD, 10, TEXT_C)
             label:SetPoint("LEFT", cb, "RIGHT", 2, 0)
-            label:SetText(s.label)
+            label:SetText(TRM.Translate(s.label))
             cb.key = s.key
             cb:SetScript("OnClick", function(self) TRM:SetSection(self.key, self:GetChecked() and true or false) end)
             menu.checks[i] = cb
@@ -996,7 +1000,7 @@ function TRM:ShowSectionMenu()
         local o = Skin.Button(menu, "More options...", 190, 20, function()
             menu:Hide()
             if TRM.OpenOptions then TRM:OpenOptions() end
-        end, "Fold in combat, scale, opacity and the rest")
+        end, L2("Fold in combat, scale, opacity and the rest", "Recolher em combate, escala, opacidade e o resto"))
         o:SetPoint("TOPLEFT", 12, py - #PRESETS * 24 - 4)
         tinsert(UISpecialFrames, "TrollRegenCompanionSectionMenu")
         menu:SetScript("OnLeave", function()

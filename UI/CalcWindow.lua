@@ -44,17 +44,17 @@ local function StatLine(link)
     if not link then return "" end
     local st = TRM:LinkStats(link)
     local parts = {}
-    if (st.spi or 0) ~= 0 then parts[#parts + 1] = st.spi .. L(" Spirit", " Espirito") end
+    if (st.spi or 0) ~= 0 then parts[#parts + 1] = st.spi .. L(" Spirit", " Espírito") end
     if (st.hp5 or 0) ~= 0 then parts[#parts + 1] = st.hp5 .. " HP5" end
-    if (st.sta or 0) ~= 0 then parts[#parts + 1] = st.sta .. " Sta" end
+    if (st.sta or 0) ~= 0 then parts[#parts + 1] = st.sta .. L(" Sta", " Vigor") end
     if (st.armor or 0) ~= 0 then parts[#parts + 1] = st.armor .. L(" armor", " armadura") end
-    return #parts > 0 and table.concat(parts, "  /  ") or L("no regen stats", "sem atributos de regen")
+    return #parts > 0 and table.concat(parts, "  /  ") or L("no regen stats", "sem atributos de regeneração")
 end
 
 -- The comparison, or nil until both sides hold an item.
 -- Two ways to use it: drag items in, or type the numbers.
 local mode = "drag"
-local TYPED = { { "spi", "Spirit", "Espirito" }, { "str", "Strength", "Forca" }, { "sta", "Stamina", "Stamina" },
+local TYPED = { { "spi", "Spirit", "Espírito" }, { "str", "Strength", "Força" }, { "sta", "Stamina", "Vigor" },
     { "agi", "Agility", "Agilidade" }, { "hp5", "HP5", "HP5" } }
 local typed = { {}, {} }        -- [side][stat] = EditBox
 
@@ -105,7 +105,7 @@ local function Save(r)
     local new, old = nm(slots[2].link), nm(slots[1].link)
     if mode == "type" then
         new, old = L("typed item", "item digitado"), L("typed item", "item digitado")
-        local function sum(v) return string.format("%d Spi %d HP5", v.spi, v.hp5) end
+        local function sum(v) return string.format(L("%d Spi %d HP5", "%d Espírito %d HP5"), v.spi, v.hp5) end
         new, old = sum(TypedStats(2)), sum(TypedStats(1))
     end
     local top = TRM.char.calcLog[1]
@@ -119,14 +119,14 @@ local function Update()
     local drag = mode == "drag"
     win.mode:Select(mode)
     win.mode.buttons[1]:SetText(L("Drag items", "Arrastar itens"))
-    win.mode.buttons[2]:SetText(L("Type numbers", "Digitar numeros"))
+    win.mode.buttons[2]:SetText(L("Type numbers", "Digitar números"))
     win.typePanel:SetShown(not drag)
     for _, s in ipairs(slots) do
         for _, w in ipairs({ s.button, s.label, s.hint, s.name, s.stats }) do w:SetShown(drag) end
     end
     win.arrow:SetShown(drag)
     if not drag then
-        win.typePanel.head1:SetText(L("You wear", "Voce usa"))
+        win.typePanel.head1:SetText(L("You wear", "Você usa"))
         win.typePanel.head2:SetText(L("New item", "Item novo"))
         for k, s in ipairs(TYPED) do win.typePanel.labels[k]:SetText(PT() and s[3] or s[2]) end
     end
@@ -142,7 +142,7 @@ local function Update()
         s.edge:SetVertexColor(link and r or Skin.BEIGE[1], link and g or Skin.BEIGE[2], link and b or Skin.BEIGE[3], link and 1 or 0.35)
         s.name:SetText(link or "")
         s.stats:SetText(StatLine(link))
-        s.label:SetText(i == 1 and L("You wear", "Voce usa") or L("New item", "Item novo"))
+        s.label:SetText(i == 1 and L("You wear", "Você usa") or L("New item", "Item novo"))
         s.hint:SetText(L("Drop an item here", "Arraste um item aqui"))
     end
     win.title:SetText(L("Worth swapping?", "Compensa trocar?"))
@@ -150,12 +150,12 @@ local function Update()
     local v = win.verdict
     if not r then
         if drag then
-            v.big:SetText(slots[2].link and L("Drop your item on the left", "Arraste o seu item na esquerda")
-                or L("Drop the new item on the right", "Arraste o item novo na direita"))
-            v.why:SetText(L("Your item in that slot fills in by itself.", "O seu item daquele slot entra sozinho."))
+            v.big:SetText(slots[2].link and L("Drop your item on the left", "Arraste o seu item para a esquerda")
+                or L("Drop the new item on the right", "Arraste o item novo para a direita"))
+            v.why:SetText(L("Your item in that slot fills in by itself.", "O seu item daquele espaço entra sozinho."))
         else
             v.big:SetText(L("Type the stats of both items", "Digite os atributos dos dois itens"))
-            v.why:SetText(L("Leave a box empty for 0.", "Caixa vazia conta como 0."))
+            v.why:SetText(L("Leave a box empty for 0.", "Uma caixa vazia conta como 0."))
         end
         v.big:SetTextColor(Skin.INK_DIM[1], Skin.INK_DIM[2], Skin.INK_DIM[3])
         v.foot:SetText("")
@@ -163,25 +163,25 @@ local function Update()
     end
     local up, even = r.total > 0.005, math.abs(r.total) <= 0.005
     if even then
-        v.big:SetText(string.format(L("ABOUT EVEN  %+.2f hp/s", "EMPATADO  %+.2f hp/s"), r.total))
+        v.big:SetText(string.format(L("ABOUT EVEN  %+.2f hp/s", "QUASE IGUAL  %+.2f hp/s"), r.total))
         v.big:SetTextColor(Skin.INK[1], Skin.INK[2], Skin.INK[3])
     elseif up then
-        v.big:SetText(string.format(L("YOU GAIN  %+.2f hp/s", "GANHANDO  %+.2f hp/s"), r.total))
+        v.big:SetText(string.format(L("YOU GAIN  %+.2f hp/s", "VOCÊ GANHA  %+.2f hp/s"), r.total))
         v.big:SetTextColor(0.10, 0.42, 0.18)
     else
-        v.big:SetText(string.format(L("YOU LOSE  %+.2f hp/s", "PERDENDO  %+.2f hp/s"), r.total))
+        v.big:SetText(string.format(L("YOU LOSE  %+.2f hp/s", "VOCÊ PERDE  %+.2f hp/s"), r.total))
         v.big:SetTextColor(0.55, 0.14, 0.09)
     end
-    local parts = { string.format(L("regen %+.2f (%+d Spirit, %+d HP5)", "regen %+.2f (%+d Espirito, %+d HP5)"), r.regen, r.dSpi, r.dHp5) }
+    local parts = { string.format(L("regen %+.2f (%+d Spirit, %+d HP5)", "regeneração %+.2f (%+d Espírito, %+d HP5)"), r.regen, r.dSpi, r.dHp5) }
     if r.dArmor ~= 0 then
-        parts[#parts + 1] = r.armorUnknown and string.format(L("%+d armor not counted yet", "%+d armadura ainda nao conta"), r.dArmor)
+        parts[#parts + 1] = r.armorUnknown and string.format(L("%+d armor not counted yet", "%+d de armadura ainda não conta"), r.dArmor)
             or string.format(L("damage saved %+.2f", "dano evitado %+.2f"), r.armorHPS)
     end
     if r.hp ~= 0 then parts[#parts + 1] = string.format(L("health %+d", "vida %+d"), r.hp) end
     v.why:SetText(table.concat(parts, "   /   "))
     -- the score by your weights (Strength and Agility count here)
     local note = r.armorUnknown and L("  -  fight 3-5 times to weigh armor", "  -  lute 3-5 vezes para pesar a armadura") or ""
-    v.foot:SetText(string.format(L("Score by your weights: %+.0f", "Pontuacao pelos seus pesos: %+.0f"), r.score or 0) .. note)
+    v.foot:SetText(string.format(L("Score by your weights: %+.0f", "Pontuação pelos seus pesos: %+.0f"), r.score or 0) .. note)
     if drag then
         Save(r)
         if TRM.RefreshBook then TRM:RefreshBook() end
@@ -256,7 +256,7 @@ local function MakeSlot(parent, i)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         if s.link then
             GameTooltip:SetHyperlink(s.link)
-            GameTooltip:AddLine(L("Right-click: empty", "Botao direito: esvaziar"), 0.6, 0.6, 0.6)
+            GameTooltip:AddLine(L("Right-click: empty", "Botão direito: esvaziar"), 0.6, 0.6, 0.6)
         else
             GameTooltip:SetText(L("Drag an item here (or shift-click one)", "Arraste um item aqui (ou Shift+clique em um)"), 1, 1, 1)
         end
@@ -398,7 +398,7 @@ end)
 
 function TRM:OpenCalculator(link)
     if TRM.db.calcWindow == false then
-        TRM:Print("the calculator window is off (Options -> Display).")
+        TRM:Print(L("the calculator window is off (Options -> Display).", "a janela da calculadora está desligada (Opções -> Exibição)."))
         return
     end
     if not win then Create() end

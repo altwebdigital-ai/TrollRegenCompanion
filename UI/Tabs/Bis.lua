@@ -3,6 +3,7 @@ local _, TRM = ...
 local Skin = TRM.Skin
 local BK = TRM.BookUI
 local SuffixRoll, SUFFIX_NAMES, Header, pages = BK.SuffixRoll, BK.SUFFIX_NAMES, BK.Header, BK.pages
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
 -------------------------------------------------------------------------------
 -- BiS Set page: a character panel wearing the best item for each slot
@@ -22,10 +23,14 @@ local EMPTY_TEX = {
 }
 -- The three sets the tab offers. All of them rank by in-combat regen.
 local BIS_PRESETS = {
-    { "combat", "Combat regen", "Best regen while fighting: HP5 counts at its in-combat worth" },
-    { "noepic", "No epics", "Best combat regen using only rare and lower items" },
-    { "hit", "Hit cap", "Best combat regen that still reaches 6% hit (level 62 dungeon bosses)" },
-    { "current", "Current gear", "What you are wearing now, to compare against the sets" },
+    { "combat", "Combat regen", "Best regen while fighting: HP5 counts at its in-combat worth",
+        "Melhor regen lutando: o HP5 conta pelo que vale em combate" },
+    { "noepic", "No epics", "Best combat regen using only rare and lower items",
+        "Melhor regen em combate usando só itens raros ou de qualidade menor" },
+    { "hit", "Hit cap", "Best combat regen that still reaches 6% hit (level 62 dungeon bosses)",
+        "Melhor regen em combate que ainda chega a 6% de acerto (chefes de masmorra de nível 62)" },
+    { "current", "Current gear", "What you are wearing now, to compare against the sets",
+        "O que você está usando agora, para comparar com os conjuntos" },
 }
 local PAPER_INV = { Head = 1, Neck = 2, Shoulder = 3, Back = 15, Chest = 5, Wrist = 9, Hands = 10,
     Waist = 6, Legs = 7, Feet = 8, Finger0 = 11, Finger1 = 12, Trinket0 = 13, Trinket1 = 14,
@@ -293,7 +298,7 @@ local function CreatePicker()
     close:SetPoint("TOPRIGHT", -2, -2)
     BK.picker.hint = Skin.Text(BK.picker, "GameFontDisableSmall")
     BK.picker.hint:SetPoint("TOPLEFT", 10, -24)
-    BK.picker.hint:SetText("HP/s vs your current pick: combat / out of combat")
+    BK.picker.hint:SetText(L2("HP/s vs your current pick: combat / out of combat", "HP/s contra a sua escolha atual: em combate / fora de combate"))
     BK.picker.list = Skin.List(BK.picker, 18, PICK_ROWS, function(parent)
         local r = Skin.BarRow(parent, 18)
         r:SetScript("OnEnter", function(self)
@@ -305,7 +310,7 @@ local function CreatePicker()
                 GameTooltip:SetHyperlink("item:" .. self.item.id)
             end
             if self.item.source then
-                GameTooltip:AddDoubleLine("Source", self.item.source, 1, 0.82, 0, 1, 1, 1)
+                GameTooltip:AddDoubleLine(L2("Source", "Fonte"), TRM.Translate(self.item.source), 1, 0.82, 0, 1, 1, 1)
             end
             GameTooltip:Show()
         end)
@@ -351,7 +356,7 @@ local function CreatePicker()
     BK.picker.auto = Skin.Button(BK.picker, "Auto (best)", 100, 18, function()
         TRM:SetBisPick(BK.picker.key, nil)
         BK.picker:Hide()
-    end, "Go back to the automatic best item for this slot")
+    end, L2("Go back to the automatic best item for this slot", "Voltar ao melhor item automático para este espaço"))
     BK.picker.auto:SetPoint("BOTTOMLEFT", 8, 8)
 end
 
@@ -367,7 +372,7 @@ local function OpenPicker(button)
     BK.picker.model = TRM:Model(100, 0)
     BK.picker.spiritMult = 1
     BK.picker.maxValue = list[1] and list[1].bisValue or 1
-    BK.picker.title:SetText((button.label or button.key) .. ": pick an item")
+    BK.picker.title:SetText(TRM.Translate(button.label or button.key) .. L2(": pick an item", ": escolha um item"))
     BK.picker.list.items = list
     BK.picker.list.offset = 0
     BK.picker.list:Refresh()
@@ -383,9 +388,9 @@ local function AddSuffixLine(key)
     local roll = SuffixRoll(k, TRM:BisLevel())
     if roll then
         GameTooltip:AddLine(" ")
-        GameTooltip:AddLine("|cffffd100Spirit suffixes:|r " .. SUFFIX_NAMES, 1, 1, 1, true)
-        GameTooltip:AddLine("|cff3fe08a" .. roll .. " Spirit|r on this slot at "
-            .. (g.bisLevel60 and ("level " .. TRM.BIS_PLAN_LEVEL) or "your level"), 1, 1, 1)
+        GameTooltip:AddLine(L2("|cffffd100Spirit suffixes:|r ", "|cffffd100Sufixos de Espírito:|r ") .. TRM.Translate(SUFFIX_NAMES), 1, 1, 1, true)
+        GameTooltip:AddLine("|cff3fe08a" .. roll .. L2(" Spirit|r on this slot at ", " de Espírito|r neste espaço no ")
+            .. (g.bisLevel60 and (L2("level ", "nível ") .. TRM.BIS_PLAN_LEVEL) or L2("your level", "seu nível")), 1, 1, 1)
     end
 end
 
@@ -393,26 +398,26 @@ local function PaperTooltip(self)
     local it = self.item
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     if not it then
-        GameTooltip:AddLine(self.label or "", 1, 1, 1)
-        GameTooltip:AddLine(TRM:BisSettings().bisLevel60 and "Nothing found for this slot at level 60 yet."
-            or "Nothing found for this slot at your level yet.", 0.7, 0.7, 0.7, true)
-        GameTooltip:AddLine("|cffffd100Click:|r see the options", 1, 1, 1)
+        GameTooltip:AddLine(TRM.Translate(self.label or ""), 1, 1, 1)
+        GameTooltip:AddLine(TRM:BisSettings().bisLevel60 and L2("Nothing found for this slot at level 60 yet.", "Nada encontrado para este espaço no nível 60 ainda.")
+            or L2("Nothing found for this slot at your level yet.", "Nada encontrado para este espaço no seu nível ainda."), 0.7, 0.7, 0.7, true)
+        GameTooltip:AddLine(L2("|cffffd100Click:|r see the options", "|cffffd100Clique:|r ver as opções"), 1, 1, 1)
         AddSuffixLine(self.key)
         GameTooltip:Show()
         return
     end
     if it.static then
         GameTooltip:AddLine(it.name, 0, 0.44, 0.87)
-        if it.spi > 0 then GameTooltip:AddLine("+" .. it.spi .. " Spirit", 1, 1, 1) end
-        if it.hp5 > 0 then GameTooltip:AddLine("Equip: Restores " .. it.hp5 .. " health per 5 sec.", 0.12, 1, 0) end
+        if it.spi > 0 then GameTooltip:AddLine("+" .. it.spi .. L2(" Spirit", " de Espírito"), 1, 1, 1) end
+        if it.hp5 > 0 then GameTooltip:AddLine(string.format(L2("Equip: Restores %s health per 5 sec.", "Equipado: Restaura %s de vida a cada 5 segundos."), it.hp5), 0.12, 1, 0) end
     else
         GameTooltip:SetHyperlink("item:" .. it.id)
     end
     GameTooltip:AddLine(" ")
-    if it.source then GameTooltip:AddDoubleLine("Source", it.source, 1, 0.82, 0, 1, 1, 1) end
+    if it.source then GameTooltip:AddDoubleLine(L2("Source", "Fonte"), TRM.Translate(it.source), 1, 0.82, 0, 1, 1, 1) end
     if not it.current then
-        GameTooltip:AddLine("|cffffd100Click:|r try other items in this slot", 1, 1, 1)
-        GameTooltip:AddLine("|cffffd100Right-click:|r back to the automatic pick", 1, 1, 1)
+        GameTooltip:AddLine(L2("|cffffd100Click:|r try other items in this slot", "|cffffd100Clique:|r experimentar outros itens neste espaço"), 1, 1, 1)
+        GameTooltip:AddLine(L2("|cffffd100Right-click:|r back to the automatic pick", "|cffffd100Clique direito:|r voltar à escolha automática"), 1, 1, 1)
     end
     AddSuffixLine(self.key)
     GameTooltip:Show()
@@ -484,7 +489,7 @@ local function BuildBis(page)
         local b = Skin.Button(page, d[2], 100, 20, function()
             TRM:BisSettings().bisPreset = d[1]
             TRM:RefreshBisTab()
-        end, d[3])
+        end, L2(d[3], d[4]))
         b:SetPoint("TOPLEFT", x + (i - 1) * 104, -26)
         b.key = d[1]
         page.modeBtns[i] = b
@@ -503,7 +508,8 @@ local function BuildBis(page)
         local g = TRM:BisSettings()
         g.raids = not g.raids or nil
         TRM:RefreshBisTab()
-    end, "Raid loot (MC, Onyxia, ZG, BWL, AQ, Naxx, world bosses) is left out unless this is on")
+    end, L2("Raid loot (MC, Onyxia, ZG, BWL, AQ, Naxx, world bosses) is left out unless this is on",
+        "O loot de raid (MC, Onyxia, ZG, BWL, AQ, Naxx, chefes mundiais) fica de fora, a menos que isto esteja ligado"))
     page.raidBtn:SetPoint("TOPLEFT", x + 208, -50)
 
     page.lvlBtn = Skin.Button(page, "Level 60", 100, 20, function()
@@ -512,19 +518,20 @@ local function BuildBis(page)
         -- "Current gear" is what you wear: a level 60 plan needs a built set
         if g.bisLevel60 and g.bisPreset == "current" then g.bisPreset = "combat" end
         TRM:RefreshBisTab()
-    end, "Plan the level 60 set: items up to level 60 instead of your level. Off: items up to your level")
+    end, L2("Plan the level 60 set: items up to level 60 instead of your level. Off: items up to your level",
+        "Planejar o conjunto do nível 60: itens até o nível 60 em vez do seu nível. Desligado: itens até o seu nível"))
     page.lvlBtn:SetPoint("TOPLEFT", x + 312, -50)
 
     page.resetBtn = Skin.Button(page, "Reset swaps", 100, 20, function()
         TRM:BisSettings().bisPicks = {}
         TRM:RefreshBisTab()
-    end, "Undo every item you swapped in by hand")
+    end, L2("Undo every item you swapped in by hand", "Desfaz todos os itens que você trocou à mão"))
     page.resetBtn:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", x, 6)
     local tip = Skin.Text(page, "GameFontDisableSmall")
     tip:SetPoint("LEFT", page.resetBtn, "RIGHT", 8, 0)
     tip:SetPoint("RIGHT", page, "RIGHT", -10, 0)
     tip:SetWordWrap(false)
-    tip:SetText("Click: swap  |  Right-click: undo")
+    tip:SetText(L2("Click: swap  |  Right-click: undo", "Clique: trocar  |  Clique direito: desfazer"))
 
     page.stats = Skin.Text(page, "GameFontHighlight")
     page.stats:SetPoint("TOPLEFT", x, -82)
@@ -582,14 +589,14 @@ local function BuildBis(page)
         r.iconBorder:SetVertexColor(qr, qg, qb, 1)
         r.left:SetText(string.format("|c%s%s|r%s", hex, it.name or "?",
             e.mine and "  |TInterface\\Buttons\\UI-CheckBox-Check:12|t" or ""))
-        local parts = { "|cffffd100" .. e.label .. "|r" }
-        if it.level then parts[#parts + 1] = string.format("lvl %s%d", it.estimated and "~" or "", it.level) end
+        local parts = { "|cffffd100" .. TRM.Translate(e.label) .. "|r" }
+        if it.level then parts[#parts + 1] = string.format(L2("lvl %s%d", "nível %s%d"), it.estimated and "~" or "", it.level) end
         if it.source then parts[#parts + 1] = "|cffc8a060" .. it.source .. "|r" end
         r.sub:SetText(table.concat(parts, "  -  "))
         local st = {}
-        if (it.spi or 0) > 0 then st[#st + 1] = it.spi .. " spi" end
+        if (it.spi or 0) > 0 then st[#st + 1] = it.spi .. L2(" spi", " de Espírito") end
         if (it.hp5 or 0) > 0 then st[#st + 1] = it.hp5 .. " hp5" end
-        if (it.hitPct or 0) > 0 then st[#st + 1] = it.hitPct .. "% hit" end
+        if (it.hitPct or 0) > 0 then st[#st + 1] = it.hitPct .. L2("% hit", "% de acerto") end
         r.right:SetText("|cff3fe08a" .. (#st > 0 and table.concat(st, "  ") or "-") .. "|r")
         r.right2:SetText("")
     end)
@@ -682,19 +689,22 @@ local function RefreshBis(page)
     local hitText
     if g.bisHitCap then
         local okCap = hit + 0.001 >= g.bisHitCap
-        hitText = string.format("%s%.1f%% hit|r (target %d%%%s)", okCap and "|cff3fe08a" or "|cffff6d6d",
-            hit, g.bisHitCap, okCap and "" or ", out of reach")
+        hitText = string.format(L2("%s%.1f%% hit|r (target %d%%%s)", "%s%.1f%% de acerto|r (meta %d%%%s)"), okCap and "|cff3fe08a" or "|cffff6d6d",
+            hit, g.bisHitCap, okCap and "" or L2(", out of reach", ", fora de alcance"))
     else
-        hitText = string.format("|cffffffff%.1f%% hit|r", hit)
+        hitText = string.format(L2("|cffffffff%.1f%% hit|r", "|cffffffff%.1f%% de acerto|r"), hit)
     end
-    page.stats:SetText((plan60 and string.format("|cffffd100Level %d plan|r (you are level %d)\n",
+    page.stats:SetText((plan60 and string.format(L2("|cffffd100Level %d plan|r (you are level %d)\n",
+        "|cffffd100Plano do nível %d|r (você está no nível %d)\n"),
         TRM.BIS_PLAN_LEVEL, UnitLevel("player") or 1) or "") .. string.format(
-        (g.bisPreset == "current" and "Your gear gives" or "Set gives") ..
-        " |cffffffff%d Spirit|r, |cffffffff%d HP5|r, " .. hitText:gsub("%%", "%%%%") .. "\n" ..
-        "Total with your buffs: |cffffffff%d Spirit|r, |cffffffff%d HP5|r\n\n" ..
-        (g.bisPreset == "current" and "Your regen now:\n" or "Projected regen with this set:\n") ..
-        "  In combat:          |cffffffff%.1f HP/s|r  (%s vs now)\n" ..
-        "  Out of combat:   |cffffffff%.1f HP/s|r  (%s vs now)",
+        (g.bisPreset == "current" and L2("Your gear gives", "O seu equipamento dá") or L2("Set gives", "O conjunto dá")) ..
+        L2(" |cffffffff%d Spirit|r, |cffffffff%d HP5|r, ", " |cffffffff%d de Espírito|r, |cffffffff%d de HP5|r, ") .. hitText:gsub("%%", "%%%%") .. "\n" ..
+        L2("Total with your buffs: |cffffffff%d Spirit|r, |cffffffff%d HP5|r\n\n",
+            "Total com os seus buffs: |cffffffff%d de Espírito|r, |cffffffff%d de HP5|r\n\n") ..
+        (g.bisPreset == "current" and L2("Your regen now:\n", "A sua regen agora:\n")
+            or L2("Projected regen with this set:\n", "Regen prevista com este conjunto:\n")) ..
+        L2("  In combat:          |cffffffff%.1f HP/s|r  (%s vs now)\n", "  Em combate:          |cffffffff%.1f HP/s|r  (%s em relação a agora)\n") ..
+        L2("  Out of combat:   |cffffffff%.1f HP/s|r  (%s vs now)", "  Fora de combate:  |cffffffff%.1f HP/s|r  (%s em relação a agora)"),
         spi, hp5, nonGear + spi, (buffHP5 or 0) + hp5,
         m.combatHPS, diff(m.combatHPS, cur.combatHPS), m.oocHPS, diff(m.oocHPS, cur.oocHPS)))
 
@@ -704,8 +714,10 @@ local function RefreshBis(page)
         if not set[key] and not (key == "OffHand" and g.bisWeapon == "2h") then missing = missing + 1 end
     end
     local notes = {
-        string.format("|cffaaaaaaYour swaps: %d   Empty slots: %d   -   uses your current buffs and base Spirit.|r", swapped, missing),
-        "|cffaaaaaaClick a slot (or a line) to try other items there.|r",
+        string.format(L2("|cffaaaaaaYour swaps: %d   Empty slots: %d   -   uses your current buffs and base Spirit.|r",
+            "|cffaaaaaaSuas trocas: %d   Espaços vazios: %d   -   usa os seus buffs atuais e o seu Espírito base.|r"), swapped, missing),
+        L2("|cffaaaaaaClick a slot (or a line) to try other items there.|r",
+            "|cffaaaaaaClique num espaço (ou numa linha) para experimentar outros itens ali.|r"),
     }
     page.picks:SetText(table.concat(notes, "\n"))
 

@@ -1,8 +1,9 @@
 -- Troll Regen Companion - Copyright (c) 2026 Azr. All rights reserved. Inspired by KallTorak. See LICENSE.txt.
 local ADDON_NAME, TRM = ...
 _G.TrollRegenCompanion = TRM
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
-TRM.version = "1.5.9"
+TRM.version = "1.6.0"
 TRM.color = "|cff3fe08a"
 TRM.MAX_PULLS = 100     -- pull history keeps only the most recent 100
 
@@ -357,7 +358,7 @@ function TRM:SpiritRateReport()
     local F = TRM.Guide.Formula
     local spirit = self:GetSpirit()
     if not spirit or spirit <= 0 then
-        self:Print("no Spirit value available right now.")
+        self:Print(L2("no Spirit value available right now.", "nenhum valor de Espírito disponível agora."))
         return
     end
     local bonus = self.isTroll and self.db.trollBonus or 1
@@ -390,19 +391,19 @@ function TRM:SpiritRateReport()
         source = "formula"
     end
 
-    self:Print(string.format("Spirit to health regen: |cff3fe08a%.0f%%|r%s", pct,
-        source == "formula" and " |cff9c9c9c(calculated; the game doesn't share its value)|r" or ""))
-    print(string.format("  %d Spirit  ->  %.1f health per tick (every %.2fs) out of combat", spirit, perTick, F.tickSeconds))
-    print(string.format("  In combat: |cffff6e5f%.0f%%|r of Spirit  (%.1f per tick)", pct * fraction, perTick * fraction))
+    self:Print(string.format(L2("Spirit to health regen: |cff3fe08a%.0f%%|r%s", "Espírito em regeneração de vida: |cff3fe08a%.0f%%|r%s"), pct,
+        source == "formula" and L2(" |cff9c9c9c(calculated; the game doesn't share its value)|r", " |cff9c9c9c(calculado; o jogo não informa o valor)|r") or ""))
+    print(string.format(L2("  %d Spirit  ->  %.1f health per tick (every %.2fs) out of combat", "  %d de Espírito  ->  %.1f de vida por tick (a cada %.2f s) fora de combate"), spirit, perTick, F.tickSeconds))
+    print(string.format(L2("  In combat: |cffff6e5f%.0f%%|r of Spirit  (%.1f per tick)", "  Em combate: |cffff6e5f%.0f%%|r do Espírito  (%.1f por tick)"), pct * fraction, perTick * fraction))
     local verdict
     if pct >= expected - 2 then
-        verdict = "|cff3fe08aYes|r"
+        verdict = L2("|cff3fe08aYes|r", "|cff3fe08aSim|r")
     elseif pct >= expected / bonus - 2 then
-        verdict = "|cffffd100Warrior rate yes, Troll bonus not showing|r"
+        verdict = L2("|cffffd100Warrior rate yes, Troll bonus not showing|r", "|cffffd100Taxa de guerreiro sim, bônus Troll não aparece|r")
     else
-        verdict = "|cffff6e62No|r"
+        verdict = L2("|cffff6e62No|r", "|cffff6e62Não|r")
     end
-    print(string.format("  Expected: %.0f%% (warrior %.0f%%%s)  ->  %s", expected, expected / bonus,
+    print(string.format(L2("  Expected: %.0f%% (warrior %.0f%%%s)  ->  %s", "  Esperado: %.0f%% (guerreiro %.0f%%%s)  ->  %s"), expected, expected / bonus,
         self.isTroll and string.format(" x %.2f Troll", bonus) or "", verdict))
 end
 
@@ -666,11 +667,11 @@ ev:SetScript("OnEvent", function(_, event, arg1, ...)
         TRM.raceFile = raceFile
         TRM.playerGUID = UnitGUID("player")
         if not TRM.isWarrior then
-            TRM:Print("This addon is built for Warriors. It stays idle on this character.")
+            TRM:Print(L2("This addon is built for Warriors. It stays idle on this character.", "Este addon é feito para Guerreiros. Ele fica parado neste personagem."))
             return
         end
         if not TRM.isTroll then
-            TRM:Print("Not detected as a Troll (race: " .. tostring(raceFile) .. "): in-combat regen from Spirit is 0 (HP5 still counts).")
+            TRM:Print(string.format(L2("Not detected as a Troll (race: %s): in-combat regen from Spirit is 0 (HP5 still counts).", "Não foi detectado como Troll (raça: %s): a regeneração do Espírito em combate é 0 (o HP5 ainda conta)."), tostring(raceFile)))
         end
         ev:RegisterEvent("PLAYER_REGEN_DISABLED")
         ev:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -700,8 +701,8 @@ ev:SetScript("OnEvent", function(_, event, arg1, ...)
         -- a file with a Lua error never finishes loading: say which, once
         local missing = TRM:MissingFiles()
         if #missing > 0 then
-            TRM:Print("|cffff6d6ddidn't load:|r " .. table.concat(missing, ", ") ..
-                ". Type /console scriptErrors 1 then /reload to see the error, and send it over.")
+            TRM:Print(L2("|cffff6d6ddidn't load:|r ", "|cffff6d6dnão carregou:|r ") .. table.concat(missing, ", ") ..
+                L2(". Type /console scriptErrors 1 then /reload to see the error, and send it over.", ". Digite /console scriptErrors 1 e depois /reload para ver o erro, e mande para nós."))
         end
         if UnitAffectingCombat("player") then
             TRM:Safe("pull start", TRM.StartPull, TRM)
@@ -748,33 +749,33 @@ end
 -- Slash commands
 -------------------------------------------------------------------------------
 local function Help()
-    TRM:Print("commands:")
-    print("  /trc - open the Companion (Home: regen panel, Optimize, search)")
-    print("  /trm - show or hide the floating regen window  (/trc hud does the same)")
-    print("  /trc optimize - trim saved data and free memory")
-    print("  /trc search <text> - search the whole add-on")
-    print("  /trc wish [item] - shift-click an item after it: add it to the wishlist")
-    print("  /trc talents - recommended leveling talents (Fury or Protection)")
-    print("  /trm pulls | buffs | gear | ah | dungeons - open the log window on that tab")
-    print("  /trm options - settings (also in Options -> AddOns)")
-    print("  /trm fold - preview the in-combat fold of the regen window")
-    print("  /trm status - which parts of the addon loaded (for bug reports)")
-    print("  /trm ahscan - scan the auction house for Spirit upgrades (AH open)")
-    print("  /trm lock | unlock - lock the window in place")
-    print("  /trm scale <0.5-2> - window scale")
-    print("  /trm reset - clear this session's totals")
-    print("  /trm rescan - rebuild the Spirit gear database from game data")
-    print("  /trm minimap - show or hide the minimap button")
-    print("  /trm regen [max HP] - print regen as a % of max health")
-    print("  /trm spirit - % of your Spirit that turns into health regen")
-    print("  /trm bis - best-in-slot set: a character panel you can swap items on")
-    print("  /trm scan - show gear scan progress")
-    print("  /trm export - save the full Spirit item list to the saved variables file")
-    print("  /trm why <itemID or link> - explain why an item is or isn't in the gear list")
-    print("  /trm weight [stat value] - show or change gear score weights (spi hp5 sta str agi hit crit def dps)")
-    print("  /trm wipe - delete every saved pull for this character")
-    print("  /trm set trollBonus <n> | set combatFraction <n> - formula tuning")
-    print("  /trm optional - show or hide optional buff categories")
+    TRM:Print(L2("commands:", "comandos:"))
+    print(L2("  /trc - open the Companion (Home: regen panel, Optimize, search)", "  /trc - abre o Companion (Início: painel de regeneração, Otimizar, busca)"))
+    print(L2("  /trm - show or hide the floating regen window  (/trc hud does the same)", "  /trm - mostra ou esconde a janela flutuante de regeneração  (/trc hud faz o mesmo)"))
+    print(L2("  /trc optimize - trim saved data and free memory", "  /trc optimize - limpa dados salvos e libera memória"))
+    print(L2("  /trc search <text> - search the whole add-on", "  /trc search <texto> - busca no addon inteiro"))
+    print(L2("  /trc wish [item] - shift-click an item after it: add it to the wishlist", "  /trc wish [item] - Shift+clique em um item depois: adiciona à lista de desejos"))
+    print(L2("  /trc talents - recommended leveling talents (Fury or Protection)", "  /trc talents - talentos recomendados para subir de nível (Fúria ou Proteção)"))
+    print(L2("  /trm pulls | buffs | gear | ah | dungeons - open the log window on that tab", "  /trm pulls | buffs | gear | ah | dungeons - abre o Companion nessa aba"))
+    print(L2("  /trm options - settings (also in Options -> AddOns)", "  /trm options - opções (também em Opções -> AddOns)"))
+    print(L2("  /trm fold - preview the in-combat fold of the regen window", "  /trm fold - mostra como a janela de regeneração recolhe em combate"))
+    print(L2("  /trm status - which parts of the addon loaded (for bug reports)", "  /trm status - quais partes do addon carregaram (para relatar erros)"))
+    print(L2("  /trm ahscan - scan the auction house for Spirit upgrades (AH open)", "  /trm ahscan - procura melhorias de Espírito na casa de leilões (com o leilão aberto)"))
+    print(L2("  /trm lock | unlock - lock the window in place", "  /trm lock | unlock - trava a janela no lugar"))
+    print(L2("  /trm scale <0.5-2> - window scale", "  /trm scale <0.5-2> - escala da janela"))
+    print(L2("  /trm reset - clear this session's totals", "  /trm reset - zera os totais desta sessão"))
+    print(L2("  /trm rescan - rebuild the Spirit gear database from game data", "  /trm rescan - refaz o banco de equipamento de Espírito com os dados do jogo"))
+    print(L2("  /trm minimap - show or hide the minimap button", "  /trm minimap - mostra ou esconde o botão do minimapa"))
+    print(L2("  /trm regen [max HP] - print regen as a % of max health", "  /trm regen [vida máxima] - mostra a regeneração como % da vida máxima"))
+    print(L2("  /trm spirit - % of your Spirit that turns into health regen", "  /trm spirit - % do seu Espírito que vira regeneração de vida"))
+    print(L2("  /trm bis - best-in-slot set: a character panel you can swap items on", "  /trm bis - melhor conjunto: um painel de personagem onde você pode trocar itens"))
+    print(L2("  /trm scan - show gear scan progress", "  /trm scan - mostra o progresso da varredura de equipamento"))
+    print(L2("  /trm export - save the full Spirit item list to the saved variables file", "  /trm export - salva a lista completa de itens de Espírito no arquivo de dados salvos"))
+    print(L2("  /trm why <itemID or link> - explain why an item is or isn't in the gear list", "  /trm why <itemID ou link> - explica por que um item está ou não na lista de equipamento"))
+    print(L2("  /trm weight [stat value] - show or change gear score weights (spi hp5 sta str agi hit crit def dps)", "  /trm weight [atributo valor] - mostra ou muda os pesos da pontuação (spi hp5 sta str agi hit crit def dps)"))
+    print(L2("  /trm wipe - delete every saved pull for this character", "  /trm wipe - apaga todas as lutas salvas deste personagem"))
+    print(L2("  /trm set trollBonus <n> | set combatFraction <n> - formula tuning", "  /trm set trollBonus <n> | set combatFraction <n> - ajuste da fórmula"))
+    print(L2("  /trm optional - show or hide optional buff categories", "  /trm optional - mostra ou esconde as categorias opcionais de buffs"))
 end
 
 SLASH_TROLLREGENCOMPANION1 = "/trm"
@@ -783,7 +784,7 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
     msg = strtrim(string.lower(msg or ""))
     local cmd, rest = msg:match("^(%S*)%s*(.-)$")
     if not TRM.ready then
-        TRM:Print("Idle on non-Warrior characters.")
+        TRM:Print(L2("Idle on non-Warrior characters.", "Parado em personagens que não são Guerreiros."))
         return
     end
     if cmd == "" or cmd == "toggle" or cmd == "hud" or cmd == "window" then
@@ -824,7 +825,7 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
         -- /trc wish [shift-click an item]: add it to (or take it off) the wishlist
         local id = tonumber(msg:match("item:(%d+)"))
         TRM.Wish:Toggle(id)
-        TRM:Print((TRM.Wish:Has(id) and "added to your wishlist: " or "removed from your wishlist: ") .. (select(2, TRM.API.GetItemInfo(id)) or ("item " .. id)))
+        TRM:Print((TRM.Wish:Has(id) and L2("added to your wishlist: ", "adicionado à sua lista de desejos: ") or L2("removed from your wishlist: ", "removido da sua lista de desejos: ")) .. (select(2, TRM.API.GetItemInfo(id)) or ("item " .. id)))
     elseif cmd == "pulls" or cmd == "log" or cmd == "buffs" or cmd == "gear" or cmd == "bis" or cmd == "ah"
         or cmd == "dungeons" or cmd == "dungeon" or cmd == "target" or cmd == "home" or cmd == "wishlist" or cmd == "wish" or cmd == "talents" or cmd == "talent" or cmd == "commands" or cmd == "help" or cmd == "changelog" or cmd == "upgrades" then
         local tab = cmd
@@ -832,14 +833,14 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
         TRM:OpenBook(tab)
     elseif cmd == "status" or cmd == "debug" then
         local missing = TRM:MissingFiles()
-        TRM:Print("version " .. TRM.version .. " - " .. (#missing == 0 and "|cff3fe08aevery file loaded|r"
-            or ("|cffff6d6ddidn't load:|r " .. table.concat(missing, ", "))))
+        TRM:Print(L2("version ", "versão ") .. TRM.version .. " - " .. (#missing == 0 and L2("|cff3fe08aevery file loaded|r", "|cff3fe08atodos os arquivos carregaram|r")
+            or (L2("|cffff6d6ddidn't load:|r ", "|cffff6d6dnão carregou:|r ") .. table.concat(missing, ", "))))
         print(string.format("  auction house open: %s   scan: %s   Spirit Scan button: %s",
             tostring(TRM.AH and TRM.AH.open), TRM.AH and TRM.AH.state or "-",
             _G.TrollRegenCompanionAHButton and (_G.TrollRegenCompanionAHButton:IsShown() and "shown" or "hidden") or "not created"))
     elseif cmd == "fold" then
         TRM:SetHUDFolded(not TRM.hudCollapsed)
-        TRM:Print(TRM.hudCollapsed and "window folded (as in combat). /trm fold again to unfold." or "window unfolded.")
+        TRM:Print(TRM.hudCollapsed and L2("window folded (as in combat). /trm fold again to unfold.", "janela recolhida (como em combate). /trm fold de novo para abrir.") or L2("window unfolded.", "janela aberta."))
     elseif cmd == "options" or cmd == "config" or cmd == "opt" then
         TRM:OpenOptions(rest ~= "" and rest or nil)
     elseif cmd == "ahscan" then
@@ -851,14 +852,14 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
             TRM.db.scale = n
             TRM:ApplyLayout()
         else
-            TRM:Print("scale must be between 0.5 and 2")
+            TRM:Print(L2("scale must be between 0.5 and 2", "a escala precisa estar entre 0.5 e 2"))
         end
     elseif cmd == "why" or cmd == "check" then
         local id = tonumber(rest) or tonumber((msg or ""):match("item:(%d+)"))
         if id then
             TRM.Scanner:Explain(id)
         else
-            TRM:Print("usage: /trm why <itemID>  or  /trm why [shift-click an item]")
+            TRM:Print(L2("usage: /trm why <itemID>  or  /trm why [shift-click an item]", "uso: /trm why <itemID>  ou  /trm why [Shift+clique em um item]"))
         end
     elseif cmd == "assume" then
         -- /trm assume chance 15 | /trm assume uptime 30 : proc numbers the game doesn't publish
@@ -867,11 +868,12 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
         TRM.db.assume = TRM.db.assume or {}
         if (what == "chance" or what == "uptime") and val and val >= 0 and val <= 100 then
             TRM.db.assume[what] = val
-            TRM:Print(string.format("assumed %s: %d%%", what == "chance" and "proc chance" or "armor proc uptime", val))
+            TRM:Print(string.format(L2("assumed %s: %d%%", "valor assumido de %s: %d%%"), what == "chance" and L2("proc chance", "chance do proc") or L2("armor proc uptime", "tempo ativo do proc de armadura"), val))
         else
             local A = TRM.Smart:Assumptions()
-            TRM:Print(string.format("proc chance %s, armor proc uptime %s (not set = not counted). Set: /trm assume chance 15  |  /trm assume uptime 30",
-                A.procChance and (A.procChance * 100 .. "%") or "not set", A.armorUptime and (A.armorUptime * 100 .. "%") or "not set"))
+            TRM:Print(string.format(L2("proc chance %s, armor proc uptime %s (not set = not counted). Set: /trm assume chance 15  |  /trm assume uptime 30",
+                "chance do proc %s, tempo ativo do proc de armadura %s (sem valor = não conta). Defina: /trm assume chance 15  |  /trm assume uptime 30"),
+                A.procChance and (A.procChance * 100 .. "%") or L2("not set", "sem valor"), A.armorUptime and (A.armorUptime * 100 .. "%") or L2("not set", "sem valor")))
         end
     elseif cmd == "specweight" or cmd == "specweights" then
         -- /trm specweight fury str 1.2 | /trm specweight prot reset
@@ -880,24 +882,24 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
         local C = TRM.SpecCompare
         if spec and stat == "reset" then
             C:ResetWeights(spec)
-            TRM:Print(spec .. " weights reset.")
+            TRM:Print(string.format(L2("%s weights reset.", "pesos de %s restaurados."), spec))
         elseif spec and stat ~= "" and tonumber(val) then
             local key
             for _, s in ipairs(C.STATS) do if s[1]:lower() == stat:lower() then key = s[1] end end
             if key then
                 C:SetWeight(spec, key, tonumber(val))
-                TRM:Print(string.format("%s %s weight = %.2f", spec, key, tonumber(val)))
+                TRM:Print(string.format(L2("%s %s weight = %.2f", "%s: peso de %s = %.2f"), spec, key, tonumber(val)))
             else
-                TRM:Print("unknown stat. Stats: str agi sta ap critPct hitPct dps armor def dodgePct parryPct blockPct blockValue hp5 spi")
+                TRM:Print(L2("unknown stat. Stats: ", "atributo desconhecido. Atributos: ") .. "str agi sta ap critPct hitPct dps armor def dodgePct parryPct blockPct blockValue hp5 spi")
             end
         elseif spec then
             local w, parts = C:Weights(spec), {}
             for _, s in ipairs(C.STATS) do
                 if w[s[1]] ~= 0 then parts[#parts + 1] = string.format("%s %.2f", s[1], w[s[1]]) end
             end
-            TRM:Print(spec .. " weights: " .. table.concat(parts, ", "))
+            TRM:Print(string.format(L2("%s weights: ", "pesos de %s: "), spec) .. table.concat(parts, ", "))
         else
-            TRM:Print("usage: /trm specweight fury|prot [stat value | reset]")
+            TRM:Print(L2("usage: /trm specweight fury|prot [stat value | reset]", "uso: /trm specweight fury|prot [atributo valor | reset]"))
         end
     elseif cmd == "weight" or cmd == "weights" then
         local key, val = rest:match("^(%S+)%s+(%S+)$")
@@ -907,24 +909,24 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
             TRM.db.weights = TRM.db.weights or {}
             TRM.db.weights[key] = val
             TRM:InvalidateScores()
-            TRM:Print(string.format("%s weight = %.2f", key, val))
+            TRM:Print(string.format(L2("%s weight = %.2f", "peso de %s = %.2f"), key, val))
             if TRM.RefreshGearTab then TRM:RefreshGearTab() end
         elseif rest == "reset" then
             TRM.db.weights = {}
             TRM:InvalidateScores()
-            TRM:Print("gear score weights reset.")
+            TRM:Print(L2("gear score weights reset.", "pesos da pontuação de equipamento restaurados."))
         else
             local w = TRM:Weights()
-            TRM:Print(string.format("weights: spi %.2f, hp5 %.2f, sta %.2f, str %.2f, agi %.2f, hit %.2f, crit %.2f, def %.2f, hit%% %.1f, crit%% %.1f, dps %.1f  (/trm weight <stat> <value>, /trm weight reset)",
+            TRM:Print(string.format(L2("weights: ", "pesos: ") .. "spi %.2f, hp5 %.2f, sta %.2f, str %.2f, agi %.2f, hit %.2f, crit %.2f, def %.2f, hit%% %.1f, crit%% %.1f, dps %.1f  (/trm weight <stat> <value>, /trm weight reset)",
                 w.spi, w.hp5, w.sta, w.str, w.agi, w.hit, w.crit, w.def, w.hitPct, w.critPct, w.dps))
         end
     elseif cmd == "export" then
         if not TRM.ExportItems then
-            TRM:Print("export isn't loaded yet: restart the game fully (not /reload) after updating the addon.")
+            TRM:Print(L2("export isn't loaded yet: restart the game fully (not /reload) after updating the addon.", "a exportação ainda não carregou: feche e abra o jogo (não basta /reload) depois de atualizar o addon."))
         else
             local _, _, done = TRM.Scanner:Progress()
             if not done then
-                TRM:Print("the gear scan is still running (see the Gear tab). Exporting what's found so far.")
+                TRM:Print(L2("the gear scan is still running (see the Gear tab). Exporting what's found so far.", "a varredura de equipamento ainda está rodando (veja a aba Equipamento). Exportando o que foi achado até agora."))
             end
             TRM:ExportItems()
         end
@@ -934,21 +936,21 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
         local m = TRM:Current()
         local _, maxHP = TRM.Health()
         maxHP = tonumber(rest) or maxHP
-        TRM:Print(string.format("level %d, Spirit %d, HP5 %d", UnitLevel("player"), m.spirit, m.hp5))
+        TRM:Print(string.format(L2("level %d, Spirit %d, HP5 %d", "nível %d, Espírito %d, HP5 %d"), UnitLevel("player"), m.spirit, m.hp5))
         if maxHP and maxHP > 0 then
-            print(string.format("  Resting:   %.1f hp/s  =  %.0f per min  =  |cff3fe08a%.1f%%|r of max HP per minute",
+            print(string.format(L2("  Resting:   %.1f hp/s  =  %.0f per min  =  |cff3fe08a%.1f%%|r of max HP per minute", "  Descansando: %.1f hp/s  =  %.0f por min  =  |cff3fe08a%.1f%%|r da vida máxima por minuto"),
                 m.oocHPS, m.oocPerMin, m.oocPerMin / maxHP * 100))
-            print(string.format("  In combat: %.1f hp/s  =  %.0f per min  =  |cffff6e5f%.1f%%|r of max HP per minute",
+            print(string.format(L2("  In combat: %.1f hp/s  =  %.0f per min  =  |cffff6e5f%.1f%%|r of max HP per minute", "  Em combate: %.1f hp/s  =  %.0f por min  =  |cffff6e5f%.1f%%|r da vida máxima por minuto"),
                 m.combatHPS, m.combatPerMin, m.combatPerMin / maxHP * 100))
             local need = TRM:SpiritForCombatPct(maxHP, TRM.Guide.Formula.targetPctPerMin, m.hp5)
             if need then
-                print(string.format("  Guide goal 25%%/min in combat: %.0f Spirit (%s)", need,
-                    need > m.spirit and string.format("%.0f more", need - m.spirit) or "reached"))
+                print(string.format(L2("  Guide goal 25%%/min in combat: %.0f Spirit (%s)", "  Meta do guia 25%%/min em combate: %.0f de Espírito (%s)"), need,
+                    need > m.spirit and string.format(L2("%.0f more", "faltam %.0f"), need - m.spirit) or L2("reached", "alcançada")))
             end
         else
-            print(string.format("  Resting: %.1f hp/s (%.0f/min)   In combat: %.1f hp/s (%.0f/min)",
+            print(string.format(L2("  Resting: %.1f hp/s (%.0f/min)   In combat: %.1f hp/s (%.0f/min)", "  Descansando: %.1f hp/s (%.0f/min)   Em combate: %.1f hp/s (%.0f/min)"),
                 m.oocHPS, m.oocPerMin, m.combatHPS, m.combatPerMin))
-            print("  The game hides max health from addons. Add it yourself for the %: /trm regen 3745")
+            print(L2("  The game hides max health from addons. Add it yourself for the %: /trm regen 3745", "  O jogo esconde a vida máxima dos addons. Informe você mesmo para ver a %: /trm regen 3745"))
         end
     elseif cmd == "minimap" then
         TRM:ToggleMinimapButton()
@@ -956,25 +958,25 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
         if TRM.Scanner then
             local pct, found, done = TRM.Scanner:Progress()
             if done then
-                TRM:Print(string.format("gear scan finished: %d warrior items found.", found))
+                TRM:Print(string.format(L2("gear scan finished: %d warrior items found.", "varredura de equipamento concluída: %d itens de guerreiro encontrados."), found))
             else
-                TRM:Print(string.format("gear scan %d%% done, %d items found so far (pauses in combat).", pct, found))
+                TRM:Print(string.format(L2("gear scan %d%% done, %d items found so far (pauses in combat).", "varredura de equipamento %d%% feita, %d itens encontrados até agora (pausa em combate)."), pct, found))
             end
         end
     elseif cmd == "rescan" then
         TRM.Scanner:Start(true)
-        TRM:Print("rebuilding the Spirit gear database in the background (pauses in combat).")
+        TRM:Print(L2("rebuilding the Spirit gear database in the background (pauses in combat).", "refazendo o banco de equipamento de Espírito em segundo plano (pausa em combate)."))
     elseif cmd == "reset" then
         TRM.session = { pulls = 0, time = 0, effective = 0, potential = 0, started = time() }
-        TRM:Print("session totals reset.")
+        TRM:Print(L2("session totals reset.", "totais da sessão zerados."))
     elseif cmd == "wipe" then
         wipe(TRM.char.pulls)
         TRM.char.pullCounter = 0
-        TRM:Print("all saved pulls deleted.")
+        TRM:Print(L2("all saved pulls deleted.", "todas as lutas salvas foram apagadas."))
         if TRM.RefreshBook then TRM:RefreshBook() end
     elseif cmd == "optional" then
         TRM.db.showOptional = not TRM.db.showOptional
-        TRM:Print("optional buff categories " .. (TRM.db.showOptional and "shown." or "hidden."))
+        TRM:Print(TRM.db.showOptional and L2("optional buff categories shown.", "categorias opcionais de buffs visíveis.") or L2("optional buff categories hidden.", "categorias opcionais de buffs escondidas."))
         if TRM.MarkBuffsDirty then TRM:MarkBuffsDirty() end
     elseif cmd == "set" then
         local key, val = rest:match("^(%S+)%s+(%S+)$")
@@ -996,7 +998,7 @@ SLASH_TROLLREGENCOMPANIONTRC1 = "/trc"
 SlashCmdList["TROLLREGENCOMPANIONTRC"] = function(msg)
     if strtrim(msg or "") == "" then
         if not TRM.ready then
-            TRM:Print("Idle on non-Warrior characters.")
+            TRM:Print(L2("Idle on non-Warrior characters.", "Parado em personagens que não são Guerreiros."))
             return
         end
         TRM:OpenBook("home")

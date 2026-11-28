@@ -54,12 +54,24 @@ end
 
 local POOL_LABEL = {}
 for _, row in ipairs(TRM.AH.ROWS) do POOL_LABEL[row.pool] = row.label end
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
+-- slot names in Portuguese, written to sit inside a sentence ("seu/sua ...")
+local POOL_PT = {
+    Head = "cabeça", Neck = "pescoço", Shoulder = "ombros", Back = "costas", Chest = "peito", Wrist = "pulsos",
+    Hands = "mãos", Waist = "cintura", Legs = "pernas", Feet = "pés", Finger = "anéis", Trinket = "berloques",
+    OneHand = "arma de uma mão", TwoHand = "arma de duas mãos", SecondaryHand = "mão secundária", Shield = "escudo",
+    Ranged = "arma à distância",
+}
+local function PoolName(pool)
+    if TRM.db and TRM.db.lang == "pt" and POOL_PT[pool] then return POOL_PT[pool] end
+    return (POOL_LABEL[pool] or pool or ""):lower()
+end
 
 local function AgoText(t)
     local sec = time() - t
-    if sec < 3600 then return math.max(1, math.floor(sec / 60)) .. " min ago" end
-    if sec < 86400 then return math.floor(sec / 3600) .. " h ago" end
-    return math.floor(sec / 86400) .. " days ago"
+    if sec < 3600 then return string.format(L2("%d min ago", "há %d min"), math.max(1, math.floor(sec / 60))) end
+    if sec < 86400 then return string.format(L2("%d h ago", "há %d h"), math.floor(sec / 3600)) end
+    return string.format(L2("%d days ago", "há %d dias"), math.floor(sec / 86400))
 end
 
 local function OnItemTooltip(tooltip)
@@ -83,16 +95,16 @@ local function OnItemTooltip(tooltip)
             local m = TRM:Model(100, 0)
             local hps = it.spi * m.hpsPerSpiritCombat + it.hp5 / 5
             Head()
-            tooltip:AddLine(string.format("%d Spirit, %d HP5  =  %.2f hp/s in combat", it.spi, it.hp5, hps), 0.8, 0.8, 0.8)
+            tooltip:AddLine(string.format(L2("%d Spirit, %d HP5  =  %.2f hp/s in combat", "%d de Espírito, %d de HP5  =  %.2f hp/s em combate"), it.spi, it.hp5, hps), 0.8, 0.8, 0.8)
             local gain, pool = BestGain(c)
-            local where = POOL_LABEL[pool] or pool or ""
+            local where = PoolName(pool)
             if gain > 0.05 then
-                tooltip:AddLine(string.format("Upgrade: +%.0f score over your %s", gain, where:lower()), 0.3, 1, 0.4)
+                tooltip:AddLine(string.format(L2("Upgrade: +%.0f score over your %s", "Melhoria: +%.0f de pontuação sobre o item de %s"), gain, where), 0.3, 1, 0.4)
             else
-                tooltip:AddLine(string.format("No upgrade (%.0f score vs what you wear)", gain), 0.6, 0.6, 0.6)
+                tooltip:AddLine(string.format(L2("No upgrade (%.0f score vs what you wear)", "Não é melhoria (%.0f de pontuação contra o que você usa)"), gain), 0.6, 0.6, 0.6)
             end
             if it.level > UnitLevel("player") then
-                tooltip:AddLine(string.format("Wearable at level %s%d", it.estimated and "~" or "", it.level), 1, 0.4, 0.4)
+                tooltip:AddLine(string.format(L2("Wearable at level %s%d", "Pode usar no nível %s%d"), it.estimated and "~" or "", it.level), 1, 0.4, 0.4)
             end
         end
     end
@@ -113,9 +125,9 @@ local function OnItemTooltip(tooltip)
             Head()
             local deal = ""
             if usual and usual > 0 and price < usual then
-                deal = string.format("  |cffffd100(%d%% under usual)|r", math.floor((1 - price / usual) * 100 + 0.5))
+                deal = string.format(L2("  |cffffd100(%d%% under usual)|r", "  |cffffd100(%d%% abaixo do normal)|r"), math.floor((1 - price / usual) * 100 + 0.5))
             end
-            tooltip:AddDoubleLine("Lowest AH price" .. deal, TRM.Money(price) .. "  |cff9c9c9c" .. AgoText(when) .. "|r",
+            tooltip:AddDoubleLine(L2("Lowest AH price", "Menor preço no leilão") .. deal, TRM.Money(price) .. "  |cff9c9c9c" .. AgoText(when) .. "|r",
                 1, 0.82, 0, 1, 1, 1)
         end
     end
@@ -126,12 +138,13 @@ local function OnItemTooltip(tooltip)
         local e = quests[1]
         if e then
             Head()
-            tooltip:AddLine(string.format("Quest reward: %s%s", e.name, e.level and (" (lvl " .. e.level .. ")") or ""), 1, 0.82, 0)
+            tooltip:AddLine(string.format(L2("Quest reward: %s%s", "Recompensa da missão: %s%s"), e.name, e.level and (L2(" (lvl ", " (nível ") .. e.level .. ")") or ""), 1, 0.82, 0)
             if e.starter then
-                tooltip:AddLine("Starts: " .. e.starter .. (TRM.Quest.Where(e) and (", " .. TRM.Quest.Where(e)) or ""), 0.8, 0.8, 0.8, true)
+                tooltip:AddLine(L2("Starts: ", "Começa com: ") .. e.starter .. (TRM.Quest.Where(e) and (", " .. TRM.Quest.Where(e)) or ""), 0.8, 0.8, 0.8, true)
             end
             if #quests > 1 then
-                tooltip:AddLine(string.format("+%d more quest%s reward it", #quests - 1, #quests > 2 and "s" or ""), 0.6, 0.6, 0.6)
+                tooltip:AddLine((#quests > 2 and string.format(L2("+%d more quests reward it", "+%d outras missões dão o item"), #quests - 1)
+                    or L2("+1 more quest rewards it", "+1 outra missão dá o item")), 0.6, 0.6, 0.6)
             end
         end
     end
@@ -163,8 +176,9 @@ local function CheckBags()
                     if seeded and c.item.level <= level and TRM:ItemTypeAllowed(c.item) then
                         local gain, pool = BestGain(c)
                         if gain > 0.05 then
-                            TRM:Print(string.format("regen upgrade in your bags: %s  |cff3fe08a+%.0f score|r (%s)",
-                                link, gain, (POOL_LABEL[pool] or pool or ""):lower()))
+                            TRM:Print(string.format(L2("regen upgrade in your bags: %s  |cff3fe08a+%.0f score|r (%s)",
+                                "melhoria de regeneração nas suas bolsas: %s  |cff3fe08a+%.0f de pontuação|r (%s)"),
+                                link, gain, PoolName(pool)))
                         end
                     end
                 elseif c == false and cache[link] == false then

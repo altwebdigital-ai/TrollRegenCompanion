@@ -9,6 +9,8 @@ local _, TRM = ...
 local W = {}
 TRM.Wish = W
 
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
+
 function W:List()
     TRM.char.wishlist = TRM.char.wishlist or {}
     return TRM.char.wishlist
@@ -70,10 +72,10 @@ function W:Farm(id)
     if boss then
         TRM.char.farmItem = id
         TRM.Dungeon:SetTarget(dungeon.key, boss.name)
-        TRM:Print(string.format("farming %s: %s in %s is your target now.", name, boss.name, dungeon.name))
+        TRM:Print(string.format(L2("farming %s: %s in %s is your target now.", "farmando %s: %s em %s agora é o seu alvo."), name, boss.name, dungeon.name))
     else
-        TRM:Print(string.format("%s: no boss in the Dungeons tab is known to drop it%s.", name,
-            source and (" (source: " .. source .. ")") or ""))
+        TRM:Print(string.format(L2("%s: no boss in the Dungeons tab is known to drop it%s.", "%s: nenhum chefe da aba Masmorras é conhecido por dropar este item%s."), name,
+            source and (L2(" (source: ", " (fonte: ") .. source .. ")") or ""))
     end
 end
 
@@ -114,7 +116,7 @@ local function Toast()
         if self.link then
             GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
             GameTooltip:SetHyperlink(self.link)
-            GameTooltip:AddLine("Click: open the wishlist", 0.6, 0.6, 0.6)
+            GameTooltip:AddLine(L2("Click: open the wishlist", "Clique: abrir a lista de desejos"), 0.6, 0.6, 0.6)
             GameTooltip:Show()
         end
     end)
@@ -131,12 +133,12 @@ function W:Alert(id, kind, extra)
     recent[key] = GetTime()
     local name, link, quality, _, _, _, _, _, _, icon = TRM.API.GetItemInfo(id)
     local HEAD = {
-        loot = "Wishlist item dropped - loot it!",
-        roll = "Wishlist item up for a roll!",
-        other = "Wishlist item went to " .. (extra or "someone"),
-        ah = "Wishlist item on the auction house" .. (extra and (": " .. extra) or ""),
-        cheap = "Cheap on the auction house" .. (extra and (": " .. extra) or ""),
-        bags = "Wishlist: you got it!",
+        loot = L2("Wishlist item dropped - loot it!", "Item da lista de desejos caiu - pegue o loot!"),
+        roll = L2("Wishlist item up for a roll!", "Item da lista de desejos em rolagem!"),
+        other = L2("Wishlist item went to ", "Item da lista de desejos foi para ") .. (extra or L2("someone", "outra pessoa")),
+        ah = L2("Wishlist item on the auction house", "Item da lista de desejos no leilão") .. (extra and (": " .. extra) or ""),
+        cheap = L2("Cheap on the auction house", "Barato no leilão") .. (extra and (": " .. extra) or ""),
+        bags = L2("Wishlist: you got it!", "Lista de desejos: você conseguiu!"),
     }
     local t = Toast()
     t.link = link
@@ -144,7 +146,7 @@ function W:Alert(id, kind, extra)
     local r, g, b = 1, 1, 1
     if quality and TRM.API.GetItemQualityColor then r, g, b = TRM.API.GetItemQualityColor(quality) end
     t.edge:SetVertexColor(r or 1, g or 1, b or 1, 1)
-    t.head:SetText(HEAD[kind] or "Wishlist")
+    t.head:SetText(HEAD[kind] or L2("Wishlist", "Lista de desejos"))
     t.item:SetText(link or name or ("item " .. id))
     t:SetAlpha(1)
     t:Show()
@@ -161,7 +163,7 @@ function W:Alert(id, kind, extra)
         local kit = SOUNDKIT and (SOUNDKIT.RAID_WARNING or SOUNDKIT.READY_CHECK)
         pcall(PlaySound, kit or 8959, "Master")
     end
-    TRM:Print("|cff3fe08awishlist:|r " .. (HEAD[kind] or "") .. " " .. (link or ("item " .. id)))
+    TRM:Print(L2("|cff3fe08awishlist:|r ", "|cff3fe08alista de desejos:|r ") .. (HEAD[kind] or "") .. " " .. (link or ("item " .. id)))
 end
 
 local function ItemID(link)

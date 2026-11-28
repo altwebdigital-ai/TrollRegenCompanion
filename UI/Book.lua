@@ -29,6 +29,8 @@ local function SuffixRoll(key, level)
 end
 local SUFFIX_NAMES = "|cff1eff00\"...of the Whale\"|r (Stamina + Spirit)  or  |cff1eff00\"...of the Boar\"|r (Strength + Spirit)"
 
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
+
 local function Header(parent, text, x, y)
     local fs = Skin.Text(parent, "GameFontNormal")
     fs:SetPoint("TOPLEFT", x, y)
@@ -60,7 +62,8 @@ function BK.ArmorToggles(parent, onChange)
             btn:SetSelected(TRM:TypeEnabled(d))
             if TRM.RefreshGearTab then TRM:RefreshGearTab() end
             if onChange then onChange() end
-        end, "Click to show or hide " .. d.label:lower() .. " items (same switch as Spirit Gear > Types)")
+        end, L2("Click to show or hide " .. d.label:lower() .. " items (same switch as Spirit Gear > Types)",
+            "Clique para mostrar ou esconder itens de " .. TRM.Translate(d.label):lower() .. " (a mesma chave de Equipamento de Espírito > Tipos)"))
         if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("LEFT", bar.label, "RIGHT", 8, 0) end
         b.def = d
         bar.buttons[i] = b
@@ -90,7 +93,7 @@ local function ShowTabTip(key)
     tipIndex[key] = ((tipIndex[key] or 0) % #tips) + 1
     local tip = tips[tipIndex[key]]
     strip.tip = tip
-    strip.text:SetText(string.format("|cffffcc4dTip|r  %s  |cffa99b82- %s|r", tip.short, tip.source.author))
+    strip.text:SetText(string.format(L2("|cffffcc4dTip|r  %s  |cffa99b82- %s|r", "|cffffcc4dDica|r  %s  |cffa99b82- %s|r"), tip.short, tip.source.author))
     strip:Show()
 end
 
@@ -105,20 +108,25 @@ local function ShowTab(key)
     TRM:RefreshBook()
 end
 
+-- (1.6.0) the tabs grouped by what they do; d[4] is the group
 local TAB_DEFS = {
-    { "home", "Home", "Interface\\Icons\\Spell_Nature_Regenerate" },
-    { "pulls", "Pulls", "Interface\\Icons\\INV_Misc_PocketWatch_01" },
-    { "buffs", "Buffs & Food", "Interface\\Icons\\Spell_Nature_Regeneration" },
-    { "gear", "Spirit Gear", "Interface\\Icons\\INV_Chest_Plate06" },
-    { "bis", "BiS Set", "Interface\\Icons\\INV_Misc_Book_09" },
-    { "ah", "Auction House", "Interface\\Icons\\INV_Misc_Coin_01" },
-    { "dungeons", "Dungeons", "Interface\\Icons\\INV_Misc_Map_01" },
-    { "upgrades", "Easy upgrades", "Interface\\Icons\\INV_Misc_Bag_10" },
-    { "talents", "Talents", "Interface\\Icons\\Ability_Warrior_DefensiveStance" },
-    { "wishlist", "Wishlist", "Interface\\Icons\\INV_Misc_Note_01" },
-    { "calc", "Calculator", "Interface\\Icons\\INV_Misc_Gear_01" },
-    { "commands", "Commands", "Interface\\Icons\\INV_Misc_Book_11" },
-    { "changelog", "Changelog", "Interface\\Icons\\INV_Scroll_03" },
+    { "home", "Home", "Interface\\Icons\\Spell_Nature_Regenerate", "regen" },
+    { "pulls", "Pulls", "Interface\\Icons\\INV_Misc_PocketWatch_01", "regen" },
+    { "buffs", "Buffs & Food", "Interface\\Icons\\Spell_Nature_Regeneration", "regen" },
+    { "gear", "Spirit Gear", "Interface\\Icons\\INV_Chest_Plate06", "gear" },
+    { "bis", "BiS Set", "Interface\\Icons\\INV_Misc_Book_09", "gear" },
+    { "upgrades", "Easy upgrades", "Interface\\Icons\\INV_Misc_Bag_10", "gear" },
+    { "wishlist", "Wishlist", "Interface\\Icons\\INV_Misc_Note_01", "gear" },
+    { "ah", "Auction House", "Interface\\Icons\\INV_Misc_Coin_01", "gear" },
+    { "calc", "Calculator", "Interface\\Icons\\INV_Misc_Gear_01", "gear" },
+    { "dungeons", "Dungeons", "Interface\\Icons\\INV_Misc_Map_01", "play" },
+    { "talents", "Talents", "Interface\\Icons\\Ability_Warrior_DefensiveStance", "play" },
+    { "commands", "Commands", "Interface\\Icons\\INV_Misc_Book_11", "help" },
+    { "changelog", "Changelog", "Interface\\Icons\\INV_Scroll_03", "help" },
+}
+local TAB_GROUPS = {
+    regen = { "Regen", "Regen" }, gear = { "Gear", "Equipamento" },
+    play = { "Dungeons & talents", "Masmorras e talentos" }, help = { "Help", "Ajuda" },
 }
 
 -- Size and position are saved account-wide.
@@ -142,6 +150,9 @@ local HEADER_H = 52
 -- fights, Spirit items, buffs).
 -------------------------------------------------------------------------------
 local KIND_COLOR = "8a8578"
+-- the result kinds as Portuguese shows them (already in capitals: Lua's upper() skips accents)
+local KIND_PT = { Tab = "ABA", Dungeon = "MASMORRA", Boss = "CHEFE", Tip = "DICA", Fights = "LUTAS",
+    Buff = "BUFF", Talent = "TALENTO", Item = "ITEM" }
 
 local function AddResult(out, seen, r)
     local k = r.kind .. ":" .. r.label
@@ -161,7 +172,7 @@ function TRM:SearchAll(q)
     if not q or #q < 2 then return out end
 
     for _, d in ipairs(TAB_DEFS) do
-        local sc = Score(d[2], q)
+        local sc = Score(d[2], q) or Score(TRM.Translate(d[2]), q)
         if sc then
             AddResult(out, seen, { kind = "Tab", label = d[2], icon = d[3], score = sc - 1,
                 go = function() TRM:OpenBook(d[1]) end })
@@ -173,7 +184,7 @@ function TRM:SearchAll(q)
         for _, d in ipairs(D:List()) do
             local sc = Score(d.name, q)
             if sc then
-                AddResult(out, seen, { kind = "Dungeon", label = d.name, sub = "lvl " .. d.min .. "-" .. d.max,
+                AddResult(out, seen, { kind = "Dungeon", label = d.name, sub = L2("lvl ", "nível ") .. d.min .. "-" .. d.max,
                     icon = d.icon or "Interface\\Icons\\INV_Misc_Map_01", score = sc,
                     go = function() TRM:ShowBoss(d.key, nil) end })
             end
@@ -204,7 +215,7 @@ function TRM:SearchAll(q)
         if n:lower():find(q, 1, true) then counts[n] = (counts[n] or 0) + 1 end
     end
     for n, c in pairs(counts) do
-        AddResult(out, seen, { kind = "Fights", label = n, sub = c .. " fight" .. (c > 1 and "s" or ""), score = 2,
+        AddResult(out, seen, { kind = "Fights", label = n, sub = c .. (c > 1 and L2(" fights", " lutas") or L2(" fight", " luta")), score = 2,
             icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", go = function() TRM:ShowPullsFor(n) end })
     end
 
@@ -241,7 +252,7 @@ function TRM:SearchAll(q)
             end
             AddResult(out, seen, { kind = "Item", label = "|c" .. hex .. name .. "|r", plain = name, link = link, id = id,
                 icon = icon, score = Score(name, q) + 2,
-                sub = (TRM.Wish and TRM.Wish:Has(id)) and "on wishlist" or "click: wishlist",
+                sub = (TRM.Wish and TRM.Wish:Has(id)) and L2("on wishlist", "na lista de desejos") or L2("click: wishlist", "clique: lista de desejos"),
                 go = function() if TRM.Wish then TRM.Wish:Toggle(id) end end })
             n = n + 1
             if n >= 25 then break end
@@ -330,21 +341,22 @@ function TRM:UpdateSearch(q)
             r.result = e
             r.icon:SetTexture(e.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
             r.label:SetText(e.label .. (e.sub and ("  |cff" .. KIND_COLOR .. e.sub .. "|r") or ""))
-            r.kind:SetText(string.upper(e.kind))
+            r.kind:SetText(L2(string.upper(e.kind), KIND_PT[e.kind] or string.upper(e.kind)))
             r:Show()
         else
             r:Hide()
         end
     end
     if shown == 0 then
-        searchResults.empty:SetText("Nothing found for \"" .. q .. "\".\nTry a boss, dungeon, enemy, item or buff name.")
+        searchResults.empty:SetText(L2("Nothing found for \"" .. q .. "\".\nTry a boss, dungeon, enemy, item or buff name.",
+            "Nada encontrado para \"" .. q .. "\".\nTente o nome de um chefe, masmorra, inimigo, item ou buff."))
         searchResults.empty:Show()
         searchResults:SetHeight(52)
     else
         searchResults.empty:Hide()
         searchResults:SetHeight(16 + shown * 25 + (#res > shown and 16 or 0))
     end
-    searchResults.more:SetText(#res > shown and string.format("%d more - type more letters", #res - shown) or "")
+    searchResults.more:SetText(#res > shown and string.format(L2("%d more - type more letters", "mais %d - digite mais letras"), #res - shown) or "")
     searchResults:Show()
 end
 
@@ -468,7 +480,7 @@ local function CreateBook()
             if self.SetBackdropBorderColor then self:SetBackdropBorderColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1) end
             GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
             GameTooltip:SetText(tip, 1, 1, 1)
-            GameTooltip:AddLine(string.format("Now %d%%", math.floor((TRM.db.bookScale or 1) * 100 + 0.5)), 0.7, 0.7, 0.7)
+            GameTooltip:AddLine(string.format(L2("Now %d%%", "Agora %d%%"), math.floor((TRM.db.bookScale or 1) * 100 + 0.5)), 0.7, 0.7, 0.7)
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function(self)
@@ -477,9 +489,9 @@ local function CreateBook()
         end)
         return b
     end
-    local bigger = SizeButton("A+", 0.1, "Bigger text")
+    local bigger = SizeButton("A+", 0.1, L2("Bigger text", "Texto maior"))
     bigger:SetPoint("RIGHT", BK.book.search, "LEFT", -10, 0)
-    local smaller = SizeButton("A-", -0.1, "Smaller text")
+    local smaller = SizeButton("A-", -0.1, L2("Smaller text", "Texto menor"))
     smaller:SetPoint("RIGHT", bigger, "LEFT", -4, 0)
     BK.book.search:HookScript("OnEditFocusGained", function(self)
         if (self.query or "") ~= "" then TRM:UpdateSearch(self.query) end
@@ -494,8 +506,8 @@ local function CreateBook()
 
     -- sidebar: a quiet column, a hairline on its right
     local side = CreateFrame("Frame", nil, BK.book)
-    side:SetPoint("TOPLEFT", 8, -HEADER_H - 10)
-    side:SetPoint("BOTTOMLEFT", 8, 28)
+    side:SetPoint("TOPLEFT", 14, -HEADER_H - 12)
+    side:SetPoint("BOTTOMLEFT", 14, 32)
     side:SetWidth(SIDEBAR_W)
     local sideRule = Skin.Fill(BK.book, Skin.LINE[1], Skin.LINE[2], Skin.LINE[3], 1, "ARTWORK")
     sideRule:SetWidth(1)
@@ -513,20 +525,47 @@ local function CreateBook()
         foot:SetVertexColor(Skin.ART_TINT[1], Skin.ART_TINT[2], Skin.ART_TINT[3], 1)
         Skin.Gradient(foot, { 1, 0.9, 0.75, 0 }, { 1, 0.9, 0.75, 0.22 })
     end
-    for i, d in ipairs(TAB_DEFS) do
+    -- tabs in groups: a small gold label over each group, a little air between
+    local y, group = 0, nil
+    local pt = TRM.db and TRM.db.lang == "pt"
+    local TAB_H, TAB_STEP = 32, 35
+    for _, d in ipairs(TAB_DEFS) do
+        if d[4] ~= group then
+            group = d[4]
+            if y ~= 0 then y = y - 6 end
+            local g = Skin.Text(side, "GameFontNormalSmall")
+            g:SetPoint("TOPLEFT", 6, y - 2)
+            g:SetText(((TAB_GROUPS[group] or {})[pt and 2 or 1] or ""):upper())
+            g:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3], 0.85)
+            y = y - 16
+        end
         local t = Skin.Tab(side, d[2], d[3], SIDEBAR_W - 4, function() ShowTab(d[1]) end)
-        t:SetPoint("TOPLEFT", 0, -(i - 1) * 42)
+        t:SetHeight(TAB_H)
+        t:SetPoint("TOPLEFT", 0, y)
+        y = y - TAB_STEP
         tabs[d[1]] = t
         local page = CreateFrame("Frame", nil, BK.book)
-        page:SetPoint("TOPLEFT", SIDEBAR_W + 26, -HEADER_H - 10)
-        page:SetPoint("BOTTOMRIGHT", -12, 28)
+        page:SetPoint("TOPLEFT", SIDEBAR_W + 32, -HEADER_H - 12)
+        page:SetPoint("BOTTOMRIGHT", -18, 32)
         pages[d[1]] = page
+    end
+
+    -- Settings at the end of the Help group: opens the add-on's options
+    -- (Appearance, fonts, alerts...)
+    do
+        local t = Skin.Tab(side, pt and "Configurações" or "Settings", "Interface\\Icons\\Trade_Engineering", SIDEBAR_W - 4, function()
+            BK.book:Hide()            -- the options panel opens underneath otherwise
+            if TRM.OpenOptions then TRM:OpenOptions() end
+        end)
+        t:SetHeight(TAB_H)
+        t:SetPoint("TOPLEFT", 0, y)
+        BK.settingsTab = t
     end
 
     -- footer: credit, tip strip, resize grip
     local ver = Skin.Text(BK.book, "GameFontDisableSmall")
     ver:SetPoint("BOTTOMLEFT", Skin.Bevel() and 40 or 16, 10)
-    ver:SetText("v" .. (TRM.version or "") .. "  /  made by " .. Skin.HEX.accent .. "Azr|r  (inspired by KallTorak)")
+    ver:SetText("v" .. (TRM.version or "") .. L2("  /  made by ", "  /  feito por ") .. Skin.HEX.accent .. "Azr|r  " .. L2("(inspired by KallTorak)", "(inspirado em KallTorak)"))
     local grip = CreateFrame("Button", nil, BK.book)
     grip:SetSize(16, 16)
     grip:SetPoint("BOTTOMRIGHT", -6, 6)
@@ -546,12 +585,12 @@ local function CreateBook()
         local t = self.tip
         if not t then return end
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:AddLine("Tip", Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
+        GameTooltip:AddLine(L2("Tip", "Dica"), Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
         GameTooltip:AddLine(t.text, 1, 1, 1, true)
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine(t.source.author .. (t.source.title and (", " .. t.source.title) or ""), 0.78, 0.70, 0.52, true)
         GameTooltip:AddLine(t.source.url, 0.6, 0.6, 0.6, true)
-        GameTooltip:AddLine("Click for the next tip", 0.6, 0.6, 0.6)
+        GameTooltip:AddLine(L2("Click for the next tip", "Clique para a próxima dica"), 0.6, 0.6, 0.6)
         GameTooltip:Show()
     end)
     strip:SetScript("OnLeave", GameTooltip_Hide)
@@ -643,7 +682,7 @@ function TRM:SetBookScale(v)
         BK.book:SetScale(v)
         if BK.book:IsShown() then self:RefreshBook() end
     end
-    self:Print(string.format("Companion text size %d%%.", v * 100))
+    self:Print(string.format(L2("Companion text size %d%%.", "tamanho do texto do Companion: %d%%."), v * 100))
 end
 
 -- keepOpen: show the tab even when it is already open (no toggle)
@@ -670,8 +709,8 @@ end
 
 -- Tab names and the header follow the EN/PT switch.
 local TAB_PT = {
-    home = "Inicio", pulls = "Lutas", buffs = "Buffs e comida", gear = "Equip. de Espirito", bis = "Melhor conjunto",
-    ah = "Leilao", dungeons = "Dungeons", upgrades = "Upgrades faceis", talents = "Talentos", wishlist = "Wishlist", calc = "Calculadora",
+    home = "Início", pulls = "Lutas", buffs = "Buffs e comida", gear = "Equipamento de Espírito", bis = "Melhor conjunto",
+    ah = "Leilão", dungeons = "Masmorras", upgrades = "Melhorias fáceis", talents = "Talentos", wishlist = "Lista de desejos", calc = "Calculadora",
     commands = "Comandos", changelog = "Novidades",
 }
 local function ApplyLanguage()
@@ -681,7 +720,7 @@ local function ApplyLanguage()
         if t then t.label:SetText(pt and TAB_PT[d[1]] or d[2]) end
     end
     local b = BK.book
-    if b.tag then b.tag:SetText(pt and "Espirito  /  regen  /  solo" or "Spirit  /  regen  /  solo") end
+    if b.tag then b.tag:SetText(pt and "Espírito  /  regen  /  solo" or "Spirit  /  regen  /  solo") end
     if b.search and b.search.hint then
         b.search.hint:SetText(pt and "Buscar tudo: chefe, inimigo, item, buff..." or "Search everything: boss, enemy, item, buff...")
     end
@@ -761,7 +800,7 @@ end
 function TRM:SetTheme(key)
     if not (Skin.THEMES and Skin.THEMES[key]) then return end
     if InCombatLockdown and InCombatLockdown() then
-        self:Print("change the theme out of combat.")
+        self:Print(L2("change the theme out of combat.", "troque o tema fora de combate."))
         return
     end
     self.db.theme = key
@@ -769,5 +808,5 @@ function TRM:SetTheme(key)
     self:RebuildHUD()
     self:RebuildBook()
     local t = Skin.THEMES[key]
-    self:Print("theme: " .. ((self.db.lang == "pt") and t.pt or t.name) .. ".")
+    self:Print(L2("theme: ", "tema: ") .. ((self.db.lang == "pt") and t.pt or t.name) .. ".")
 end

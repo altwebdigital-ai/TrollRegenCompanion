@@ -1,5 +1,6 @@
 -- Troll Regen Companion - Copyright (c) 2026 Azr. All rights reserved. Inspired by KallTorak. See LICENSE.txt.
 local _, TRM = ...
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
 -- "Is it worth it?": every gain and loss in the same coin, health per second.
 --
@@ -80,7 +81,7 @@ ev:SetScript("OnEvent", function(_, event)
     end)
     if not ok and not S.warned then
         S.warned = true
-        TRM:Print("damage measuring is off on this client: " .. tostring(err))
+        TRM:Print(L2("damage measuring is off on this client: ", "a medição de dano está desligada neste cliente: ") .. tostring(err))
     end
 end)
 
@@ -422,27 +423,27 @@ function S:Verdict(link)
             local m = b.healLo and (v.setNow or 0) >= b.n and self:MeasuredProc(b.healLo, b.healHi)
             if m then
                 v.procHPS = v.procHPS + m.effHps
-                table.insert(v.procLines, { string.format("  heal on block (%d pieces): measured, %d procs in your fights", b.n, m.n), m.effHps })
+                table.insert(v.procLines, { string.format(L2("  heal on block (%d pieces): measured, %d procs in your fights", "  cura ao bloquear (%d peças): medida, %d procs nas suas lutas"), b.n, m.n), m.effHps })
             elseif b.onBlock and blocksPerSec and A.procChance then
                 local h = blocksPerSec * A.procChance * heal
                 v.procHPS = v.procHPS + h
-                table.insert(v.procLines, { string.format("  heal on block (%d pieces): %.2f blocks/s x %d%% x %d%s", b.n, blocksPerSec,
-                    A.procChance * 100, heal, double and " (doubled here)" or ""), h })
+                table.insert(v.procLines, { string.format(L2("  heal on block (%d pieces): %.2f blocks/s x %d%% x %d%s", "  cura ao bloquear (%d peças): %.2f bloqueios/s x %d%% x %d%s"), b.n, blocksPerSec,
+                    A.procChance * 100, heal, double and L2(" (doubled here)", " (dobrada aqui)") or ""), h })
             elseif b.onBlock and blocksPerSec then
-                table.insert(v.procLines, { string.format("  heal on block (%d pieces): you block %.2f/s, heals %d; chance not published - not counted", b.n, blocksPerSec, heal) })
+                table.insert(v.procLines, { string.format(L2("  heal on block (%d pieces): you block %.2f/s, heals %d; chance not published - not counted", "  cura ao bloquear (%d peças): você bloqueia %.2f/s, cura %d; chance não publicada - não conta"), b.n, blocksPerSec, heal) })
             else
-                table.insert(v.procLines, { string.format("  heal on block (%d pieces): needs your blocks - fight with a shield", b.n) })
+                table.insert(v.procLines, { string.format(L2("  heal on block (%d pieces): needs your blocks - fight with a shield", "  cura ao bloquear (%d peças): precisa dos seus bloqueios - lute de escudo"), b.n) })
             end
         end
         if b.staStack then
             v.staBuffer = v.staBuffer + b.staStack * 10
-            table.insert(v.procLines, { string.format("  Stamina stacks (%d pieces): up to +%d HP in long fights", b.n, b.staStack * 10) })
+            table.insert(v.procLines, { string.format(L2("  Stamina stacks (%d pieces): up to +%d HP in long fights", "  Vigor acumulado (%d peças): até +%d de vida em lutas longas"), b.n, b.staStack * 10) })
         end
         if b.armorProc then
             local h = A.armorUptime and self:ArmorHPS(b.armorProc * A.armorUptime, phys) or nil
             if h then v.procHPS = v.procHPS + h end
-            table.insert(v.procLines, { A.armorUptime and string.format("  armor proc (%d pieces): +%d armor x %d%% uptime", b.n, b.armorProc, A.armorUptime * 100)
-                or string.format("  armor proc (%d pieces): +%d armor; uptime not published - not counted", b.n, b.armorProc), h })
+            table.insert(v.procLines, { A.armorUptime and string.format(L2("  armor proc (%d pieces): +%d armor x %d%% uptime", "  proc de armadura (%d peças): +%d de armadura x %d%% do tempo ativo"), b.n, b.armorProc, A.armorUptime * 100)
+                or string.format(L2("  armor proc (%d pieces): +%d armor; uptime not published - not counted", "  proc de armadura (%d peças): +%d de armadura; tempo ativo não publicado - não conta"), b.n, b.armorProc), h })
         end
     end
     v.total = v.regen + (v.armorHPS or 0) + (v.defHPS or 0) + v.procHPS
@@ -457,28 +458,28 @@ function S:AddLines(tooltip, link, Head)
     Head()
     local function hps(x) return string.format("%+.2f hp/s", x) end
     local col = v.total > 0.02 and "|cff4cff66" or (v.total < -0.02 and "|cffff6e62" or "|cffbbbbbb")
-    local word = v.total > 0.02 and "worth it" or (v.total < -0.02 and "keep yours" or "about even")
-    tooltip:AddDoubleLine("Sustain vs " .. (v.wornName or "empty slot"), col .. word .. "  " .. hps(v.total) .. "|r", 1, 0.82, 0, 1, 1, 1)
+    local word = v.total > 0.02 and L2("worth it", "vale a pena") or (v.total < -0.02 and L2("keep yours", "fique com o seu") or L2("about even", "quase igual"))
+    tooltip:AddDoubleLine(L2("Sustain vs ", "Resistência contra ") .. (v.wornName or L2("empty slot", "espaço vazio")), col .. word .. "  " .. hps(v.total) .. "|r", 1, 0.82, 0, 1, 1, 1)
     if v.dSpi ~= 0 or v.dHp5 ~= 0 then
-        tooltip:AddDoubleLine(string.format("  regen (%+d Spirit%s)", v.dSpi, v.dHp5 ~= 0 and string.format(", %+d HP5", v.dHp5) or ""),
+        tooltip:AddDoubleLine(string.format(L2("  regen (%+d Spirit%s)", "  regeneração (%+d de Espírito%s)"), v.dSpi, v.dHp5 ~= 0 and string.format(", %+d HP5", v.dHp5) or ""),
             hps(v.regen), 0.8, 0.8, 0.8, 0.8, 0.8, 0.8)
     end
     if v.dArmor ~= 0 then
         if v.armorHPS then
-            tooltip:AddDoubleLine(string.format("  damage saved (%+d armor)", v.dArmor), hps(v.armorHPS), 0.8, 0.8, 0.8, 0.8, 0.8, 0.8)
+            tooltip:AddDoubleLine(string.format(L2("  damage saved (%+d armor)", "  dano evitado (%+d de armadura)"), v.dArmor), hps(v.armorHPS), 0.8, 0.8, 0.8, 0.8, 0.8, 0.8)
         else
-            tooltip:AddLine(string.format("  %+d armor: not weighed yet (fight a few times so I can measure your damage taken)", v.dArmor), 0.6, 0.6, 0.6, true)
+            tooltip:AddLine(string.format(L2("  %+d armor: not weighed yet (fight a few times so I can measure your damage taken)", "  %+d de armadura: ainda não pesada (lute algumas vezes para eu medir o dano que você leva)"), v.dArmor), 0.6, 0.6, 0.6, true)
         end
     end
     if v.dDef ~= 0 and v.defHPS then
-        tooltip:AddDoubleLine(string.format("  damage saved (%+d Defense)", v.dDef), hps(v.defHPS), 0.8, 0.8, 0.8, 0.8, 0.8, 0.8)
+        tooltip:AddDoubleLine(string.format(L2("  damage saved (%+d Defense)", "  dano evitado (%+d de Defesa)"), v.dDef), hps(v.defHPS), 0.8, 0.8, 0.8, 0.8, 0.8, 0.8)
     end
     if v.dSta ~= 0 then
-        tooltip:AddDoubleLine(string.format("  health buffer (%+d Stamina)", v.dSta), string.format("%+d HP", v.dSta * 10), 0.8, 0.8, 0.8, 0.8, 0.8, 0.8)
+        tooltip:AddDoubleLine(string.format(L2("  health buffer (%+d Stamina)", "  reserva de vida (%+d de Vigor)"), v.dSta), string.format(L2("%+d HP", "%+d de vida"), v.dSta * 10), 0.8, 0.8, 0.8, 0.8, 0.8, 0.8)
     end
     if v.setName then
-        tooltip:AddLine(string.format("  %s: %d -> %d of %d%s", v.setName, v.setNow, v.setAfter, v.setTotal,
-            v.nextBonus and string.format("  (next: (%d) %s)", v.nextBonus.n, v.nextBonus.text) or ""), 0.85, 0.75, 0.45, true)
+        tooltip:AddLine(string.format(L2("  %s: %d -> %d of %d%s", "  %s: %d -> %d de %d%s"), v.setName, v.setNow, v.setAfter, v.setTotal,
+            v.nextBonus and string.format(L2("  (next: (%d) %s)", "  (próximo: (%d) %s)"), v.nextBonus.n, v.nextBonus.text) or ""), 0.85, 0.75, 0.45, true)
     end
     for _, pl in ipairs(v.procLines or {}) do
         if pl[2] then
@@ -490,14 +491,14 @@ function S:AddLines(tooltip, link, Head)
     if #(v.procLines or {}) > 0 then
         local A = self:Assumptions()
         if A.procChance or A.armorUptime then
-            tooltip:AddLine(string.format("  your proc numbers: chance %s, armor uptime %s (/trm assume)",
+            tooltip:AddLine(string.format(L2("  your proc numbers: chance %s, armor uptime %s (/trm assume)", "  seus números de proc: chance %s, tempo ativo da armadura %s (/trm assume)"),
                 A.procChance and (A.procChance * 100 .. "%") or "-", A.armorUptime and (A.armorUptime * 100 .. "%") or "-"), 0.5, 0.5, 0.5, true)
         end
     end
-    for _, pr in ipairs(v.procs) do tooltip:AddLine("  not counted (chance unknown): " .. pr, 0.6, 0.6, 0.6, true) end
-    if v.lostSet then tooltip:AddLine("  you'd lose a " .. v.lostSet .. " bonus", 1, 0.5, 0.4) end
+    for _, pr in ipairs(v.procs) do tooltip:AddLine(L2("  not counted (chance unknown): ", "  não conta (chance desconhecida): ") .. pr, 0.6, 0.6, 0.6, true) end
+    if v.lostSet then tooltip:AddLine(string.format(L2("  you'd lose a %s bonus", "  você perderia um bônus de %s"), v.lostSet), 1, 0.5, 0.4) end
     if v.physDPS then
-        tooltip:AddLine(string.format("  from your last %d fights: %.1f physical damage/s taken", v.measured, v.physDPS), 0.5, 0.5, 0.5)
+        tooltip:AddLine(string.format(L2("  from your last %d fights: %.1f physical damage/s taken", "  das suas últimas %d lutas: %.1f de dano físico/s recebido"), v.measured, v.physDPS), 0.5, 0.5, 0.5)
     end
 end
 

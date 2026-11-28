@@ -308,7 +308,7 @@ local function TalentButton(parent)
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine(string.format(TT("Build: %d of %d points", "Build: %d de %d pontos"), self.goalN, self.t.max),
                 Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
-            if self.isNext then GameTooltip:AddLine(TT("Your next point goes here.", "Seu proximo ponto vai aqui."), 0.5, 0.9, 0.6) end
+            if self.isNext then GameTooltip:AddLine(TT("Your next point goes here.", "Seu próximo ponto vai aqui."), 0.5, 0.9, 0.6) end
         else
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine(TT("Not in this build.", "Fora desta build."), 0.6, 0.6, 0.6)
@@ -393,7 +393,7 @@ local function CustomBuild()
     return {
         name = "My build", pt = "Minha build", icon = "Interface\\Icons\\INV_Misc_Note_02",
         about = "Your own plan on the real trees. Left-click a talent: +1 point. Right-click: -1. Start from a build below or from what you have now.",
-        aboutPt = "Seu proprio plano nas arvores reais. Clique esquerdo num talento: +1 ponto. Direito: -1. Comece de uma build abaixo ou do que voce tem agora.",
+        aboutPt = "Seu próprio plano nas árvores reais. Clique esquerdo em um talento: +1 ponto. Clique direito: -1. Comece de uma build abaixo ou do que você tem agora.",
         order = order,
     }
 end
@@ -405,18 +405,18 @@ local function ValidOrder(names, talents, tabs)
     for _, name in ipairs(names) do
         local t = talents[name]
         if t then
-            if (count[name] or 0) >= t.max then return false, name .. ": already at max rank" end
+            if (count[name] or 0) >= t.max then return false, name .. TT(": already at max rank", ": já está no grau máximo") end
             if (inTab[t.tab] or 0) < (t.tier - 1) * 5 then
-                return false, string.format("%s needs %d points in %s first", name, (t.tier - 1) * 5, tabs[t.tab].name)
+                return false, string.format(TT("%s needs %d points in %s first", "%s precisa de %d pontos em %s antes"), name, (t.tier - 1) * 5, tabs[t.tab].name)
             end
             local pre = t.prereq and talents[t.prereq]
             if pre and (count[pre.name] or 0) < pre.max then
-                return false, string.format("%s needs %s maxed first", name, pre.name)
+                return false, string.format(TT("%s needs %s maxed first", "%s precisa de %s no grau máximo antes"), name, pre.name)
             end
             count[name] = (count[name] or 0) + 1
             inTab[t.tab] = (inTab[t.tab] or 0) + 1
             total = total + 1
-            if total > MAX_POINTS then return false, "51 points is the most you can spend" end
+            if total > MAX_POINTS then return false, TT("51 points is the most you can spend", "51 pontos é o máximo que você pode gastar") end
         end
     end
     return true
@@ -446,7 +446,7 @@ function TRM:PlanTalent(t, delta)
         local ok = ValidOrder(order, talents, tabs)
         if not ok then
             table.insert(order, at, t.name)
-            UIErrorsFrame:AddMessage("Other planned points depend on this one: take those back first.", 1, 0.3, 0.3)
+            UIErrorsFrame:AddMessage(TT("Other planned points depend on this one: take those back first.", "Outros pontos planejados dependem deste: tire esses antes."), 1, 0.3, 0.3)
             return
         end
     end
@@ -498,7 +498,7 @@ local function BuildTalents(page)
     page.pickBtn = Skin.Button(page, "", 330, 22, function()
         page.menu:SetShown(not page.menu:IsShown())
         if page.advice then page.advice:Hide() end
-    end, "Choose a build")
+    end, TT("Choose a build", "Escolha uma build"))
     page.pickBtn:SetPoint("LEFT", page.title, "RIGHT", 16, 0)
     page.pickBtn.text:SetJustifyH("LEFT")
     local menu = Skin.Panel(nil, page, 330, 20, 0.98)
@@ -537,10 +537,11 @@ local function BuildTalents(page)
     page.menu = menu
 
     -- "Fury or Prot?": what each source says about when to level what
-    page.adviceBtn = Skin.Button(page, "Fury or Prot?", 110, 22, function()
+    page.adviceBtn = Skin.Button(page, TT("Fury or Prot?", "Fúria ou Proteção?"), 110, 22, function()
         page.advice:SetShown(not page.advice:IsShown())
         page.menu:Hide()
-    end, "When to level Fury, Arms or Protection - from KallTorak, Ahlaundoh and MetaGoblin")
+    end, TT("When to level Fury, Arms or Protection - from KallTorak, Ahlaundoh and MetaGoblin",
+        "Quando subir de nível com Fúria, Armas ou Proteção - segundo KallTorak, Ahlaundoh e MetaGoblin"))
     page.adviceBtn:SetPoint("LEFT", page.pickBtn, "RIGHT", 8, 0)
     local adv = Skin.Panel(nil, page, 460, 20, 0.98)
     adv:SetFrameStrata("DIALOG")
@@ -639,8 +640,10 @@ local function BuildTalents(page)
     bar:SetPoint("TOPLEFT", nx, "BOTTOMLEFT", 0, -8)
     bar:SetSize(ORDER_W, 22)
     local starts = {
-        { "ahl_fury", "Fury", "Start from Ahlaundoh's Fury build" }, { "kt_prot", "Prot", "Start from KallTorak's Protection build" },
-        { "mine", "Mine", "Start from the talents you have now" }, { "empty", "Clear", "Empty plan" },
+        { "ahl_fury", TT("Fury", "Fúria"), TT("Start from Ahlaundoh's Fury build", "Começar da build de Fúria do Ahlaundoh") },
+        { "kt_prot", TT("Prot", "Proteção"), TT("Start from KallTorak's Protection build", "Começar da build de Proteção do KallTorak") },
+        { "mine", TT("Mine", "Os meus"), TT("Start from the talents you have now", "Começar dos talentos que você tem agora") },
+        { "empty", TT("Clear", "Limpar"), TT("Empty plan", "Plano vazio") },
     }
     local bw = math.floor((ORDER_W - 3 * 4) / 4)
     for i, d in ipairs(starts) do
@@ -717,7 +720,7 @@ local function RefreshTalents(page)
     page.title:SetText(TT("Talents", "Talentos"))
     local function Label(k)
         local bd = TRM.TalentBuilds[k]
-        if not bd then return TT("My build", "Minha build"), TT("Your own plan", "Seu proprio plano") end
+        if not bd then return TT("My build", "Minha build"), TT("Your own plan", "Seu próprio plano") end
         return TT(bd.name, bd.pt), bd.author
     end
     local nm, by = Label(talentBuild)
@@ -733,14 +736,14 @@ local function RefreshTalents(page)
     local src = TRM.TalentBuilds[talentBuild]
     page.about:SetText((b and TT(b.about, b.aboutPt) or "")
         .. ((src and src.author) and ("  |cffa09c92- " .. TT("from ", "de ") .. src.author .. "|r") or ""))
-    page.advice.title:SetText(TT("Fury or Prot? What the sources say", "Fury ou Prot? O que as fontes dizem"))
+    page.advice.title:SetText(TT("Fury or Prot? What the sources say", "Fúria ou Proteção? O que as fontes dizem"))
     for _, l in ipairs(page.advice.lines) do l.text:SetText(TT(l.data.en, l.data.pt)) end
-    page.adviceBtn:SetText(TT("Fury or Prot?", "Fury ou Prot?"))
+    page.adviceBtn:SetText(TT("Fury or Prot?", "Fúria ou Proteção?"))
     page.noOrder = src and src.noOrder
     local unspent = unspentPts or 0
     local spent = 0
     for _, tb in ipairs(tabs) do spent = spent + (tb.spent or 0) end
-    page.status:SetText(string.format(TT("Level %d  /  %d spent  /  %s unspent", "Nivel %d  /  %d gastos  /  %s livres"),
+    page.status:SetText(string.format(TT("Level %d  /  %d spent  /  %s unspent", "Nível %d  /  %d gastos  /  %s livres"),
         UnitLevel("player"), spent, (unspent and unspent > 0) and ("|cff7fd99a" .. unspent .. "|r") or "0"))
 
     -- trees
@@ -845,25 +848,25 @@ local function RefreshTalents(page)
     local st = plan and plan.nextStep
     if st then
         nx.icon:SetTexture(st.t.icon)
-        nx.label:SetText(TT("NEXT POINT", "PROXIMO PONTO"))
+        nx.label:SetText(TT("NEXT POINT", "PRÓXIMO PONTO"))
         nx.name:SetText(st.name)
         if st.blocked then
             nx.sub:SetText(st.needTier > 0
                 and string.format(TT("Needs %d more point(s) in %s first", "Precisa de mais %d ponto(s) em %s antes"), st.needTier, tabs[st.t.tab].name)
                 or TT("Needs its prerequisite talent first", "Precisa do talento anterior antes"))
         elseif page.noOrder then
-            nx.sub:SetText(string.format(TT("Rank %d of %d  -  points only, no leveling order", "Rank %d de %d  -  so pontos, sem ordem de upar"), st.rank, st.max))
+            nx.sub:SetText(string.format(TT("Rank %d of %d  -  points only, no leveling order", "Grau %d de %d  -  só os pontos, sem ordem por nível"), st.rank, st.max))
         else
-            nx.sub:SetText(string.format(TT("Rank %d of %d  -  planned for level %d", "Rank %d de %d  -  previsto no nivel %d"), st.rank, st.max, st.level))
+            nx.sub:SetText(string.format(TT("Rank %d of %d  -  planned for level %d", "Grau %d de %d  -  previsto para o nível %d"), st.rank, st.max, st.level))
         end
     else
         local doneAll = plan and #plan.steps > 0
         for _, s in ipairs(plan and plan.steps or {}) do if not s.done then doneAll = false break end end
         nx.icon:SetTexture(TRM.TalentBuilds[talentBuild] and TRM.TalentBuilds[talentBuild].icon)
-        nx.label:SetText(doneAll and TT("BUILD COMPLETE", "BUILD COMPLETA") or TT("NEXT POINT", "PROXIMO PONTO"))
+        nx.label:SetText(doneAll and TT("BUILD COMPLETE", "BUILD COMPLETA") or TT("NEXT POINT", "PRÓXIMO PONTO"))
         nx.name:SetText(doneAll and TT("Every point is in place", "Todos os pontos no lugar")
             or TT("Off the build path", "Fora do caminho da build"))
-        nx.sub:SetText(doneAll and "" or TT("Your points differ from this build: compare the trees.", "Seus pontos diferem desta build: compare as arvores."))
+        nx.sub:SetText(doneAll and "" or TT("Your points differ from this build: compare the trees.", "Seus pontos diferem desta build: compare as árvores."))
         if custom and plan and #plan.steps == 0 then
             nx.label:SetText(TT("MY BUILD", "MINHA BUILD"))
             nx.name:SetText(TT("Empty plan", "Plano vazio"))
@@ -874,7 +877,7 @@ local function RefreshTalents(page)
     for _, s in ipairs(plan and plan.steps or {}) do if s.done then done = done + 1 end end
     page.orderTitle:SetText((custom and string.format(TT("Planned %d / 51  -  ", "Planejados %d / 51  -  "), plan and #plan.steps or 0) or "")
         .. string.format(TT("Order  %d / %d", "Ordem  %d / %d"), done, plan and #plan.steps or 0)
-        .. ((plan and #plan.missing > 0) and ("  |cffdb867a" .. #plan.missing .. TT(" not found", " nao encontrado(s)") .. "|r") or ""))
+        .. ((plan and #plan.missing > 0) and ("  |cffdb867a" .. #plan.missing .. TT(" not found", " não encontrado(s)") .. "|r") or ""))
     page.order.items = plan and plan.steps or {}
     -- open the list where the next point is
     if st and not page.scrolledTo then

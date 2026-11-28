@@ -27,14 +27,14 @@ local function BuildUpgrades(page)
 
     page.list = Skin.List(page, 40, 12, function(parent)
         local r = Skin.ItemRow(parent, 40)
-        r.go = Skin.Button(r.fg, "Map", 64, 20, function(btn)
+        r.go = Skin.Button(r.fg, L("Map", "Mapa"), 64, 20, function(btn)
             if btn.quest then TRM.Quest:ShowOnMap(btn.quest)
             elseif btn.boss then TRM.Dungeon:SetTarget(btn.dungeon.key, btn.boss.name) end
         end)
         r.go:SetPoint("RIGHT", r, "RIGHT", -10, 0)
         r.go:HookScript("OnEnter", function(btn)
             GameTooltip:SetOwner(btn, "ANCHOR_TOP")
-            GameTooltip:SetText(btn.quest and L("Mark the quest giver on your map", "Marcar quem da a quest no mapa")
+            GameTooltip:SetText(btn.quest and L("Mark the quest giver on your map", "Marcar no mapa quem dá a missão")
                 or L("Make this boss your farm target", "Fazer deste chefe o seu alvo de farm"), 1, 1, 1)
             GameTooltip:Show()
         end)
@@ -80,20 +80,20 @@ local function BuildUpgrades(page)
             if cr then r.iconBorder:SetVertexColor(cr, cg, cb, 1) end
             hex = h or hex
         end
-        r.left:SetText(string.format("|c%s%s|r  |cffa09d97%s|r", hex, it.name, e.slot))
+        r.left:SetText(string.format("|c%s%s|r  |cffa09d97%s|r", hex, it.name, TRM.Translate(e.slot)))
         if e.quest then
             r.sub:SetText(Skin.HEX.accent .. TRM.Quest.Line(e.quest) .. "|r")
             r.go:SetText(L("Map", "Mapa"))
             r.go.quest, r.go.boss, r.go.dungeon = e.quest, nil, nil
             r.go:SetShown(e.quest.starterId ~= nil)
         else
-            r.sub:SetText(Skin.HEX.accent .. string.format(L("Drops from %s, %s (lvl %d-%d)", "Cai de %s, %s (nivel %d-%d)"),
+            r.sub:SetText(Skin.HEX.accent .. string.format(L("Drops from %s, %s (lvl %d-%d)", "Cai de %s, %s (nível %d-%d)"),
                 e.boss.name, e.dungeon.name, e.dungeon.min, e.dungeon.max) .. "|r")
             r.go:SetText("Farm")
             r.go.quest, r.go.boss, r.go.dungeon = nil, e.boss, e.dungeon
         end
         r.right:SetText(string.format("+%.0f", e.gain))
-        r.right2:SetText(string.format("lvl %s%d  %d Spi", it.estimated and "~" or "", it.level, it.spi or 0))
+        r.right2:SetText(string.format(L("lvl %s%d  %d Spi", "nível %s%d  %d de Espírito"), it.estimated and "~" or "", it.level, it.spi or 0))
     end)
     page.list:SetPoint("TOPLEFT", 4, -46)
     page.list:SetPoint("BOTTOMRIGHT", -4, 20)
@@ -105,10 +105,10 @@ end
 
 -- the list is worked out again at most every 5 s (it reads the whole gear list)
 local function RefreshUpgrades(page)
-    page.title:SetText(L("Easy upgrades", "Upgrades faceis"))
+    page.title:SetText(L("Easy upgrades", "Melhorias fáceis"))
     page.note:SetText(L("Better than what you wear by your Regen weights, up to 2 levels above you.  +N = score gained.  Quests from Questie",
-        "Melhor que o que voce usa pelos seus pesos de Regen, ate 2 niveis acima.  +N = pontuacao ganha.  Quests do Questie")
-        .. (TRM.Quest:Available() and "" or L(" (not loaded: no quest list)", " (nao carregado: sem lista de quests)")))
+        "Melhor do que o que você usa pelos seus pesos de Regen, até 2 níveis acima.  +N = pontuação ganha.  Missões do Questie")
+        .. (TRM.Quest:Available() and "" or L(" (not loaded: no quest list)", " (não carregado: sem lista de missões)")))
     page.types:Update()
     local key = table.concat({ tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[1])), tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[2])),
         tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[3])), tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[4])) }, ",")
@@ -117,13 +117,13 @@ local function RefreshUpgrades(page)
         local quests, bosses = TRM:EasyUpgrades()
         local rows = {}
         if #quests > 0 then
-            rows[#rows + 1] = { header = L("Guaranteed: quest rewards", "Garantidos: recompensas de quest"),
-                sub = string.format(L("%d for your level", "%d para o seu nivel"), #quests) }
+            rows[#rows + 1] = { header = L("Guaranteed: quest rewards", "Garantidos: recompensas de missão"),
+                sub = string.format(L("%d for your level", "%d para o seu nível"), #quests) }
             for i = 1, math.min(#quests, 20) do rows[#rows + 1] = quests[i] end
         end
         if #bosses > 0 then
-            rows[#rows + 1] = { header = L("Boss drops near your level", "Drops de chefe perto do seu nivel"),
-                sub = string.format(L("%d bosses in the Dungeons tab", "%d chefes na aba Dungeons"), #bosses) }
+            rows[#rows + 1] = { header = L("Boss drops near your level", "Loot de chefes perto do seu nível"),
+                sub = string.format(L("%d bosses in the Dungeons tab", "%d chefes na aba Masmorras"), #bosses) }
             for i = 1, math.min(#bosses, 20) do rows[#rows + 1] = bosses[i] end
         end
         page.rows = rows
@@ -132,7 +132,7 @@ local function RefreshUpgrades(page)
     page.list.items = page.rows or {}
     page.list:Refresh()
     page.empty:SetText(#(page.rows or {}) == 0 and L("Nothing found right now: your gear already beats what the gear list knows near your level,\nor item data is still loading (look again in a moment).",
-        "Nada agora: seu equipamento ja supera o que a lista conhece perto do seu nivel,\nou os itens ainda estao carregando (veja de novo daqui a pouco).") or "")
+        "Nada por agora: o seu equipamento já supera o que a lista conhece perto do seu nível,\nou os dados dos itens ainda estão carregando (veja de novo daqui a pouco).") or "")
 end
 
 BK.BuildUpgrades = BuildUpgrades

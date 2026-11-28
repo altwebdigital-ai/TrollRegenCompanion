@@ -1,6 +1,8 @@
 -- Troll Regen Companion - Copyright (c) 2026 Azr. All rights reserved. Inspired by KallTorak. See LICENSE.txt.
 local _, TRM = ...
 
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
+
 -- Scans player auras into guide categories (have / missing).
 
 local scanTip
@@ -172,7 +174,7 @@ end
 function TRM:BuffTooltip(cat, owner)
     local s = self.buffState[cat.key]
     GameTooltip:SetOwner(owner, "ANCHOR_BOTTOMRIGHT")
-    GameTooltip:AddLine(cat.label, 1, 0.82, 0)
+    GameTooltip:AddLine(TRM.Translate(cat.label), 1, 0.82, 0)
     if s and #s.auras > 0 then
         for _, a in ipairs(s.auras) do
             local left = ""
@@ -185,16 +187,16 @@ function TRM:BuffTooltip(cat, owner)
             end
         end
     elseif cat.passive then
-        GameTooltip:AddLine(TRM.isTroll and "Active (racial passive)" or "Not a Troll", 0.3, 1, 0.4)
+        GameTooltip:AddLine(TRM.isTroll and L2("Active (racial passive)", "Ativo (passiva racial)") or L2("Not a Troll", "Você não é Troll"), 0.3, 1, 0.4)
     else
-        GameTooltip:AddLine("Missing", 1, 0.3, 0.3)
+        GameTooltip:AddLine(L2("Missing", "Faltando"), 1, 0.3, 0.3)
         local best = self:BestOption(cat)
         if best then
-            GameTooltip:AddDoubleLine("Use: " .. best[1], best[3], 1, 1, 1, 0.6, 1, 0.6)
+            GameTooltip:AddDoubleLine(L2("Use: ", "Usar: ") .. best[1], TRM.Translate(best[3]), 1, 1, 1, 0.6, 1, 0.6)
         end
     end
     if cat.note then
-        GameTooltip:AddLine(cat.note, 0.6, 0.6, 0.6, true)
+        GameTooltip:AddLine(TRM.Translate(cat.note), 0.6, 0.6, 0.6, true)
     end
     GameTooltip:Show()
 end

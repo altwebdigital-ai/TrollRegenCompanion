@@ -1,5 +1,6 @@
 -- Troll Regen Companion - Copyright (c) 2026 Azr. All rights reserved. Inspired by KallTorak. See LICENSE.txt.
 local _, TRM = ...
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
 -- Adds health regen info to the Spirit stat tooltip on the character panel.
 
@@ -15,31 +16,31 @@ local function AddRegenLines(tooltip)
     maxHP = maxHP or 0
     tooltip:AddLine(" ")
     tooltip:AddLine(TRM.color .. "Troll Regen Companion|r")
-    tooltip:AddDoubleLine("Spirit", string.format("%d  |cff9c9c9c(base %d, gear %d, buffs %d)|r",
+    tooltip:AddDoubleLine(L2("Spirit", "Espírito"), string.format(L2("%d  |cff9c9c9c(base %d, gear %d, buffs %d)|r", "%d  |cff9c9c9c(base %d, equipamento %d, buffs %d)|r"),
         spirit, base, math.max(0, spirit - base - pos), pos), 1, 1, 1, 1, 1, 1)
-    tooltip:AddDoubleLine("Out of combat", string.format("%.1f hp/s  -  %.0f /5s  -  %.0f /min", m.oocHPS, m.oocHPS * 5, m.oocPerMin),
+    tooltip:AddDoubleLine(L2("Out of combat", "Fora de combate"), string.format("%.1f hp/s  -  %.0f /5s  -  %.0f /min", m.oocHPS, m.oocHPS * 5, m.oocPerMin),
         0.25, 0.88, 0.54, 1, 1, 1)
-    tooltip:AddDoubleLine("In combat", string.format("%.1f hp/s  -  %.0f /5s  -  %.0f /min", m.combatHPS, m.combatHPS * 5, m.combatPerMin),
+    tooltip:AddDoubleLine(L2("In combat", "Em combate"), string.format("%.1f hp/s  -  %.0f /5s  -  %.0f /min", m.combatHPS, m.combatHPS * 5, m.combatPerMin),
         1, 0.4, 0.35, 1, 1, 1)
-    tooltip:AddDoubleLine("Regen tick (every 2s)", string.format("%.1f OOC / %.1f combat", m.oocTick, m.combatTick),
+    tooltip:AddDoubleLine(L2("Regen tick (every 2s)", "Tick de regeneração (a cada 2 s)"), string.format(L2("%.1f OOC / %.1f combat", "%.1f fora de combate / %.1f em combate"), m.oocTick, m.combatTick),
         0.8, 0.8, 0.8, 1, 1, 1)
     if m.hp5 > 0 then
-        tooltip:AddDoubleLine("HP5 (works in combat)", tostring(m.hp5), 0.8, 0.8, 0.8, 1, 1, 1)
+        tooltip:AddDoubleLine(L2("HP5 (works in combat)", "HP5 (funciona em combate)"), tostring(m.hp5), 0.8, 0.8, 0.8, 1, 1, 1)
     end
     if maxHP > 0 then
-        tooltip:AddDoubleLine("Combat regen % max HP / min", string.format("%.1f%%", m.combatPerMin / maxHP * 100),
+        tooltip:AddDoubleLine(L2("Combat regen % max HP / min", "Regeneração em combate, % da vida máxima / min"), string.format("%.1f%%", m.combatPerMin / maxHP * 100),
             0.8, 0.8, 0.8, 1, 1, 1)
         if m.oocHPS > 0 then
-            tooltip:AddDoubleLine("Empty to full out of combat", TRM.FormatTime(maxHP / m.oocHPS), 0.8, 0.8, 0.8, 1, 1, 1)
+            tooltip:AddDoubleLine(L2("Empty to full out of combat", "De vazio a cheio fora de combate"), TRM.FormatTime(maxHP / m.oocHPS), 0.8, 0.8, 0.8, 1, 1, 1)
         end
         local need = TRM:SpiritForCombatPct(maxHP, TRM.Guide.Formula.targetPctPerMin)
         if need then
             local diff = need - spirit
-            tooltip:AddDoubleLine("Guide goal (25%/min)", diff > 0 and string.format("%.0f Spirit (%.0f more)", need, diff)
-                or string.format("%.0f Spirit - reached", need), 0.8, 0.8, 0.8, diff > 0 and 1 or 0.3, diff > 0 and 0.8 or 1, 0.3)
+            tooltip:AddDoubleLine(L2("Guide goal (25%/min)", "Meta do guia (25%/min)"), diff > 0 and string.format(L2("%.0f Spirit (%.0f more)", "%.0f de Espírito (faltam %.0f)"), need, diff)
+                or string.format(L2("%.0f Spirit - reached", "%.0f de Espírito - alcançado"), need), 0.8, 0.8, 0.8, diff > 0 and 1 or 0.3, diff > 0 and 0.8 or 1, 0.3)
         end
     end
-    tooltip:AddDoubleLine("Each +10 Spirit", string.format("+%.2f hp/s combat, +%.2f OOC", m.hpsPerSpiritCombat * 10, m.hpsPerSpiritOOC * 10),
+    tooltip:AddDoubleLine(L2("Each +10 Spirit", "Cada +10 de Espírito"), string.format(L2("+%.2f hp/s combat, +%.2f OOC", "+%.2f hp/s em combate, +%.2f fora de combate"), m.hpsPerSpiritCombat * 10, m.hpsPerSpiritOOC * 10),
         0.6, 0.6, 0.6, 0.6, 0.6, 0.6)
     tooltip:Show()
 end

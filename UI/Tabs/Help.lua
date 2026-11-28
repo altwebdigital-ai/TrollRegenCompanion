@@ -64,7 +64,7 @@ end
 
 local function RefreshCommands(page)
     page.title:SetText(HelpPT() and "Comandos" or "Commands")
-    page.hint:SetText(HelpPT() and "/trc e /trm aceitam os mesmos comandos. Clique num comando para coloca-lo no chat."
+    page.hint:SetText(HelpPT() and "/trc e /trm aceitam os mesmos comandos. Clique em um comando para colocá-lo no chat."
         or "/trc and /trm take the same commands. Click one to put it in the chat box.")
     page.list.items = TRM.Commands or {}
     page.list:Refresh()
@@ -86,7 +86,7 @@ local function BuildChangelog(page)
 end
 
 local function RefreshChangelog(page)
-    page.title:SetText("Changelog")
+    page.title:SetText(HelpPT() and "Novidades" or "Changelog")
     local flow = page.flow
     flow:Reset()
     for _, v in ipairs(TRM.Changelog or {}) do

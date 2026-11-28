@@ -1,5 +1,6 @@
 -- Troll Regen Companion - Copyright (c) 2026 Azr. All rights reserved. Inspired by KallTorak. See LICENSE.txt.
 local _, TRM = ...
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
 -- Minimap button: left-click toggles the regen window, right-click opens the Companion,
 -- drag to move it around the minimap edge.
@@ -36,13 +37,13 @@ local function Tooltip(self)
     GameTooltip:AddLine("Troll Regen Companion")
     local ok, m = pcall(TRM.Current, TRM)
     if ok and m then
-        GameTooltip:AddDoubleLine("In combat", string.format("%.1f hp/s", m.combatHPS), 1, 0.4, 0.35, 1, 1, 1)
-        GameTooltip:AddDoubleLine("Out of combat", string.format("%.1f hp/s", m.oocHPS), 0.25, 0.88, 0.54, 1, 1, 1)
+        GameTooltip:AddDoubleLine(L2("In combat", "Em combate"), string.format("%.1f hp/s", m.combatHPS), 1, 0.4, 0.35, 1, 1, 1)
+        GameTooltip:AddDoubleLine(L2("Out of combat", "Fora de combate"), string.format("%.1f hp/s", m.oocHPS), 0.25, 0.88, 0.54, 1, 1, 1)
     end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("|cffffd100Left-click:|r show or hide the regen window", 1, 1, 1)
-    GameTooltip:AddLine("|cffffd100Right-click:|r open the Companion (/trc)", 1, 1, 1)
-    GameTooltip:AddLine("|cffffd100Drag:|r move this button", 1, 1, 1)
+    GameTooltip:AddLine(L2("|cffffd100Left-click:|r show or hide the regen window", "|cffffd100Clique esquerdo:|r mostra ou esconde a janela de regeneração"), 1, 1, 1)
+    GameTooltip:AddLine(L2("|cffffd100Right-click:|r open the Companion (/trc)", "|cffffd100Clique direito:|r abre o Companion (/trc)"), 1, 1, 1)
+    GameTooltip:AddLine(L2("|cffffd100Drag:|r move this button", "|cffffd100Arrastar:|r move este botão"), 1, 1, 1)
     GameTooltip:Show()
 end
 
@@ -106,5 +107,6 @@ function TRM:ToggleMinimapButton()
     if button then
         button:SetShown(not self.db.minimapHidden)
     end
-    self:Print(self.db.minimapHidden and "minimap button hidden (/trm minimap to show)." or "minimap button shown.")
+    self:Print(self.db.minimapHidden and L2("minimap button hidden (/trm minimap to show).", "botão do minimapa escondido (/trm minimap para mostrar).")
+        or L2("minimap button shown.", "botão do minimapa visível."))
 end

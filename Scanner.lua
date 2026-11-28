@@ -1,5 +1,6 @@
 -- Troll Regen Companion - Copyright (c) 2026 Azr. All rights reserved. Inspired by KallTorak. See LICENSE.txt.
 local _, TRM = ...
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
 -- Builds the Spirit / HP5 gear database from the game's own item data.
 -- Walks item IDs in the background (paused in combat), asks the client for
@@ -365,7 +366,8 @@ frame:SetScript("OnUpdate", function(self, elapsed)
         scan.recheck = nil
         local _, found = Scanner:Progress()
         if not Scanner.finished then        -- say it once per session
-            TRM:Print(string.format("Spirit & HP5 gear database ready: %d warrior items.", found))
+            TRM:Print(string.format(L2("Spirit & HP5 gear database ready: %d warrior items.",
+                "Banco de equipamentos de Espírito e HP5 pronto: %d itens de guerreiro."), found))
         end
         Scanner.finished = true
         TRM.gearIndex = nil
@@ -378,7 +380,8 @@ frame:Hide()
 
 function Scanner:Start(force)
     if not GetInfoInstant then
-        TRM:Print("this client can't scan items; the gear tab will only show guide picks.")
+        TRM:Print(L2("this client can't scan items; the gear tab will only show guide picks.",
+            "este cliente não consegue ler itens; a aba de equipamento só vai mostrar as escolhas do guia."))
         return
     end
     local scan, items = State()
@@ -428,25 +431,29 @@ function Scanner:Explain(id)
     local say = function(msg) TRM:Print(msg) end
     local _, _, _, equipLoc, _, classID, subclassID = GetInfoInstant(id)
     if not equipLoc then
-        say(string.format("item %d: the game's item data doesn't know it (not in the client yet, or not a real item).", id))
+        say(string.format(L2("item %d: the game's item data doesn't know it (not in the client yet, or not a real item).",
+            "item %d: os dados de itens do jogo não o conhecem (ainda não está no cliente, ou não é um item real)."), id))
         return
     end
     if not WarriorSlotOK(equipLoc, classID, subclassID) then
-        say(string.format("item %d: wrong slot or armor type for this list (%s, class %s/%s).", id, tostring(equipLoc), tostring(classID), tostring(subclassID)))
+        say(string.format(L2("item %d: wrong slot or armor type for this list (%s, class %s/%s).",
+            "item %d: espaço ou tipo de armadura errado para esta lista (%s, classe %s/%s)."), id, tostring(equipLoc), tostring(classID), tostring(subclassID)))
         return
     end
     local name = TRM.API.GetItemInfo(id)
     if not name or name:find("^Item #?%d+$") then
         if RequestLoad then RequestLoad(id) end
-        say(string.format("item %d: still loading from the server, run the command again in a second.", id))
+        say(string.format(L2("item %d: still loading from the server, run the command again in a second.",
+            "item %d: ainda carregando do servidor, use o comando de novo daqui a um segundo."), id))
         return
     end
-    if TRM.IsFakeItem(name) then say(name .. ": filtered as a test/placeholder item.") return end
-    if TRM.IsExcludedItem(name) then say(name .. ": on the not-for-warriors list.") return end
-    if not TRM.WarriorAllowed(id) then say(name .. ": class-restricted, Warrior isn't allowed.") return end
+    if TRM.IsFakeItem(name) then say(name .. L2(": filtered as a test/placeholder item.", ": filtrado como item de teste ou provisório.")) return end
+    if TRM.IsExcludedItem(name) then say(name .. L2(": on the not-for-warriors list.", ": está na lista de itens que não são para guerreiros.")) return end
+    if not TRM.WarriorAllowed(id) then say(name .. L2(": class-restricted, Warrior isn't allowed.", ": restrito por classe, Guerreiro não pode usar.")) return end
     local record = Evaluate(id)
     if not record then
-        say(name .. ": no Spirit or HP5 from the item itself, or it has caster stats (spell power, healing, mana regen or mostly Intellect).")
+        say(name .. L2(": no Spirit or HP5 from the item itself, or it has caster stats (spell power, healing, mana regen or mostly Intellect).",
+            ": sem Espírito ou HP5 no próprio item, ou tem atributos de conjurador (poder mágico, cura, regeneração de mana ou quase só Intelecto)."))
         return
     end
     local _, items = State()
@@ -455,9 +462,10 @@ function Scanner:Explain(id)
     TRM.gearIndex = nil
     if TRM.RefreshGearTab then TRM:RefreshGearTab() end
     local pct, _, done = Scanner:Progress()
-    say(string.format("%s: qualifies (%d Spirit, %d HP5). %s", name, record[1], record[6],
-        had and "Already in the list." or ("It wasn't in the list yet" .. (done and "; added now." or
-        string.format(" (scan at %d%%); added now.", pct)))))
+    say(string.format(L2("%s: qualifies (%d Spirit, %d HP5). %s", "%s: se qualifica (%d de Espírito, %d de HP5). %s"), name, record[1], record[6],
+        had and L2("Already in the list.", "Já está na lista.") or (L2("It wasn't in the list yet", "Ainda não estava na lista")
+        .. (done and L2("; added now.", "; adicionado agora.") or
+        string.format(L2(" (scan at %d%%); added now.", " (varredura em %d%%); adicionado agora."), pct)))))
 end
 
 

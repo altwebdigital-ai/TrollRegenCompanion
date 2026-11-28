@@ -3,6 +3,7 @@ local _, TRM = ...
 local Skin = TRM.Skin
 local BK = TRM.BookUI
 local SuffixRoll, SUFFIX_NAMES, pages = BK.SuffixRoll, BK.SUFFIX_NAMES, BK.pages
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
 -------------------------------------------------------------------------------
 -- Gear page
@@ -29,38 +30,41 @@ local function GearRowTooltip(self)
         local r, g, b = 0, 0.44, 0.87
         if TRM.API.GetItemQualityColor then r, g, b = TRM.API.GetItemQualityColor(it.quality or 3) end
         GameTooltip:AddLine(it.name, r, g, b)
-        if it.bind == 1 then GameTooltip:AddLine("Binds when picked up", 1, 1, 1) end
+        if it.bind == 1 then GameTooltip:AddLine(L2("Binds when picked up", "Vinculado quando coletado"), 1, 1, 1) end
         GameTooltip:AddDoubleLine(_G[it.known.loc or ""] or "", it.armorType or "", 1, 1, 1, 1, 1, 1)
-        if it.armor > 0 then GameTooltip:AddLine(it.armor .. " Armor", 1, 1, 1) end
-        for _, st in ipairs({ { "str", "Strength" }, { "agi", "Agility" }, { "sta", "Stamina" }, { "spi", "Spirit" } }) do
+        if it.armor > 0 then GameTooltip:AddLine(it.armor .. L2(" Armor", " de Armadura"), 1, 1, 1) end
+        for _, st in ipairs({ { "str", L2("Strength", "de Força") }, { "agi", L2("Agility", "de Agilidade") }, { "sta", L2("Stamina", "de Vigor") }, { "spi", L2("Spirit", "de Espírito") } }) do
             if (it[st[1]] or 0) > 0 then GameTooltip:AddLine("+" .. it[st[1]] .. " " .. st[2], 1, 1, 1) end
         end
-        if it.hitPct > 0 then GameTooltip:AddLine("Equip: Improves your chance to hit by " .. it.hitPct .. "%.", 0.12, 1, 0) end
-        if it.hp5 > 0 then GameTooltip:AddLine("Equip: Restores " .. it.hp5 .. " health per 5 sec.", 0.12, 1, 0) end
-        if it.reqLevel > 0 then GameTooltip:AddLine("Requires Level " .. it.reqLevel, 1, 1, 1) end
-        GameTooltip:AddLine("(Your game hasn't been sent this item yet; stats from our item list.)", 0.6, 0.6, 0.6, true)
+        if it.hitPct > 0 then GameTooltip:AddLine(string.format(L2("Equip: Improves your chance to hit by %s%%.", "Equipado: Aumenta em %s%% a sua chance de acerto."), it.hitPct), 0.12, 1, 0) end
+        if it.hp5 > 0 then GameTooltip:AddLine(string.format(L2("Equip: Restores %s health per 5 sec.", "Equipado: Restaura %s de vida a cada 5 segundos."), it.hp5), 0.12, 1, 0) end
+        if it.reqLevel > 0 then GameTooltip:AddLine(L2("Requires Level ", "Requer nível ") .. it.reqLevel, 1, 1, 1) end
+        GameTooltip:AddLine(L2("(Your game hasn't been sent this item yet; stats from our item list.)",
+            "(O seu jogo ainda não recebeu este item; atributos da nossa lista de itens.)"), 0.6, 0.6, 0.6, true)
     else
         GameTooltip:SetHyperlink("item:" .. it.id)
     end
     GameTooltip:AddLine(" ")
     if it.source then
-        GameTooltip:AddDoubleLine("Source", it.source, 1, 0.82, 0, 1, 1, 1)
+        GameTooltip:AddDoubleLine(L2("Source", "Fonte"), TRM.Translate(it.source), 1, 0.82, 0, 1, 1, 1)
     end
-    GameTooltip:AddDoubleLine("Regen warrior score", string.format("%.1f", it.score or 0), 1, 0.82, 0, 1, 1, 1)
+    GameTooltip:AddDoubleLine(L2("Regen warrior score", "Pontuação de regen do guerreiro"), string.format("%.1f", it.score or 0), 1, 0.82, 0, 1, 1, 1)
     local parts = {}
     if (it.dps or 0) > 0 then parts[#parts + 1] = string.format("%.1f DPS (x%.1f)", it.dps, TRM:Weights().dps) end
-    if it.spi > 0 then parts[#parts + 1] = it.spi .. " Spi" end
-    if it.hp5 > 0 then parts[#parts + 1] = it.hp5 .. " HP5 (= " .. it.hp5 * 2 .. " Spi)" end
-    if it.sta > 0 then parts[#parts + 1] = it.sta .. " Sta" end
-    if it.str > 0 then parts[#parts + 1] = it.str .. " Str" end
-    if it.agi > 0 then parts[#parts + 1] = it.agi .. " Agi" end
-    if (it.hit or 0) + (it.hitPct or 0) > 0 then parts[#parts + 1] = "Hit" end
+    if it.spi > 0 then parts[#parts + 1] = it.spi .. L2(" Spi", " de Espírito") end
+    if it.hp5 > 0 then parts[#parts + 1] = it.hp5 .. " HP5 (= " .. it.hp5 * 2 .. L2(" Spi)", " de Espírito)") end
+    if it.sta > 0 then parts[#parts + 1] = it.sta .. L2(" Sta", " de Vigor") end
+    if it.str > 0 then parts[#parts + 1] = it.str .. L2(" Str", " de Força") end
+    if it.agi > 0 then parts[#parts + 1] = it.agi .. L2(" Agi", " de Agilidade") end
+    if (it.hit or 0) + (it.hitPct or 0) > 0 then parts[#parts + 1] = L2("Hit", "Acerto") end
     GameTooltip:AddLine(table.concat(parts, ", "), 0.7, 0.7, 0.7, true)
     if it.estimated then
-        GameTooltip:AddLine("No required level (likely a quest reward): level shown is the item level.", 0.6, 0.6, 0.6, true)
+        GameTooltip:AddLine(L2("No required level (likely a quest reward): level shown is the item level.",
+            "Sem nível exigido (provavelmente uma recompensa de missão): o nível mostrado é o nível do item."), 0.6, 0.6, 0.6, true)
     end
-    GameTooltip:AddLine("|cffffd100Left-click:|r make this the slot's target", 1, 1, 1)
-    GameTooltip:AddLine("|cffffd100Right-click:|r " .. (it.hidden and "unhide" or "hide this item"), 1, 1, 1)
+    GameTooltip:AddLine(L2("|cffffd100Left-click:|r make this the slot's target", "|cffffd100Clique esquerdo:|r tornar este item o alvo do espaço"), 1, 1, 1)
+    GameTooltip:AddLine(L2("|cffffd100Right-click:|r ", "|cffffd100Clique direito:|r ")
+        .. (it.hidden and L2("unhide", "mostrar de novo") or L2("hide this item", "esconder este item")), 1, 1, 1)
     GameTooltip:Show()
 end
 
@@ -106,18 +110,19 @@ local function BuildGear(page)
         page.sortBtns[#page.sortBtns + 1] = b
         prev = b
     end
-    page.raidBtn = GearToggle(page, "Raids", 54, "raids", "Show raid loot (MC, Onyxia, ZG, BWL, AQ, Naxx, world bosses)")
+    page.raidBtn = GearToggle(page, "Raids", 54, "raids", L2("Show raid loot (MC, Onyxia, ZG, BWL, AQ, Naxx, world bosses)",
+        "Mostrar o loot de raid (MC, Onyxia, ZG, BWL, AQ, Naxx, chefes mundiais)"))
     page.raidBtn:SetPoint("LEFT", prev, "RIGHT", 10, 0)
     -- filter toggles
     page.toggles = {
-        GearToggle(page, "Hide above level", 112, "hideAbove", "Only list items you can use now"),
-        GearToggle(page, "HP5 gear", 70, "hp5", "Include HP5 items (1 HP5 counts as 2 Spirit)"),
-        GearToggle(page, "Show hidden", 86, "showHidden", "Show items you hid (right-click to unhide)"),
+        GearToggle(page, "Hide above level", 112, "hideAbove", L2("Only list items you can use now", "Listar só os itens que você já pode usar")),
+        GearToggle(page, "HP5 gear", 70, "hp5", L2("Include HP5 items (1 HP5 counts as 2 Spirit)", "Incluir itens com HP5 (1 de HP5 vale 2 de Espírito)")),
+        GearToggle(page, "Show hidden", 86, "showHidden", L2("Show items you hid (right-click to unhide)", "Mostrar os itens que você escondeu (clique direito para mostrar de novo)")),
     }
     local filterLabel = Skin.Text(page, "GameFontNormalSmall")
     filterLabel:SetPoint("TOPLEFT", 262, -70)
     filterLabel:SetWidth(48)
-    filterLabel:SetText("Filter:")
+    filterLabel:SetText(L2("Filter:", "Filtro:"))
     page.toggles[1]:SetPoint("LEFT", filterLabel, "RIGHT", 4, 0)
     page.toggles[2]:SetPoint("LEFT", page.toggles[1], "RIGHT", 4, 0)
     page.toggles[3]:SetPoint("LEFT", page.toggles[2], "RIGHT", 4, 0)
@@ -126,13 +131,14 @@ local function BuildGear(page)
             BK.book:Hide()             -- the options panel opens underneath otherwise
             TRM:OpenOptions("weapons")
         end
-    end, "Choose which weapon and armor types are listed (Options -> Troll Regen Companion -> Weapons and armor)")
+    end, L2("Choose which weapon and armor types are listed (Options -> Troll Regen Companion -> Weapons and armor)",
+        "Escolha quais tipos de arma e de armadura aparecem (Opções -> Troll Regen Companion -> Armas e armaduras)"))
     page.typesBtn:SetPoint("LEFT", page.toggles[3], "RIGHT", 4, 0)
     page.autoBtn = Skin.Button(page, "Best for level", 104, 18, function()
         local slot = TRM.Slots[selectedSlot]
         TRM:GearSettings().targets[slot.key] = nil
         TRM:RefreshGearTab()
-    end, "Clear your pick for this slot and use the best item for your level")
+    end, L2("Clear your pick for this slot and use the best item for your level", "Desfaz a sua escolha neste espaço e usa o melhor item para o seu nível"))
     page.autoBtn:SetPoint("LEFT", page.typesBtn, "RIGHT", 4, 0)
     -- armor types at a glance: Cloth / Leather / Mail / Plate, any mix
     page.armorBar = BK.ArmorToggles(page)
@@ -191,17 +197,17 @@ local function BuildGear(page)
         r.left:SetText(string.format("%s|c%s%s|r", mark, hex, item.name or "?"))
         -- detail line: level (grey when above you), where it comes from, armor type
         local lvColor = item.level <= lvl and "ffffffff" or "ffff6060"
-        local parts = { string.format("|c%slvl %s%d|r", lvColor, item.estimated and "~" or "", item.level) }
+        local parts = { string.format(L2("|c%slvl %s%d|r", "|c%snível %s%d|r"), lvColor, item.estimated and "~" or "", item.level) }
         if item.source then parts[#parts + 1] = "|cffc8a060" .. item.source .. "|r" end
-        if item.armorType == "Mail" or item.armorType == "Leather" then parts[#parts + 1] = item.armorType end
-        if item.hidden then parts[#parts + 1] = "hidden" end
+        if item.armorType == "Mail" or item.armorType == "Leather" then parts[#parts + 1] = TRM.Translate(item.armorType) end
+        if item.hidden then parts[#parts + 1] = L2("hidden", "escondido") end
         r.sub:SetText(table.concat(parts, "  -  "))
         r.right:SetText(string.format("|cffffd100%.0f|r", item.score or 0))
         local stats = {}
         if (item.dps or 0) > 0 then stats[#stats + 1] = string.format("%.1f dps", item.dps) end
-        stats[#stats + 1] = "|cff3fe08a" .. item.spi .. " spi|r"
+        stats[#stats + 1] = "|cff3fe08a" .. item.spi .. L2(" spi|r", " de Espírito|r")
         if item.hp5 > 0 then stats[#stats + 1] = "|cff3fe08a" .. item.hp5 .. " hp5|r" end
-        if (item.sta or 0) > 0 then stats[#stats + 1] = item.sta .. " sta" end
+        if (item.sta or 0) > 0 then stats[#stats + 1] = item.sta .. L2(" sta", " de Vigor") end
         r.right2:SetText(table.concat(stats, "  "))
     end)
     page.items:SetPoint("TOPLEFT", 262, -116)
@@ -251,12 +257,13 @@ function TRM:RefreshGearTabUnsafe()
     if TRM.Scanner then
         local pct, found, done = TRM.Scanner:Progress()
         if not done then
-            status = string.format("|cffffd100Scanning game data: %d%% (%d found)|r   ", pct, found)
+            status = string.format(L2("|cffffd100Scanning game data: %d%% (%d found)|r   ", "|cffffd100Lendo os dados do jogo: %d%% (%d encontrados)|r   "), pct, found)
         elseif waiting > 0 then
-            status = string.format("|cffffd100loading %d item names...|r   ", waiting)
+            status = string.format(L2("|cffffd100loading %d item names...|r   ", "|cffffd100carregando %d nomes de itens...|r   "), waiting)
         end
     end
-    page.summary2:SetText(status .. "Score = Spirit + 2x HP5 + 0.75 Sta + 0.6 Str + 0.5 Agi + hit/crit, weapons + 3x DPS (/trm weight)")
+    page.summary2:SetText(status .. L2("Score = Spirit + 2x HP5 + 0.75 Sta + 0.6 Str + 0.5 Agi + hit/crit, weapons + 3x DPS (/trm weight)",
+        "Pontuação = Espírito + 2x HP5 + 0,75 Vigor + 0,6 Força + 0,5 Agilidade + acerto/crítico, armas + 3x DPS (/trm weight)"))
 
     for _, b in ipairs(page.sortBtns) do b:SetSelected(b.key == g.sort) end
     for _, b in ipairs(page.toggles) do b:SetSelected(g[b.key] and true or false) end
@@ -275,7 +282,7 @@ function TRM:RefreshGearTabUnsafe()
         else
             r.bar:SetStatusBarColor(Skin.ACCENT[1], Skin.ACCENT[2], Skin.ACCENT[3], 0.45)
         end
-        r.left:SetText(slot.label .. (g.targets[slot.key] and " |TInterface\\RaidFrame\\ReadyCheck-Ready:11|t" or ""))
+        r.left:SetText(TRM.Translate(slot.label) .. (g.targets[slot.key] and " |TInterface\\RaidFrame\\ReadyCheck-Ready:11|t" or ""))
         -- Weapon rows share an inventory slot: only show the equipped item's
         -- icon when it is that kind of weapon, else the row's best item, greyed.
         local tex = GetInventoryItemTexture("player", slot.inv)
@@ -305,25 +312,28 @@ function TRM:RefreshGearTabUnsafe()
 
     local notes = {}
     if best then
-        notes[#notes + 1] = string.format("|cff3fe08aTarget now%s:|r %s (score %.0f, %d spi%s, lvl %s%d)%s",
-            manual and " (your pick)" or "", best.name, best.score or 0, best.spi,
+        notes[#notes + 1] = string.format(L2("|cff3fe08aTarget now%s:|r %s (score %.0f, %d spi%s, lvl %s%d)%s",
+                "|cff3fe08aAlvo agora%s:|r %s (pontuação %.0f, %d de Espírito%s, nível %s%d)%s"),
+            manual and L2(" (your pick)", " (sua escolha)") or "", best.name, best.score or 0, best.spi,
             best.hp5 > 0 and (", " .. best.hp5 .. " hp5") or "", best.estimated and "~" or "", best.level,
             best.source and ("  |cffaaaaaa" .. best.source .. "|r") or "")
     end
     if nextUp then
-        notes[#notes + 1] = string.format("|cffffd100Next upgrade:|r %s (score %.0f, lvl %s%d)", nextUp.name,
+        notes[#notes + 1] = string.format(L2("|cffffd100Next upgrade:|r %s (score %.0f, lvl %s%d)",
+            "|cffffd100Próxima melhoria:|r %s (pontuação %.0f, nível %s%d)"), nextUp.name,
             self:ItemScore(nextUp), nextUp.estimated and "~" or "", nextUp.level)
     end
     local roll = SuffixRoll(slot.key, level)
     if roll then
-        notes[#notes + 1] = string.format("|cffffd100Spirit suffixes:|r %s  ->  |cff3fe08a%s Spirit|r on this slot at your level",
+        notes[#notes + 1] = string.format(L2("|cffffd100Spirit suffixes:|r %s  ->  |cff3fe08a%s Spirit|r on this slot at your level",
+            "|cffffd100Sufixos de Espírito:|r %s  ->  |cff3fe08a%s de Espírito|r neste espaço no seu nível"),
             SUFFIX_NAMES, roll)
     end
     local ench = TRM.Guide.Enchants[slot.key]
     if ench then
         local parts = {}
         for _, e in ipairs(ench) do parts[#parts + 1] = string.format("%s +%d", e[1], e[2]) end
-        notes[#notes + 1] = "|cffaaaaaaEnchants:|r " .. table.concat(parts, ", ")
+        notes[#notes + 1] = L2("|cffaaaaaaEnchants:|r ", "|cffaaaaaaEncantamentos:|r ") .. table.concat(parts, ", ")
     end
     page.notes:SetText(table.concat(notes, "\n"))
 end

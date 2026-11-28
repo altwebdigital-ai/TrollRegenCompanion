@@ -11,6 +11,8 @@ local pages = {}
 local ORDER = { "general", "appearance", "gearlist", "weapons", "weights", "specweights", "ah", "display" }
 local category
 
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
+
 local function Changed()
     TRM.gearIndex = nil
     if TRM.RefreshBook then TRM:RefreshBook() end
@@ -42,7 +44,7 @@ local function NewPage(key, name, desc, isChild)
     sub:SetPoint("TOPLEFT", logo, "BOTTOMLEFT", 2, -8)
     sub:SetPoint("RIGHT", p, "RIGHT", -16, 0)
     sub:SetJustifyH("LEFT")
-    sub:SetText(desc .. "  |cff9c9c9cHover a setting to see what it does.|r")
+    sub:SetText(desc .. "  |cff9c9c9c" .. L2("Hover a setting to see what it does.", "Passe o mouse em uma opção para ver o que ela faz.") .. "|r")
     p.y = -70
     p:SetScript("OnShow", ReloadPage)
     pages[key] = p
@@ -178,116 +180,116 @@ end
 -- Pages
 -------------------------------------------------------------------------------
 local function BuildGeneral()
-    local p = NewPage("general", "Troll Regen Companion", "Your companion for Spirit-stacking Troll warriors on WoW Forever.")
-    Button(p, "Open the Troll Regen Companion window", 240, function()
+    local p = NewPage("general", "Troll Regen Companion", L2("Your companion for Spirit-stacking Troll warriors on WoW Forever.", "Seu companheiro para guerreiros Troll que acumulam Espírito no WoW Forever."))
+    Button(p, L2("Open the Troll Regen Companion window", "Abrir a janela do Troll Regen Companion"), 240, function()
         if SettingsPanel and SettingsPanel:IsShown() then pcall(HideUIPanel, SettingsPanel) end
         TRM:OpenBook("gear")
     end)
 
-    Header(p, "Regen window")
-    Check(p, "Show the regen window", "The floating window with in-combat and out-of-combat regen. Also: /trm",
+    Header(p, L2("Regen window", "Janela de regeneração"))
+    Check(p, L2("Show the regen window", "Mostrar a janela de regeneração"), L2("The floating window with in-combat and out-of-combat regen. Also: /trm", "A janela flutuante com a regeneração em combate e fora de combate. Também: /trm"),
         function() return TRM.db.hudShown end,
         function(v)
             TRM.db.hudShown = v
             if TRM.hud then TRM.hud:SetShown(v) end
         end)
-    Check(p, "Lock its position", "Stops the window from being dragged.",
+    Check(p, L2("Lock its position", "Travar a posição"), L2("Stops the window from being dragged.", "Impede que a janela seja arrastada."),
         function() return TRM.db.locked end,
         function(v)
             TRM.db.locked = v
             TRM:ApplyLayout()
         end)
-    Number(p, "Scale (0.5 - 2)", "Size of the regen window.",
+    Number(p, L2("Scale (0.5 - 2)", "Escala (0,5 - 2)"), L2("Size of the regen window.", "Tamanho da janela de regeneração."),
         function() return TRM.db.scale or 1 end,
         function(v)
             TRM.db.scale = Clamp(v, 0.5, 2)
             TRM:ApplyLayout()
         end)
-    Number(p, "Background opacity (0.2 - 1)", "How see-through the window background is.",
+    Number(p, L2("Background opacity (0.2 - 1)", "Opacidade do fundo (0,2 - 1)"), L2("How see-through the window background is.", "O quanto o fundo da janela é transparente."),
         function() return TRM.db.alpha or 0.85 end,
         function(v)
             TRM.db.alpha = Clamp(v, 0.2, 1)
             TRM:ApplyLayout()
         end)
 
-    Header(p, "Fold away in combat")
-    Note(p, "These parts of the regen window fold up (like an accordion) while you fight, and come back when combat ends.")
+    Header(p, L2("Fold away in combat", "Recolher em combate"))
+    Note(p, L2("These parts of the regen window fold up (like an accordion) while you fight, and come back when combat ends.", "Estas partes da janela de regeneração se recolhem (como um acordeão) enquanto você luta e voltam quando o combate acaba."))
     Grid(p, TRM.HUD_SECTIONS or {}, 3, 210, function(s, x, y)
-        Check(p, s.label, "Hidden while you're in combat; back when combat ends.",
+        Check(p, TRM.Translate(s.label), L2("Hidden while you're in combat; back when combat ends.", "Escondido enquanto você está em combate; volta quando o combate acaba."),
             function() return TRM:CombatCollapse(s.key) end,
             function(v) TRM:SetCombatCollapse(s.key, v) end, x, y)
     end)
 
-    Header(p, "Buffs, pulls and the regen formula")
-    Check(p, "Show optional buff categories", "Extra buff slots in the Buffs tab and the buff icons. Also: /trm optional",
+    Header(p, L2("Buffs, pulls and the regen formula", "Buffs, lutas e a fórmula de regeneração"))
+    Check(p, L2("Show optional buff categories", "Mostrar categorias opcionais de buffs"), L2("Extra buff slots in the Buffs tab and the buff icons. Also: /trm optional", "Espaços extras de buffs na aba Buffs e nos ícones de buffs. Também: /trm optional"),
         function() return TRM.db.showOptional end,
         function(v)
             TRM.db.showOptional = v
             TRM:MarkBuffsDirty()
         end)
-    Number(p, "Shortest pull saved (seconds)", "Fights shorter than this aren't saved in the pull log.",
+    Number(p, L2("Shortest pull saved (seconds)", "Luta mais curta salva (segundos)"), L2("Fights shorter than this aren't saved in the pull log.", "Lutas mais curtas que isso não são salvas no histórico de lutas."),
         function() return TRM.db.minPullSeconds or 3 end,
         function(v) TRM.db.minPullSeconds = Clamp(v, 0, 120) end)
-    Number(p, "Troll regen bonus", "Regeneration racial multiplier on Spirit regen (guide value 1.2).",
+    Number(p, L2("Troll regen bonus", "Bônus de regeneração Troll"), L2("Regeneration racial multiplier on Spirit regen (guide value 1.2).", "Multiplicador racial Regeneration sobre a regeneração de Espírito (valor do guia: 1,2)."),
         function() return TRM.db.trollBonus end,
         function(v) TRM.db.trollBonus = Clamp(v, 0, 5) end)
-    Number(p, "In-combat fraction", "Share of Spirit regen that keeps going in combat (guide value 0.2).",
+    Number(p, L2("In-combat fraction", "Fração em combate"), L2("Share of Spirit regen that keeps going in combat (guide value 0.2).", "Parte da regeneração de Espírito que continua em combate (valor do guia: 0,2)."),
         function() return TRM.db.combatFraction end,
         function(v) TRM.db.combatFraction = Clamp(v, 0, 1) end)
 end
 
 local function BuildGearList()
-    local p = NewPage("gearlist", "Gear list", "How the Spirit Gear and BiS Set tabs choose items.", true)
-    Check(p, "Estimate the level of quest rewards",
-        "Rewards with no required level are listed about 6 levels under their item level (close to the quest's level), " ..
-        "so a reward like Amberglow Talisman (item level 44) shows at ~38. Off: they list at their item level.",
+    local p = NewPage("gearlist", L2("Gear list", "Lista de equipamento"), L2("How the Spirit Gear and BiS Set tabs choose items.", "Como as abas Equipamento de Espírito e Melhor conjunto escolhem os itens."), true)
+    Check(p, L2("Estimate the level of quest rewards", "Estimar o nível das recompensas de missão"),
+        L2("Rewards with no required level are listed about 6 levels under their item level (close to the quest's level), ", "Recompensas sem nível exigido aparecem cerca de 6 níveis abaixo do nível do item (perto do nível da missão), ") ..
+        L2("so a reward like Amberglow Talisman (item level 44) shows at ~38. Off: they list at their item level.", "então uma recompensa como Amberglow Talisman (nível de item 44) aparece em ~38. Desligado: aparecem no nível do item."),
         function() return TRM.db.estimateQuestLevel ~= false end,
         function(v) TRM.db.estimateQuestLevel = v end)
-    Check(p, "Spirit suffix hints (Whale / Boar)",
-        "Shows which random suffixes carry Spirit, and how much for each slot at your level, in the gear tab and the BiS slot tooltips.",
+    Check(p, L2("Spirit suffix hints (Whale / Boar)", "Dicas de sufixos de Espírito (Whale / Boar)"),
+        L2("Shows which random suffixes carry Spirit, and how much for each slot at your level, in the gear tab and the BiS slot tooltips.", "Mostra quais sufixos aleatórios trazem Espírito, e quanto em cada espaço no seu nível, na aba de equipamento e nas dicas dos espaços do Melhor conjunto."),
         function() return TRM.db.showSuffixHints ~= false end,
         function(v) TRM.db.showSuffixHints = v end)
-    Check(p, "Include HP5 gear", "1 HP5 counts like 2 Spirit in the score.",
+    Check(p, L2("Include HP5 gear", "Incluir equipamento com HP5"), L2("1 HP5 counts like 2 Spirit in the score.", "1 de HP5 conta como 2 de Espírito na pontuação."),
         function() return Gear().hp5 end, function(v) Gear().hp5 = v end)
-    Check(p, "Hide items above my level", "The gear list only shows what you can wear now.",
+    Check(p, L2("Hide items above my level", "Esconder itens acima do meu nível"), L2("The gear list only shows what you can wear now.", "A lista de equipamento mostra só o que você pode usar agora."),
         function() return Gear().hideAbove end, function(v) Gear().hideAbove = v end)
-    Check(p, "Show raid loot", "Molten Core, Onyxia, Zul'Gurub, Blackwing Lair, AQ, Naxxramas and world bosses.",
+    Check(p, L2("Show raid loot", "Mostrar loot de raide"), L2("Molten Core, Onyxia, Zul'Gurub, Blackwing Lair, AQ, Naxxramas and world bosses.", "Molten Core, Onyxia, Zul'Gurub, Blackwing Lair, AQ, Naxxramas e chefes de mundo."),
         function() return Gear().raids end, function(v) Gear().raids = v or nil end)
-    Check(p, "Show items I hid", "Items you right-clicked away in the gear list.",
+    Check(p, L2("Show items I hid", "Mostrar itens que eu escondi"), L2("Items you right-clicked away in the gear list.", "Itens que você escondeu com o botão direito na lista de equipamento."),
         function() return Gear().showHidden end, function(v) Gear().showHidden = v end)
     p.y = p.y - 6
-    Button(p, "Rescan the game's item data", 220, function()
+    Button(p, L2("Rescan the game's item data", "Reler os dados de itens do jogo"), 220, function()
         TRM.Scanner:Start(true)
-        TRM:Print("rebuilding the Spirit gear database in the background (pauses in combat).")
-    end, "Rebuilds the Spirit / HP5 gear database from scratch. Also: /trm rescan")
+        TRM:Print(L2("rebuilding the Spirit gear database in the background (pauses in combat).", "refazendo o banco de equipamento de Espírito em segundo plano (pausa em combate)."))
+    end, L2("Rebuilds the Spirit / HP5 gear database from scratch. Also: /trm rescan", "Refaz do zero o banco de equipamento de Espírito / HP5. Também: /trm rescan"))
 end
 
 local function BuildWeapons()
-    local p = NewPage("weapons", "Weapons and armor",
-        "What the gear lists and the auction scan may suggest. Saved per character. Changes nothing in the game.", true)
-    Header(p, "Weapons")
+    local p = NewPage("weapons", L2("Weapons and armor", "Armas e armaduras"),
+        L2("What the gear lists and the auction scan may suggest. Saved per character. Changes nothing in the game.", "O que as listas de equipamento e a busca no leilão podem sugerir. Salvo por personagem. Não muda nada no jogo."), true)
+    Header(p, L2("Weapons", "Armas"))
     Grid(p, TRM.TYPE_DEFS.weapons, 3, 210, function(d, x, y)
-        Check(p, d.label, nil,
+        Check(p, TRM.Translate(d.label), nil,
             function() return TRM:TypeEnabled(d) end,
             function(v) TRM:SetTypeEnabled(d.key, v) end, x, y)
     end)
-    Header(p, "Armor")
+    Header(p, L2("Armor", "Armadura"))
     Grid(p, TRM.TYPE_DEFS.armor, 3, 210, function(d, x, y)
-        Check(p, d.label, d.key == "cloth" and "Cloaks always count, whatever this says." or nil,
+        Check(p, TRM.Translate(d.label), d.key == "cloth" and L2("Cloaks always count, whatever this says.", "Capas sempre contam, não importa o que diga aqui.") or nil,
             function() return TRM:TypeEnabled(d) end,
             function(v) TRM:SetTypeEnabled(d.key, v) end, x, y)
     end)
     p.y = p.y - 4
-    Check(p, "Leather only up to level " .. TRM.LEATHER_MAX_LEVEL, "Past that, mail and plate win.",
+    Check(p, L2("Leather only up to level ", "Couro só até o nível ") .. TRM.LEATHER_MAX_LEVEL, L2("Past that, mail and plate win.", "Depois disso, malha e placas ganham."),
         function() return Gear().capLeather end, function(v) Gear().capLeather = v end)
-    Check(p, "Mail only up to level " .. TRM.MAIL_MAX_LEVEL, "Warriors are in plate by then.",
+    Check(p, L2("Mail only up to level ", "Malha só até o nível ") .. TRM.MAIL_MAX_LEVEL, L2("Warriors are in plate by then.", "Nessa altura os guerreiros já usam placas."),
         function() return Gear().capMail end, function(v) Gear().capMail = v end)
     p.y = p.y - 6
-    Button(p, "Automatic", 120, function()
+    Button(p, L2("Automatic", "Automático"), 120, function()
         local g = Gear()
         g.allow = {}
         g.capLeather, g.capMail = true, true
-    end, "Back to the defaults: every warrior weapon, no cloth, leather until 40, mail until 50.")
+    end, L2("Back to the defaults: every warrior weapon, no cloth, leather until 40, mail until 50.", "Volta ao padrão: todas as armas de guerreiro, sem tecido, couro até 40, malha até 50."))
 end
 
 local WEIGHT_ROWS = {
@@ -298,14 +300,14 @@ local WEIGHT_ROWS = {
 }
 
 local function BuildWeights()
-    local p = NewPage("weights", "Stat weights",
-        "Gear score = each stat x its weight. 1 HP5 is worth about 2 Spirit of in-combat regen.", true)
-    Note(p, "Type a value and press Enter. Also: /trm weight <stat> <value>")
+    local p = NewPage("weights", L2("Stat weights", "Pesos dos atributos"),
+        L2("Gear score = each stat x its weight. 1 HP5 is worth about 2 Spirit of in-combat regen.", "Pontuação do equipamento = cada atributo x o seu peso. 1 de HP5 vale cerca de 2 de Espírito em regeneração em combate."), true)
+    Note(p, L2("Type a value and press Enter. Also: /trm weight <stat> <value>", "Digite um valor e aperte Enter. Também: /trm weight <stat> <value>"))
     p.y = p.y - 6
     local top = p.y
     for i, row in ipairs(WEIGHT_ROWS) do
         local col, line = (i - 1) % 2, math.floor((i - 1) / 2)
-        Number(p, row[2], nil,
+        Number(p, TRM.Translate(row[2]), nil,
             function() return TRM:Weights()[row[1]] end,
             function(v)
                 TRM.db.weights = TRM.db.weights or {}
@@ -314,18 +316,18 @@ local function BuildWeights()
             end, 20 + col * 300, top - line * 28, 120)
     end
     p.y = top - math.ceil(#WEIGHT_ROWS / 2) * 28 - 8
-    Button(p, "Reset values", 120, function()
+    Button(p, L2("Reset values", "Restaurar valores"), 120, function()
         TRM.db.weights = {}
         TRM:InvalidateScores()
-    end, "Back to the built-in weights. Also: /trm weight reset")
+    end, L2("Back to the built-in weights. Also: /trm weight reset", "Volta aos pesos padrão. Também: /trm weight reset"))
 end
 
 -- Fury and Protection weights: what the item tooltips' Fury / Protection
 -- lines are based on. Regen uses the Stat weights page above.
 local function BuildSpecWeights()
-    local p = NewPage("specweights", "Fury & Prot weights",
-        "Item tooltips compare items for Fury and Protection with these weights. Spirit and HP5 lead both: they follow your Regen weights (Stat weights page) unless you set them here.", true)
-    Note(p, "Type a value and press Enter. 0 = the stat doesn't count. Also: /trm specweight fury str 1.2")
+    local p = NewPage("specweights", L2("Fury & Prot weights", "Pesos de Fúria e Proteção"),
+        L2("Item tooltips compare items for Fury and Protection with these weights. Spirit and HP5 lead both: they follow your Regen weights (Stat weights page) unless you set them here.", "As dicas de item comparam itens para Fúria e Proteção com estes pesos. Espírito e HP5 lideram os dois: seguem os seus pesos de regeneração (página Pesos dos atributos), a não ser que você os defina aqui."), true)
+    Note(p, L2("Type a value and press Enter. 0 = the stat doesn't count. Also: /trm specweight fury str 1.2", "Digite um valor e aperte Enter. 0 = o atributo não conta. Também: /trm specweight fury str 1.2"))
     p.y = p.y - 6
     local C = TRM.SpecCompare
     local top = p.y
@@ -333,91 +335,91 @@ local function BuildSpecWeights()
         local x = 20 + (col - 1) * 300
         local h = p:CreateFontString(nil, "ARTWORK", "GameFontNormal")
         h:SetPoint("TOPLEFT", x, top)
-        h:SetText(key == "fury" and "Fury" or "Protection")
+        h:SetText(key == "fury" and L2("Fury", "Fúria") or L2("Protection", "Proteção"))
         for i, row in ipairs(C.STATS) do
-            Number(p, row[2], nil,
+            Number(p, TRM.Translate(row[2]), nil,
                 function() return C:Weights(key)[row[1]] end,
                 function(v) C:SetWeight(key, row[1], v) end,
                 x, top - 20 - (i - 1) * 26, 120)
         end
-        Button(p, "Reset " .. (key == "fury" and "Fury" or "Protection"), 140, function() C:ResetWeights(key) end,
-            "Back to the built-in weights for this way to play.", x, top - 26 - #C.STATS * 26)
+        Button(p, key == "fury" and L2("Reset Fury", "Restaurar Fúria") or L2("Reset Protection", "Restaurar Proteção"), 140, function() C:ResetWeights(key) end,
+            L2("Back to the built-in weights for this way to play.", "Volta aos pesos padrão para este estilo de jogo."), x, top - 26 - #C.STATS * 26)
     end
     p.y = top - 60 - #C.STATS * 26
 end
 
 local function BuildAH()
-    local p = NewPage("ah", "Auction house", "Where the auction data comes from and what the Auction House tab lists.", true)
-    Check(p, "Use scans made by other addons",
-        "When Auctionator or another addon runs a full scan, read it too, so one scan feeds every addon.",
+    local p = NewPage("ah", L2("Auction house", "Casa de leilões"), L2("Where the auction data comes from and what the Auction House tab lists.", "De onde vêm os dados do leilão e o que a aba Leilão lista."), true)
+    Check(p, L2("Use scans made by other addons", "Usar buscas feitas por outros addons"),
+        L2("When Auctionator or another addon runs a full scan, read it too, so one scan feeds every addon.", "Quando o Auctionator ou outro addon faz uma busca completa, ler essa também, para que uma busca sirva a todos os addons."),
         function() return TRM.db.ahUseOther ~= false end,
         function(v) TRM.db.ahUseOther = v end)
     local label = p:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     label:SetPoint("TOPLEFT", 44, p.y - 5)
-    label:SetText("Full scans are run by:")
-    Check(p, "Auctionator", "Scan through Auctionator (only when it's installed). Falls back to a direct scan.",
+    label:SetText(L2("Full scans are run by:", "Buscas completas feitas por:"))
+    Check(p, "Auctionator", L2("Scan through Auctionator (only when it's installed). Falls back to a direct scan.", "Buscar pelo Auctionator (só quando estiver instalado). Se não, busca direto."),
         function() return TRM.db.ahScanner == "auctionator" end,
         function(v) TRM.db.ahScanner = v and "auctionator" or "self" end,
         220, p.y, function() return TRM.AH:AuctionatorInstalled() end)
-    Check(p, "Troll Regen Companion", "Scan directly.",
+    Check(p, "Troll Regen Companion", L2("Scan directly.", "Buscar direto."),
         function() return TRM.db.ahScanner ~= "auctionator" end,
         function(v) TRM.db.ahScanner = v and "self" or "auctionator" end, 360, p.y)
     p.y = p.y - 30
-    Check(p, "Spirit Scan button on the auction house window", "Opens this addon's Auction House tab.",
+    Check(p, L2("Spirit Scan button on the auction house window", "Botão Spirit Scan na janela da casa de leilões"), L2("Opens this addon's Auction House tab.", "Abre a aba Leilão deste addon."),
         function() return TRM.db.ahButton ~= false end,
         function(v)
             TRM.db.ahButton = v
             local b = _G.TrollRegenCompanionAHButton
             if b then b:SetShown(v) end
         end)
-    Check(p, "Include items up to 5 levels above me", "Lists upgrades you can buy now and wear soon.",
+    Check(p, L2("Include items up to 5 levels above me", "Incluir itens até 5 níveis acima de mim"), L2("Lists upgrades you can buy now and wear soon.", "Lista melhorias que você pode comprar agora e usar em breve."),
         function() return TRM.db.ahAhead end,
         function(v) TRM.db.ahAhead = v end)
-    Number(p, "Max price (gold, 0 = any)", "Leave out anything dearer than this.",
+    Number(p, L2("Max price (gold, 0 = any)", "Preço máximo (ouro, 0 = qualquer)"), L2("Leave out anything dearer than this.", "Deixa de fora tudo que for mais caro que isso."),
         function() return TRM.db.ahMaxPrice or 0 end,
         function(v) TRM.db.ahMaxPrice = math.max(0, math.floor(v)) end)
-    Number(p, "Deal: % under its usual price", "An item this far under the median of its earlier scans is marked as a deal.",
+    Number(p, L2("Deal: % under its usual price", "Oferta: % abaixo do preço de sempre"), L2("An item this far under the median of its earlier scans is marked as a deal.", "Um item tão abaixo da mediana das buscas anteriores é marcado como oferta."),
         function() return TRM.db.ahDealPct or 40 end,
         function(v) TRM.db.ahDealPct = Clamp(math.floor(v), 5, 95) end)
-    Note(p, "The usual price builds up from your scans: an item needs two earlier scans before it can be called a deal.")
+    Note(p, L2("The usual price builds up from your scans: an item needs two earlier scans before it can be called a deal.", "O preço de sempre se forma com as suas buscas: um item precisa de duas buscas anteriores antes de ser chamado de oferta."))
 end
 
 local function BuildDisplay()
-    local p = NewPage("display", "Display", "Where Troll Regen Companion shows its numbers.", true)
-    Check(p, "Item tooltips: regen value and upgrade",
-        "Spirit and HP5 as in-combat hp/s, and the gear score gained over what you wear in that slot.",
+    local p = NewPage("display", L2("Display", "Exibição"), L2("Where Troll Regen Companion shows its numbers.", "Onde o Troll Regen Companion mostra os seus números."), true)
+    Check(p, L2("Item tooltips: regen value and upgrade", "Dicas de item: valor de regeneração e melhoria"),
+        L2("Spirit and HP5 as in-combat hp/s, and the gear score gained over what you wear in that slot.", "Espírito e HP5 como hp/s em combate, e a pontuação ganha sobre o que você usa naquele espaço."),
         function() return TRM.db.tipUpgrade ~= false end,
         function(v) TRM.db.tipUpgrade = v end)
-    Check(p, "Item tooltips: lowest auction house price", "From your last auction scan, with how far under its usual price it is.",
+    Check(p, L2("Item tooltips: lowest auction house price", "Dicas de item: menor preço na casa de leilões"), L2("From your last auction scan, with how far under its usual price it is.", "Da sua última busca no leilão, com o quanto está abaixo do preço de sempre."),
         function() return TRM.db.tipPrice ~= false end,
         function(v) TRM.db.tipPrice = v end)
-    Check(p, "Item tooltips: Regen / Fury / Protection vs what you wear",
-        "How much the item gains or loses over your item in that slot, for each way to play, and a warning when the armor is lighter than you can wear.",
+    Check(p, L2("Item tooltips: Regen / Fury / Protection vs what you wear", "Dicas de item: Regeneração / Fúria / Proteção contra o que você usa"),
+        L2("How much the item gains or loses over your item in that slot, for each way to play, and a warning when the armor is lighter than you can wear.", "Quanto o item ganha ou perde em relação ao seu item naquele espaço, para cada estilo de jogo, e um aviso quando a armadura é mais leve do que você pode usar."),
         function() return TRM.db.tipSpecs ~= false end,
         function(v) TRM.db.tipSpecs = v end)
-    Check(p, "Item tooltips: worth it? (Spirit vs armor vs set bonuses, in hp/s)",
-        "Every gain and loss in health per second: Spirit as regen, armor and Defense as the damage you no longer take (measured in your fights), set bonuses and procs included.",
+    Check(p, L2("Item tooltips: worth it? (Spirit vs armor vs set bonuses, in hp/s)", "Dicas de item: vale a pena? (Espírito contra armadura contra bônus de conjunto, em hp/s)"),
+        L2("Every gain and loss in health per second: Spirit as regen, armor and Defense as the damage you no longer take (measured in your fights), set bonuses and procs included.", "Cada ganho e perda em vida por segundo: Espírito como regeneração, armadura e Defesa como o dano que você deixa de levar (medido nas suas lutas), com bônus de conjunto e procs incluídos."),
         function() return TRM.db.tipSmart ~= false end,
         function(v) TRM.db.tipSmart = v end)
-    Check(p, "Calculator window (Worth swapping?)", "The small window you drag two items into to see if you gain or lose health per second. Off: it doesn't open and its button leaves the regen window.",
+    Check(p, L2("Calculator window (Worth swapping?)", "Janela da calculadora (Compensa trocar?)"), L2("The small window you drag two items into to see if you gain or lose health per second. Off: it doesn't open and its button leaves the regen window.", "A janelinha onde você arrasta dois itens para ver se ganha ou perde vida por segundo. Desligada: ela não abre e o botão sai da janela de regeneração."),
         function() return TRM.db.calcWindow ~= false end,
         function(v)
             TRM.db.calcWindow = v
             if TRM.hud and TRM.hud.calcBtn then TRM.hud.calcBtn:SetShown(v) end
         end)
-    Check(p, "Item tooltips: quest that rewards it", "Which quest gives the item, who starts it and where (map coordinates). Needs Questie.",
+    Check(p, L2("Item tooltips: quest that rewards it", "Dicas de item: missão que dá o item"), L2("Which quest gives the item, who starts it and where (map coordinates). Needs Questie.", "Qual missão dá o item, quem a inicia e onde (coordenadas no mapa). Precisa do Questie."),
         function() return TRM.db.tipQuest ~= false end,
         function(v) TRM.db.tipQuest = v end)
-    Check(p, "Wishlist alerts", "A message at the top of the screen when a wishlist item drops, is up for a roll, goes to someone in your group, is on the auction house after a scan, or reaches your bags.",
+    Check(p, L2("Wishlist alerts", "Avisos da lista de desejos"), L2("A message at the top of the screen when a wishlist item drops, is up for a roll, goes to someone in your group, is on the auction house after a scan, or reaches your bags.", "Uma mensagem no alto da tela quando um item da lista de desejos cai, está em rolagem, vai para alguém do seu grupo, aparece no leilão depois de uma busca ou chega às suas bolsas."),
         function() return TRM.db.wishAlert ~= false end,
         function(v) TRM.db.wishAlert = v end)
-    Check(p, "Wishlist alerts: sound", "Play a sound with the wishlist alert.",
+    Check(p, L2("Wishlist alerts: sound", "Avisos da lista de desejos: som"), L2("Play a sound with the wishlist alert.", "Tocar um som com o aviso da lista de desejos."),
         function() return TRM.db.wishSound ~= false end,
         function(v) TRM.db.wishSound = v end)
-    Check(p, "Chat alert for new upgrades in your bags", "One line in chat when you loot or buy a Spirit / HP5 upgrade.",
+    Check(p, L2("Chat alert for new upgrades in your bags", "Aviso no chat de melhorias novas nas suas bolsas"), L2("One line in chat when you loot or buy a Spirit / HP5 upgrade.", "Uma linha no chat quando você pega ou compra uma melhoria de Espírito / HP5."),
         function() return TRM.db.chatAlert ~= false end,
         function(v) TRM.db.chatAlert = v end)
-    Check(p, "Minimap icon", "Left-click: regen window. Right-click: the Companion. Also: /trm minimap",
+    Check(p, L2("Minimap icon", "Ícone no minimapa"), L2("Left-click: regen window. Right-click: the Companion. Also: /trm minimap", "Clique esquerdo: janela de regeneração. Clique direito: o Companion. Também: /trm minimap"),
         function() return not TRM.db.minimapHidden end,
         function(v) TRM:SetMinimapShown(v) end)
 end
@@ -475,7 +477,7 @@ local function ThemeCard(p, key, x, y, onPick)
     acc:SetSize(26, 1)
     local row = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     row:SetPoint("TOPLEFT", line, "BOTTOMLEFT", 0, -5)
-    row:SetText("Spirit 126")
+    row:SetText(L2("Spirit 126", "Espírito 126"))
     row:SetTextColor(t.TEXT[1], t.TEXT[2], t.TEXT[3])
     local name = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     name:SetPoint("BOTTOMLEFT", 10, 26)
@@ -506,8 +508,8 @@ end
 
 local function BuildAppearance()
     local pt = TRM.db and TRM.db.lang == "pt"
-    local p = NewPage("appearance", pt and "Aparencia" or "Appearance",
-        pt and "Cores do addon. So as cores mudam: o layout fica igual em todas as janelas."
+    local p = NewPage("appearance", pt and "Aparência" or "Appearance",
+        pt and "Cores do addon. Só as cores mudam: o layout fica igual em todas as janelas."
         or "The add-on's colours. Only colours change: every window keeps its layout.", true)
     Header(p, pt and "Tema" or "Theme")
     local Skin = TRM.Skin
@@ -520,7 +522,7 @@ local function BuildAppearance()
         for _, c in ipairs(cards) do c.ring:SetShown(c.key == current) end
         local t = Skin.THEMES[current]
         status:SetText((pt and "Tema atual: " or "Current theme: ") .. (pt and t.pt or t.name)
-            .. (pt and "   |cff9c9c9c(tambem na aba Inicio do Companion)|r" or "   |cff9c9c9c(also on the Companion's Home tab)|r"))
+            .. (pt and "   |cff9c9c9c(também na aba Início do Companion)|r" or "   |cff9c9c9c(also on the Companion's Home tab)|r"))
     end
     local function Pick(key)
         TRM:SetTheme(key)
@@ -540,7 +542,7 @@ local function BuildAppearance()
     p.y = p.y - 26
     Header(p, pt and "Fonte" or "Font")
     Check(p, pt and "Usar a fonte do jogo" or "Use the game's font",
-        pt and "Desligado: titulos em Cinzel e texto em Alegreya Sans, as fontes do addon. As fontes novas so carregam depois de fechar e abrir o jogo."
+        pt and "Desligado: títulos em Cinzel e texto em Alegreya Sans, as fontes do addon. As fontes novas só carregam depois de fechar e abrir o jogo."
         or "Off: titles in Cinzel and text in Alegreya Sans, the add-on's own fonts. New fonts only load after a full game restart.",
         function() return TRM.db.gameFont end,
         function(v)

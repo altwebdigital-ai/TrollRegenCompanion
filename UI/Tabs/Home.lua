@@ -14,21 +14,27 @@ end
 local STEPS = {
     { icon = "Interface\\Icons\\Ability_Warrior_BattleShout", title = "Fight something", tab = "pulls",
       text = "Your regen in each fight is counted and saved in Pulls.",
+      titlePt = "Lute com algo", textPt = "Sua regen em cada luta é contada e salva em Lutas.",
       done = function() return #(TRM.char.pulls or {}) > 0 end },
     { icon = "Interface\\Icons\\Spell_Nature_Regeneration", title = "Get your Spirit buffs", tab = "buffs",
       text = "See which Spirit buffs and foods you're missing.",
+      titlePt = "Pegue seus buffs de Espírito", textPt = "Veja quais buffs e comidas de Espírito estão faltando.",
       done = function() return Visited("buffs") end },
     { icon = "Interface\\Icons\\INV_Chest_Plate06", title = "Check your Spirit gear", tab = "gear",
       text = "The best Spirit and HP5 item for each slot at your level.",
+      titlePt = "Confira seu equipamento de Espírito", textPt = "O melhor item de Espírito e HP5 para cada espaço no seu nível.",
       done = function() return Visited("gear") end },
     { icon = "Interface\\Icons\\INV_Misc_Map_01", title = "Pick a solo target", tab = "dungeons",
       text = "Pick a boss: the regen window shows what's missing to solo it.",
+      titlePt = "Escolha um alvo de solo", textPt = "Escolha um chefe: a janela de regen mostra o que falta para solar.",
       done = function() return TRM.char.farmTarget ~= nil end },
     { icon = "Interface\\Icons\\INV_Misc_Coin_01", title = "Scan the auction house", tab = "ah",
       text = "At the auction house, find cheap Spirit upgrades and deals.",
+      titlePt = "Faça a varredura do leilão", textPt = "No leilão, ache melhorias de Espírito baratas e boas ofertas.",
       done = function() return TRM.db.ah ~= nil and TRM.db.ah.time ~= nil end },
     { icon = "Interface\\Icons\\INV_Misc_Note_01", title = "Start a wishlist", tab = "wishlist",
       text = "Star any item, then Farm it from the Wishlist.",
+      titlePt = "Comece uma lista de desejos", textPt = "Marque qualquer item com a estrela e depois clique em Farmar na Lista de desejos.",
       done = function() return TRM.Wish ~= nil and TRM.Wish:Count() > 0 end },
 }
 
@@ -52,15 +58,17 @@ local HOME_TEXT = {
         noInsight = "Nothing to fix right now: your fights look good.", insightNote = "From your last %d fights. Regen is estimated from Spirit; deaths, buffs and boss tries are real.",
     },
     pt = {
-        live = "Sua regen, ao vivo", popOut = "Janela flutuante", popTip = "Mostra ou esconde a janelinha de regen que fica na tela enquanto voce joga",
-        opt = "Otimizar addon", optText = "Libera memoria e limpa dados antigos salvos. Suas lutas, wishlist, tentativas de chefes e opcoes ficam.",
-        optBtn = "Otimizar agora", light = "Modo leve", lightTip = "Fora de combate os paineis de regen atualizam 1 vez por segundo em vez de 4. Em combate continua ao vivo.",
-        using = "Usando %s", lastRun = "ultima vez %s", never = "nunca rodou",
-        start = "Primeiros passos", allDone = "Tudo feito - voce ja conhece o addon.", progress = "%d de %d feitos",
-        insights = "O que suas lutas dizem", needMore = "Lute mais %d vez(es): as sugestoes aparecem depois de %d lutas salvas.",
-        noInsight = "Nada para corrigir agora: suas lutas estao boas.", insightNote = "Das suas ultimas %d lutas. A regen e estimada pelo Espirito; mortes, buffs e chefes sao reais.",
+        live = "Sua regen, ao vivo", popOut = "Janela flutuante", popTip = "Mostra ou esconde a janelinha de regen que fica na tela enquanto você joga",
+        opt = "Otimizar addon", optText = "Libera memória e limpa dados antigos salvos. Suas lutas, lista de desejos, tentativas nos chefes e opções ficam.",
+        optBtn = "Otimizar agora", light = "Modo leve", lightTip = "Fora de combate os painéis de regen atualizam uma vez por segundo em vez de quatro. Em combate continua ao vivo.",
+        using = "Usando %s", lastRun = "última vez: %s", never = "nunca rodou",
+        start = "Primeiros passos", allDone = "Tudo feito - você já conhece o addon.", progress = "%d de %d feitos",
+        insights = "O que suas lutas dizem", needMore = "Lute mais %d vez(es): as sugestões aparecem depois de %d lutas salvas.",
+        noInsight = "Nada para corrigir agora: suas lutas estão boas.", insightNote = "Das suas últimas %d lutas. A regen é estimada pelo Espírito; mortes, buffs e tentativas nos chefes são reais.",
     },
 }
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
+
 local function HL(key)
     local lang = (TRM.db and TRM.db.lang) or "en"
     return (HOME_TEXT[lang] and HOME_TEXT[lang][key]) or HOME_TEXT.en[key] or key
@@ -211,9 +219,10 @@ local function BuildHome(page)
     fc.open:SetPoint("BOTTOMLEFT", 10, 8)
     fc.easy = Skin.Button(fc, "Easy upgrades", 116, 20, function()
         TRM:OpenBook("upgrades")
-    end, "Quest rewards (guaranteed) and boss drops near your level that beat what you wear")
+    end, L2("Quest rewards (guaranteed) and boss drops near your level that beat what you wear",
+        "Recompensas de missão (garantidas) e drops de chefes perto do seu nível que superam o que você usa"))
     fc.easy:SetPoint("LEFT", fc.open, "RIGHT", 6, 0)
-    fc.clear = Skin.Button(fc, "Clear", 60, 20, function() TRM.Dungeon:SetTarget(nil) end, "Clear the farm target")
+    fc.clear = Skin.Button(fc, "Clear", 60, 20, function() TRM.Dungeon:SetTarget(nil) end, L2("Clear the farm target", "Limpar o alvo de farm"))
     fc.clear:SetPoint("LEFT", fc.easy, "RIGHT", 6, 0)
     page.farm = fc
 
@@ -221,7 +230,6 @@ local function BuildHome(page)
     local x = LIVE_W + 30
     page.optTitle = SectionTitle(page, HL("opt"))
     -- right, top, highlighted: Krol'dok set or more Spirit?
-    local function L2(en, pt) return (TRM.db.lang == "pt") and pt or en end
     page.setTitle = SectionTitle(page, "Krol'dok set or more Spirit?")
     page.setTitle:SetPoint("TOPLEFT", x, -4)
     local sc = Box(page)
@@ -264,7 +272,7 @@ local function BuildHome(page)
     local opt = Box(page)
     opt:SetPoint("TOPLEFT", page.optTitle, "BOTTOMLEFT", 0, -10)
     opt:SetPoint("RIGHT", page, "RIGHT", -4, 0)
-    opt:SetHeight(100)
+    opt:SetHeight(118)          -- room under the emblem for the buttons (1.6.0)
     page.opt = opt
     local emblem = opt:CreateTexture(nil, "ARTWORK")
     emblem:SetTexture(Skin.LOGO)
@@ -283,8 +291,8 @@ local function BuildHome(page)
         page.optResult = r
         TRM:RefreshBook()
     end)
-    opt.go:SetPoint("BOTTOMLEFT", 14, 14)
-    opt.go:SetSelected(true)            -- the one primary action on the page
+    opt.go:SetPoint("BOTTOMLEFT", 14, 12)
+    opt.go:SetPrimary(true)             -- the one primary action on the page
     opt.light = Skin.Button(opt, HL("light"), 120, 24, function()
         TRM:SetLightMode(not TRM.db.lightMode)
         TRM:RefreshBook()
@@ -411,8 +419,9 @@ local function BuildHome(page)
         r.icon:SetTexCoord(done and 0 or 0.08, done and 1 or 0.92, done and 0 or 0.08, done and 1 or 0.92)
         r.icon:SetDesaturated(false)
         r.iconBorder:SetVertexColor(done and 0.35 or 0.30, done and 0.55 or 0.29, done and 0.38 or 0.27, 1)
-        r.left:SetText(done and ("|cffa09c92" .. s.title .. "|r") or ("" .. Skin.HEX.bright .. "" .. s.title .. "|r"))
-        r.sub:SetText(s.text)
+        local title = L2(s.title, s.titlePt)
+        r.left:SetText(done and ("|cffa09c92" .. title .. "|r") or ("" .. Skin.HEX.bright .. "" .. title .. "|r"))
+        r.sub:SetText(L2(s.text, s.textPt))
         r.right:SetText("")
         r.right2:SetText("")
         r.go.tab = s.tab
@@ -466,14 +475,14 @@ local function BuildHome(page)
         for key, b in pairs(page.folds) do b.v:SetShown(F(key)) end         -- "+" when folded
         live:SetShown(not F("live"))
         live:SetHeight(F("live") and 1 or liveH)
-        for _, s in ipairs(page.looks) do s:SetShown(not F("look")) end
-        page.lookName:SetShown(not F("look"))
+        -- (1.6.0) Appearance moved to Settings (sidebar > Settings): the theme
+        -- picker is hidden here and Target farm sits right under the regen box
+        for _, s in ipairs(page.looks) do s:Hide() end
+        page.lookName:Hide()
+        page.lookTitle:Hide()
+        page.folds.look:Hide()
         page.farmTitle:ClearAllPoints()
-        if F("look") then
-            page.farmTitle:SetPoint("TOPLEFT", page.lookTitle, "BOTTOMLEFT", 0, -18)
-        else
-            page.farmTitle:SetPoint("TOPLEFT", page.looks[1], "BOTTOMLEFT", 6, -16)
-        end
+        page.farmTitle:SetPoint("TOPLEFT", live, "BOTTOMLEFT", 6, -20)
         fc:ClearAllPoints()
         fc:SetPoint("TOPLEFT", page.farmTitle, "BOTTOMLEFT", -6, -10)
         fc:SetShown(not F("farm"))
@@ -536,10 +545,10 @@ local WELCOME = {
         { "Pick a farm target", "In Target farm (or Dungeons) choose a boss: the add-on tells you what's missing to solo it and logs every try." },
         { "Star what you want", "Click the star on any item (or right-click its row): you get an alert when it drops. The Commands tab lists everything." },
         ok = "Got it" },
-    pt = { title = "Bem-vindo ao Troll Regen", sub = "Tres coisas e voce esta pronto",
-        { "Sua regen, ao vivo", "O numero grande e quanto voce cura por segundo lutando; descansando fica ao lado. Passe o mouse para ver a conta." },
-        { "Escolha um alvo de farm", "Em Alvo de farm (ou Dungeons) escolha um chefe: o addon diz o que falta para solar e salva cada tentativa." },
-        { "Marque o que voce quer", "Clique na estrela de um item (ou direito na linha): voce recebe um aviso quando ele cair. A aba Comandos lista tudo." },
+    pt = { title = "Bem-vindo ao Troll Regen", sub = "Três coisas e você está pronto",
+        { "Sua regen, ao vivo", "O número grande é quanto você cura por segundo lutando; descansando fica ao lado. Passe o mouse para ver a conta." },
+        { "Escolha um alvo de farm", "Em Alvo de farm (ou Masmorras) escolha um chefe: o addon diz o que falta para solar e salva cada tentativa." },
+        { "Marque o que você quer", "Clique na estrela de um item (ou com o botão direito na linha): você recebe um aviso quando ele cair. A aba Comandos lista tudo." },
         ok = "Entendi" },
 }
 
@@ -560,10 +569,10 @@ end
 local function Ago(t)
     if not t then return nil end
     local s = time() - t
-    if s < 90 then return "now" end
-    if s < 3600 then return math.floor(s / 60) .. " min" end
-    if s < 86400 then return math.floor(s / 3600) .. " h" end
-    return math.floor(s / 86400) .. " d"
+    if s < 90 then return L2("now", "agora") end
+    if s < 3600 then return L2("", "há ") .. math.floor(s / 60) .. " min" end
+    if s < 86400 then return L2("", "há ") .. math.floor(s / 3600) .. " h" end
+    return L2(math.floor(s / 86400) .. " d", "há " .. math.floor(s / 86400) .. " dia(s)")
 end
 
 local function RefreshHome(page)
@@ -577,7 +586,7 @@ local function RefreshHome(page)
     local cur = Skin.theme or "iron"
     for _, b in ipairs(page.looks) do b.ring:SetShown(b.key == cur) end
     local ct = Skin.THEMES[cur]
-    page.lookTitle:SetText(TRM.db.lang == "pt" and "Aparencia" or "Appearance")
+    page.lookTitle:SetText(TRM.db.lang == "pt" and "Aparência" or "Appearance")
     page.lookName:SetText(ct and ((TRM.db.lang == "pt") and ct.pt or ct.name) or "")
 
     -- target farm
@@ -593,20 +602,20 @@ local function RefreshHome(page)
         local grade, measured = D:Grade(dungeon.key, boss)
         local _, _, needs = D:Estimate(boss)
         fc.icon:SetTexture(D.DOT[grade])
-        fc.name:SetText(string.format("%s  |cffa09c92%s, lvl %s|r", boss.name, dungeon.name, boss.level and tostring(boss.level) or "?"))
-        fc.grade:SetText("|cff" .. D.COLOR[grade] .. D.LABEL[grade] .. "|r  |cffa09d97" .. (measured and (pt and "seus numeros" or "your tries") or (pt and "estimativa" or "estimate")) .. "|r")
+        fc.name:SetText(string.format(L2("%s  |cffa09c92%s, lvl %s|r", "%s  |cffa09c92%s, nível %s|r"), boss.name, dungeon.name, boss.level and tostring(boss.level) or "?"))
+        fc.grade:SetText("|cff" .. D.COLOR[grade] .. ((pt and D.LABEL_PT and D.LABEL_PT[grade]) or D.LABEL[grade]) .. "|r  |cffa09d97" .. (measured and (pt and "suas tentativas" or "your tries") or (pt and "estimativa" or "estimate")) .. "|r")
         local parts = {}
         for _, n in ipairs(needs or {}) do
             if not n.info then parts[#parts + 1] = n.text:gsub(" %(.-%)$", "") end
         end
         fc.lines[1]:SetText(#parts > 0 and ((pt and "Falta: " or "Missing: ") .. "|cffe8a080" .. table.concat(parts, ", ") .. "|r")
-            or (pt and "|cff7fd99aNada falta nos seus numeros|r" or "|cff7fd99aNothing missing on your numbers|r"))
+            or (pt and "|cff7fd99aNão falta nada nos seus números|r" or "|cff7fd99aNothing missing on your numbers|r"))
         local log = TRM.char.dungeonLog and TRM.char.dungeonLog[key]
         if log and #log > 0 then
             local solos, deaths = 0, 0
             for _, a in ipairs(log) do if a.r == "solo" then solos = solos + 1 else deaths = deaths + 1 end end
             local a = log[1]
-            fc.lines[2]:SetText(string.format(pt and "Tentativas: |cff7fd99a%d solo|r, |cffdb867a%d morte(s)|r  -  ultima: %s em %s, %d Espirito"
+            fc.lines[2]:SetText(string.format(pt and "Tentativas: |cff7fd99a%d solo|r, |cffdb867a%d morte(s)|r  -  última: %s em %s, %d de Espírito"
                     or "Tries: |cff7fd99a%d solo|r, |cffdb867a%d died|r  -  last: %s in %s, %d Spirit",
                 solos, deaths, a.r == "solo" and "solo" or (pt and "morreu" or "died"), TRM.FormatTime(a.d or 0), a.spi or 0))
         else
@@ -626,9 +635,9 @@ local function RefreshHome(page)
         fc.icon:SetTexture("Interface\\COMMON\\Indicator-Gray")
         fc.name:SetText(pt and "Nenhum alvo ainda" or "No target yet")
         fc.grade:SetText("")
-        fc.lines[1]:SetText(pt and "Escolha um chefe em Dungeons e clique em Set as farm target," or "Pick a boss in Dungeons and press Set as farm target,")
-        fc.lines[2]:SetText(pt and "ou clique em Farm num item da sua wishlist." or "or press Farm on a wishlist item.")
-        fc.lines[3]:SetText(pt and "Easy upgrades mostra itens melhores e faceis de pegar." or "Easy upgrades lists better items that are easy to get.")
+        fc.lines[1]:SetText(pt and "Escolha um chefe em Masmorras e clique em Definir como alvo de farm," or "Pick a boss in Dungeons and press Set as farm target,")
+        fc.lines[2]:SetText(pt and "ou clique em Farmar num item da sua lista de desejos." or "or press Farm on a wishlist item.")
+        fc.lines[3]:SetText(pt and "Melhorias fáceis mostra itens melhores e fáceis de pegar." or "Easy upgrades lists better items that are easy to get.")
         fc.clear:Hide()
     end
 
@@ -666,50 +675,50 @@ local function RefreshHome(page)
     local sc, L2 = page.setCard, page.L2
     local ok, sum = pcall(TRM.Smart.SetSummary, TRM.Smart, "Krol'dok Battlegear")
     if ok and sum then
-        page.setTitle:SetText(L2("Krol'dok set or more Spirit?", "Set de Krol'dok ou mais Espirito?"))
+        page.setTitle:SetText(L2("Krol'dok set or more Spirit?", "Conjunto de Krol'dok ou mais Espírito?"))
         local A = TRM.Smart:Assumptions()
         if sum.net then
             local win = sum.net > 0
             sc.verdict:SetText(string.format(L2("With your damage (%.0f/s): %s by %.1f hp/s", "Com o seu dano (%.0f/s): %s por %.1f hp/s"),
-                sum.phys, win and L2("|cff7fd99athe set wins|r", "|cff7fd99ao set ganha|r") or L2("|cff7fd99aSpirit wins|r", "|cff7fd99ao Espirito ganha|r"),
+                sum.phys, win and L2("|cff7fd99athe set wins|r", "|cff7fd99ao conjunto ganha|r") or L2("|cff7fd99aSpirit wins|r", "|cff7fd99ao Espírito ganha|r"),
                 math.abs(sum.net)))
         else
             -- no verdict without your numbers: nothing guessed
             sc.verdict:SetText(sum.phys and L2("Your damage is measured: look at a Krol'dok piece's tooltip for the verdict",
-                    "Seu dano ja foi medido: veja o tooltip de uma peca de Krol'dok para o veredito")
-                or L2("Needs your numbers: fight 3-5 times with a shield", "Precisa dos seus numeros: lute 3-5 vezes de escudo"))
+                    "Seu dano já foi medido: veja a descrição de uma peça de Krol'dok para o veredito")
+                or L2("Needs your numbers: fight 3-5 times with a shield", "Precisa dos seus números: lute de 3 a 5 vezes de escudo"))
         end
         sc.rows[1]:SetText(string.format(L2("Armor %+d (%s)%s", "Armadura %+d (%s)%s"), sum.armor,
-            sum.fromPieces > 0 and L2("pieces + 2-piece bonus", "pecas + bonus de 2") or L2("+100 at 2 pieces", "+100 com 2 pecas"),
-            sum.armorPct and string.format(L2("  ->  about %.0f%% less physical damage", "  ->  cerca de %.0f%% menos dano fisico"), sum.armorPct) or ""))
+            sum.fromPieces > 0 and L2("pieces + 2-piece bonus", "peças + bônus de 2 peças") or L2("+100 at 2 pieces", "+100 com 2 peças"),
+            sum.armorPct and string.format(L2("  ->  about %.0f%% less physical damage", "  ->  cerca de %.0f%% menos dano físico"), sum.armorPct) or ""))
         if sum.heal and sum.heal.measured then
             sc.rows[2]:SetText(string.format(L2("Heal on block (%d pieces): |cff7ba884measured %+.2f hp/s|r from %d procs in your fights",
-                "Cura ao bloquear (%d pecas): |cff7ba884medido %+.2f hp/s|r em %d procs nas suas lutas"), sum.heal.n, sum.heal.measured, sum.heal.procs))
+                "Cura ao bloquear (%d peças): |cff7ba884medido %+.2f hp/s|r em %d procs nas suas lutas"), sum.heal.n, sum.heal.measured, sum.heal.procs))
         elseif sum.heal then
-            sc.rows[2]:SetText(string.format(L2("Heal on block (%d pieces): 14-22, x2 in Strongholds and cities%s", "Cura ao bloquear (%d pecas): 14-22, x2 em Strongholds e cidades%s"),
+            sc.rows[2]:SetText(string.format(L2("Heal on block (%d pieces): 14-22, x2 in Strongholds and cities%s", "Cura ao bloquear (%d peças): 14-22, x2 em Strongholds e cidades%s"),
                 sum.heal.n, sum.heal.hps and string.format(L2("  ->  ~%+.1f hp/s (your chance: %d%%)", "  ->  ~%+.1f hp/s (sua chance: %d%%)"), sum.heal.hps, A.procChance * 100)
-                    or (sum.heal.bps and string.format(L2("  ->  you block %.2f/s; proc chance not published", "  ->  voce bloqueia %.2f/s; chance do proc nao publicada"), sum.heal.bps))
+                    or (sum.heal.bps and string.format(L2("  ->  you block %.2f/s; proc chance not published", "  ->  você bloqueia %.2f/s; chance do proc não publicada"), sum.heal.bps))
                     or L2("  ->  fight with a shield so I can count your blocks", "  ->  lute de escudo para eu contar seus bloqueios")))
         end
         if sum.staHP then
-            sc.rows[3]:SetText(string.format(L2("Stamina stacks (%d pieces): up to |cff7fd99a+%d HP|r in long fights", "Stamina que acumula (%d pecas): ate |cff7fd99a+%d de vida|r em lutas longas"),
+            sc.rows[3]:SetText(string.format(L2("Stamina stacks (%d pieces): up to |cff7fd99a+%d HP|r in long fights", "Vigor que acumula (%d peças): até |cff7fd99a+%d de vida|r em lutas longas"),
                 sum.staN, sum.staHP))
         end
         local perSpi = TRM.Smart:SpiritHPS(1, 0)
         if sum.dSpi then
-            sc.rows[4]:SetText(string.format(L2("Spirit %+d  ->  %+.1f hp/s regen in combat, and slower rest between pulls", "Espirito %+d  ->  %+.1f hp/s de regen em combate, e descanso mais lento entre pulls"),
+            sc.rows[4]:SetText(string.format(L2("Spirit %+d  ->  %+.1f hp/s regen in combat, and slower rest between pulls", "Espírito %+d  ->  %+.1f hp/s de regen em combate, e descanso mais lento entre lutas"),
                 sum.dSpi, sum.regen or 0))
         else
-            sc.rows[4]:SetText(string.format(L2("Each Spirit you give up: -%.2f hp/s in combat, and slower rest between pulls", "Cada Espirito que voce perde: -%.2f hp/s em combate, e descanso mais lento entre pulls"),
+            sc.rows[4]:SetText(string.format(L2("Each Spirit you give up: -%.2f hp/s in combat, and slower rest between pulls", "Cada ponto de Espírito que você perde: -%.2f hp/s em combate, e descanso mais lento entre lutas"),
                 perSpi))
         end
         -- what a reference player wears now, as his armory shows it (not a recommendation)
         -- sources: his armory (27 Nov) and "Kungen's Solo Warrior Gold Farm in WoW Forever, Explained" (Azeroth Autopsy, 25 Nov)
         sc.rows[5]:SetText(L2("|cffa09c92Kungen:|r soloed Krol'dok Stronghold at 60 to farm gold and sold the set pieces; his armory: 0/5, Battlegear of Heroism 6/8",
-            "|cffa09c92Kungen:|r solou a Krol'dok Stronghold no 60 para farmar ouro e vendia as pecas; armory: 0/5, Battlegear of Heroism 6/8"))
-        sc.foot:SetText(string.format(L2("You wear %d/%d", "Voce usa %d/%d"), sum.worn, sum.total) .. "   |cff7e7c77/|r   "
-            .. (sum.phys and string.format(L2("from your last %d fights: %.1f physical damage/s taken", "das suas ultimas %d lutas: %.1f de dano fisico/s recebido"), sum.measured, sum.phys)
-                or L2("fight 3-5 times (with a shield) for your exact numbers", "lute 3-5 vezes (de escudo) para ter os seus numeros exatos")))
+            "|cffa09c92Kungen:|r solou a Krol'dok Stronghold no 60 para farmar ouro e vendia as peças; armory dele: 0/5, Battlegear of Heroism 6/8"))
+        sc.foot:SetText(string.format(L2("You wear %d/%d", "Você usa %d/%d"), sum.worn, sum.total) .. "   |cff7e7c77/|r   "
+            .. (sum.phys and string.format(L2("from your last %d fights: %.1f physical damage/s taken", "das suas últimas %d lutas: %.1f de dano físico/s recebido"), sum.measured, sum.phys)
+                or L2("fight 3-5 times (with a shield) for your exact numbers", "lute de 3 a 5 vezes (de escudo) para ter os seus números exatos")))
     end
     if not page.insAt or GetTime() - page.insAt > 5 or page.insLang ~= TRM.db.lang then
         page.insAt, page.insLang = GetTime(), TRM.db.lang

@@ -4,22 +4,31 @@ local Skin = TRM.Skin
 local BK = TRM.BookUI
 local ShowLink = BK.ShowLink
 
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
+local SLOT_PT = {
+    Head = "Cabeça", Neck = "Pescoço", Shoulder = "Ombros", Back = "Costas", Chest = "Peito", Wrist = "Pulsos",
+    Hands = "Mãos", Waist = "Cintura", Legs = "Pernas", Feet = "Pés", Rings = "Anéis", Trinkets = "Berloques",
+    ["One-Hand"] = "Uma mão", ["Two-Hand"] = "Duas mãos", ["Off Hand"] = "Mão secundária", Shield = "Escudo",
+    Ranged = "À distância", Other = "Outros",
+}
+
 -------------------------------------------------------------------------------
 -- Wishlist: starred items, where they drop, their auction price, and Farm.
 -------------------------------------------------------------------------------
 local function BuildWishlist(page)
     local title = Skin.Text(page, "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", 8, -6)
-    title:SetText("Wishlist")
+    title:SetText(L2("Wishlist", "Lista de desejos"))
     page.hint = Skin.Text(page, "GameFontHighlightSmall")
     page.hint:SetPoint("LEFT", title, "RIGHT", 12, 0)
     page.hint:SetTextColor(0.75, 0.70, 0.58)
-    page.hint:SetText("Star items anywhere (click the star or right-click the row). Farm: the boss becomes your target. Map: the quest giver goes on your map.")
+    page.hint:SetText(L2("Star items anywhere (click the star or right-click the row). Farm: the boss becomes your target. Map: the quest giver goes on your map.",
+        "Marque itens em qualquer lugar (clique na estrela ou com o botão direito na linha). Farmar: o chefe vira seu alvo. Mapa: quem dá a missão aparece no seu mapa."))
 
     page.list = Skin.List(page, 44, 10, function(parent)
         local r = Skin.ItemRow(parent, 44)
         -- Farm (boss drop) or Map (quest reward, through Questie)
-        r.go = Skin.Button(r.fg, "Farm", 64, 22, function(btn)
+        r.go = Skin.Button(r.fg, L2("Farm", "Farmar"), 64, 22, function(btn)
             if btn.quest then
                 TRM.Quest:ShowOnMap(btn.quest)
             elseif btn.id then
@@ -29,8 +38,8 @@ local function BuildWishlist(page)
         r.go:SetPoint("RIGHT", r, "RIGHT", -10, 0)
         r.go:HookScript("OnEnter", function(btn)
             GameTooltip:SetOwner(btn, "ANCHOR_TOP")
-            GameTooltip:SetText(btn.quest and "Put the quest giver on your world map (Questie)"
-                or "Make the boss that drops it your farm target", 1, 1, 1, 1, true)
+            GameTooltip:SetText(btn.quest and L2("Put the quest giver on your world map (Questie)", "Coloca quem dá a missão no seu mapa-múndi (Questie)")
+                or L2("Make the boss that drops it your farm target", "Torna o chefe que dropa o item o seu alvo de farm"), 1, 1, 1, 1, true)
             GameTooltip:Show()
         end)
         -- Wowhead: the quest's page, to read player comments and tips
@@ -40,7 +49,8 @@ local function BuildWishlist(page)
         r.web:SetPoint("RIGHT", r.go, "LEFT", -6, 0)
         r.web:HookScript("OnEnter", function(btn)
             GameTooltip:SetOwner(btn, "ANCHOR_TOP")
-            GameTooltip:SetText("The quest on Wowhead (copy the link): player comments and tips. Classic data - WoW Forever can differ.", 1, 1, 1, 1, true)
+            GameTooltip:SetText(L2("The quest on Wowhead (copy the link): player comments and tips. Classic data - WoW Forever can differ.",
+                "A missão no Wowhead (copie o link): comentários e dicas de jogadores. Dados do Classic - o WoW Forever pode ser diferente."), 1, 1, 1, 1, true)
             GameTooltip:Show()
         end)
         r.right:ClearAllPoints()
@@ -58,21 +68,21 @@ local function BuildWishlist(page)
             local q = self.quest
             if q then
                 GameTooltip:AddLine(" ")
-                GameTooltip:AddLine(string.format("Quest: %s%s", q.name, q.level and (" (lvl " .. q.level .. ")") or ""), 1, 0.82, 0)
-                if q.req then GameTooltip:AddLine("Available from level " .. q.req, 0.7, 0.7, 0.7) end
+                GameTooltip:AddLine(string.format(L2("Quest: %s%s", "Missão: %s%s"), q.name, q.level and (L2(" (lvl ", " (nível ") .. q.level .. ")") or ""), 1, 0.82, 0)
+                if q.req then GameTooltip:AddLine(L2("Available from level ", "Disponível a partir do nível ") .. q.req, 0.7, 0.7, 0.7) end
                 if q.starter then
-                    GameTooltip:AddLine("Starts: " .. q.starter .. (TRM.Quest.Where(q) and (", " .. TRM.Quest.Where(q)) or ""), 1, 1, 1, true)
+                    GameTooltip:AddLine(L2("Starts: ", "Começa com: ") .. q.starter .. (TRM.Quest.Where(q) and (", " .. TRM.Quest.Where(q)) or ""), 1, 1, 1, true)
                 end
                 if q.ender then
-                    GameTooltip:AddLine("Turn in: " .. q.ender .. (q.enderZone and (", " .. q.enderZone) or ""), 1, 1, 1, true)
+                    GameTooltip:AddLine(L2("Turn in: ", "Entregar para: ") .. q.ender .. (q.enderZone and (", " .. q.enderZone) or ""), 1, 1, 1, true)
                 end
                 if type(q.objectives) == "table" and #q.objectives > 0 then
                     GameTooltip:AddLine(" ")
-                    GameTooltip:AddLine("Objective", 1, 0.82, 0)
+                    GameTooltip:AddLine(L2("Objective", "Objetivo"), 1, 0.82, 0)
                     for _, line in ipairs(q.objectives) do GameTooltip:AddLine(line, 0.85, 0.85, 0.85, true) end
                 end
                 GameTooltip:AddLine(" ")
-                GameTooltip:AddLine("Quest data: Questie", 0.5, 0.5, 0.5)
+                GameTooltip:AddLine(L2("Quest data: Questie", "Dados de missões: Questie"), 0.5, 0.5, 0.5)
             end
             GameTooltip:Show()
         end)
@@ -104,7 +114,8 @@ local function BuildWishlist(page)
             r.left:ClearAllPoints()
             r.left:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 6, 6)
             r.left:SetPoint("RIGHT", r, "RIGHT", -8, 0)
-            r.left:SetText(string.format("%s%s|r  |cffa09d97%d item%s|r", Skin.HEX.accent, e.header, e.n, e.n > 1 and "s" or ""))
+            r.left:SetText(string.format(L2("%s%s|r  |cffa09d97%d item%s|r", "%s%s|r  |cffa09d97%d ite%s|r"), Skin.HEX.accent, L2(e.header, SLOT_PT[e.header] or e.header), e.n,
+                L2(e.n > 1 and "s" or "", e.n > 1 and "ns" or "m")))
             r.light:SetShown(false)
             if not r.rule then
                 r.rule = Skin.Hairline(r, Skin.LINE, 1, "ARTWORK")
@@ -138,21 +149,21 @@ local function BuildWishlist(page)
         local quest = not boss and TRM.Quest and TRM.Quest:ForItem(e.id)[1] or nil
         r.quest = quest
         local where = boss and string.format("%s, %s", boss.name, dungeon.name)
-            or (quest and TRM.Quest.Line(quest)) or source or "drop not known yet"
+            or (quest and TRM.Quest.Line(quest)) or source or L2("drop not known yet", "drop ainda desconhecido")
         local lvl = (iLevel or reqLevel) and TRM.EstimateLevel(iLevel, reqLevel)
-        r.sub:SetText((lvl and ("lvl " .. lvl .. "  -  ") or "") .. Skin.HEX.accent .. where .. "|r")
+        r.sub:SetText((lvl and (L2("lvl ", "nível ") .. lvl .. "  -  ") or "") .. Skin.HEX.accent .. where .. "|r")
         local price = link and TRM.AH and TRM.AH:PriceFor(link)
         r.right:SetText(price and TRM.Money(price) or "")
         if e.got then
-            r.right2:SetText("|cff3fe08aGot it|r")
+            r.right2:SetText(L2("|cff3fe08aGot it|r", "|cff3fe08aConseguido|r"))
         elseif TRM.char.farmItem == e.id then
-            r.right2:SetText("|cffffcc4dFarming|r")
+            r.right2:SetText(L2("|cffffcc4dFarming|r", "|cffffcc4dFarmando|r"))
         else
             r.right2:SetText("")
         end
         r.go.id = e.id
         r.go.quest = quest
-        r.go:SetText(quest and "Map" or "Farm")
+        r.go:SetText(quest and L2("Map", "Mapa") or L2("Farm", "Farmar"))
         r.go:SetShown(boss ~= nil or (quest ~= nil and quest.starterId ~= nil))
         r.web.quest = quest
         r.web:SetShown(quest ~= nil)
@@ -175,8 +186,9 @@ local function BuildWishlist(page)
     page.empty = Skin.Text(page, "GameFontHighlightLarge", nil, "CENTER")
     page.empty:SetPoint("CENTER", 0, 30)
     page.empty:SetTextColor(0.85, 0.79, 0.65)
-    page.empty:SetText("Your wishlist is empty.\nClick the star on any item to add it.")
-    page.emptyBtn = Skin.Button(page, "Find Spirit gear", 150, 24, function() TRM:OpenBook("gear") end)
+    page.empty:SetText(L2("Your wishlist is empty.\nClick the star on any item to add it.",
+        "Sua lista de desejos está vazia.\nClique na estrela de qualquer item para adicioná-lo."))
+    page.emptyBtn = Skin.Button(page, L2("Find Spirit gear", "Achar equipamento de Espírito"), 150, 24, function() TRM:OpenBook("gear") end)
     page.emptyBtn:SetPoint("TOP", page.empty, "BOTTOM", 0, -14)
 end
 

@@ -10,6 +10,7 @@ local _, TRM = ...
 -- add-on at run time. Without Questie, every call quietly returns nothing.
 
 local Q = {}
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 TRM.Quest = Q
 
 local cache = {}
@@ -76,7 +77,7 @@ function Q:ForItem(itemId)
     end
     for _, qid in ipairs(Call(Item, "questRewards", itemId) or {}) do
       if Allowed(Call(Quest, "requiredRaces", qid), raceID) and Allowed(Call(Quest, "requiredClasses", qid), classID) then
-        local e = { id = qid, name = Call(Quest, "name", qid) or ("Quest " .. qid),
+        local e = { id = qid, name = Call(Quest, "name", qid) or (L2("Quest ", "Missão ") .. qid),
             level = Call(Quest, "questLevel", qid), req = Call(Quest, "requiredLevel", qid),
             objectives = Call(Quest, "objectivesText", qid) }
         local sb = Call(Quest, "startedBy", qid) or {}
@@ -114,14 +115,14 @@ end
 function Q.Where(e)
     if not e.zone then return nil end
     if e.x then return string.format("%s (%.1f, %.1f)", e.zone, e.x, e.y) end
-    return e.zone .. " (inside the instance)"
+    return e.zone .. L2(" (inside the instance)", " (dentro da instância)")
 end
 
 -- One line: "Quest: Name (lvl 32) - starts with NPC, Zone (x, y)"
 function Q.Line(e)
-    local s = string.format("Quest: %s%s", e.name, e.level and (" (lvl " .. e.level .. ")") or "")
+    local s = string.format(L2("Quest: %s%s", "Missão: %s%s"), e.name, e.level and (L2(" (lvl ", " (nível ") .. e.level .. ")") or "")
     if e.starter then
-        s = s .. " - " .. (e.starterKind == "item" and "starts from the item " or "starts with ") .. e.starter
+        s = s .. " - " .. (e.starterKind == "item" and L2("starts from the item ", "começa pelo item ") or L2("starts with ", "começa com ")) .. e.starter
         local w = Q.Where(e)
         if w then s = s .. ", " .. w end
     end
@@ -173,7 +174,7 @@ function Q:ShowOnMap(e)
         local first = ok and type(loc) == "table" and loc[1]
         if type(first) == "table" and first[2] then
             areaId, x, y = first[1], first[2], first[3]
-            label = string.format("the entrance of %s (the quest starts inside)", e.zone or "the dungeon")
+            label = string.format(L2("the entrance of %s (the quest starts inside)", "a entrada de %s (a missão começa lá dentro)"), e.zone or L2("the dungeon", "a masmorra"))
         end
     end
     local uiMap = areaId and UiMapForArea(Z, areaId)
@@ -185,13 +186,13 @@ function Q:ShowOnMap(e)
             end
             if OpenWorldMap then pcall(OpenWorldMap, uiMap) end
             local where = ZoneName(areaId) or e.zone or "?"
-            TRM:Print(string.format("waypoint set: %s - %s (%.1f, %.1f).", label or e.starter or e.name, where, x, y))
+            TRM:Print(string.format(L2("waypoint set: %s - %s (%.1f, %.1f).", "ponto marcado: %s - %s (%.1f, %.1f)."), label or e.starter or e.name, where, x, y))
             return true
         end
     end
     -- no pin possible: at least say where it is, and open that zone's map
-    local where = (label and ((ZoneName(areaId) or "?") .. (x and string.format(" (%.1f, %.1f)", x, y) or ""))) or Q.Where(e) or "location unknown"
-    TRM:Print(string.format("|cffffd100%s|r is in %s.", label or e.starter or e.name, where))
+    local where = (label and ((ZoneName(areaId) or "?") .. (x and string.format(" (%.1f, %.1f)", x, y) or ""))) or Q.Where(e) or L2("location unknown", "local desconhecido")
+    TRM:Print(string.format(L2("|cffffd100%s|r is in %s.", "|cffffd100%s|r fica em %s."), label or e.starter or e.name, where))
     if type(uiMap) == "number" and OpenWorldMap then pcall(OpenWorldMap, uiMap) end
     return false
 end
