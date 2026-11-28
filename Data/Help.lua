@@ -52,6 +52,12 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.4.8", date = "2026-11-28", by = "Azr", items = {
+        "More contrast: secondary text is brighter and warmer instead of the game's grey, and row outlines stand out a bit more, in every theme.",
+        "More room: lists have more space between rows, and wrapped text has a little air between lines.",
+        "Dungeons: the boss's name and dungeon line get the whole width (Set as farm target and Loot table moved under them), and a long recipe list shows 6 with \"+N more\" (all of them are in the Loot table window).",
+        "Lists: Shift + mouse wheel scrolls a whole page.",
+    } },
     { version = "1.4.7", date = "2026-11-28", by = "Azr", items = {
         "Fixed broken text: Home's \"What your fights say\" note no longer sits on the [-] button; Buffs & Food names stay on one line; the boss header in Dungeons keeps the dungeon line clear of the buttons and the grade on one line; BiS's \"The set, slot by slot\" no longer touches the regen lines.",
     } },

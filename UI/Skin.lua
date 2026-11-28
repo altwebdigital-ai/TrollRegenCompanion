@@ -150,6 +150,11 @@ function Skin.ApplyTheme(key)
             dst[1], dst[2], dst[3] = src[1], src[2], src[3]
         end
     end
+    -- more contrast (1.4.8): secondary text a step closer to the main text,
+    -- row outlines a step closer to the accent, so rows read apart
+    local dim, edge = Mix(t.BEIGE_DIM, t.TEXT, 0.22), Mix(t.ROW_EDGE, t.BEIGE, 0.10)
+    Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3] = dim[1], dim[2], dim[3]
+    Skin.ROW_EDGE[1], Skin.ROW_EDGE[2], Skin.ROW_EDGE[3] = edge[1], edge[2], edge[3]
     if t == Skin.THEMES.iron then
         Skin.HEX.accent, Skin.HEX.bright = "|cffd8c9a3", "|cffe8dcbf"     -- the original inks
     else
@@ -529,6 +534,12 @@ function Skin.Text(parent, font, size, justify)
     local fs = parent:CreateFontString(nil, "OVERLAY", font)
     Skin.Restyle(fs, font, size)
     fs:SetJustifyH(justify or "LEFT")
+    -- the game's grey "disabled" text is hard to read on iron: use the
+    -- theme's warm secondary colour instead, and a little air between lines
+    if font:find("^GameFontDisable") then
+        fs:SetTextColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3])
+    end
+    fs:SetSpacing(1)
     fs.SetText = Translated(fs.SetText)
     return fs
 end
@@ -991,7 +1002,7 @@ function Skin.List(parent, rowH, numRows, makeRow, fill)
     list.offset = 0
     list.items = {}
     list.numRows = numRows
-    local GAP = 2
+    local GAP = 4            -- air between rows
     local function EnsureRows(n)
         for i = #list.rows + 1, n do
             local r = makeRow(list)
@@ -1053,7 +1064,8 @@ function Skin.List(parent, rowH, numRows, makeRow, fill)
     end)
     list:EnableMouseWheel(true)
     list:SetScript("OnMouseWheel", function(self, delta)
-        self.offset = self.offset - delta * 3
+        -- shift + wheel jumps a whole page
+        self.offset = self.offset - delta * (IsShiftKeyDown() and self.numRows or 3)
         self:Refresh()
     end)
     return list

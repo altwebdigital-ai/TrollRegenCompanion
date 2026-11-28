@@ -361,9 +361,16 @@ local function RefreshDungeonDetail(page)
     local all = D:LootTable(dungeon, boss)
     if #all > 0 then
         flow:Header("Loot table")
-        local recipes = 0
+        local recipes, MAX_RECIPES = 0, 6     -- a long recipe list is in the Loot table window
         for _, l in ipairs(all) do
-            if l.recipe then
+            if l.recipe then recipes = recipes + 1 end
+        end
+        local totalRecipes = recipes
+        recipes = 0
+        for _, l in ipairs(all) do
+            if l.recipe and recipes >= MAX_RECIPES then
+                recipes = recipes + 1
+            elseif l.recipe then
                 recipes = recipes + 1
                 if recipes == 1 then flow:Text("Recipes", "GameFontNormalSmall", BRONZE, 8) end
                 local name = TRM.API.GetItemInfo(l.id)
@@ -391,6 +398,10 @@ local function RefreshDungeonDetail(page)
                     l.slot or "", extra), nil, nil, 3)
                 flow:ItemHover(fs, l.id)
             end
+        end
+        if totalRecipes > MAX_RECIPES then
+            flow:Text(string.format("+%d more recipes: press Loot table above", totalRecipes - MAX_RECIPES),
+                "GameFontDisableSmall", nil, 2)
         end
         local src = {}
         if _G.ForeverDungeonJournal_NS then src[#src + 1] = "DungeonJournal (Exehn)" end
@@ -658,15 +669,15 @@ local function BuildDungeons(page)
     det.portrait:SetPoint("TOPLEFT", 8, -8)
     det.title = Skin.Text(det, "GameFontNormalLarge")
     det.title:SetPoint("TOPLEFT", det.portrait, "TOPRIGHT", 10, -2)
-    det.title:SetPoint("RIGHT", -140, 0)
+    det.title:SetPoint("RIGHT", -10, 0)
     det.title:SetWordWrap(false)
     det.sub = Skin.Text(det, "GameFontDisableSmall")
     det.sub:SetPoint("TOPLEFT", det.title, "BOTTOMLEFT", 0, -4)
-    det.sub:SetPoint("RIGHT", -140, 0)
+    det.sub:SetPoint("RIGHT", -10, 0)
     det.sub:SetWordWrap(false)
     det.grade = Skin.Text(det, "GameFontHighlight")
     det.grade:SetPoint("TOPLEFT", det.sub, "BOTTOMLEFT", 0, -6)
-    det.grade:SetPoint("RIGHT", -140, 0)
+    det.grade:SetPoint("RIGHT", -10, 0)
     det.grade:SetWordWrap(false)
     det.targetBtn = Skin.Button(det, "Set as farm target", 126, 20, function()
         local t = TRM.char.farmTarget
@@ -676,15 +687,16 @@ local function BuildDungeons(page)
             TRM.Dungeon:SetTarget(BK.dgSelected, BK.bossSelected)
         end
     end, "Your farm target shows in the regen window with what's still missing,\nand each fight with it is logged here.")
-    det.targetBtn:SetPoint("TOPRIGHT", -10, -10)
+    -- the buttons sit under the header, so the boss's name gets the whole width
+    det.targetBtn:SetPoint("TOPLEFT", det.portrait, "BOTTOMLEFT", 0, -8)
     det.lootBtn = Skin.Button(det, "Loot table", 126, 20, function()
         local D = TRM.Dungeon
         local boss, dungeon = D:Boss(BK.dgSelected, BK.bossSelected)
         if boss then BK.ShowLootWindow(dungeon, boss) end
     end, "Every drop of this boss with its icon and drop chance")
-    det.lootBtn:SetPoint("TOPRIGHT", det.targetBtn, "BOTTOMRIGHT", 0, -4)
+    det.lootBtn:SetPoint("LEFT", det.targetBtn, "RIGHT", 6, 0)
     local scroll = CreateFrame("ScrollFrame", nil, det, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 6, -70)
+    scroll:SetPoint("TOPLEFT", 6, -100)
     scroll:SetPoint("BOTTOMRIGHT", -28, 8)
     local content = CreateFrame("Frame", nil, scroll)
     content:SetSize(300, 10)
