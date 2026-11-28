@@ -115,7 +115,7 @@ local function OnItemTooltip(tooltip)
             if usual and usual > 0 and price < usual then
                 deal = string.format("  |cffffd100(%d%% under usual)|r", math.floor((1 - price / usual) * 100 + 0.5))
             end
-            tooltip:AddDoubleLine("Lowest AH price" .. deal, TRM.Money(price) .. "  |cff888888" .. AgoText(when) .. "|r",
+            tooltip:AddDoubleLine("Lowest AH price" .. deal, TRM.Money(price) .. "  |cff9c9c9c" .. AgoText(when) .. "|r",
                 1, 0.82, 0, 1, 1, 1)
         end
     end

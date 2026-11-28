@@ -677,7 +677,7 @@ local function BuildTalents(page)
         r.icon:SetDesaturated(st.done)
         r.rank:SetText(st.rank .. "/" .. st.max)
         if st.done then
-            r.name:SetText("|cff77736a" .. st.name .. "|r")
+            r.name:SetText("|cffa09d97" .. st.name .. "|r")
             r.rank:SetTextColor(0.45, 0.70, 0.50)
             r.bg:SetAlpha(0.35)
         elseif st == page.nextStep then
@@ -721,7 +721,7 @@ local function RefreshTalents(page)
         return TT(bd.name, bd.pt), bd.author
     end
     local nm, by = Label(talentBuild)
-    page.pickBtn:SetText(nm .. "  |cff8a8578-  " .. by .. "|r")
+    page.pickBtn:SetText(nm .. "  |cffa09c92-  " .. by .. "|r")
     for i, k in ipairs(page.menu.rows) do
         local row = page.menu[i]
         local rn, rb = Label(k)
@@ -732,7 +732,7 @@ local function RefreshTalents(page)
     end
     local src = TRM.TalentBuilds[talentBuild]
     page.about:SetText((b and TT(b.about, b.aboutPt) or "")
-        .. ((src and src.author) and ("  |cff8a8578- " .. TT("from ", "de ") .. src.author .. "|r") or ""))
+        .. ((src and src.author) and ("  |cffa09c92- " .. TT("from ", "de ") .. src.author .. "|r") or ""))
     page.advice.title:SetText(TT("Fury or Prot? What the sources say", "Fury ou Prot? O que as fontes dizem"))
     for _, l in ipairs(page.advice.lines) do l.text:SetText(TT(l.data.en, l.data.pt)) end
     page.adviceBtn:SetText(TT("Fury or Prot?", "Fury ou Prot?"))
@@ -874,7 +874,7 @@ local function RefreshTalents(page)
     for _, s in ipairs(plan and plan.steps or {}) do if s.done then done = done + 1 end end
     page.orderTitle:SetText((custom and string.format(TT("Planned %d / 51  -  ", "Planejados %d / 51  -  "), plan and #plan.steps or 0) or "")
         .. string.format(TT("Order  %d / %d", "Ordem  %d / %d"), done, plan and #plan.steps or 0)
-        .. ((plan and #plan.missing > 0) and ("  |cffd06050" .. #plan.missing .. TT(" not found", " nao encontrado(s)") .. "|r") or ""))
+        .. ((plan and #plan.missing > 0) and ("  |cffdb867a" .. #plan.missing .. TT(" not found", " nao encontrado(s)") .. "|r") or ""))
     page.order.items = plan and plan.steps or {}
     -- open the list where the next point is
     if st and not page.scrolledTo then

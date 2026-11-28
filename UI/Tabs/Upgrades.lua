@@ -66,7 +66,7 @@ local function BuildUpgrades(page)
         if header then
             r.link = nil
             r:SetStar(nil)
-            r.left:SetText(Skin.HEX.accent .. e.header .. "|r  |cff77736a" .. e.sub .. "|r")
+            r.left:SetText(Skin.HEX.accent .. e.header .. "|r  |cffa09d97" .. e.sub .. "|r")
             return
         end
         local it = e.it
@@ -80,7 +80,7 @@ local function BuildUpgrades(page)
             if cr then r.iconBorder:SetVertexColor(cr, cg, cb, 1) end
             hex = h or hex
         end
-        r.left:SetText(string.format("|c%s%s|r  |cff77736a%s|r", hex, it.name, e.slot))
+        r.left:SetText(string.format("|c%s%s|r  |cffa09d97%s|r", hex, it.name, e.slot))
         if e.quest then
             r.sub:SetText(Skin.HEX.accent .. TRM.Quest.Line(e.quest) .. "|r")
             r.go:SetText(L("Map", "Mapa"))

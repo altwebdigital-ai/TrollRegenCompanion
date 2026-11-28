@@ -104,7 +104,7 @@ local function BuildWishlist(page)
             r.left:ClearAllPoints()
             r.left:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 6, 6)
             r.left:SetPoint("RIGHT", r, "RIGHT", -8, 0)
-            r.left:SetText(string.format("%s%s|r  |cff77736a%d item%s|r", Skin.HEX.accent, e.header, e.n, e.n > 1 and "s" or ""))
+            r.left:SetText(string.format("%s%s|r  |cffa09d97%d item%s|r", Skin.HEX.accent, e.header, e.n, e.n > 1 and "s" or ""))
             r.light:SetShown(false)
             if not r.rule then
                 r.rule = Skin.Hairline(r, Skin.LINE, 1, "ARTWORK")

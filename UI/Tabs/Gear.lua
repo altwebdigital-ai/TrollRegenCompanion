@@ -212,7 +212,7 @@ local function BuildGear(page)
     page.notes:SetPoint("RIGHT", -10, 0)
     page.notes:SetJustifyV("TOP")
     page.notes:SetHeight(80)
-    page.notes:SetSpacing(2)
+    page.notes:SetSpacing(4)
 end
 
 function TRM:RefreshGearTab()

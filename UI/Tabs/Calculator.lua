@@ -79,10 +79,10 @@ local function BuildCalculator(page)
         r.e = e
         local up, even = e.total > 0.005, math.abs(e.total) <= 0.005
         r.mark:SetVertexColor(even and 0.6 or (up and 0.45 or 0.85), even and 0.6 or (up and 0.88 or 0.35), even and 0.6 or (up and 0.55 or 0.3), 1)
-        r.text:SetText(string.format("%s  |cff77736a%s|r  %s", e.new, L("vs", "vs"), e.old))
+        r.text:SetText(string.format("%s  |cffa09d97%s|r  %s", e.new, L("vs", "vs"), e.old))
         r.verdict:SetText(string.format("%s  %+.2f hp/s%s",
-            even and L("|cffbbbbbbEVEN|r", "|cffbbbbbbEMPATE|r") or (up and L("|cff7fd99aGAIN|r", "|cff7fd99aGANHA|r") or L("|cffd06050LOSE|r", "|cffd06050PERDE|r")),
-            e.total, (e.hp or 0) ~= 0 and string.format("  |cff8a8578%+d HP|r", e.hp) or ""))
+            even and L("|cffbbbbbbEVEN|r", "|cffbbbbbbEMPATE|r") or (up and L("|cff7fd99aGAIN|r", "|cff7fd99aGANHA|r") or L("|cffdb867aLOSE|r", "|cffdb867aPERDE|r")),
+            e.total, (e.hp or 0) ~= 0 and string.format("  |cffa09c92%+d HP|r", e.hp) or ""))
     end)
     page.log:SetPoint("TOPLEFT", page.logTitle, "BOTTOMLEFT", -4, -8)
     page.log:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -4, 20)

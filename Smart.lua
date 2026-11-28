@@ -456,7 +456,7 @@ function S:AddLines(tooltip, link, Head)
     if v.dSpi == 0 and v.dHp5 == 0 and v.dArmor == 0 and v.dDef == 0 then return end
     Head()
     local function hps(x) return string.format("%+.2f hp/s", x) end
-    local col = v.total > 0.02 and "|cff4cff66" or (v.total < -0.02 and "|cffff5a4d" or "|cffbbbbbb")
+    local col = v.total > 0.02 and "|cff4cff66" or (v.total < -0.02 and "|cffff6e62" or "|cffbbbbbb")
     local word = v.total > 0.02 and "worth it" or (v.total < -0.02 and "keep yours" or "about even")
     tooltip:AddDoubleLine("Sustain vs " .. (v.wornName or "empty slot"), col .. word .. "  " .. hps(v.total) .. "|r", 1, 0.82, 0, 1, 1, 1)
     if v.dSpi ~= 0 or v.dHp5 ~= 0 then

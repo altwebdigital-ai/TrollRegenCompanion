@@ -15,7 +15,7 @@ local function AddRegenLines(tooltip)
     maxHP = maxHP or 0
     tooltip:AddLine(" ")
     tooltip:AddLine(TRM.color .. "Troll Regen Companion|r")
-    tooltip:AddDoubleLine("Spirit", string.format("%d  |cff888888(base %d, gear %d, buffs %d)|r",
+    tooltip:AddDoubleLine("Spirit", string.format("%d  |cff9c9c9c(base %d, gear %d, buffs %d)|r",
         spirit, base, math.max(0, spirit - base - pos), pos), 1, 1, 1, 1, 1, 1)
     tooltip:AddDoubleLine("Out of combat", string.format("%.1f hp/s  -  %.0f /5s  -  %.0f /min", m.oocHPS, m.oocHPS * 5, m.oocPerMin),
         0.25, 0.88, 0.54, 1, 1, 1)

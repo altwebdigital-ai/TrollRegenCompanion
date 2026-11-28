@@ -49,7 +49,7 @@ local function OfferTags(o)
     if o.best then tags[#tags + 1] = "|cff40ff40BEST DEAL|r" end
     if o.live then tags[#tags + 1] = "|cff80c0ffAuctionator price|r" end
     if TRM.AH.IsDeal(o) then tags[#tags + 1] = string.format("|cffffd100%d%% under usual|r", o.dealPct) end
-    if o.above then tags[#tags + 1] = "|cffff6060needs lvl " .. o.item.level .. "|r" end
+    if o.above then tags[#tags + 1] = "|cffff6d6dneeds lvl " .. o.item.level .. "|r" end
     return table.concat(tags, "  ")
 end
 
@@ -125,7 +125,7 @@ local function BuildAH(page)
     page.priceBox = box
     local gold = Skin.Text(page, "GameFontHighlightSmall")
     gold:SetPoint("LEFT", box, "RIGHT", 4, 0)
-    gold:SetText("|cffffd700gold|r  |cff888888(0 = no limit)|r")
+    gold:SetText("|cffffd700gold|r  |cff9c9c9c(0 = no limit)|r")
     -- which armor types to list (the same switches as Spirit Gear), on the top
     -- row at the right: after the price filters it ran past the window edge
     page.armorBar = BK.ArmorToggles(page, function() TRM:RefreshAHTab() end)
@@ -339,11 +339,11 @@ local function RefreshAH(page)
     if not status then
         if s.time then
             status = string.format("Last scan %s ago  -  %d Spirit / HP5 items for sale%s", FormatAgo(time() - s.time),
-                #s.items, s.source and ("  |cff888888(" .. s.source .. ")|r") or "")
+                #s.items, s.source and ("  |cff9c9c9c(" .. s.source .. ")|r") or "")
         else
             status = "No scan yet: open the auction house and press Scan AH."
         end
-        if not AH.open then status = status .. "  |cff888888- auction house closed|r" end
+        if not AH.open then status = status .. "  |cff9c9c9c- auction house closed|r" end
     end
     page.status:SetText(status)
     page.scanBtn:SetEnabled(AH.open and not AH:Busy())
@@ -401,7 +401,7 @@ local function RefreshAH(page)
             c.icon:SetTexture(GetInventoryItemTexture("player", c.inv) or "Interface\\PaperDoll\\UI-Backpack-EmptySlot")
             c.icon:SetDesaturated(true)
             c.iconBorder:SetVertexColor(0.3, 0.3, 0.3, 1)
-            c.left:SetText("|cff999999" .. c.label .. "|r")
+            c.left:SetText("|cff9c9c9c" .. c.label .. "|r")
             c.sub:SetText("no upgrade for sale")
             c.right:SetText("")
             c.right2:SetText("")
@@ -429,7 +429,7 @@ local function RefreshAH(page)
     page.maxRatio = maxRatio
     local title = ahSelected == "deals" and "Deals"
         or ("Upgrades for sale: " .. (AH_LABEL[ahSelected] or POOL_LABEL[ahSelected] or ahSelected))
-    if res.pending > 0 then title = title .. string.format("  |cff888888(loading %d items...)|r", res.pending) end
+    if res.pending > 0 then title = title .. string.format("  |cff9c9c9c(loading %d items...)|r", res.pending) end
     page.listTitle:SetText(title)
     page.list.items = list
     page.list:Refresh()

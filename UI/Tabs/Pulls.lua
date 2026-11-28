@@ -120,10 +120,10 @@ local function BuildPulls(page)
             r.bar:SetValue(maxV > 0 and v / maxV or 0)
             r.bar:SetStatusBarColor(e.deaths > 0 and 0.5 or Skin.ACCENT[1], e.deaths > 0 and 0.08 or Skin.ACCENT[2],
                 e.deaths > 0 and 0.11 or Skin.ACCENT[3], 0.45)
-            r.left:SetText(string.format("%s  |cff8a8578%d fight%s|r%s", e.label, e.n, e.n > 1 and "s" or "",
-                e.deaths > 0 and ("  |cffd06050" .. e.deaths .. " died|r") or ""))
+            r.left:SetText(string.format("%s  |cffa09c92%d fight%s|r%s", e.label, e.n, e.n > 1 and "s" or "",
+                e.deaths > 0 and ("  |cffdb867a" .. e.deaths .. " died|r") or ""))
             r.when:SetText(Ago(e.last))
-            r.right:SetText(string.format("%s  |cff8a8578/|r  |cff7fd99a%s|r  |cff8a8578best|r %.1f/s",
+            r.right:SetText(string.format("%s  |cffa09c92/|r  |cff7fd99a%s|r  |cffa09c92best|r %.1f/s",
                 TRM.FormatTime(e.time), TRM.FormatNumber(e.healed), e.best))
             return
         end
@@ -138,11 +138,11 @@ local function BuildPulls(page)
         else
             r.bar:SetStatusBarColor(Skin.ACCENT[1], Skin.ACCENT[2], Skin.ACCENT[3], 0.45)
         end
-        local extra = (p.enemyCount or 0) > 1 and (" |cff8a8578+" .. (p.enemyCount - 1) .. "|r") or ""
-        local zone = (p.zone and p.zone ~= "" and not (p.name or ""):find(p.zone, 1, true)) and ("  |cff6f6a60" .. p.zone .. "|r") or ""
-        r.left:SetText(string.format("%s%s%s%s", p.died and "|cffd06050x|r " or "", p.name or "?", extra, zone))
+        local extra = (p.enemyCount or 0) > 1 and (" |cffa09c92+" .. (p.enemyCount - 1) .. "|r") or ""
+        local zone = (p.zone and p.zone ~= "" and not (p.name or ""):find(p.zone, 1, true)) and ("  |cffa09d96" .. p.zone .. "|r") or ""
+        r.left:SetText(string.format("%s%s%s%s", p.died and "|cffdb867ax|r " or "", p.name or "?", extra, zone))
         r.when:SetText(Ago(p.date))
-        r.right:SetText(string.format("%s  |cff8a8578/|r  |cff7fd99a%s|r  |cff8a8578/|r  %.1f/s",
+        r.right:SetText(string.format("%s  |cffa09c92/|r  |cff7fd99a%s|r  |cffa09c92/|r  %.1f/s",
             TRM.FormatTime(p.duration), TRM.FormatNumber(p.effective), PullRate(p)))
     end)
     page.list:SetPoint("TOPLEFT", 8, -98)
@@ -294,7 +294,7 @@ local function RefreshPulls(page)
     end
 
     local s = TRM.session
-    page.summary:SetText(string.format("" .. Skin.HEX.accent .. "Today|r  %d fights  |cff55524c/|r  %s in combat  |cff55524c/|r  |cff7fd99a%s|r healed      |cff8a8578%d fights saved|r",
+    page.summary:SetText(string.format("" .. Skin.HEX.accent .. "Today|r  %d fights  |cff7e7c77/|r  %s in combat  |cff7e7c77/|r  |cff7fd99a%s|r healed      |cffa09c92%d fights saved|r",
         s.pulls, TRM.FormatTime(s.time), TRM.FormatNumber(s.effective), #pulls))
 
     local d = page.detail
@@ -314,7 +314,7 @@ local function RefreshPulls(page)
     end
     d.delete:Show()
     d.same:Show()
-    d.title:SetText((p.died and "|cffd06050Died:|r " or "") .. (p.name or "?"))
+    d.title:SetText((p.died and "|cffdb867aDied:|r " or "") .. (p.name or "?"))
     d.sub:SetText(string.format("#%d  -  %s  -  %s  -  level %d", p.id or 0, date("%b %d %H:%M", p.date or 0), p.zone or "", p.level or 0))
     d.big[1].v:SetText("|cff7fd99a" .. TRM.FormatNumber(p.effective) .. "|r")
     d.big[2].v:SetText(string.format("%.1f", p.combatHPS or p.avgHPS or 0))
@@ -324,10 +324,10 @@ local function RefreshPulls(page)
     SetLine(d.regen, 2, "Healed per tick", ticks > 0 and string.format("%.1f", p.effective / ticks) or "-")
     SetLine(d.regen, 3, "Per minute", TRM.FormatNumber((p.combatHPS or p.avgHPS or 0) * 60))
     if p.bloodrages then
-        SetLine(d.regen, 4, "|cffd06050Bloodrage|r (" .. p.bloodrages .. "x)",
-            string.format("|cffd06050-%s regen|r", TRM.FormatNumber(p.bloodrageLost or 0)))
+        SetLine(d.regen, 4, "|cffdb867aBloodrage|r (" .. p.bloodrages .. "x)",
+            string.format("|cffdb867a-%s regen|r", TRM.FormatNumber(p.bloodrageLost or 0)))
     else
-        SetLine(d.regen, 4, "Bloodrage", "|cff8a8578none|r")
+        SetLine(d.regen, 4, "Bloodrage", "|cffa09c92none|r")
     end
     SetLine(d.you, 1, "Spirit", tostring(p.spirit or 0))
     SetLine(d.you, 2, "HP5", tostring(p.hp5 or 0))
@@ -335,7 +335,7 @@ local function RefreshPulls(page)
     local enemies = p.enemyNames and #p.enemyNames > 0 and table.concat(p.enemyNames, ", ") or "-"
     local buffs = p.buffs and #p.buffs > 0 and table.concat(p.buffs, ", ") or "none"
     d.extra:SetText("" .. Skin.HEX.accent .. "Enemies (" .. (p.enemyCount or 0) .. "):|r " .. enemies .. "\n" .. Skin.HEX.accent .. "Buffs:|r " .. buffs
-        .. (p.target and ("\n" .. Skin.HEX.accent .. "Boss attempt:|r " .. p.target .. " - " .. (p.targetResult == "solo" and "|cff7fd99asolo|r" or "|cffd06050died|r")) or ""))
+        .. (p.target and ("\n" .. Skin.HEX.accent .. "Boss attempt:|r " .. p.target .. " - " .. (p.targetResult == "solo" and "|cff7fd99asolo|r" or "|cffdb867adied|r")) or ""))
 end
 
 -- what the window and the other tabs call

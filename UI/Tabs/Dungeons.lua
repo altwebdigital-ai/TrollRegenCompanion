@@ -111,7 +111,7 @@ local function NewFlow(content)
         if not fs then
             fs = content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
             fs:SetJustifyH("LEFT")
-            fs:SetSpacing(2)
+            fs:SetSpacing(3)
             self.fs[self.nfs] = fs
         end
         fs:SetFontObject(font or "GameFontHighlight")
@@ -120,7 +120,9 @@ local function NewFlow(content)
         fs:SetWordWrap(true)
         if fs.SetMaxLines then fs:SetMaxLines(0) end
         fs:ClearAllPoints()
-        self.y = self.y - (gap or 3)
+        -- (1.5.6) a little more air between lines: 5 px unless asked otherwise,
+        -- and every gap at least 4 so no two lines touch
+        self.y = self.y - math.max(4, gap or 5)
         fs:SetPoint("TOPLEFT", 4 + (indent or 0), self.y)
         fs:SetWidth(self:Width() - (indent or 0))
         fs:SetText(text)
@@ -131,8 +133,8 @@ local function NewFlow(content)
         return fs
     end
     function f:Header(text)
-        self:Text(text, "GameFontNormalLarge", { 1, 0.8, 0.3 }, 16)
-        self.y = self.y - 3
+        self:Text(text, "GameFontNormalLarge", { Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3] }, 18)
+        self.y = self.y - 6
     end
     -- a small wine "Link" button on the line just written
     function f:LinkButton(fs, url)
@@ -199,7 +201,7 @@ local function NewFlow(content)
         c:SetPoint("TOPLEFT", 4, self.y)
         c:SetWidth(w)
         c.body:SetWidth(w - 16)
-        c.body:SetText(short ~= full and (short .. "  |cff998866(more)|r") or short)
+        c.body:SetText(short ~= full and (short .. "  |cffa99b7e(more)|r") or short)
         local s = entry.source
         c.meta:SetText("- " .. (s.author or "?") .. (time and ("  -  video " .. time) or ""))
         c.link.url = s.url
@@ -217,7 +219,7 @@ end
 local function GradeText(grade, measured)
     local D = TRM.Dungeon
     return string.format("|cff%s%s|r%s", D.COLOR[grade], D.LABEL[grade],
-        measured and " |cffaaaaaa(tested)|r" or " |cff888888(estimate)|r")
+        measured and " |cffaaaaaa(tested)|r" or " |cff9c9c9c(estimate)|r")
 end
 
 local TIP_KINDS = {
@@ -273,13 +275,13 @@ local function RefreshDungeonDetail(page)
     if #parts == 0 then
         flow:Text("Nothing missing on your numbers.", "GameFontHighlightLarge", { 0.4, 0.95, 0.5 }, 4)
     else
-        flow:Text(table.concat(parts, "   |cff776655-|r   "), "GameFontHighlightLarge", { 1, 0.62, 0.52 }, 4)
+        flow:Text(table.concat(parts, "   |cff897a6b-|r   "), "GameFontHighlightLarge", { 1, 0.62, 0.52 }, 4)
     end
     for _, n in ipairs(needs) do
-        if n.info then flow:Text(n.text .. "  |cff888888(for reference)|r", "GameFontHighlightSmall", { 0.75, 0.7, 0.6 }, 3) end
+        if n.info then flow:Text(n.text .. "  |cff9c9c9c(for reference)|r", "GameFontHighlightSmall", { 0.75, 0.7, 0.6 }, 3) end
     end
     if measured then
-        flow:Text(string.format("Your tries: |cff3fe08a%d solo|r, |cffff6a5a%d died|r (last 5). They outweigh the estimate.", solos, deaths),
+        flow:Text(string.format("Your tries: |cff3fe08a%d solo|r, |cffff6e5f%d died|r (last 5). They outweigh the estimate.", solos, deaths),
             "GameFontHighlightSmall", nil, 6)
     end
     for _, r in ipairs(reasons) do
@@ -375,7 +377,7 @@ local function RefreshDungeonDetail(page)
                 if recipes == 1 then flow:Text("Recipes", "GameFontNormalSmall", BRONZE, 8) end
                 local name = TRM.API.GetItemInfo(l.id)
                 local chance = l.chance and string.format("|cffd8c9a3%s%%|r  ", string.format("%.2g", l.chance)) or ""
-                local fs = flow:Text(string.format("%s%s  |cff888888%s|r", chance, name or l.name or ("item " .. l.id),
+                local fs = flow:Text(string.format("%s%s  |cff9c9c9c%s|r", chance, name or l.name or ("item " .. l.id),
                     (l.slot or ""):gsub("^Recipe, ", "")), "GameFontHighlightSmall", { 0.75, 0.72, 0.66 }, 2)
                 flow:ItemHover(fs, l.id)
             else
@@ -394,7 +396,7 @@ local function RefreshDungeonDetail(page)
                 end
                 local chance = l.chance and string.format("|cffd8c9a3%s%%|r  ",
                     l.chance >= 1 and string.format("%.0f", l.chance) or string.format("%.2g", l.chance)) or ""
-                local fs = flow:Text(string.format("%s%s|c%s%s|r  |cff888888%s|r%s", chance, BK.ItemIconTag(l.id), hex, name or l.name or ("item " .. l.id),
+                local fs = flow:Text(string.format("%s%s|c%s%s|r  |cff9c9c9c%s|r%s", chance, BK.ItemIconTag(l.id), hex, name or l.name or ("item " .. l.id),
                     l.slot or "", extra), nil, nil, 3)
                 flow:ItemHover(fs, l.id)
             end
@@ -513,7 +515,7 @@ local function LootWindow()
         if l.chance then
             r.right:SetText((l.chance >= 1 and string.format("%.0f", l.chance) or string.format("%.2g", l.chance)) .. "%")
         else
-            r.right:SetText("|cff777777?|r")
+            r.right:SetText("|cff9d9d9d?|r")
         end
         local extra = ""
         if not l.recipe and TRM.ItemUpgradeFor then
@@ -649,10 +651,10 @@ local function BuildDungeons(page)
         local log = TRM.char.dungeonLog and TRM.char.dungeonLog[D.BossKey(BK.dgSelected, b.name)]
         local last = log and log[1]
         if last then
-            r.right2:SetText(string.format("|cff%s%s|r |cff8a8578%s, %d Spi|r", last.r == "solo" and "7fd99a" or "d06050",
+            r.right2:SetText(string.format("|cff%s%s|r |cffa09c92%s, %d Spi|r", last.r == "solo" and "7fd99a" or "d06050",
                 last.r == "solo" and "soloed" or "died", TRM.FormatTime(last.d or 0), last.spi or 0))
         else
-            r.right2:SetText("|cff77736aestimate|r")
+            r.right2:SetText("|cffa09d97estimate|r")
         end
     end)
     page.bosses:SetPoint("TOPLEFT", 262, -52)
@@ -738,14 +740,14 @@ local function RefreshDungeons(page)
         page.targetLine:SetText("|cffffd100Farm target:|r " .. name .. "  -  " .. text)
         page.clearBtn:Show()
     else
-        page.targetLine:SetText("|cffffd100Farm target:|r |cff888888none - pick a boss and press Set as farm target|r")
+        page.targetLine:SetText("|cffffd100Farm target:|r |cff9c9c9cnone - pick a boss and press Set as farm target|r")
         page.clearBtn:Hide()
     end
 
     page.dungeons.items = list
     page.dungeons:Refresh()
     local d = D:Find(BK.dgSelected)
-    page.bossTitle:SetText(d and (d.name .. "  |cff888888lvl " .. d.min .. "-" .. d.max .. "|r") or "")
+    page.bossTitle:SetText(d and (d.name .. "  |cff9c9c9clvl " .. d.min .. "-" .. d.max .. "|r") or "")
     page.bosses.items = d and d.bosses or {}
     page.bosses:Refresh()
     RefreshDungeonDetail(page)

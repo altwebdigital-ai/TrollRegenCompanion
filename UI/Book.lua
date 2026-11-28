@@ -90,7 +90,7 @@ local function ShowTabTip(key)
     tipIndex[key] = ((tipIndex[key] or 0) % #tips) + 1
     local tip = tips[tipIndex[key]]
     strip.tip = tip
-    strip.text:SetText(string.format("|cffffcc4dTip|r  %s  |cff9e8f73- %s|r", tip.short, tip.source.author))
+    strip.text:SetText(string.format("|cffffcc4dTip|r  %s  |cffa99b82- %s|r", tip.short, tip.source.author))
     strip:Show()
 end
 

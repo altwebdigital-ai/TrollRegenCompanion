@@ -708,7 +708,7 @@ function Skin.Text(parent, font, size, justify)
     if font:find("^GameFontDisable") then
         fs:SetTextColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3])
     end
-    fs:SetSpacing(1)
+    fs:SetSpacing(2)        -- wrapped lines never touch (1.5.6)
     fs.SetText = Translated(fs.SetText)
     return fs
 end
@@ -1037,6 +1037,8 @@ local ON_PAPER = {
     ffd100 = "6e4800", ffd700 = "6a5000", c7c7cf = "4f4f57", eda55f = "7a3f14", ff6060 = "a52015", ff6a5a = "a52015",
     ff8060 = "8a3008", ["9d9d9d"] = "4d4d4d", ff5a4d = "a52015", ffffd0 = "33210f",
     ["0070dd"] = "0050a8", a335ee = "7a1fb8", ff8000 = "a85400",
+    -- 1.5.6: the brighter greys and reds used on dark get the same inks
+    ["9c9c9c"] = "5e4e3b", ["ff6e62"] = "a52015", ["ff6d6d"] = "a52015", ["ff6e5f"] = "a52015",
 }
 local function Paper(text)
     if type(text) ~= "string" then return text end

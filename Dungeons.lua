@@ -157,7 +157,7 @@ function D.TipText(tips, videos)
     local parts = {}
     if tips > 0 then parts[#parts + 1] = tips .. " tip" .. (tips > 1 and "s" or "") end
     if videos > 0 then parts[#parts + 1] = videos .. " video" .. (videos > 1 and "s" or "") end
-    if #parts == 0 then return "|cff77736ano tips yet|r" end
+    if #parts == 0 then return "|cffa09d97no tips yet|r" end
     return "|cff7fd99a" .. table.concat(parts, ", ") .. "|r"
 end
 

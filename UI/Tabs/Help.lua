@@ -90,7 +90,7 @@ local function RefreshChangelog(page)
     local flow = page.flow
     flow:Reset()
     for _, v in ipairs(TRM.Changelog or {}) do
-        flow:Header("v" .. v.version .. "  |cff77736a" .. v.date .. (v.by and ("  -  " .. v.by) or "") .. "|r")
+        flow:Header("v" .. v.version .. "  |cffa09d97" .. v.date .. (v.by and ("  -  " .. v.by) or "") .. "|r")
         for _, item in ipairs(v.items) do
             flow:Text("-  " .. item, "GameFontHighlight", nil, 4, 6)
         end

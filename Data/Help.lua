@@ -52,6 +52,10 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.5.6", date = "2026-11-28", by = "Azr", items = {
+        "Contrast checked against the new brown backgrounds: 88 fixed text colours that read below 4.5:1 (greys like 888888 / 77736a, reds like d06050 / ff6060, the dark green of \"measured\") are brighter now; separators stay softer at 3:1. On parchment they still turn into dark inks.",
+        "More air between lines: wrapped text has 2 px between lines, the Dungeons boss page leaves 5 px between lines and more room under each heading (headings in the theme's gold), Spirit Gear's notes, BiS's swap lines and Home's \"What your fights say\" cards are spaced out, and those cards no longer cut their second line.",
+    } },
     { version = "1.5.5", date = "2026-11-28", by = "Azr", items = {
         "Gold & Wine depth (new art, needs a full game restart once): wood grain on the window frame, a soft leather mottle on window bodies, panes, sidebar tabs, list rows and buttons, and edges that darken inward on windows and panes - no flat colour left.",
     } },

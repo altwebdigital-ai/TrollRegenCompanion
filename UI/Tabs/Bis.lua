@@ -326,8 +326,8 @@ local function CreatePicker()
         local dc = dSpi * m.hpsPerSpiritCombat * BK.picker.spiritMult + dHp5 / 5
         local dr = dSpi * m.hpsPerSpiritOOC * BK.picker.spiritMult + dHp5 / 5
         local function fmt(v)
-            if math.abs(v) < 0.05 then return "|cff9999990.0|r" end
-            return string.format(v > 0 and "|cff3fe08a+%.1f|r" or "|cffff6060%.1f|r", v)
+            if math.abs(v) < 0.05 then return "|cff9c9c9c0.0|r" end
+            return string.format(v > 0 and "|cff3fe08a+%.1f|r" or "|cffff6d6d%.1f|r", v)
         end
         local hex = "ffffffff"
         if TRM.API.GetItemQualityColor then
@@ -337,7 +337,7 @@ local function CreatePicker()
         local icon = it.icon and ("|T" .. it.icon .. ":14:14:0:0:64:64:5:59:5:59|t ") or ""
         local mark = (cur and cur.id == it.id) and "|TInterface\\RaidFrame\\ReadyCheck-Ready:13|t " or ""
         local src = it.source and (" |cffc8a060" .. (it.source:match(",%s*(.+)$") or it.source) .. "|r") or ""
-        r.left:SetText(string.format("%s|cff999999%d|r %s|c%s%s|r%s", mark, it.level, icon, hex, it.name, src))
+        r.left:SetText(string.format("%s|cff9c9c9c%d|r %s|c%s%s|r%s", mark, it.level, icon, hex, it.name, src))
         local st = {}
         if it.spi > 0 then st[#st + 1] = it.spi .. "s" end
         if it.hp5 > 0 then st[#st + 1] = it.hp5 .. "h" end
@@ -536,7 +536,7 @@ local function BuildBis(page)
     page.picks:SetPoint("BOTTOMLEFT", page.resetBtn, "TOPLEFT", 0, 10)
     page.picks:SetPoint("RIGHT", -10, 0)
     page.picks:SetJustifyV("BOTTOM")
-    page.picks:SetSpacing(2)
+    page.picks:SetSpacing(3)
 
     -- the set as a list: slot, item, where it drops, Spirit / HP5
     local listTitle = Skin.Text(page, "GameFontNormal")
@@ -677,12 +677,12 @@ local function RefreshBis(page)
     local m = TRM:Model(nonGear + spi, (buffHP5 or 0) + hp5, plan60)
     local function diff(a, b)
         local d = a - b
-        return string.format(d >= 0 and "|cff3fe08a+%.1f|r" or "|cffff6060%.1f|r", d)
+        return string.format(d >= 0 and "|cff3fe08a+%.1f|r" or "|cffff6d6d%.1f|r", d)
     end
     local hitText
     if g.bisHitCap then
         local okCap = hit + 0.001 >= g.bisHitCap
-        hitText = string.format("%s%.1f%% hit|r (target %d%%%s)", okCap and "|cff3fe08a" or "|cffff6060",
+        hitText = string.format("%s%.1f%% hit|r (target %d%%%s)", okCap and "|cff3fe08a" or "|cffff6d6d",
             hit, g.bisHitCap, okCap and "" or ", out of reach")
     else
         hitText = string.format("|cffffffff%.1f%% hit|r", hit)

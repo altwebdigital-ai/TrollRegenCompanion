@@ -37,12 +37,12 @@ local function NewPage(key, name, desc, isChild)
     logo:SetTexture("Interface\\AddOns\\TrollRegenCompanion\\Art\\Logo")
     local title = p:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
     title:SetPoint("LEFT", logo, "RIGHT", 8, 0)
-    title:SetText(isChild and ("Troll Regen Companion  |cff888888>|r  " .. name) or name)
+    title:SetText(isChild and ("Troll Regen Companion  |cff9c9c9c>|r  " .. name) or name)
     local sub = p:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     sub:SetPoint("TOPLEFT", logo, "BOTTOMLEFT", 2, -8)
     sub:SetPoint("RIGHT", p, "RIGHT", -16, 0)
     sub:SetJustifyH("LEFT")
-    sub:SetText(desc .. "  |cff888888Hover a setting to see what it does.|r")
+    sub:SetText(desc .. "  |cff9c9c9cHover a setting to see what it does.|r")
     p.y = -70
     p:SetScript("OnShow", ReloadPage)
     pages[key] = p
@@ -520,7 +520,7 @@ local function BuildAppearance()
         for _, c in ipairs(cards) do c.ring:SetShown(c.key == current) end
         local t = Skin.THEMES[current]
         status:SetText((pt and "Tema atual: " or "Current theme: ") .. (pt and t.pt or t.name)
-            .. (pt and "   |cff888888(tambem na aba Inicio do Companion)|r" or "   |cff888888(also on the Companion's Home tab)|r"))
+            .. (pt and "   |cff9c9c9c(tambem na aba Inicio do Companion)|r" or "   |cff9c9c9c(also on the Companion's Home tab)|r"))
     end
     local function Pick(key)
         TRM:SetTheme(key)

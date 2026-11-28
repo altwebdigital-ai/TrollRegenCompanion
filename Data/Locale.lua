@@ -61,7 +61,7 @@ local PHRASES = {
     { "auction house closed", "leilao fechado" }, { "Upgrades for sale: ", "Upgrades a venda: " },
     { "(loading ", "(carregando " }, { " items...)", " itens...)" }, { "BEST DEAL", "MELHOR OFERTA" }, { "most upgrade per gold", "mais upgrade por ouro" },
     { "under its usual price", "abaixo do preco de sempre" }, { "Click: find in AH", "Clique: achar no leilao" },
-    { "gold|r  |cff888888(0 = no limit)", "ouro|r  |cff888888(0 = sem limite)" },
+    { "gold|r  |cff9c9c9c(0 = no limit)", "ouro|r  |cff9c9c9c(0 = sem limite)" },
     { "Today|r ", "Hoje|r " }, { " fights saved", " lutas salvas" }, { " in combat ", " em combate " }, { "|r healed", "|r curado" },
     { " fights match", " lutas batem" }, { "No fights saved yet.", "Nenhuma luta salva ainda." },
     { "Fight something: each pull is saved when combat ends.", "Lute com algo: cada luta e salva quando o combate acaba." },

@@ -31,7 +31,7 @@ local function BuildBuffs(page)
     br.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     br.title = Skin.Text(br, "GameFontNormalLarge")
     br.title:SetPoint("LEFT", br.icon, "RIGHT", 8, 0)
-    br.title:SetText("|cffff5a4aBloodrage|r")
+    br.title:SetText("|cffff6e60Bloodrage|r")
     br.text = Skin.Text(br, "GameFontHighlight")
     br.text:SetPoint("LEFT", br.title, "RIGHT", 10, 0)
     br.text:SetPoint("RIGHT", -6, 0)
@@ -96,7 +96,7 @@ local function RefreshBuffs(page)
             local on = s and s.have
             r.icon.tex:SetTexture((s and s.auras[1] and s.auras[1].icon) or cat.icon)
             r.icon.tex:SetDesaturated(not on)
-            r.label:SetText(cat.label .. (cat.optional and " |cff777777(optional)|r" or ""))
+            r.label:SetText(cat.label .. (cat.optional and " |cff9d9d9d(optional)|r" or ""))
             if on and s.auras[1] then
                 local a = s.auras[1]
                 local left = (a.expires and a.expires > 0) and (" - " .. TRM.FormatTime(a.expires - GetTime()) .. " left") or ""
@@ -107,7 +107,7 @@ local function RefreshBuffs(page)
                 r.bg:SetVertexColor(0.2, 0.9, 0.4, 0.07)
             else
                 local best = TRM:BestOption(cat)
-                r.status:SetText("|cffff5a4dMissing|r" .. (best and ("  ->  " .. best[1] .. " |cff999999(" .. best[3] .. ")|r") or ""))
+                r.status:SetText("|cffff6e62Missing|r" .. (best and ("  ->  " .. best[1] .. " |cff9c9c9c(" .. best[3] .. ")|r") or ""))
                 r.bg:SetVertexColor(1, 0.3, 0.3, 0.06)
             end
             r:Show()

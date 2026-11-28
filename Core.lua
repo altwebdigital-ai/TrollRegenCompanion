@@ -2,7 +2,7 @@
 local ADDON_NAME, TRM = ...
 _G.TrollRegenCompanion = TRM
 
-TRM.version = "1.5.5"
+TRM.version = "1.5.6"
 TRM.color = "|cff3fe08a"
 TRM.MAX_PULLS = 100     -- pull history keeps only the most recent 100
 
@@ -140,7 +140,7 @@ function TRM:Safe(label, fn, ...)
     local ok, err = pcall(fn, ...)
     if not ok and not reported[label] then
         reported[label] = true
-        self:Print("|cffff5555error in " .. label .. ":|r " .. tostring(err))
+        self:Print("|cffff6d6derror in " .. label .. ":|r " .. tostring(err))
     end
     return ok
 end
@@ -391,16 +391,16 @@ function TRM:SpiritRateReport()
     end
 
     self:Print(string.format("Spirit to health regen: |cff3fe08a%.0f%%|r%s", pct,
-        source == "formula" and " |cff888888(calculated; the game doesn't share its value)|r" or ""))
+        source == "formula" and " |cff9c9c9c(calculated; the game doesn't share its value)|r" or ""))
     print(string.format("  %d Spirit  ->  %.1f health per tick (every %.2fs) out of combat", spirit, perTick, F.tickSeconds))
-    print(string.format("  In combat: |cffff6a5a%.0f%%|r of Spirit  (%.1f per tick)", pct * fraction, perTick * fraction))
+    print(string.format("  In combat: |cffff6e5f%.0f%%|r of Spirit  (%.1f per tick)", pct * fraction, perTick * fraction))
     local verdict
     if pct >= expected - 2 then
         verdict = "|cff3fe08aYes|r"
     elseif pct >= expected / bonus - 2 then
         verdict = "|cffffd100Warrior rate yes, Troll bonus not showing|r"
     else
-        verdict = "|cffff5a4dNo|r"
+        verdict = "|cffff6e62No|r"
     end
     print(string.format("  Expected: %.0f%% (warrior %.0f%%%s)  ->  %s", expected, expected / bonus,
         self.isTroll and string.format(" x %.2f Troll", bonus) or "", verdict))
@@ -700,7 +700,7 @@ ev:SetScript("OnEvent", function(_, event, arg1, ...)
         -- a file with a Lua error never finishes loading: say which, once
         local missing = TRM:MissingFiles()
         if #missing > 0 then
-            TRM:Print("|cffff5555didn't load:|r " .. table.concat(missing, ", ") ..
+            TRM:Print("|cffff6d6ddidn't load:|r " .. table.concat(missing, ", ") ..
                 ". Type /console scriptErrors 1 then /reload to see the error, and send it over.")
         end
         if UnitAffectingCombat("player") then
@@ -833,7 +833,7 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
     elseif cmd == "status" or cmd == "debug" then
         local missing = TRM:MissingFiles()
         TRM:Print("version " .. TRM.version .. " - " .. (#missing == 0 and "|cff3fe08aevery file loaded|r"
-            or ("|cffff5555didn't load:|r " .. table.concat(missing, ", "))))
+            or ("|cffff6d6ddidn't load:|r " .. table.concat(missing, ", "))))
         print(string.format("  auction house open: %s   scan: %s   Spirit Scan button: %s",
             tostring(TRM.AH and TRM.AH.open), TRM.AH and TRM.AH.state or "-",
             _G.TrollRegenCompanionAHButton and (_G.TrollRegenCompanionAHButton:IsShown() and "shown" or "hidden") or "not created"))
@@ -938,7 +938,7 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
         if maxHP and maxHP > 0 then
             print(string.format("  Resting:   %.1f hp/s  =  %.0f per min  =  |cff3fe08a%.1f%%|r of max HP per minute",
                 m.oocHPS, m.oocPerMin, m.oocPerMin / maxHP * 100))
-            print(string.format("  In combat: %.1f hp/s  =  %.0f per min  =  |cffff6a5a%.1f%%|r of max HP per minute",
+            print(string.format("  In combat: %.1f hp/s  =  %.0f per min  =  |cffff6e5f%.1f%%|r of max HP per minute",
                 m.combatHPS, m.combatPerMin, m.combatPerMin / maxHP * 100))
             local need = TRM:SpiritForCombatPct(maxHP, TRM.Guide.Formula.targetPctPerMin, m.hp5)
             if need then

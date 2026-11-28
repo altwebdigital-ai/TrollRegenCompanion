@@ -336,9 +336,9 @@ local function BuildHome(page)
         r.text = Skin.Text(r, "GameFontHighlightSmall")
         r.text:SetPoint("TOPLEFT", r.title, "BOTTOMLEFT", 0, -3)
         r.text:SetPoint("RIGHT", r.go, "LEFT", -10, 0)
-        r.text:SetHeight(26)
+        r.text:SetHeight(30)
         r.text:SetJustifyV("TOP")
-        r.text:SetSpacing(1)
+        r.text:SetSpacing(2)
         r.text:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
         r:EnableMouse(true)
         r:SetScript("OnEnter", function(self)
@@ -411,7 +411,7 @@ local function BuildHome(page)
         r.icon:SetTexCoord(done and 0 or 0.08, done and 1 or 0.92, done and 0 or 0.08, done and 1 or 0.92)
         r.icon:SetDesaturated(false)
         r.iconBorder:SetVertexColor(done and 0.35 or 0.30, done and 0.55 or 0.29, done and 0.38 or 0.27, 1)
-        r.left:SetText(done and ("|cff8a8578" .. s.title .. "|r") or ("" .. Skin.HEX.bright .. "" .. s.title .. "|r"))
+        r.left:SetText(done and ("|cffa09c92" .. s.title .. "|r") or ("" .. Skin.HEX.bright .. "" .. s.title .. "|r"))
         r.sub:SetText(s.text)
         r.right:SetText("")
         r.right2:SetText("")
@@ -593,8 +593,8 @@ local function RefreshHome(page)
         local grade, measured = D:Grade(dungeon.key, boss)
         local _, _, needs = D:Estimate(boss)
         fc.icon:SetTexture(D.DOT[grade])
-        fc.name:SetText(string.format("%s  |cff8a8578%s, lvl %s|r", boss.name, dungeon.name, boss.level and tostring(boss.level) or "?"))
-        fc.grade:SetText("|cff" .. D.COLOR[grade] .. D.LABEL[grade] .. "|r  |cff77736a" .. (measured and (pt and "seus numeros" or "your tries") or (pt and "estimativa" or "estimate")) .. "|r")
+        fc.name:SetText(string.format("%s  |cffa09c92%s, lvl %s|r", boss.name, dungeon.name, boss.level and tostring(boss.level) or "?"))
+        fc.grade:SetText("|cff" .. D.COLOR[grade] .. D.LABEL[grade] .. "|r  |cffa09d97" .. (measured and (pt and "seus numeros" or "your tries") or (pt and "estimativa" or "estimate")) .. "|r")
         local parts = {}
         for _, n in ipairs(needs or {}) do
             if not n.info then parts[#parts + 1] = n.text:gsub(" %(.-%)$", "") end
@@ -606,8 +606,8 @@ local function RefreshHome(page)
             local solos, deaths = 0, 0
             for _, a in ipairs(log) do if a.r == "solo" then solos = solos + 1 else deaths = deaths + 1 end end
             local a = log[1]
-            fc.lines[2]:SetText(string.format(pt and "Tentativas: |cff7fd99a%d solo|r, |cffd06050%d morte(s)|r  -  ultima: %s em %s, %d Espirito"
-                    or "Tries: |cff7fd99a%d solo|r, |cffd06050%d died|r  -  last: %s in %s, %d Spirit",
+            fc.lines[2]:SetText(string.format(pt and "Tentativas: |cff7fd99a%d solo|r, |cffdb867a%d morte(s)|r  -  ultima: %s em %s, %d Espirito"
+                    or "Tries: |cff7fd99a%d solo|r, |cffdb867a%d died|r  -  last: %s in %s, %d Spirit",
                 solos, deaths, a.r == "solo" and "solo" or (pt and "morreu" or "died"), TRM.FormatTime(a.d or 0), a.spi or 0))
         else
             fc.lines[2]:SetText(pt and "Nenhuma tentativa ainda: lute com ele e fica salvo aqui sozinho"
@@ -638,14 +638,14 @@ local function RefreshHome(page)
     opt.light:SetText(HL("light"))
     opt.light:SetSelected(TRM.db.lightMode and true or false)
     local last = Ago(TRM.char.lastOptimize)
-    opt.mem:SetText(string.format(HL("using"), TRM.FormatKB(TRM.MemoryKB())) .. "   |cff55524c/|r   "
+    opt.mem:SetText(string.format(HL("using"), TRM.FormatKB(TRM.MemoryKB())) .. "   |cff7e7c77/|r   "
         .. (last and string.format(HL("lastRun"), last) or HL("never")))
     local r = page.optResult
     if r then
         opt.result:SetText(r.lines[1] or "")
         local rest = {}
         for i = 2, #r.lines do rest[#rest + 1] = r.lines[i] end
-        opt.result2:SetText(table.concat(rest, "  |cff55524c/|r  "))
+        opt.result2:SetText(table.concat(rest, "  |cff7e7c77/|r  "))
     else
         opt.result:SetText("")
         opt.result2:SetText("")
@@ -683,8 +683,8 @@ local function RefreshHome(page)
             sum.fromPieces > 0 and L2("pieces + 2-piece bonus", "pecas + bonus de 2") or L2("+100 at 2 pieces", "+100 com 2 pecas"),
             sum.armorPct and string.format(L2("  ->  about %.0f%% less physical damage", "  ->  cerca de %.0f%% menos dano fisico"), sum.armorPct) or ""))
         if sum.heal and sum.heal.measured then
-            sc.rows[2]:SetText(string.format(L2("Heal on block (%d pieces): |cff1f6b2emeasured %+.2f hp/s|r from %d procs in your fights",
-                "Cura ao bloquear (%d pecas): |cff1f6b2emedido %+.2f hp/s|r em %d procs nas suas lutas"), sum.heal.n, sum.heal.measured, sum.heal.procs))
+            sc.rows[2]:SetText(string.format(L2("Heal on block (%d pieces): |cff7ba884measured %+.2f hp/s|r from %d procs in your fights",
+                "Cura ao bloquear (%d pecas): |cff7ba884medido %+.2f hp/s|r em %d procs nas suas lutas"), sum.heal.n, sum.heal.measured, sum.heal.procs))
         elseif sum.heal then
             sc.rows[2]:SetText(string.format(L2("Heal on block (%d pieces): 14-22, x2 in Strongholds and cities%s", "Cura ao bloquear (%d pecas): 14-22, x2 em Strongholds e cidades%s"),
                 sum.heal.n, sum.heal.hps and string.format(L2("  ->  ~%+.1f hp/s (your chance: %d%%)", "  ->  ~%+.1f hp/s (sua chance: %d%%)"), sum.heal.hps, A.procChance * 100)
@@ -705,9 +705,9 @@ local function RefreshHome(page)
         end
         -- what a reference player wears now, as his armory shows it (not a recommendation)
         -- sources: his armory (27 Nov) and "Kungen's Solo Warrior Gold Farm in WoW Forever, Explained" (Azeroth Autopsy, 25 Nov)
-        sc.rows[5]:SetText(L2("|cff8a8578Kungen:|r soloed Krol'dok Stronghold at 60 to farm gold and sold the set pieces; his armory: 0/5, Battlegear of Heroism 6/8",
-            "|cff8a8578Kungen:|r solou a Krol'dok Stronghold no 60 para farmar ouro e vendia as pecas; armory: 0/5, Battlegear of Heroism 6/8"))
-        sc.foot:SetText(string.format(L2("You wear %d/%d", "Voce usa %d/%d"), sum.worn, sum.total) .. "   |cff55524c/|r   "
+        sc.rows[5]:SetText(L2("|cffa09c92Kungen:|r soloed Krol'dok Stronghold at 60 to farm gold and sold the set pieces; his armory: 0/5, Battlegear of Heroism 6/8",
+            "|cffa09c92Kungen:|r solou a Krol'dok Stronghold no 60 para farmar ouro e vendia as pecas; armory: 0/5, Battlegear of Heroism 6/8"))
+        sc.foot:SetText(string.format(L2("You wear %d/%d", "Voce usa %d/%d"), sum.worn, sum.total) .. "   |cff7e7c77/|r   "
             .. (sum.phys and string.format(L2("from your last %d fights: %.1f physical damage/s taken", "das suas ultimas %d lutas: %.1f de dano fisico/s recebido"), sum.measured, sum.phys)
                 or L2("fight 3-5 times (with a shield) for your exact numbers", "lute 3-5 vezes (de escudo) para ter os seus numeros exatos")))
     end
