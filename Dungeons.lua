@@ -27,10 +27,42 @@ local function Data()
     return TRM.DungeonData or { dungeons = {}, sources = {}, tips = {}, mechanics = {}, general = {} }
 end
 
+-- Our dungeons plus every other one DungeonJournal (Exehn) knows, read live
+-- (nothing copied): its name, level range and bosses. Those bosses have no
+-- level there, so they get no solo estimate until a level is known; their
+-- loot table and drop chances work like ours. Built once.
+local all
+local function All()
+    if all then return all end
+    local fdj = _G.ForeverDungeonJournal_NS
+    local own = Data().dungeons
+    if not (fdj and type(fdj.DB) == "table") then return own end
+    all = {}
+    local have = {}
+    for _, d in ipairs(own) do
+        all[#all + 1] = d
+        have[d.fdj or d.name] = true
+    end
+    for name, j in pairs(fdj.DB) do
+        if not have[name] and type(j) == "table" and type(j.bosses) == "table" then
+            local lo, hi = tostring(j.level or ""):match("(%d+)%D+(%d+)")
+            local bosses = {}
+            for _, b in ipairs(j.bosses) do
+                if type(b.name) == "string" then bosses[#bosses + 1] = { name = b.name } end
+            end
+            if #bosses > 0 then
+                all[#all + 1] = { key = "fdj:" .. name, name = name, fdj = name, journal = true,
+                    min = tonumber(lo) or 0, max = tonumber(hi) or tonumber(lo) or 0, bosses = bosses }
+            end
+        end
+    end
+    return all
+end
+
 -- Every dungeon, lowest level first.
 function D:List()
     local list = {}
-    for _, d in ipairs(Data().dungeons) do list[#list + 1] = d end
+    for _, d in ipairs(All()) do list[#list + 1] = d end
     table.sort(list, function(a, b)
         if a.min ~= b.min then return a.min < b.min end
         return a.name < b.name
@@ -39,7 +71,7 @@ function D:List()
 end
 
 function D:Find(dungeonKey)
-    for _, d in ipairs(Data().dungeons) do
+    for _, d in ipairs(All()) do
         if d.key == dungeonKey then return d end
     end
 end
@@ -332,7 +364,7 @@ end
 function D:BossIndex()
     if self.index then return self.index end
     local idx = {}
-    for _, d in ipairs(Data().dungeons) do
+    for _, d in ipairs(All()) do
         for _, b in ipairs(d.bosses or {}) do
             local k = b.name:lower()
             idx[k] = idx[k] or {}

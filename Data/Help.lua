@@ -52,6 +52,9 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.4.5", date = "2026-11-28", by = "Azr", items = {
+        "Dungeons: every dungeon DungeonJournal knows is now in the list (Gnomeregan, Scarlet Monastery, Uldaman, Stratholme, Dire Maul, Blackrock and more), each boss with its portrait, loot table and OneForAll drop chances. Their bosses have no level there yet, so they show level ? and no solo estimate.",
+    } },
     { version = "1.4.4", date = "2026-11-27", by = "Azr", items = {
         "Dungeons: bosses show their portraits (DungeonJournal's), in the boss list and next to the boss's name.",
         "Dungeons: new Loot table button on each boss: a window with every drop, its real item icon in its quality colour, slot, drop chance and +score when it is an upgrade. Mouse over for the tooltip, shift-click to link, star for the wishlist. The loot lines in the boss page show the icons too.",
