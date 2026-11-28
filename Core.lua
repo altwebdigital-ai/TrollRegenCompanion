@@ -3,7 +3,7 @@ local ADDON_NAME, TRM = ...
 _G.TrollRegenCompanion = TRM
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
-TRM.version = "1.8.2"
+TRM.version = "1.8.3"
 TRM.color = "|cff3fe08a"
 TRM.MAX_PULLS = 100     -- pull history keeps only the most recent 100
 
@@ -727,6 +727,7 @@ ev:SetScript("OnEvent", function(_, event, arg1, ...)
         TRM:Safe("bloodrage", TRM.OnSpellCast, TRM, arg1, ...)
     elseif event == "GET_ITEM_INFO_RECEIVED" then
         if TRM.OnItemInfo then TRM:OnItemInfo() end
+        if TRM.OnBookItemInfo then TRM:OnBookItemInfo(arg1, ...) end
     elseif event == "PLAYER_LOGOUT" then
         if TRM.pull then
             TRM:Safe("pull end", TRM.EndPull, TRM)

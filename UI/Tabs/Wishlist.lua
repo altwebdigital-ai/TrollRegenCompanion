@@ -13,6 +13,46 @@ local SLOT_PT = {
 }
 
 -------------------------------------------------------------------------------
+-- (1.8.3) Items the game hasn't sent yet: asked for, and the open page is
+-- redrawn once one of them arrives (it used to stay "item 12345" with a "?").
+-------------------------------------------------------------------------------
+-- waitItems[id]: when it was asked for, or "failed" when the game said it has
+-- no such item (never asked again: no endless redraws)
+local waitItems = {}
+local RETRY = 10
+function BK.WaitItem(id)
+    if type(id) ~= "number" then return end
+    local w = waitItems[id]
+    if w == "failed" or (w and GetTime() - w < RETRY) then return end
+    waitItems[id] = GetTime()
+    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+end
+
+local redrawSoon = false
+function TRM:OnBookItemInfo(id, success)
+    if not (id and waitItems[id]) or waitItems[id] == "failed" then return end
+    if success == false then
+        waitItems[id] = "failed"
+        return
+    end
+    waitItems[id] = nil
+    if redrawSoon or not (C_Timer and C_Timer.After) then return end
+    redrawSoon = true
+    C_Timer.After(0.3, function()
+        redrawSoon = false
+        TRM:RefreshBook()
+    end)
+end
+
+-- the item's icon even before the game sent the item (it's in the client)
+function BK.ItemIconFor(id)
+    local get = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+    local ok, icon = false, nil
+    if get and id then ok, icon = pcall(get, id) end
+    return ok and icon or nil
+end
+
+-------------------------------------------------------------------------------
 -- Wishlist: starred items, where they drop, their auction price, and Farm.
 -------------------------------------------------------------------------------
 local function BuildWishlist(page)
@@ -131,10 +171,17 @@ local function BuildWishlist(page)
         r.left:SetPoint("TOPLEFT", r, "TOPLEFT", 7 + (44 - 12) + 9, -5)
         r.left:SetPoint("RIGHT", r.right, "LEFT", -8, 0)
         local name, link, quality, iLevel, reqLevel, _, _, _, _, icon = TRM.API.GetItemInfo(e.id)
+        if not name then
+            BK.WaitItem(e.id)
+            local byID = C_Item and C_Item.GetItemNameByID
+            local ok, n = false, nil
+            if byID then ok, n = pcall(byID, e.id) end
+            name = ok and n or nil
+        end
         r.link = link
         r:SetStar(e.id)
         r.bar:SetValue(0)
-        r.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+        r.icon:SetTexture(icon or BK.ItemIconFor(e.id) or "Interface\\Icons\\INV_Misc_QuestionMark")
         r.icon:SetDesaturated(false)
         local hex, qr, qg, qb = "ffffffff", 1, 1, 1
         if quality and TRM.API.GetItemQualityColor then
@@ -197,9 +244,7 @@ local function RefreshWishlist(page)
     local items = {}
     for id, e in pairs(TRM.Wish:List()) do
         items[#items + 1] = { id = id, got = e.got, t = e.t }
-        if not TRM.API.GetItemInfo(id) and C_Item and C_Item.RequestLoadItemDataByID then
-            C_Item.RequestLoadItemDataByID(id)
-        end
+        if not TRM.API.GetItemInfo(id) then BK.WaitItem(id) end
     end
     -- grouped by equipment slot, in character-sheet order; inside a slot,
     -- items you still need first, then the newest

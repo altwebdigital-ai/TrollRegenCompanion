@@ -115,6 +115,8 @@ local function NewFlow(content)
         if not fs then
             fs = content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
             fs:SetJustifyH("LEFT")
+            -- (1.8.3) drawn from its top: a reused line keeps no old height
+            if fs.SetJustifyV then fs:SetJustifyV("TOP") end
             fs:SetSpacing(3)
             self.fs[self.nfs] = fs
         end
@@ -331,8 +333,15 @@ local function RefreshDungeonDetail(page)
     local measured, solos, deaths = D:Measured(key)
     det.title:SetText(boss.name)
     det.title:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
-    det.sub:SetText(string.format(L2("%s  |cff7e7c77|||r  Level %s", "%s  |cff7e7c77|||r  Nível %s"), dungeon.name, boss.level and tostring(boss.level) or "?"))
-    det.grade:SetText(GradeText(measured or grade, measured ~= nil))
+    local isList = D:IsList(dungeon, boss)
+    if isList then
+        det.sub:SetText(dungeon.name)
+        det.grade:SetText(boss.recipeTab and L2("Recipes of the whole dungeon", "Receitas da masmorra toda")
+            or boss.lootChest and L2("Loot chest", "Baú de loot") or L2("Drops from the trash mobs", "Drops dos mobs comuns"))
+    else
+        det.sub:SetText(string.format(L2("%s  |cff7e7c77|||r  Level %s", "%s  |cff7e7c77|||r  Nível %s"), dungeon.name, boss.level and tostring(boss.level) or "?"))
+        det.grade:SetText(GradeText(measured or grade, measured ~= nil))
+    end
     local t = TRM.char.farmTarget
     local isTarget = t and t.dungeon == dungeon.key and t.boss == boss.name
     det.targetBtn:SetText(isTarget and "Clear farm target" or "Set as farm target")
@@ -344,16 +353,19 @@ local function RefreshDungeonDetail(page)
     det.portrait:Show()
     det.ring:Show()
     det.badge.text:SetText(boss.level and tostring(boss.level) or "?")
-    det.badge:Show()
+    det.badge:SetShown(not isList)
     if BK.lootWin and BK.lootWin:IsShown() then BK.ShowLootWindow(dungeon, boss) end
 
-    -- what's missing: the first thing to read
-    flow:Section("need", L2("What you need", "O que você precisa"), ICON.need)
+    -- what's missing: the first thing to read (a list of drops has no grade)
+    if isList then needs, reasons, measured = {}, {}, nil end
+    if not isList then flow:Section("need", L2("What you need", "O que você precisa"), ICON.need) end
     local parts = {}
     for _, n in ipairs(needs) do
         if not n.info then parts[#parts + 1] = n.text:gsub(" %(.-%)$", "") end
     end
-    if #parts == 0 then
+    if isList then
+        -- nothing to grade
+    elseif #parts == 0 then
         flow:Text(L2("Nothing missing on your numbers.", "Não falta nada nos seus números."), "GameFontHighlightLarge", { 0.4, 0.95, 0.5 }, 4)
     else
         flow:Text(table.concat(parts, "   |cff897a6b-|r   "), "GameFontHighlightLarge", { 1, 0.62, 0.52 }, 4)
@@ -420,6 +432,7 @@ local function RefreshDungeonDetail(page)
         local shown = 0
         for _, l in ipairs(loot) do
             local name, link, quality = TRM.API.GetItemInfo(l.id)
+            if not name and BK.WaitItem then BK.WaitItem(l.id) end
             local gain, item
             if TRM.ItemUpgradeFor then gain, item = TRM.ItemUpgradeFor(link or ("item:" .. l.id)) end
             -- item data not loaded yet: show it rather than hide a possible upgrade
@@ -456,6 +469,7 @@ local function RefreshDungeonDetail(page)
     if #all > 0 and flow:Section("loot", L2("Loot table", "Tabela de loot"), ICON.loot, #all) then
         for _, l in ipairs(all) do
             local name, link, quality = TRM.API.GetItemInfo(l.id)
+            if not name and BK.WaitItem then BK.WaitItem(l.id) end
             local hex = "ffffffff"
             if quality and TRM.API.GetItemQualityColor then
                 local _, _, _, h = TRM.API.GetItemQualityColor(quality)
@@ -491,12 +505,15 @@ local function RefreshDungeonDetail(page)
     if #recs > 0 and flow:Section("recipes", L2("Recipes", "Receitas"), ICON.recipe, #recs, true) then
         local C = TRM.Craft
         for _, l in ipairs(recs) do
-            local name = TRM.API.GetItemInfo(l.id) or l.name or ("item " .. l.id)
+            local name = TRM.API.GetItemInfo(l.id)
+            if not name and BK.WaitItem then BK.WaitItem(l.id) end
+            name = name or l.name or ("item " .. l.id)
             local chance = l.chance and string.format("|cffd8c9a3%s%%|r  ", string.format("%.2g", l.chance)) or ""
             local r = C and C:ForRecipe(l.id)
             local line
             if r and r.e.i then
                 local made, mlink, mq = TRM.API.GetItemInfo(r.e.i)
+                if not made and BK.WaitItem then BK.WaitItem(r.e.i) end
                 local hex = "ffffffff"
                 if mq and TRM.API.GetItemQualityColor then
                     local _, _, _, h = TRM.API.GetItemQualityColor(mq)
@@ -752,19 +769,32 @@ local function BuildDungeons(page)
         r.bar:SetValue(0)
         r.icon:SetDesaturated(false)
         r.iconBorder:SetVertexColor(0, 0, 0, 0)
-        -- the boss's portrait (DungeonJournal); the grade dot when none is known
+        -- the boss's portrait (DungeonJournal); (1.8.3) a skull when none is known
         local dg = D:Find(BK.dgSelected)
         if not (dg and D:Portrait(r.icon, dg, b)) then
-            r.icon:SetTexture(D.DOT[grade])
-            r.icon:SetTexCoord(0, 1, 0, 1)
+            r.icon:SetTexture("Interface\\Icons\\INV_Misc_Bone_HumanSkull_01")
+            r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         end
+        local isList = D:IsList(dg, b)
         r.icon:SetSize(25, 25)
         local t = TRM.char.farmTarget
         local isTarget = t and t.dungeon == BK.dgSelected and t.boss == b.name
         r.left:SetText(string.format("|cff9c8a66%d.|r  %s%s", index or 0,
             isTarget and "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:13|t " or "", b.name))
+        if isList then
+            -- trash / recipes / a chest: what it is, no solo grade
+            r.sub:SetText(b.recipeTab and L2("Recipes of the whole dungeon", "Receitas da masmorra toda")
+                or b.lootChest and L2("Loot chest", "Baú de loot")
+                or L2("Drops from the trash mobs", "Drops dos mobs comuns"))
+            r.right:SetText("")
+            r.right2:SetText("")
+            return
+        end
         local tips = D:BossTipCount(b.name)
-        r.sub:SetText(string.format(L2("Level %s%s", "Nível %s%s"), b.level and tostring(b.level) or "?",
+        local lvlText = b.level and tostring(b.level)
+            or (dg and dg.min and dg.min > 0 and string.format(L2("? (dungeon %d-%d)", "? (masmorra %d-%d)"), dg.min, dg.max))
+            or "?"
+        r.sub:SetText(string.format(L2("Level %s%s", "Nível %s%s"), lvlText,
             tips > 0 and ("  |cff7e7c77|||r  " .. D.TipText(tips)) or ""))
         r.right:SetText("|cff" .. D.COLOR[grade] .. L2(D.LABEL[grade], D.LABEL_PT[grade]) .. "|r")
         -- real numbers beat the estimate: show the last try

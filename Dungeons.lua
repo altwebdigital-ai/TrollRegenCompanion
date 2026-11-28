@@ -42,9 +42,26 @@ local function All()
     if not (fdj and type(fdj.DB) == "table") then return own end
     all = {}
     local have = {}
+    -- (1.8.3) boss levels from DungeonJournal's own table ("34", or "52-53":
+    -- the higher one, so the estimate never flatters you)
+    local levels = type(fdj.BOSS_LEVELS) == "table" and fdj.BOSS_LEVELS or {}
+    local function JLevel(dname, bname)
+        local t = levels[dname]
+        local s = type(t) == "table" and t[bname]
+        if s == nil then return nil end
+        local hi
+        for n in tostring(s):gmatch("%d+") do
+            n = tonumber(n)
+            if n and (not hi or n > hi) then hi = n end
+        end
+        return hi
+    end
     for _, d in ipairs(own) do
         all[#all + 1] = d
         have[d.fdj or d.name] = true
+        for _, b in ipairs(d.bosses or {}) do
+            if not b.level and type(b.name) == "string" then b.level = JLevel(d.fdj or d.name, b.name) end
+        end
         -- each dungeon's own icon from DungeonJournal (1.5.7)
         local j = fdj.DB[d.fdj or d.name]
         if not d.icon and type(j) == "table" and type(j.icon) == "string" then d.icon = j.icon end
@@ -54,7 +71,12 @@ local function All()
             local lo, hi = tostring(j.level or ""):match("(%d+)%D+(%d+)")
             local bosses = {}
             for _, b in ipairs(j.bosses) do
-                if type(b.name) == "string" then bosses[#bosses + 1] = { name = b.name } end
+                if type(b.name) == "string" then
+                    -- trash, the recipe tab and loot chests are lists, not bosses
+                    bosses[#bosses + 1] = { name = b.name, level = JLevel(name, b.name),
+                        trash = b.trash and true or nil, recipeTab = b.recipeTab and true or nil,
+                        lootChest = b.lootChest and true or nil }
+                end
             end
             if #bosses > 0 then
                 all[#all + 1] = { key = "fdj:" .. name, name = name, fdj = name, journal = true,
@@ -521,6 +543,14 @@ function D:JournalBoss(dungeon, boss)
     end
 end
 
+-- (1.8.3) Trash drops, the recipe tab, a loot chest: a list, not a boss to beat.
+function D:IsList(dungeon, boss)
+    if not boss then return false end
+    if boss.trash or boss.recipeTab or boss.lootChest then return true end
+    local b = dungeon and self:JournalBoss(dungeon, boss)
+    return b and (b.trash or b.recipeTab or b.lootChest) and true or false
+end
+
 -- Put the boss's portrait on a texture: DungeonJournal's baked picture when it
 -- has one, else the game draws it from the creature's look. False when no look
 -- is known (the caller keeps its own icon).
@@ -528,6 +558,15 @@ function D:Portrait(texture, dungeon, boss)
     local fdj = _G.ForeverDungeonJournal_NS
     local b = fdj and self:JournalBoss(dungeon, boss)
     if not b then return false end
+    -- (1.8.3) the lists that aren't a boss: DungeonJournal's own icons
+    local special = b.recipeTab and "Interface\\Icons\\INV_Scroll_05"
+        or b.lootChest and "Interface\\Icons\\INV_Box_01"
+        or b.trash and "Interface\\AddOns\\ForeverDungeonJournal\\Media\\TrashDropsIcon"
+    if special then
+        texture:SetTexture(special)
+        texture:SetTexCoord(0, 1, 0, 1)
+        return true
+    end
     local display = b.displayID
     if type(display) ~= "number" and fdj.STATIC_DISPLAY_IDS and b.npcID then
         display = fdj.STATIC_DISPLAY_IDS[b.npcID]
@@ -560,9 +599,16 @@ function D:LootTable(dungeon, boss)
         if type(id) ~= "number" or seen[id] then return end
         seen[id] = true
         slot = type(slot) == "string" and slot or nil
-        local recipe = slot and slot:find("^Recipe") ~= nil
+        -- (1.8.3) "Recipe, ..." and also Blueprint / Plans / Pattern / Formula...
+        local recipe = slot and (slot:find("^Recipe") or slot:find("^Blueprint")) ~= nil
+        if not recipe and type(name) == "string" then
+            for _, w in ipairs({ "Recipe", "Pattern", "Plans", "Formula", "Schematic", "Manual", "Blueprint", "Design" }) do
+                if name:find("^" .. w .. ":") then recipe = true break end
+            end
+        end
         -- (1.8.1) drops only OneForAll knows have no slot text: ask its recipe list
         if not recipe and TRM.Craft and TRM.Craft:ForRecipe(id) then recipe = true end
+        recipe = recipe and true or false
         list[#list + 1] = { id = id, name = name, slot = slot, chance = Chance(id), recipe = recipe }
     end
     local jb = self:JournalBoss(dungeon, boss)

@@ -52,6 +52,12 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.8.3", date = "2026-11-28", by = "Azr", items = {
+        "Wishlist: items the game hadn't sent yet no longer stay as \"item 12345\" with a \"?\": the icon shows at once and the page redraws with the name as soon as the item arrives (the dungeon loot lines too).",
+        "Dungeons: Trash Drops, Recipes & Patterns and loot chests get DungeonJournal's own icons (no more yellow dots) and say what they are instead of a solo grade; bosses without a portrait get a skull.",
+        "Dungeons: boss levels now come from DungeonJournal (Library: Houndmaster Loksey 34...), so \"Level ?\" is gone where it knows them and the solo estimate uses the real level.",
+        "Dungeons: Blueprints (and Plans / Pattern / Formula... by name) go in the folded Recipes section, not the loot table; loot lines no longer overlap.",
+    } },
     { version = "1.8.2", date = "2026-11-28", by = "Azr", items = {
         "A Troll Regen tab with the troll icon on the character window (C), in the column of round tabs at its right, made from the game's own side-tab template; click opens the Companion, hover shows your regen now. It goes under the last tab of the column, never moves in combat, and Options -> Display turns it off.",
     } },
