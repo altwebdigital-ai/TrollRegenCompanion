@@ -37,6 +37,13 @@ local SLOTS = {
     INVTYPE_RANGED = { 18 }, INVTYPE_RANGEDRIGHT = { 18 }, INVTYPE_THROWN = { 18 },
 }
 
+-- inventory slot -> its name, for "compared with"
+local SLOT_NAME = {
+    [11] = { "ring 1", "anel 1" }, [12] = { "ring 2", "anel 2" },
+    [13] = { "trinket 1", "berloque 1" }, [14] = { "trinket 2", "berloque 2" },
+    [16] = { "main hand", "mão principal" }, [17] = { "off hand", "mão secundária" },
+}
+
 local ARMOR_NAME = { "Cloth", "Leather", "Mail", "Plate" }
 local ARMOR_NAME_PT = { "tecido", "couro", "malha", "placas" }
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
@@ -125,16 +132,17 @@ function C:Compare(link)
     local new = Stats(link)
     -- what you wear there: the weaker of two slots for rings, trinkets and
     -- one-handers; main + off hand together against a two-hander
-    local worn = {}
+    local worn, wornLinks = {}, {}
     for _, inv in ipairs(slots) do
         local l = GetInventoryItemLink("player", inv)
         if l == link then return nil end                     -- this is the item you wear
         worn[#worn + 1] = l and Stats(l) or false
+        wornLinks[#wornLinks + 1] = l or false
     end
-    local offWith2H
+    local offWith2H, offLink
     if equipLoc == "INVTYPE_2HWEAPON" then
-        local off = GetInventoryItemLink("player", 17)
-        offWith2H = off and Stats(off) or nil
+        offLink = GetInventoryItemLink("player", 17)
+        offWith2H = offLink and Stats(offLink) or nil
     end
 
     -- the whole set you wear, per way to play: the percent is measured against
@@ -147,22 +155,58 @@ function C:Compare(link)
 
     for _, p in ipairs(C.PROFILES) do
         local ns = Score(p, new)
-        local cur
-        for _, w in ipairs(worn) do
+        local cur, pick
+        for i, w in ipairs(worn) do
             local s = w and Score(p, w) or 0
-            if offWith2H and w then s = s + Score(p, offWith2H) end
-            if cur == nil or s < cur then cur = s end
+            if offWith2H then s = s + Score(p, offWith2H) end
+            if cur == nil or s < cur then cur, pick = s, i end
         end
         cur = cur or 0
         local total = 0
         for _, w in ipairs(wornAll) do total = total + Score(p, w) end
-        local row = { name = (TRM.db.lang == "pt") and p.pt or p.name }
+        local row = { name = (TRM.db.lang == "pt") and p.pt or p.name, pick = pick }
         if total <= 0.01 then
             row.newSlot = ns > 0
         else
             row.pct = (ns - cur) / total * 100
         end
         out.rows[#out.rows + 1] = row
+    end
+
+    -- (1.8.3) say what the item was measured against: for one-handers, rings
+    -- and trinkets it is the weaker of the two you wear, which may not be the
+    -- one you'd swap out (a one-hander can land on your shield)
+    local function NameOf(i)
+        local l = wornLinks[i]
+        local n = l and l:match("%[(.-)%]")
+        local off = offLink and (offLink:match("%[(.-)%]") or "?")
+        if not n and not off then return L2("empty slot", "espaço vazio") end
+        if off then n = n and (n .. " + " .. off) or off end
+        local where = SLOT_NAME[slots[i]]
+        if offLink then where = L2("both hands", "as duas mãos") end
+        return where and string.format("%s (%s)", n, L2(where[1], where[2])) or n
+    end
+    local first = out.rows[1] and out.rows[1].pick
+    local same = true
+    for _, row in ipairs(out.rows) do
+        if row.pick ~= first then same = false end
+    end
+    if first and same then
+        out.vs = NameOf(first)
+    else
+        for _, row in ipairs(out.rows) do
+            if row.pick then row.vs = NameOf(row.pick) end
+        end
+    end
+
+    -- the armor you'd give up, as plain numbers (Regen and Fury don't weigh it)
+    local ref = first and worn[first]
+    if ref or offWith2H then
+        local lost = (ref and ref.armor or 0) + (offWith2H and offWith2H.armor or 0) - (new.armor or 0)
+        if lost >= 1 then
+            out.armorLost = lost
+            if not same then out.armorVs = NameOf(first) end
+        end
     end
     return out
 end
@@ -173,15 +217,25 @@ function C:AddLines(tooltip, link, Head)
     if not ok or not r then return end
     Head()
     if r.armorWarn then tooltip:AddLine(r.armorWarn, 1, 0.25, 0.2) end
+    if r.vs then
+        tooltip:AddLine(L2("Compared with: ", "Comparado com: ") .. r.vs, 0.6, 0.6, 0.6, true)
+    end
     for _, row in ipairs(r.rows) do
+        local name = row.vs and string.format("%s |cff999999- %s %s|r", row.name, L2("vs", "contra"), row.vs) or row.name
         if row.pct then
             local p = row.pct
             local cr, cg, cb = 0.6, 0.6, 0.6
             if p > 0.05 then cr, cg, cb = 0.3, 1, 0.4 elseif p < -0.05 then cr, cg, cb = 1, 0.35, 0.3 end
-            tooltip:AddDoubleLine(row.name, string.format("%+.1f%%", p), 1, 1, 1, cr, cg, cb)
+            tooltip:AddDoubleLine(name, string.format("%+.1f%%", p), 1, 1, 1, cr, cg, cb)
         elseif row.newSlot then
-            tooltip:AddDoubleLine(row.name, L2("empty slot", "espaço vazio"), 1, 1, 1, 0.3, 1, 0.4)
+            tooltip:AddDoubleLine(name, L2("empty slot", "espaço vazio"), 1, 1, 1, 0.3, 1, 0.4)
         end
+    end
+    if r.armorLost then
+        local n = BreakUpLargeNumbers and BreakUpLargeNumbers(r.armorLost) or tostring(r.armorLost)
+        tooltip:AddLine(string.format(L2("Loses %s armor (Regen and Fury don't count it)",
+            "Perde %s de armadura (Regeneração e Fúria não contam isso)"), n)
+            .. (r.armorVs and (L2(", vs ", ", contra ") .. r.armorVs) or ""), 1, 0.35, 0.3, true)
     end
 end
 

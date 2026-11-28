@@ -52,6 +52,9 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.8.4", date = "2026-11-28", by = "Azr", items = {
+        "Item tooltips say what the Regen / Fury / Protection percents were measured against (\"Compared with: Aegis of the Scarlet Commander (off hand)\"): a one-hander is put against the weaker of your two hands, which can be your shield. When the swap costs armor, a red line says how much (Regen and Fury don't count armor). Double-checked.",
+    } },
     { version = "1.8.3", date = "2026-11-28", by = "Azr", items = {
         "Wishlist: items the game hadn't sent yet no longer stay as \"item 12345\" with a \"?\": the icon shows at once and the page redraws with the name as soon as the item arrives (the dungeon loot lines too).",
         "Dungeons: Trash Drops, Recipes & Patterns and loot chests get DungeonJournal's own icons (no more yellow dots) and say what they are instead of a solo grade; bosses without a portrait get a skull.",
