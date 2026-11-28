@@ -52,6 +52,9 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.4.7", date = "2026-11-28", by = "Azr", items = {
+        "Fixed broken text: Home's \"What your fights say\" note no longer sits on the [-] button; Buffs & Food names stay on one line; the boss header in Dungeons keeps the dungeon line clear of the buttons and the grade on one line; BiS's \"The set, slot by slot\" no longer touches the regen lines.",
+    } },
     { version = "1.4.6", date = "2026-11-28", by = "Azr", items = {
         "Fixed: Spirit Gear's Cloth / Leather / Mail / Plate switches ran past the window's edge. They have their own line now, under the filters.",
     } },

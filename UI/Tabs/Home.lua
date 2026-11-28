@@ -304,7 +304,7 @@ local function BuildHome(page)
     page.insTitle:SetPoint("TOPLEFT", opt, "BOTTOMLEFT", 0, -16)
     page.insNote = Skin.Text(page, "GameFontDisableSmall", nil, "RIGHT")
     page.insNote:SetPoint("RIGHT", page, "RIGHT", -6, 0)
-    page.insNote:SetPoint("LEFT", page.insTitle, "RIGHT", 14, 0)
+    page.insNote:SetPoint("LEFT", page.insTitle, "RIGHT", 34, 0)   -- clear of the [-] button
     page.insNote:SetWordWrap(false)
     local TONE = {
         warn = { 0.95, 0.52, 0.44 }, tip = Skin.BEIGE, good = { 0.50, 0.88, 0.60 },

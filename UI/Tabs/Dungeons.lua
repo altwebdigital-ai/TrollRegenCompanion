@@ -662,9 +662,12 @@ local function BuildDungeons(page)
     det.title:SetWordWrap(false)
     det.sub = Skin.Text(det, "GameFontDisableSmall")
     det.sub:SetPoint("TOPLEFT", det.title, "BOTTOMLEFT", 0, -4)
-    det.grade = Skin.Text(det, "GameFontHighlightLarge")
+    det.sub:SetPoint("RIGHT", -140, 0)
+    det.sub:SetWordWrap(false)
+    det.grade = Skin.Text(det, "GameFontHighlight")
     det.grade:SetPoint("TOPLEFT", det.sub, "BOTTOMLEFT", 0, -6)
     det.grade:SetPoint("RIGHT", -140, 0)
+    det.grade:SetWordWrap(false)
     det.targetBtn = Skin.Button(det, "Set as farm target", 126, 20, function()
         local t = TRM.char.farmTarget
         if t and t.dungeon == BK.dgSelected and t.boss == BK.bossSelected then

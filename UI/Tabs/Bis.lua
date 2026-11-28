@@ -540,7 +540,7 @@ local function BuildBis(page)
 
     -- the set as a list: slot, item, where it drops, Spirit / HP5
     local listTitle = Skin.Text(page, "GameFontNormal")
-    listTitle:SetPoint("TOPLEFT", x, -186)
+    listTitle:SetPoint("TOPLEFT", x, -194)
     listTitle:SetText("The set, slot by slot")
     page.setList = Skin.List(page, 36, 8, function(parent)
         local r = Skin.ItemRow(parent, 36)
@@ -593,7 +593,7 @@ local function BuildBis(page)
         r.right:SetText("|cff3fe08a" .. (#st > 0 and table.concat(st, "  ") or "-") .. "|r")
         r.right2:SetText("")
     end)
-    page.setList:SetPoint("TOPLEFT", x, -206)
+    page.setList:SetPoint("TOPLEFT", x, -214)
     page.setList:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -8, 92)
     page:SetScript("OnShow", function() TRM:RefreshBisTab() end)
     return title
