@@ -52,6 +52,9 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.4.6", date = "2026-11-28", by = "Azr", items = {
+        "Fixed: Spirit Gear's Cloth / Leather / Mail / Plate switches ran past the window's edge. They have their own line now, under the filters.",
+    } },
     { version = "1.4.5", date = "2026-11-28", by = "Azr", items = {
         "Dungeons: every dungeon DungeonJournal knows is now in the list (Gnomeregan, Scarlet Monastery, Uldaman, Stratholme, Dire Maul, Blackrock and more), each boss with its portrait, loot table and OneForAll drop chances. Their bosses have no level there yet, so they show level ? and no solo estimate.",
     } },

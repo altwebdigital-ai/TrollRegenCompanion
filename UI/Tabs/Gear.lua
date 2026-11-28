@@ -131,7 +131,8 @@ local function BuildGear(page)
     page.autoBtn:SetPoint("LEFT", page.typesBtn, "RIGHT", 4, 0)
     -- armor types at a glance: Cloth / Leather / Mail / Plate, any mix
     page.armorBar = BK.ArmorToggles(page)
-    page.armorBar:SetPoint("LEFT", page.autoBtn, "RIGHT", 14, 0)
+    -- on its own line: next to the toggles it ran past the window's edge
+    page.armorBar:SetPoint("TOPLEFT", 262, -90)
 
     page.items = Skin.List(page, 36, 9, function(parent)
         local r = Skin.ItemRow(parent, 36)
@@ -198,7 +199,7 @@ local function BuildGear(page)
         if (item.sta or 0) > 0 then stats[#stats + 1] = item.sta .. " sta" end
         r.right2:SetText(table.concat(stats, "  "))
     end)
-    page.items:SetPoint("TOPLEFT", 262, -92)
+    page.items:SetPoint("TOPLEFT", 262, -116)
     page.items:SetPoint("BOTTOMRIGHT", -8, 104)
 
     page.notes = Skin.Text(page, "GameFontHighlightSmall")
