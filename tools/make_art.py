@@ -12,6 +12,10 @@ Gold & Wine ornaments (drawn in colour, our own shapes - nothing copied):
   orn_ring.tga    64x64   a round metal ring for icons (hole radius 23 of 32)
   orn_mask.tga    64x64   a white disc that cuts icons round inside the ring
 
+Gold & Wine surfaces (black with alpha: they darken what is under them, tile seamlessly):
+  tex_wood.tga    128x128 wood grain running across, for the window frame
+  tex_leather.tga 128x128 a soft mottle, for bodies, tiles and buttons
+
 Run from the add-on folder:  python tools/make_art.py
 """
 import os
@@ -177,11 +181,61 @@ def mask():
     return white(m.resize((64, 64), Image.LANCZOS))
 
 
+def tileable_noise(size, cell, seed):
+    """Smooth noise that wraps at the edges: random cells, tiled 3x3, blurred, centre cut."""
+    rng = random.Random(seed)
+    n = size // cell
+    small = Image.new("L", (n, n))
+    small.putdata([rng.randint(0, 255) for _ in range(n * n)])
+    big = small.resize((size, size), Image.BICUBIC)
+    tiled = Image.new("L", (size * 3, size * 3))
+    for i in range(3):
+        for j in range(3):
+            tiled.paste(big, (i * size, j * size))
+    tiled = tiled.filter(ImageFilter.GaussianBlur(cell * 0.6))
+    return tiled.crop((size, size, size * 2, size * 2))
+
+
+def dark_layer(lum, lo, hi):
+    """Black whose alpha follows the pattern: lo..hi alpha (0-255)."""
+    a = Image.eval(lum, lambda v: int(lo + (hi - lo) * v / 255))
+    img = Image.new("RGBA", lum.size, (0, 0, 0, 0))
+    img.putalpha(a)
+    return img
+
+
+def wood():
+    import math
+    S = 128
+    rng = random.Random(1128)
+    warp = tileable_noise(S, 32, 7)
+    fine = tileable_noise(S, 4, 9)
+    lum = Image.new("L", (S, S))
+    px, wp, fp = lum.load(), warp.load(), fine.load()
+    for y in range(S):
+        for x in range(S):
+            # grain lines across, waved by the warp; 6 rings so it wraps
+            v = math.sin((y / S * 14 + wp[x, y] / 255 * 1.6) * 2 * math.pi)
+            v = (v * 0.5 + 0.5) ** 4
+            px[x, y] = int(min(255, v * 150 + fp[x, y] * 0.45))
+    return dark_layer(lum, 20, 110)
+
+
+def leather():
+    a = tileable_noise(128, 16, 21)
+    b = tileable_noise(128, 4, 22)
+    lum = Image.blend(a, b, 0.35)
+    lum = Image.eval(lum, lambda v: max(0, min(255, int((v - 70) * 1.8))))
+    return dark_layer(lum, 0, 120)
+
+
 def ornaments():
     save(corner(), "orn_corner.tga")
     save(flourish(), "orn_flourish.tga")
     save(ring(), "orn_ring.tga")
     save(mask(), "orn_mask.tga")
+    save(wood(), "tex_wood.tga")
+    save(leather(), "tex_leather.tga")
 
 
 if __name__ == "__main__":

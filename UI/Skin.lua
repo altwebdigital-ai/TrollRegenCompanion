@@ -312,7 +312,8 @@ Skin.SP = { UNIT = 4, PAD = 12, GAP = 10, SECTION = 16, TITLE_GAP = 6, ROW = 28,
 -------------------------------------------------------------------------------
 local ART_DIR = "Interface\\AddOns\\TrollRegenCompanion\\Art\\"
 local ART = { card = ART_DIR .. "card", line = ART_DIR .. "line", shadow = ART_DIR .. "shadow", grain = ART_DIR .. "grain",
-    corner = ART_DIR .. "orn_corner", flourish = ART_DIR .. "orn_flourish", ring = ART_DIR .. "orn_ring" }
+    corner = ART_DIR .. "orn_corner", flourish = ART_DIR .. "orn_flourish", ring = ART_DIR .. "orn_ring",
+    wood = ART_DIR .. "tex_wood", leather = ART_DIR .. "tex_leather" }
 local CORNER = { card = 0.25, line = 0.25, shadow = 0.375 }   -- the corner's share of the file's side
 Skin.ART = ART
 
@@ -471,6 +472,44 @@ local function OrnamentLayer(f)
     return o
 end
 
+-- A tiled surface texture (wood / leather: black with alpha, it darkens what's
+-- under it) across f, inset px from the edges, at the given strength.
+function Skin.Surface(f, name, alpha, inset, layer, sub)
+    local t = f:CreateTexture(nil, layer or "BACKGROUND", nil, sub or -3)
+    t:SetTexture(ART[name], "REPEAT", "REPEAT")
+    if t.SetHorizTile then t:SetHorizTile(true) end
+    if t.SetVertTile then t:SetVertTile(true) end
+    inset = inset or 0
+    t:SetPoint("TOPLEFT", inset, -inset)
+    t:SetPoint("BOTTOMRIGHT", -inset, inset)
+    t:SetAlpha(alpha or 0.5)
+    return t
+end
+
+-- Edges that darken inward (a vignette): depth without a flat colour.
+function Skin.Vignette(f, size, alpha, inset, layer)
+    inset, size, alpha = inset or 0, size or 30, alpha or 0.35
+    local function side(p1, p2, horiz, from, to)
+        local t = f:CreateTexture(nil, layer or "BORDER", nil, -2)
+        t:SetTexture(FLAT)
+        t:SetPoint(p1, f, p1, p1:find("LEFT") and inset or -inset, p1:find("TOP") and -inset or inset)
+        t:SetPoint(p2, f, p2, p2:find("LEFT") and inset or -inset, p2:find("TOP") and -inset or inset)
+        if horiz then t:SetWidth(size) else t:SetHeight(size) end
+        local a, b = CreateColor and CreateColor(0, 0, 0, from), CreateColor and CreateColor(0, 0, 0, to)
+        if t.SetGradient and a then
+            pcall(t.SetGradient, t, horiz and "HORIZONTAL" or "VERTICAL", a, b)
+        else
+            t:SetVertexColor(0, 0, 0, (from + to) / 2)
+        end
+        return t
+    end
+    -- SetGradient runs min -> max: left -> right, bottom -> top
+    side("TOPLEFT", "TOPRIGHT", false, 0, alpha)          -- top: dark at the top edge
+    side("BOTTOMLEFT", "BOTTOMRIGHT", false, alpha, 0)    -- bottom: dark at the bottom edge
+    side("TOPLEFT", "BOTTOMLEFT", true, alpha, 0)         -- left
+    side("TOPRIGHT", "BOTTOMRIGHT", true, 0, alpha)       -- right
+end
+
 -- Gilded corner brackets on all four corners of f.
 function Skin.Corners4(f, size, inset)
     local o = OrnamentLayer(f)
@@ -542,6 +581,18 @@ function Skin.Panel(name, parent, w, h, alpha)
         woodTop:SetPoint("TOPLEFT", 6, -1)
         woodTop:SetPoint("TOPRIGHT", -6, -1)
         woodTop:SetHeight(2)
+        -- texture for depth: wood grain on the frame (the body covers its middle),
+        -- a leather mottle on the body, the body's edges darkening inward
+        local grain = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+        grain:SetTexture(ART.wood, "REPEAT", "REPEAT")
+        if grain.SetHorizTile then grain:SetHorizTile(true) end
+        if grain.SetVertTile then grain:SetVertTile(true) end
+        grain:SetPoint("TOPLEFT", 1, -1)
+        grain:SetPoint("BOTTOMRIGHT", -1, 1)
+        grain:SetAlpha(0.9)
+        f.grainWood = grain
+        Skin.Surface(f, "leather", 0.55, fw, "BACKGROUND", -3)
+        Skin.Vignette(f, 46, 0.40, fw)
         -- a fine gold line just inside the wood, like a gilded frame
         local gild = Skin.Nine(f, "line", 6, "BACKGROUND", -4, { fw + 1, fw + 1, fw + 1, fw + 1 })
         gild:SetRGBA(t.ORN[1], t.ORN[2], t.ORN[3], 0.45)
@@ -560,7 +611,11 @@ function Skin.Inset(parent, w, h)
     f:SetBackdropColor(Skin.INSET[1], Skin.INSET[2], Skin.INSET[3], 0.9)
     local e = Skin.Bevel() and Skin.ROW_EDGE or Skin.LINE
     f:SetBackdropBorderColor(e[1], e[2], e[3], 1)
-    if Skin.Bevel() then Skin.Flourish(f, 96, 140) end
+    if Skin.Bevel() then
+        Skin.Surface(f, "leather", 0.40, 2, "BACKGROUND", -3)
+        Skin.Vignette(f, 22, 0.30, 2)
+        Skin.Flourish(f, 96, 140)
+    end
     return f
 end
 
@@ -686,6 +741,7 @@ function Skin.Button(parent, label, w, h, onClick, tip)
     Skin.Rounded(b, r)
     b.light = TopLight(b, 0.06)
     if Skin.Bevel() then
+        Skin.Surface(b, "leather", 0.40, 2, "BACKGROUND", -3)
         b.gloss = Skin.Fill(b, 1, 1, 1, 1, "BORDER")
         b.gloss:SetPoint("TOPLEFT", 2, -2)
         b.gloss:SetPoint("BOTTOMRIGHT", -2, 2)
@@ -905,6 +961,7 @@ function Skin.Tab(parent, label, icon, w, onClick)
     if Skin.Bevel() then
         -- Gold & Wine: every tab is a dark tile; the icon sits in a gold frame;
         -- the open tab gets a gold edge and a warm glow from the left
+        Skin.Surface(b, "leather", 0.45, 3, "BACKGROUND", -3)
         b.glow = Skin.Fill(b, 1, 1, 1, 1, "BORDER")
         b.glow:SetPoint("TOPLEFT", 2, -2)
         b.glow:SetPoint("BOTTOMRIGHT", -2, 2)
@@ -1001,6 +1058,7 @@ function Skin.ItemRow(parent, h)
     row.light = TopLight(row, 0.04)
     if Skin.Bevel() then
         -- a tile lit from the top, like the bevelled rows of a quest log
+        Skin.Surface(row, "leather", 0.35, 2, "BACKGROUND", -3)
         row.gloss = Skin.Fill(row, 1, 1, 1, 1, "BORDER")
         row.gloss:SetPoint("TOPLEFT", 2, -2)
         row.gloss:SetPoint("BOTTOMRIGHT", -2, 2)

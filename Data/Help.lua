@@ -52,6 +52,9 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.5.5", date = "2026-11-28", by = "Azr", items = {
+        "Gold & Wine depth (new art, needs a full game restart once): wood grain on the window frame, a soft leather mottle on window bodies, panes, sidebar tabs, list rows and buttons, and edges that darken inward on windows and panes - no flat colour left.",
+    } },
     { version = "1.5.4", date = "2026-11-28", by = "Azr", items = {
         "Gold & Wine recoloured to warm wood and leather browns, measured from the reference: a thick wood frame lit along the top, warm brown tiles and panes instead of black, gold kept for the corner ornaments, the thin inner line and the titles.",
     } },
