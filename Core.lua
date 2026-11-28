@@ -2,7 +2,7 @@
 local ADDON_NAME, TRM = ...
 _G.TrollRegenCompanion = TRM
 
-TRM.version = "1.5.3"
+TRM.version = "1.5.4"
 TRM.color = "|cff3fe08a"
 TRM.MAX_PULLS = 100     -- pull history keeps only the most recent 100
 

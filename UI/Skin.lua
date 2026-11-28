@@ -75,20 +75,22 @@ Skin.THEMES = {
     -- gold-ringed icon, wine-red buttons for what's on (style = "bevel")
     ascension = {
         -- colours measured from the reference shots: tools/design/ascension-reference.json
+        -- (1.5.4: warm wood and leather browns; gold only on ornaments, edges and titles)
         name = "Gold & Wine", pt = "Ouro e Vinho", style = "bevel",
-        desc = "Warm black with gold edges and wine-red buttons.", descPt = "Preto quente com bordas douradas e botoes vinho.",
-        IRON = { 0.071, 0.055, 0.047 }, IRON_2 = { 0.105, 0.085, 0.072 }, IRON_3 = { 0.160, 0.125, 0.100 },
-        LINE = { 0.30, 0.27, 0.24 }, BEIGE = { 0.816, 0.722, 0.478 }, BEIGE_DEEP = { 0.765, 0.702, 0.588 },
-        BEIGE_DIM = { 0.66, 0.62, 0.55 }, TEXT = { 0.90, 0.87, 0.81 }, INK = { 0.20, 0.13, 0.06 },
-        INK_DIM = { 0.42, 0.31, 0.18 }, GOLD = { 0.886, 0.784, 0.318 },
-        EDGE = { 0.624, 0.525, 0.333 }, CARD_EDGE = { 0.36, 0.325, 0.275 }, ROW_EDGE = { 0.30, 0.275, 0.255 },
-        BTN_EDGE = { 0.341, 0.278, 0.216 }, INSET = { 0.140, 0.120, 0.105 },
-        FIELD = { 0.078, 0.082, 0.063 }, FIELD_EDGE = { 0.235, 0.227, 0.220 },
+        desc = "Warm wood browns, gold ornaments, wine-red buttons.", descPt = "Marrom madeira quente, ornamentos dourados, botoes vinho.",
+        IRON = { 0.120, 0.085, 0.065 }, IRON_2 = { 0.205, 0.128, 0.092 }, IRON_3 = { 0.270, 0.180, 0.120 },
+        LINE = { 0.30, 0.20, 0.11 }, BEIGE = { 0.816, 0.680, 0.400 }, BEIGE_DEEP = { 0.765, 0.710, 0.565 },
+        BEIGE_DIM = { 0.70, 0.62, 0.48 }, TEXT = { 0.93, 0.88, 0.78 }, INK = { 0.20, 0.13, 0.06 },
+        INK_DIM = { 0.42, 0.31, 0.18 }, GOLD = { 0.871, 0.765, 0.275 },
+        EDGE = { 0.330, 0.225, 0.140 }, CARD_EDGE = { 0.341, 0.267, 0.212 }, ROW_EDGE = { 0.275, 0.184, 0.094 },
+        BTN_EDGE = { 0.45, 0.33, 0.17 }, INSET = { 0.150, 0.102, 0.078 },
+        FIELD = { 0.085, 0.062, 0.048 }, FIELD_EDGE = { 0.36, 0.26, 0.15 },
         RED = { 0.36, 0.01, 0.00 }, RED_HI = { 0.50, 0.03, 0.02 }, ART_TINT = { 1, 0.86, 0.62 },
-        -- Gold & Wine extras: tab tiles and button letters
-        TAB = { 0.035, 0.035, 0.035 }, TAB_ON = { 0.067, 0.024, 0.020 },
-        TAB_TEXT = { 0.75, 0.72, 0.66 }, TAB_TEXT_ON = { 0.792, 0.718, 0.490 },
-        BTN_TEXT = { 0.82, 0.78, 0.70 }, BTN_TEXT_ON = { 0.847, 0.580, 0.400 },
+        -- Gold & Wine extras: wood frame, tab tiles, button letters
+        WOOD = { 0.322, 0.227, 0.145 }, WOOD_DARK = { 0.220, 0.122, 0.075 }, ORN = { 0.761, 0.635, 0.361 },
+        TAB = { 0.220, 0.133, 0.098 }, TAB_ON = { 0.300, 0.190, 0.115 },
+        TAB_TEXT = { 0.86, 0.78, 0.56 }, TAB_TEXT_ON = { 0.95, 0.82, 0.40 },
+        BTN_TEXT = { 0.90, 0.82, 0.62 }, BTN_TEXT_ON = { 0.95, 0.78, 0.55 },
     },
     iron = {
         name = "Iron & Parchment", pt = "Ferro e Pergaminho",
@@ -516,9 +518,11 @@ function Skin.Panel(name, parent, w, h, alpha)
     if f.SetBackdrop then f:SetBackdrop(nil) end
     local shadow = Skin.Nine(f, "shadow", 24, "BACKGROUND", -8, { -14, -10, -14, -18 })
     shadow:SetRGBA(0, 0, 0, 0.6)
+    -- Gold & Wine: a thick wood frame (7 px) around the body; otherwise a 2 px metal one
+    local fw = Skin.Bevel() and 7 or 2
     local frame = Skin.Nine(f, "card", 8, "BACKGROUND", -7)
-    local fill = Skin.Nine(f, "card", 7, "BACKGROUND", -6, { 2, 2, 2, 2 })
-    local inner = Skin.Nine(f, "line", 7, "BACKGROUND", -5, { 2, 2, 2, 2 })
+    local fill = Skin.Nine(f, "card", 7, "BACKGROUND", -6, { fw, fw, fw, fw })
+    local inner = Skin.Nine(f, "line", 7, "BACKGROUND", -5, { fw, fw, fw, fw })
     inner:SetRGBA(0, 0, 0, 0.7)
     Skin.Hand(f, fill, frame)
     f:SetBackdropColor(Skin.IRON[1], Skin.IRON[2], Skin.IRON[3], alpha or 0.97)
@@ -528,12 +532,20 @@ function Skin.Panel(name, parent, w, h, alpha)
     f.sheen:SetPoint("TOPLEFT", 5, -5)
     f.sheen:SetPoint("BOTTOMRIGHT", -5, 5)
     if Skin.Bevel() then
-        -- warm light from the top, the bottom sinking into black
-        Skin.Gradient(f.sheen, { 0.26, 0.18, 0.09, 0.40 }, { 0, 0, 0, 0.45 })
-        -- a fine inner gold line, like a gilded frame
-        local gild = Skin.Nine(f, "line", 6, "BACKGROUND", -4, { 4, 4, 4, 4 })
-        gild:SetRGBA(Skin.EDGE[1], Skin.EDGE[2], Skin.EDGE[3], 0.35)
-        Skin.Corners4(f, 34, 2)
+        local t = Skin.THEMES.ascension
+        -- the wood: lit along the top edge, darker down the sides
+        f.sheen:SetPoint("TOPLEFT", fw, -fw)
+        f.sheen:SetPoint("BOTTOMRIGHT", -fw, fw)
+        Skin.Gradient(f.sheen, { 0.30, 0.20, 0.11, 0.30 }, { 0, 0, 0, 0.40 })
+        local woodTop = Skin.Fill(f, t.WOOD[1] * 1.25, t.WOOD[2] * 1.25, t.WOOD[3] * 1.25, 1, "BACKGROUND")
+        woodTop:SetDrawLayer("BACKGROUND", -6)
+        woodTop:SetPoint("TOPLEFT", 6, -1)
+        woodTop:SetPoint("TOPRIGHT", -6, -1)
+        woodTop:SetHeight(2)
+        -- a fine gold line just inside the wood, like a gilded frame
+        local gild = Skin.Nine(f, "line", 6, "BACKGROUND", -4, { fw + 1, fw + 1, fw + 1, fw + 1 })
+        gild:SetRGBA(t.ORN[1], t.ORN[2], t.ORN[3], 0.45)
+        Skin.Corners4(f, 34, fw - 2)
     else
         Skin.Gradient(f.sheen, { 0.16, 0.165, 0.18, 0.55 }, { 0, 0, 0, 0.35 })
     end

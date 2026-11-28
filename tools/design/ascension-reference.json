@@ -5,7 +5,6 @@
     "date": "2026-11-28",
     "applied_in": "UI/Skin.lua, theme key 'ascension' (Gold & Wine), style 'bevel'"
   },
-
   "mood": [
     "Near-black warm body, never pure grey: the dark always leans brown or red.",
     "Gold is a highlight, not a fill: thin gold edges, gold titles, gold rings around round icons.",
@@ -13,79 +12,385 @@
     "Parchment carries content: light cards with dark metal frames hold the items you choose from.",
     "Depth comes from edges and gradients, not from big shadows: lit top edges, darker bottoms, bevelled metal."
   ],
-
   "colors": {
     "window": {
-      "body":            { "hex": "#120e0c", "rgb": [0.071, 0.055, 0.047], "note": "sidebar / window body, warm near-black" },
-      "body_low":        { "hex": "#161010", "rgb": [0.086, 0.063, 0.063], "note": "bottom of the sidebar, a touch redder" },
-      "frame_metal":     { "hex": "#141510", "rgb": [0.078, 0.082, 0.063], "note": "outer frame, dark metal" },
-      "frame_highlight": { "hex": "#9f8655", "rgb": [0.624, 0.525, 0.333], "note": "the lit bevel of the outer frame, gold-bronze" },
-      "title_bar":       { "hex": "#332d2b", "rgb": [0.200, 0.176, 0.169], "note": "thin strip across the top" },
-      "title_text":      { "hex": "#bfaf74", "rgb": [0.749, 0.686, 0.455], "note": "small, centred, muted gold" },
-      "emblem_ring":     { "hex": "#e4b020", "rgb": [0.894, 0.690, 0.125], "note": "round emblem at the top-left corner, bright gold" },
-      "content_pane":    { "hex": "#352e2a", "rgb": [0.208, 0.180, 0.165], "note": "the pane behind the cards: lighter warm grey-brown than the body" }
+      "body": {
+        "hex": "#120e0c",
+        "rgb": [
+          0.071,
+          0.055,
+          0.047
+        ],
+        "note": "sidebar / window body, warm near-black"
+      },
+      "body_low": {
+        "hex": "#161010",
+        "rgb": [
+          0.086,
+          0.063,
+          0.063
+        ],
+        "note": "bottom of the sidebar, a touch redder"
+      },
+      "frame_metal": {
+        "hex": "#141510",
+        "rgb": [
+          0.078,
+          0.082,
+          0.063
+        ],
+        "note": "outer frame, dark metal"
+      },
+      "frame_highlight": {
+        "hex": "#9f8655",
+        "rgb": [
+          0.624,
+          0.525,
+          0.333
+        ],
+        "note": "the lit bevel of the outer frame, gold-bronze"
+      },
+      "title_bar": {
+        "hex": "#332d2b",
+        "rgb": [
+          0.2,
+          0.176,
+          0.169
+        ],
+        "note": "thin strip across the top"
+      },
+      "title_text": {
+        "hex": "#bfaf74",
+        "rgb": [
+          0.749,
+          0.686,
+          0.455
+        ],
+        "note": "small, centred, muted gold"
+      },
+      "emblem_ring": {
+        "hex": "#e4b020",
+        "rgb": [
+          0.894,
+          0.69,
+          0.125
+        ],
+        "note": "round emblem at the top-left corner, bright gold"
+      },
+      "content_pane": {
+        "hex": "#352e2a",
+        "rgb": [
+          0.208,
+          0.18,
+          0.165
+        ],
+        "note": "the pane behind the cards: lighter warm grey-brown than the body"
+      }
     },
     "sidebar_tab": {
-      "fill":            { "hex": "#090909", "rgb": [0.035, 0.035, 0.035], "note": "tiles are darker than the window" },
-      "edge":            { "hex": "#605852", "rgb": [0.376, 0.345, 0.322], "note": "grey-bronze hairline" },
-      "text":            { "rgb": [0.75, 0.72, 0.66], "note": "light grey-beige, large serif, right-aligned" },
-      "selected_fill":   { "hex": "#110605", "rgb": [0.067, 0.024, 0.020], "note": "black with a red cast" },
-      "selected_edge":   { "hex": "#d0b87a", "rgb": [0.816, 0.722, 0.478], "note": "gold, 2 px, with a soft inner glow" },
-      "selected_text":   { "hex": "#cab77d", "rgb": [0.792, 0.718, 0.490], "note": "gold" }
+      "fill": {
+        "hex": "#090909",
+        "rgb": [
+          0.035,
+          0.035,
+          0.035
+        ],
+        "note": "tiles are darker than the window"
+      },
+      "edge": {
+        "hex": "#605852",
+        "rgb": [
+          0.376,
+          0.345,
+          0.322
+        ],
+        "note": "grey-bronze hairline"
+      },
+      "text": {
+        "rgb": [
+          0.75,
+          0.72,
+          0.66
+        ],
+        "note": "light grey-beige, large serif, right-aligned"
+      },
+      "selected_fill": {
+        "hex": "#110605",
+        "rgb": [
+          0.067,
+          0.024,
+          0.02
+        ],
+        "note": "black with a red cast"
+      },
+      "selected_edge": {
+        "hex": "#d0b87a",
+        "rgb": [
+          0.816,
+          0.722,
+          0.478
+        ],
+        "note": "gold, 2 px, with a soft inner glow"
+      },
+      "selected_text": {
+        "hex": "#cab77d",
+        "rgb": [
+          0.792,
+          0.718,
+          0.49
+        ],
+        "note": "gold"
+      }
     },
     "card": {
-      "parchment":       { "hex": "#c3b396", "rgb": [0.765, 0.702, 0.588], "note": "middle of the card" },
-      "parchment_edge":  { "hex": "#8f7658", "rgb": [0.561, 0.463, 0.345], "note": "darker toward the edges (vignette)" },
-      "frame_light":     { "hex": "#a89d90", "rgb": [0.659, 0.616, 0.565], "note": "metal rim, lit" },
-      "frame_dark":      { "hex": "#5c5346", "rgb": [0.361, 0.325, 0.275], "note": "metal rim, shadow" },
-      "title":           { "hex": "#e2c851", "rgb": [0.886, 0.784, 0.318], "note": "gold with a dark outline, large" },
-      "subtext":         { "hex": "#bfab8c", "rgb": [0.749, 0.671, 0.549] },
-      "info_strip":      { "hex": "#080909", "rgb": [0.031, 0.035, 0.035], "note": "black strip along the card's bottom with stats" },
-      "strip_label":     { "hex": "#af3f29", "rgb": [0.686, 0.247, 0.161], "note": "rust-red labels (Author:)" },
-      "strip_value":     { "hex": "#cfcecf", "rgb": [0.812, 0.808, 0.812], "note": "light grey values" },
-      "strip_good":      { "rgb": [0.20, 0.62, 0.18], "note": "green numbers (Rating, Complexity)" }
+      "parchment": {
+        "hex": "#c3b396",
+        "rgb": [
+          0.765,
+          0.702,
+          0.588
+        ],
+        "note": "middle of the card"
+      },
+      "parchment_edge": {
+        "hex": "#8f7658",
+        "rgb": [
+          0.561,
+          0.463,
+          0.345
+        ],
+        "note": "darker toward the edges (vignette)"
+      },
+      "frame_light": {
+        "hex": "#a89d90",
+        "rgb": [
+          0.659,
+          0.616,
+          0.565
+        ],
+        "note": "metal rim, lit"
+      },
+      "frame_dark": {
+        "hex": "#5c5346",
+        "rgb": [
+          0.361,
+          0.325,
+          0.275
+        ],
+        "note": "metal rim, shadow"
+      },
+      "title": {
+        "hex": "#e2c851",
+        "rgb": [
+          0.886,
+          0.784,
+          0.318
+        ],
+        "note": "gold with a dark outline, large"
+      },
+      "subtext": {
+        "hex": "#bfab8c",
+        "rgb": [
+          0.749,
+          0.671,
+          0.549
+        ]
+      },
+      "info_strip": {
+        "hex": "#080909",
+        "rgb": [
+          0.031,
+          0.035,
+          0.035
+        ],
+        "note": "black strip along the card's bottom with stats"
+      },
+      "strip_label": {
+        "hex": "#af3f29",
+        "rgb": [
+          0.686,
+          0.247,
+          0.161
+        ],
+        "note": "rust-red labels (Author:)"
+      },
+      "strip_value": {
+        "hex": "#cfcecf",
+        "rgb": [
+          0.812,
+          0.808,
+          0.812
+        ],
+        "note": "light grey values"
+      },
+      "strip_good": {
+        "rgb": [
+          0.2,
+          0.62,
+          0.18
+        ],
+        "note": "green numbers (Rating, Complexity)"
+      }
     },
     "button_action": {
-      "fill_top":        { "hex": "#5b0300", "rgb": [0.357, 0.012, 0.000], "note": "darker at the top" },
-      "fill_bottom":     { "hex": "#6c0006", "rgb": [0.424, 0.000, 0.024], "note": "lighter at the bottom: looks pressed-in, like lacquer" },
-      "edge":            { "hex": "#574737", "rgb": [0.341, 0.278, 0.216], "note": "bronze-grey hairline, gold on the big ones" },
-      "text":            { "hex": "#d89466", "rgb": [0.847, 0.580, 0.400], "note": "peach-gold, not white" }
+      "fill_top": {
+        "hex": "#5b0300",
+        "rgb": [
+          0.357,
+          0.012,
+          0.0
+        ],
+        "note": "darker at the top"
+      },
+      "fill_bottom": {
+        "hex": "#6c0006",
+        "rgb": [
+          0.424,
+          0.0,
+          0.024
+        ],
+        "note": "lighter at the bottom: looks pressed-in, like lacquer"
+      },
+      "edge": {
+        "hex": "#574737",
+        "rgb": [
+          0.341,
+          0.278,
+          0.216
+        ],
+        "note": "bronze-grey hairline, gold on the big ones"
+      },
+      "text": {
+        "hex": "#d89466",
+        "rgb": [
+          0.847,
+          0.58,
+          0.4
+        ],
+        "note": "peach-gold, not white"
+      }
     },
     "button_plain": {
-      "fill":            { "hex": "#14120e", "rgb": [0.078, 0.071, 0.055], "note": "Filter / Order By" },
-      "edge":            { "rgb": [0.30, 0.27, 0.23] },
-      "text":            { "rgb": [0.82, 0.78, 0.70] }
+      "fill": {
+        "hex": "#14120e",
+        "rgb": [
+          0.078,
+          0.071,
+          0.055
+        ],
+        "note": "Filter / Order By"
+      },
+      "edge": {
+        "rgb": [
+          0.3,
+          0.27,
+          0.23
+        ]
+      },
+      "text": {
+        "rgb": [
+          0.82,
+          0.78,
+          0.7
+        ]
+      }
     },
     "field": {
-      "fill":            { "hex": "#141510", "rgb": [0.078, 0.082, 0.063] },
-      "edge":            { "hex": "#3c3a38", "rgb": [0.235, 0.227, 0.220] }
+      "fill": {
+        "hex": "#141510",
+        "rgb": [
+          0.078,
+          0.082,
+          0.063
+        ]
+      },
+      "edge": {
+        "hex": "#3c3a38",
+        "rgb": [
+          0.235,
+          0.227,
+          0.22
+        ]
+      }
     },
-    "close_button": { "fill": "wine red", "edge": "gold", "glyph": "light x", "size_px": 20 },
+    "close_button": {
+      "fill": "wine red",
+      "edge": "gold",
+      "glyph": "light x",
+      "size_px": 20
+    },
     "bottom_tabs": {
-      "fill":            { "hex": "#3b2304", "rgb": [0.231, 0.137, 0.016], "note": "dark amber" },
-      "text":            { "hex": "#c5beb7", "rgb": [0.773, 0.745, 0.718] },
-      "selected_edge":   { "rgb": [0.80, 0.66, 0.30] }
+      "fill": {
+        "hex": "#3b2304",
+        "rgb": [
+          0.231,
+          0.137,
+          0.016
+        ],
+        "note": "dark amber"
+      },
+      "text": {
+        "hex": "#c5beb7",
+        "rgb": [
+          0.773,
+          0.745,
+          0.718
+        ]
+      },
+      "selected_edge": {
+        "rgb": [
+          0.8,
+          0.66,
+          0.3
+        ]
+      }
     }
   },
-
   "gradients": [
-    { "where": "window body",   "from": "slightly warm-lit top",       "to": "black bottom",             "strength": "soft" },
-    { "where": "action button", "from": "#5b0300 (top)",               "to": "#6c0006 (bottom)",         "note": "inverted lacquer: darker top" },
-    { "where": "selected tab",  "from": "gold glow on the inner edge", "to": "dark centre",               "note": "glow hugs the gold border" },
-    { "where": "parchment card","from": "light centre",                "to": "darker browned edges",     "note": "vignette, like old paper" },
-    { "where": "list tiles",    "from": "lit top hairline",            "to": "darker bottom" },
-    { "where": "Prestige art",  "from": "golden light at the centre",  "to": "black",                    "note": "a radial glow behind the hero image" }
+    {
+      "where": "window body",
+      "from": "slightly warm-lit top",
+      "to": "black bottom",
+      "strength": "soft"
+    },
+    {
+      "where": "action button",
+      "from": "#5b0300 (top)",
+      "to": "#6c0006 (bottom)",
+      "note": "inverted lacquer: darker top"
+    },
+    {
+      "where": "selected tab",
+      "from": "gold glow on the inner edge",
+      "to": "dark centre",
+      "note": "glow hugs the gold border"
+    },
+    {
+      "where": "parchment card",
+      "from": "light centre",
+      "to": "darker browned edges",
+      "note": "vignette, like old paper"
+    },
+    {
+      "where": "list tiles",
+      "from": "lit top hairline",
+      "to": "darker bottom"
+    },
+    {
+      "where": "Prestige art",
+      "from": "golden light at the centre",
+      "to": "black",
+      "note": "a radial glow behind the hero image"
+    }
   ],
-
   "borders": {
-    "window":        "dark metal frame with a gold-bronze lit bevel; a thin title strip on top; small corner radius (2-3 px)",
-    "sidebar_tile":  "1 px grey-bronze; selected 2 px gold with an inner glow",
-    "card":          "metal rim (light top-left, dark bottom-right), an ornamental chain line between cards",
-    "button":        "1 px bronze-grey; big action buttons get a gold rim",
-    "round_icons":   "every portrait / icon sits in a round gold ring, small badge icons overlap the ring's lower right",
-    "corners":       "square or 2-3 px; no pills"
+    "window": "dark metal frame with a gold-bronze lit bevel; a thin title strip on top; small corner radius (2-3 px)",
+    "sidebar_tile": "1 px grey-bronze; selected 2 px gold with an inner glow",
+    "card": "metal rim (light top-left, dark bottom-right), an ornamental chain line between cards",
+    "button": "1 px bronze-grey; big action buttons get a gold rim",
+    "round_icons": "every portrait / icon sits in a round gold ring, small badge icons overlap the ring's lower right",
+    "corners": "square or 2-3 px; no pills"
   },
-
   "spacing_px_at_1080p": {
     "title_strip_height": 22,
     "outer_padding": 10,
@@ -99,12 +404,14 @@
     "card_portrait_ring": 72,
     "card_title_size": 24,
     "info_strip_height": 20,
-    "action_button": [175, 20],
+    "action_button": [
+      175,
+      20
+    ],
     "search_height": 18,
     "scrollbar_width": 14,
     "note": "Our window is drawn smaller; keep the ratios: tile height ~2.6x the text size, gaps 4-6, padding 10."
   },
-
   "small_details": [
     "A round emblem breaks the window's top-left corner (sits half outside the frame).",
     "Title is small and centred in a thin strip; the big title lives inside the content.",
@@ -119,7 +426,6 @@
     "Page arrows (< Page 1 of 3 >) in small square buttons.",
     "'New' tags in light blue on list tiles."
   ],
-
   "how_we_apply_it": {
     "theme": "Gold & Wine (key 'ascension') in UI/Skin.lua",
     "mapping": {
@@ -137,5 +443,135 @@
       "FIELD / FIELD_EDGE": "field"
     },
     "not_copied": "No Ascension textures, icons, fonts or layouts are used; the frames are the add-on's own Art/*.tga drawn in nine pieces."
+  },
+  "wood_palette_2026_11_28b": {
+    "why": "User: the overall colour still wasn't right; the reference windows are warm wood and leather, not black. Measured from Path to Ascension (hero frame, quest tile) and Prestige Mode.",
+    "frame_wood_top": {
+      "hex": "#523a25",
+      "rgb": [
+        0.322,
+        0.227,
+        0.145
+      ]
+    },
+    "frame_wood_bevel": {
+      "hex": "#5c3923",
+      "rgb": [
+        0.361,
+        0.224,
+        0.137
+      ]
+    },
+    "frame_wood_side": {
+      "hex": "#381f13",
+      "rgb": [
+        0.22,
+        0.122,
+        0.075
+      ]
+    },
+    "frame_wood_bottom": {
+      "hex": "#331e11",
+      "rgb": [
+        0.2,
+        0.118,
+        0.067
+      ]
+    },
+    "frame_inner_shadow": {
+      "hex": "#251a17",
+      "rgb": [
+        0.145,
+        0.102,
+        0.09
+      ]
+    },
+    "corner_ornament_gold": {
+      "hex": "#c2a25c",
+      "rgb": [
+        0.761,
+        0.635,
+        0.361
+      ]
+    },
+    "tile_fill": {
+      "hex": "#382219",
+      "rgb": [
+        0.22,
+        0.133,
+        0.098
+      ]
+    },
+    "tile_top_lit": {
+      "hex": "#533a24",
+      "rgb": [
+        0.325,
+        0.227,
+        0.141
+      ]
+    },
+    "tile_bottom": {
+      "hex": "#3d2617",
+      "rgb": [
+        0.239,
+        0.149,
+        0.09
+      ]
+    },
+    "tile_edge": {
+      "hex": "#462f18",
+      "rgb": [
+        0.275,
+        0.184,
+        0.094
+      ]
+    },
+    "tile_text_gold": {
+      "hex": "#a89347",
+      "rgb": [
+        0.659,
+        0.576,
+        0.278
+      ]
+    },
+    "prestige_panel_glow": {
+      "hex": "#724e34",
+      "rgb": [
+        0.447,
+        0.306,
+        0.204
+      ],
+      "note": "warm amber glow behind the token"
+    },
+    "prestige_panel_top": {
+      "hex": "#18130d",
+      "rgb": [
+        0.094,
+        0.075,
+        0.051
+      ]
+    },
+    "card_title_gold": {
+      "hex": "#dec346",
+      "rgb": [
+        0.871,
+        0.765,
+        0.275
+      ]
+    },
+    "card_metal_edge": {
+      "hex": "#574436",
+      "rgb": [
+        0.341,
+        0.267,
+        0.212
+      ]
+    },
+    "rules": [
+      "Frames are thick wood (about 7-12 px) lit along the top edge.",
+      "Tiles are warm brown with a lighter top, never black.",
+      "Gold lives on ornaments (corners, centre flourish), thin inner lines and titles.",
+      "Content images sit inside the wood frame with gold corner brackets."
+    ]
   }
 }

@@ -1,6 +1,6 @@
 # Troll Regen Companion — handoff
 
-Made by **Azr** (inspired by KallTorak). Current version: **1.5.3** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
+Made by **Azr** (inspired by KallTorak). Current version: **1.5.4** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
 Nothing below has been tested in-game by the assistant: every change was checked with the tools in `tools/` only.
 
 ## How we work
@@ -24,5 +24,5 @@ Also make sure no `.lua` file is empty. When a script edits a file: read it full
 - `Data/Talents.lua` sourced builds (KallTorak, Ahlaundoh, Kungen's armory) · `Data/Help.lua` commands + changelog · `Data/Locale.lua` Portuguese.
 
 ## Open items
-- **In-game test of 1.1.1 → 1.5.3** (1.5.3: ornaments - corners, flourish, ring icons; new Art/orn_*.tga needs a full restart; 1.5.2: Gold & Wine colours measured from the reference, see tools/design/ascension-reference.json; 1.5.1: Gold & Wine default theme; 1.5.0: pill buttons; 1.4.9: Spirit Gear filter column, hover to read cut lines; 1.4.8: contrast, row spacing, Dungeons header; 1.4.7: broken text fixes on Home, Buffs, Dungeons, BiS; 1.4.6: Spirit Gear armor switches on their own line; 1.4.5: every DungeonJournal dungeon in the list; 1.4.4: boss portraits, Loot table window, drop chances; 1.4.3: cheap items to Auctionator list; 1.4.2: Dungeons loot table; 1.4.1: Auctionator search prices / sold items; 1.4.0: new look - rounded art, Cinzel / Alegreya Sans fonts; needs a full game restart) (BiS Level 60 button, new tabs Upgrades and Calculator, calculator window, AH shopping total, Map waypoint, foldable Home, PT translation, welcome screen, talent trees drawn from the trait API).
+- **In-game test of 1.1.1 → 1.5.4** (1.5.4: wood browns; 1.5.3: ornaments - corners, flourish, ring icons; new Art/orn_*.tga needs a full restart; 1.5.2: Gold & Wine colours measured from the reference, see tools/design/ascension-reference.json; 1.5.1: Gold & Wine default theme; 1.5.0: pill buttons; 1.4.9: Spirit Gear filter column, hover to read cut lines; 1.4.8: contrast, row spacing, Dungeons header; 1.4.7: broken text fixes on Home, Buffs, Dungeons, BiS; 1.4.6: Spirit Gear armor switches on their own line; 1.4.5: every DungeonJournal dungeon in the list; 1.4.4: boss portraits, Loot table window, drop chances; 1.4.3: cheap items to Auctionator list; 1.4.2: Dungeons loot table; 1.4.1: Auctionator search prices / sold items; 1.4.0: new look - rounded art, Cinzel / Alegreya Sans fonts; needs a full game restart) (BiS Level 60 button, new tabs Upgrades and Calculator, calculator window, AH shopping total, Map waypoint, foldable Home, PT translation, welcome screen, talent trees drawn from the trait API).
 - Tooltips (mouse-over) are still English with PT on; add strings to `Data/Locale.lua` as they show up.

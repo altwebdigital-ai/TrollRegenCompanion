@@ -52,6 +52,9 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.5.4", date = "2026-11-28", by = "Azr", items = {
+        "Gold & Wine recoloured to warm wood and leather browns, measured from the reference: a thick wood frame lit along the top, warm brown tiles and panes instead of black, gold kept for the corner ornaments, the thin inner line and the titles.",
+    } },
     { version = "1.5.3", date = "2026-11-28", by = "Azr", items = {
         "Gold & Wine details (new art, needs a full game restart once): gilded corner brackets on the window's four corners, a gold flourish centred on top of the bigger panes, and the sidebar icons cut round inside a metal ring - gold on the open tab, silver on the others.",
         "Gold & Wine: the scenery shows faintly at the foot of the sidebar, fading out toward the tabs.",
