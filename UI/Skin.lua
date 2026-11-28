@@ -566,8 +566,13 @@ end
 function Skin.Button(parent, label, w, h, onClick, tip)
     local b = CreateFrame("Button", nil, parent, TEMPLATE)
     b:SetSize(w, math.max(h or 20, 18))
-    Skin.Rounded(b, 5)
+    -- a pill: the corners meet in a half circle
+    Skin.Rounded(b, math.floor(b:GetHeight() / 2))
     b.light = TopLight(b, 0.06)
+    local r = math.floor(b:GetHeight() / 2)    -- keep the sheen inside the round ends
+    b.light:ClearAllPoints()
+    b.light:SetPoint("TOPLEFT", r, -1)
+    b.light:SetPoint("TOPRIGHT", -r, -1)
     local fs = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     Skin.Restyle(fs, "GameFontNormalSmall")
     fs:SetPoint("LEFT", 6, 0)

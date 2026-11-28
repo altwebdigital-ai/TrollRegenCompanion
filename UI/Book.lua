@@ -44,7 +44,7 @@ BK.SuffixRoll, BK.SUFFIX_NAMES, BK.Header = SuffixRoll, SUFFIX_NAMES, Header
 function BK.ArmorToggles(parent, onChange)
     local bar = CreateFrame("Frame", nil, parent)
     bar:SetSize(4 * 72 + 50, 20)
-    bar.label = Skin.Text(bar, "GameFontDisableSmall")
+    bar.label = Skin.Text(bar, "GameFontNormalSmall")
     bar.label:SetPoint("LEFT", 0, 0)
     bar.label:SetText("Show:")
     bar.label:SetWidth(44)        -- lines up with Spirit Gear's Sort: / Filter: column

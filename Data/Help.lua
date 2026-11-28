@@ -52,6 +52,10 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.5.0", date = "2026-11-28", by = "Azr", items = {
+        "New look for every button: pills with fully round ends, so switches and filters read as chips; the sheen stays inside the round ends.",
+        "The \"Show:\" label of the Cloth / Leather / Mail / Plate switches is gold like Sort: and Filter:.",
+    } },
     { version = "1.4.9", date = "2026-11-28", by = "Azr", items = {
         "Spirit Gear: the three filter rows line up in one column - Sort:, Filter: and Show: - so they read as a set.",
         "Lines cut with \"...\" can be read whole: mouse over them (Home's Krol'dok box and its footer, the \"What your fights say\" note, the Auction House scan line).",
