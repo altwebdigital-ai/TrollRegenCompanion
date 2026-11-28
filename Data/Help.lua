@@ -52,6 +52,10 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.5.9", date = "2026-11-28", by = "Azr", items = {
+        "Five full design concepts (Appearance on Home or Options; new art, needs a full game restart once), each with its own ornaments, surface texture, title font and vivid palette: Gold & Wine (filigree, wood and leather), Troll (bone tusks with voodoo marks, jungle wood, purple and orange, Morpheus titles), Horde (iron brackets with spikes and bronze rivets, iron plate, blood red, Skurri titles), Alliance (gold filigree with sapphires, white stone and marble, royal blue) and Pirate (rope and brass, an anchor, ship planks, sea green and crimson, Morpheus titles). Iron & Parchment stays as the plain option.",
+        "Rare blue and epic purple item names are a lighter shade of their colour on dark backgrounds, so they read clearly (they still turn dark on parchment).",
+    } },
     { version = "1.5.8", date = "2026-11-28", by = "Azr", items = {
         "Dungeons, after OneForAll's and DungeonJournal's journals: each dungeon's icon and each boss's portrait sit in a round gold ring; bosses are numbered (1. Houndmaster Loksey) with their level under the name; shorter lines (tips only when there are some).",
         "Dungeons: the boss header has a big ringed portrait with a level badge, the name in gold, Set as farm target as the red main action, and a gold rule; the boss page scrolls with a slim gold bar (no grey arrows); each drop of the loot table stays on one line.",

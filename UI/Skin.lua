@@ -69,7 +69,8 @@ local function Scale(a, k)
     return { a[1] * k, a[2] * k, a[3] * k }
 end
 
-Skin.THEME_ORDER = { "ascension", "iron", "horde", "jungle", "arcane", "classic" }
+-- (1.5.9) five concepts, then the plain one; arcane / classic stay for saved settings
+Skin.THEME_ORDER = { "ascension", "jungle", "horde", "alliance", "pirate", "iron" }
 Skin.THEMES = {
     -- the default since 1.5.1: warm black, gold-bronze edges, dark tiles with a
     -- gold-ringed icon, wine-red buttons for what's on (style = "bevel")
@@ -87,7 +88,8 @@ Skin.THEMES = {
         FIELD = { 0.085, 0.062, 0.048 }, FIELD_EDGE = { 0.36, 0.26, 0.15 },
         RED = { 0.36, 0.01, 0.00 }, RED_HI = { 0.50, 0.03, 0.02 }, ART_TINT = { 1, 0.86, 0.62 },
         -- Gold & Wine extras: wood frame, tab tiles, button letters
-        WOOD = { 0.322, 0.227, 0.145 }, WOOD_DARK = { 0.220, 0.122, 0.075 }, ORN = { 0.761, 0.635, 0.361 },
+        WOOD = { 0.322, 0.227, 0.145 }, WOOD_DARK = { 0.220, 0.122, 0.075 }, ORN = { 0.761, 0.635, 0.361 }, ornTint = false,
+        SET = "", FRAME_TEX = "wood", BODY_TEX = "leather", TITLE_FONT = false, TITLE_SCALE = 0.82,
         TAB = { 0.220, 0.133, 0.098 }, TAB_ON = { 0.300, 0.190, 0.115 },
         TAB_TEXT = { 0.86, 0.78, 0.56 }, TAB_TEXT_ON = { 0.95, 0.82, 0.40 },
         BTN_TEXT = { 0.92, 0.85, 0.66 }, BTN_TEXT_ON = { 1.00, 0.86, 0.60 },
@@ -107,40 +109,96 @@ Skin.THEMES = {
         BTN_EDGE = { 0.27, 0.26, 0.24 }, ART_TINT = { 0.85, 0.92, 1 },
     },
     horde = {
-        name = "Blood of the Horde", pt = "Sangue da Horda",
-        desc = "Dark iron with deep wine and bone.", descPt = "Ferro escuro com vinho profundo e osso.",
-        IRON = { 0.062, 0.045, 0.045 }, IRON_2 = { 0.098, 0.068, 0.066 }, IRON_3 = { 0.145, 0.098, 0.094 },
-        LINE = { 0.25, 0.16, 0.15 }, BEIGE = { 0.90, 0.46, 0.38 }, BEIGE_DEEP = { 0.80, 0.72, 0.62 },
-        BEIGE_DIM = { 0.64, 0.50, 0.46 }, TEXT = { 0.95, 0.90, 0.85 }, INK = { 0.26, 0.06, 0.04 },
-        INK_DIM = { 0.44, 0.20, 0.15 }, GOLD = { 0.96, 0.66, 0.50 },
-        EDGE = { 0.58, 0.22, 0.18 }, ART_TINT = { 1, 0.70, 0.62 },
+        name = "Horde", pt = "Horda", style = "bevel",
+        desc = "Black iron, spikes and rivets, blood red and bronze.", descPt = "Ferro negro, cravos e rebites, vermelho sangue e bronze.",
+        IRON = { 0.075, 0.060, 0.058 }, IRON_2 = { 0.150, 0.110, 0.100 }, IRON_3 = { 0.220, 0.150, 0.130 },
+        LINE = { 0.300, 0.200, 0.170 }, BEIGE = { 0.960, 0.300, 0.200 }, BEIGE_DEEP = { 0.820, 0.720, 0.600 },
+        BEIGE_DIM = { 0.760, 0.640, 0.580 }, TEXT = { 0.970, 0.920, 0.860 }, INK = { 0.240, 0.070, 0.040 },
+        INK_DIM = { 0.440, 0.200, 0.150 }, GOLD = { 1.000, 0.680, 0.320 }, EDGE = { 0.260, 0.240, 0.230 },
+        CARD_EDGE = { 0.360, 0.220, 0.170 }, ROW_EDGE = { 0.320, 0.220, 0.180 }, BTN_EDGE = { 0.640, 0.320, 0.200 },
+        INSET = { 0.100, 0.075, 0.070 }, FIELD = { 0.050, 0.040, 0.040 }, FIELD_EDGE = { 0.420, 0.260, 0.200 },
+        RED = { 0.620, 0.050, 0.030 }, RED_HI = { 0.800, 0.100, 0.050 }, ART_TINT = { 1.000, 0.700, 0.600 },
+        WOOD = { 0.260, 0.240, 0.230 }, ORN = { 0.780, 0.780, 0.820 }, TAB = { 0.110, 0.080, 0.075 },
+        TAB_ON = { 0.280, 0.060, 0.040 }, TAB_TEXT = { 0.920, 0.840, 0.760 }, TAB_TEXT_ON = { 1.000, 0.740, 0.420 },
+        BTN = { 0.170, 0.120, 0.100 }, BTN_HI = { 0.240, 0.160, 0.130 }, BTN_SEL = { 0.320, 0.080, 0.050 },
+        BTN_TEXT = { 0.960, 0.880, 0.780 }, BTN_TEXT_ON = { 1.000, 0.840, 0.620 },
+        ornTint = true, SET = "_horde", FRAME_TEX = "iron", BODY_TEX = "iron", TITLE_FONT = "Fonts\\SKURRI.TTF", TITLE_SCALE = 1.0,
     },
     jungle = {
-        name = "Troll Jungle", pt = "Selva Troll",
-        desc = "Deep teal with jade and bone.", descPt = "Verde-azulado profundo com jade e osso.",
-        IRON = { 0.035, 0.064, 0.060 }, IRON_2 = { 0.055, 0.094, 0.088 }, IRON_3 = { 0.080, 0.132, 0.122 },
-        LINE = { 0.14, 0.24, 0.22 }, BEIGE = { 0.48, 0.87, 0.74 }, BEIGE_DEEP = { 0.72, 0.81, 0.73 },
-        BEIGE_DIM = { 0.48, 0.63, 0.58 }, TEXT = { 0.89, 0.95, 0.91 }, INK = { 0.04, 0.19, 0.14 },
-        INK_DIM = { 0.14, 0.32, 0.26 }, GOLD = { 0.76, 0.92, 0.72 },
-        EDGE = { 0.32, 0.58, 0.49 }, ART_TINT = { 0.72, 1, 0.88 },
+        name = "Troll", pt = "Troll", style = "bevel",
+        desc = "Jungle wood, bone tusks, voodoo purple and orange.", descPt = "Madeira da selva, presas de osso, roxo e laranja vodu.",
+        IRON = { 0.035, 0.085, 0.075 }, IRON_2 = { 0.060, 0.150, 0.130 }, IRON_3 = { 0.090, 0.220, 0.190 },
+        LINE = { 0.130, 0.300, 0.250 }, BEIGE = { 0.780, 0.520, 1.000 }, BEIGE_DEEP = { 0.860, 0.820, 0.680 },
+        BEIGE_DIM = { 0.640, 0.760, 0.700 }, TEXT = { 0.930, 0.970, 0.920 }, INK = { 0.080, 0.160, 0.100 },
+        INK_DIM = { 0.200, 0.320, 0.240 }, GOLD = { 0.880, 0.960, 0.620 }, EDGE = { 0.100, 0.240, 0.190 },
+        CARD_EDGE = { 0.300, 0.340, 0.240 }, ROW_EDGE = { 0.160, 0.320, 0.260 }, BTN_EDGE = { 0.420, 0.660, 0.520 },
+        INSET = { 0.050, 0.120, 0.100 }, FIELD = { 0.025, 0.060, 0.050 }, FIELD_EDGE = { 0.220, 0.420, 0.340 },
+        RED = { 0.700, 0.260, 0.050 }, RED_HI = { 0.860, 0.340, 0.080 }, ART_TINT = { 0.720, 1.000, 0.860 },
+        WOOD = { 0.100, 0.240, 0.190 }, ORN = { 0.920, 0.880, 0.740 }, TAB = { 0.045, 0.110, 0.095 },
+        TAB_ON = { 0.150, 0.080, 0.220 }, TAB_TEXT = { 0.840, 0.940, 0.860 }, TAB_TEXT_ON = { 0.900, 0.740, 1.000 },
+        BTN = { 0.070, 0.160, 0.140 }, BTN_HI = { 0.100, 0.220, 0.190 }, BTN_SEL = { 0.180, 0.100, 0.280 },
+        BTN_TEXT = { 0.900, 0.970, 0.920 }, BTN_TEXT_ON = { 1.000, 0.900, 0.700 },
+        ornTint = true, SET = "_troll", FRAME_TEX = "wood", BODY_TEX = "leather", TITLE_FONT = "Fonts\\MORPHEUS.TTF", TITLE_SCALE = 1.0,
     },
     arcane = {
-        name = "Arcane", pt = "Arcano",
-        desc = "Deep indigo with silver and lilac.", descPt = "Indigo profundo com prata e lilas.",
-        IRON = { 0.046, 0.040, 0.076 }, IRON_2 = { 0.072, 0.064, 0.112 }, IRON_3 = { 0.104, 0.092, 0.158 },
-        LINE = { 0.20, 0.18, 0.29 }, BEIGE = { 0.80, 0.74, 0.97 }, BEIGE_DEEP = { 0.76, 0.74, 0.87 },
-        BEIGE_DIM = { 0.56, 0.53, 0.70 }, TEXT = { 0.93, 0.92, 0.98 }, INK = { 0.11, 0.07, 0.25 },
-        INK_DIM = { 0.27, 0.21, 0.42 }, GOLD = { 0.87, 0.82, 0.99 },
-        EDGE = { 0.52, 0.46, 0.74 }, ART_TINT = { 0.80, 0.78, 1 },
+        name = "Arcane", pt = "Arcano", style = "bevel",
+        desc = "Deep indigo, silver ornaments, violet buttons.", descPt = "Indigo profundo, ornamentos de prata, botoes violeta.",
+        IRON = { 0.058, 0.050, 0.098 }, IRON_2 = { 0.110, 0.090, 0.180 }, IRON_3 = { 0.160, 0.130, 0.260 },
+        LINE = { 0.220, 0.190, 0.340 }, BEIGE = { 0.800, 0.750, 0.980 }, BEIGE_DEEP = { 0.780, 0.760, 0.880 },
+        BEIGE_DIM = { 0.640, 0.610, 0.780 }, TEXT = { 0.940, 0.930, 0.990 }, INK = { 0.110, 0.070, 0.250 },
+        INK_DIM = { 0.270, 0.210, 0.420 }, GOLD = { 0.880, 0.840, 1.000 }, EDGE = { 0.160, 0.130, 0.280 },
+        CARD_EDGE = { 0.300, 0.260, 0.440 }, ROW_EDGE = { 0.220, 0.190, 0.360 }, BTN_EDGE = { 0.460, 0.420, 0.660 },
+        INSET = { 0.080, 0.068, 0.140 }, FIELD = { 0.040, 0.035, 0.070 }, FIELD_EDGE = { 0.320, 0.280, 0.500 },
+        RED = { 0.360, 0.120, 0.550 }, RED_HI = { 0.480, 0.180, 0.700 }, ART_TINT = { 0.800, 0.780, 1.000 },
+        WOOD = { 0.160, 0.130, 0.280 }, ORN = { 0.840, 0.840, 0.950 }, ornTint = true,
+        TAB = { 0.070, 0.060, 0.120 }, TAB_ON = { 0.130, 0.100, 0.220 }, TAB_TEXT = { 0.840, 0.820, 0.940 }, TAB_TEXT_ON = { 0.920, 0.860, 1.000 },
+        BTN = { 0.120, 0.100, 0.200 }, BTN_HI = { 0.170, 0.140, 0.280 }, BTN_SEL = { 0.180, 0.140, 0.320 }, BTN_TEXT = { 0.900, 0.880, 0.980 }, BTN_TEXT_ON = { 1.000, 0.920, 1.000 },
     },
     classic = {
-        name = "Blizzard Classic", pt = "Classico Blizzard",
-        desc = "Black and gold, close to the game's own windows.", descPt = "Preto e dourado, perto das janelas do jogo.",
-        IRON = { 0.022, 0.021, 0.020 }, IRON_2 = { 0.060, 0.054, 0.044 }, IRON_3 = { 0.100, 0.088, 0.066 },
-        LINE = { 0.23, 0.19, 0.11 }, BEIGE = { 1.00, 0.82, 0.10 }, BEIGE_DEEP = { 0.86, 0.77, 0.56 },
-        BEIGE_DIM = { 0.66, 0.58, 0.40 }, TEXT = { 1, 1, 1 }, INK = { 0.20, 0.12, 0.03 },
-        INK_DIM = { 0.38, 0.26, 0.09 }, GOLD = { 1.00, 0.82, 0.10 },
-        EDGE = { 0.78, 0.62, 0.20 }, ART_TINT = { 1, 0.92, 0.75 },
+        name = "Blizzard Classic", pt = "Classico Blizzard", style = "bevel",
+        desc = "Black stone, bright gold, red buttons - close to the game.", descPt = "Pedra preta, ouro vivo, botoes vermelhos - perto do jogo.",
+        IRON = { 0.040, 0.038, 0.035 }, IRON_2 = { 0.090, 0.084, 0.074 }, IRON_3 = { 0.140, 0.128, 0.108 },
+        LINE = { 0.260, 0.220, 0.140 }, BEIGE = { 1.000, 0.820, 0.100 }, BEIGE_DEEP = { 0.860, 0.770, 0.560 },
+        BEIGE_DIM = { 0.720, 0.640, 0.460 }, TEXT = { 1.000, 1.000, 1.000 }, INK = { 0.200, 0.120, 0.030 },
+        INK_DIM = { 0.380, 0.260, 0.090 }, GOLD = { 1.000, 0.820, 0.100 }, EDGE = { 0.240, 0.220, 0.190 },
+        CARD_EDGE = { 0.320, 0.270, 0.160 }, ROW_EDGE = { 0.260, 0.230, 0.170 }, BTN_EDGE = { 0.620, 0.500, 0.180 },
+        INSET = { 0.060, 0.057, 0.052 }, FIELD = { 0.020, 0.020, 0.020 }, FIELD_EDGE = { 0.400, 0.340, 0.200 },
+        RED = { 0.500, 0.020, 0.020 }, RED_HI = { 0.660, 0.050, 0.040 }, ART_TINT = { 1.000, 0.920, 0.750 },
+        WOOD = { 0.240, 0.220, 0.190 }, ORN = { 0.960, 0.780, 0.300 }, ornTint = false,
+        TAB = { 0.060, 0.058, 0.054 }, TAB_ON = { 0.120, 0.100, 0.060 }, TAB_TEXT = { 0.920, 0.880, 0.780 }, TAB_TEXT_ON = { 1.000, 0.820, 0.100 },
+        BTN = { 0.100, 0.092, 0.080 }, BTN_HI = { 0.160, 0.140, 0.110 }, BTN_SEL = { 0.180, 0.150, 0.080 }, BTN_TEXT = { 1.000, 0.920, 0.700 }, BTN_TEXT_ON = { 1.000, 0.860, 0.500 },
+    },
+    alliance = {
+        name = "Alliance", pt = "Alianca", style = "bevel",
+        desc = "Royal blue, white stone and gold, sapphire details.", descPt = "Azul real, pedra branca e ouro, detalhes de safira.",
+        IRON = { 0.050, 0.070, 0.130 }, IRON_2 = { 0.090, 0.130, 0.240 }, IRON_3 = { 0.130, 0.190, 0.340 },
+        LINE = { 0.200, 0.260, 0.420 }, BEIGE = { 1.000, 0.840, 0.380 }, BEIGE_DEEP = { 0.900, 0.880, 0.820 },
+        BEIGE_DIM = { 0.680, 0.740, 0.880 }, TEXT = { 0.950, 0.960, 1.000 }, INK = { 0.080, 0.100, 0.240 },
+        INK_DIM = { 0.220, 0.260, 0.440 }, GOLD = { 1.000, 0.860, 0.400 }, EDGE = { 0.560, 0.580, 0.640 },
+        CARD_EDGE = { 0.400, 0.420, 0.520 }, ROW_EDGE = { 0.240, 0.320, 0.540 }, BTN_EDGE = { 0.720, 0.620, 0.300 },
+        INSET = { 0.070, 0.100, 0.190 }, FIELD = { 0.030, 0.045, 0.090 }, FIELD_EDGE = { 0.360, 0.440, 0.660 },
+        RED = { 0.100, 0.280, 0.700 }, RED_HI = { 0.160, 0.380, 0.860 }, ART_TINT = { 0.820, 0.900, 1.000 },
+        WOOD = { 0.560, 0.580, 0.640 }, ORN = { 1.000, 0.840, 0.400 }, TAB = { 0.060, 0.090, 0.170 },
+        TAB_ON = { 0.120, 0.180, 0.360 }, TAB_TEXT = { 0.880, 0.920, 1.000 }, TAB_TEXT_ON = { 1.000, 0.860, 0.400 },
+        BTN = { 0.100, 0.150, 0.280 }, BTN_HI = { 0.140, 0.210, 0.380 }, BTN_SEL = { 0.140, 0.240, 0.460 },
+        BTN_TEXT = { 0.930, 0.950, 1.000 }, BTN_TEXT_ON = { 1.000, 0.930, 0.680 },
+        ornTint = false, SET = "_alliance", FRAME_TEX = "marble", BODY_TEX = "marble", TITLE_FONT = false, TITLE_SCALE = 0.82,
+    },
+    pirate = {
+        name = "Pirate", pt = "Pirata", style = "bevel",
+        desc = "Tarred ship planks, rope and brass, sea-green and crimson.", descPt = "Tabuas de navio, corda e latao, verde-mar e carmim.",
+        IRON = { 0.085, 0.065, 0.050 }, IRON_2 = { 0.170, 0.120, 0.080 }, IRON_3 = { 0.240, 0.170, 0.110 },
+        LINE = { 0.300, 0.220, 0.140 }, BEIGE = { 0.360, 0.860, 0.800 }, BEIGE_DEEP = { 0.860, 0.780, 0.600 },
+        BEIGE_DIM = { 0.740, 0.660, 0.520 }, TEXT = { 0.960, 0.910, 0.800 }, INK = { 0.200, 0.130, 0.060 },
+        INK_DIM = { 0.420, 0.310, 0.180 }, GOLD = { 0.980, 0.780, 0.360 }, EDGE = { 0.220, 0.150, 0.090 },
+        CARD_EDGE = { 0.360, 0.270, 0.180 }, ROW_EDGE = { 0.300, 0.210, 0.130 }, BTN_EDGE = { 0.640, 0.500, 0.260 },
+        INSET = { 0.110, 0.080, 0.060 }, FIELD = { 0.060, 0.045, 0.035 }, FIELD_EDGE = { 0.400, 0.300, 0.180 },
+        RED = { 0.580, 0.080, 0.060 }, RED_HI = { 0.740, 0.120, 0.080 }, ART_TINT = { 1.000, 0.880, 0.700 },
+        WOOD = { 0.220, 0.150, 0.090 }, ORN = { 0.860, 0.680, 0.340 }, TAB = { 0.120, 0.085, 0.060 },
+        TAB_ON = { 0.070, 0.200, 0.190 }, TAB_TEXT = { 0.920, 0.840, 0.680 }, TAB_TEXT_ON = { 0.520, 0.960, 0.900 },
+        BTN = { 0.180, 0.130, 0.085 }, BTN_HI = { 0.250, 0.180, 0.110 }, BTN_SEL = { 0.070, 0.220, 0.210 },
+        BTN_TEXT = { 0.960, 0.890, 0.740 }, BTN_TEXT_ON = { 1.000, 0.900, 0.700 },
+        ornTint = false, SET = "_pirate", FRAME_TEX = "planks", BODY_TEX = "planks", TITLE_FONT = "Fonts\\MORPHEUS.TTF", TITLE_SCALE = 1.0,
     },
 }
 
@@ -189,6 +247,29 @@ function Skin.ApplyTheme(key)
     end
     Skin.theme = Skin.THEMES[key] and key or "iron"
     Skin.style = t.style or "pill"
+    Skin.T = setmetatable({}, { __index = function(_, k)
+        local v = t[k]
+        if v == nil then v = Skin.THEMES.ascension[k] end
+        return v
+    end })
+end
+
+-- Tint an ornament (gold art) to the theme: bronze, jade or silver themes
+-- turn it grey first and colour it with their ORN.
+function Skin.Orn(tex, setArt)
+    local T = Skin.T or Skin.THEMES.ascension
+    if setArt and T.SET and T.SET ~= "" then
+        tex:SetDesaturated(false)
+        tex:SetVertexColor(1, 1, 1, 1)
+    elseif T.ornTint then
+        tex:SetDesaturated(true)
+        local o = T.ORN
+        tex:SetVertexColor(math.min(1, o[1] * 1.25), math.min(1, o[2] * 1.25), math.min(1, o[3] * 1.25), 1)
+    else
+        tex:SetDesaturated(false)
+        tex:SetVertexColor(1, 1, 1, 1)
+    end
+    return tex
 end
 
 -- The bevel style (Gold & Wine): squarer tiles with a lit top.
@@ -314,7 +395,14 @@ Skin.SP = { UNIT = 4, PAD = 12, GAP = 10, SECTION = 16, TITLE_GAP = 6, ROW = 28,
 local ART_DIR = "Interface\\AddOns\\TrollRegenCompanion\\Art\\"
 local ART = { card = ART_DIR .. "card", line = ART_DIR .. "line", shadow = ART_DIR .. "shadow", grain = ART_DIR .. "grain",
     corner = ART_DIR .. "orn_corner", flourish = ART_DIR .. "orn_flourish", ring = ART_DIR .. "orn_ring",
-    wood = ART_DIR .. "tex_wood", leather = ART_DIR .. "tex_leather" }
+    wood = ART_DIR .. "tex_wood", leather = ART_DIR .. "tex_leather",
+    iron = ART_DIR .. "tex_iron", marble = ART_DIR .. "tex_marble", planks = ART_DIR .. "tex_planks" }
+
+-- the current theme's own ornament: "corner" / "flourish" + its set ("_troll"...)
+local function OrnArt(kind)
+    local set = Skin.T and Skin.T.SET or ""
+    return ART_DIR .. "orn_" .. kind .. (set or "")
+end
 local CORNER = { card = 0.25, line = 0.25, shadow = 0.375 }   -- the corner's share of the file's side
 Skin.ART = ART
 
@@ -438,6 +526,11 @@ end
 
 -- A title font for screens that set their own (they asked for Morpheus).
 function Skin.TitleFont(fs, size)
+    local T = Skin.T
+    if T and Skin.Bevel() and T.TITLE_FONT then
+        fs:SetFont(T.TITLE_FONT, math.floor(size * (T.TITLE_SCALE or 1) + 0.5), "")
+        return fs
+    end
     if Skin.OwnFonts() then
         fs:SetFont(Skin.FONT_TITLE, math.floor(size * 0.82 + 0.5), "")
     else
@@ -518,6 +611,7 @@ end
 function Skin.RingIcon(parent, icon, ringSize, inner)
     local r = parent:CreateTexture(nil, "OVERLAY", nil, 3)
     r:SetTexture(ART.ring)
+    Skin.Orn(r)
     r:SetSize(ringSize, ringSize)
     r:SetPoint("CENTER", icon, "CENTER", 0, 0)
     icon:SetSize(inner, inner)
@@ -535,6 +629,7 @@ function Skin.Badge(parent, size)
     b.disc:SetVertexColor(0.08, 0.05, 0.03, 1)
     b.ring = b:CreateTexture(nil, "OVERLAY")
     b.ring:SetTexture(ART.ring)
+    Skin.Orn(b.ring)
     b.ring:SetAllPoints()
     b.text = Skin.Text(b, "GameFontHighlightSmall", nil, "CENTER")
     b.text:SetPoint("CENTER", 0, 0)
@@ -553,7 +648,8 @@ function Skin.Corners4(f, size, inset)
     f.corners4 = {}
     for i, s in ipairs(spec) do
         local t = o:CreateTexture(nil, "OVERLAY")
-        t:SetTexture(ART.corner)
+        t:SetTexture(OrnArt("corner"))
+        Skin.Orn(t, true)
         t:SetSize(size, size)
         t:SetPoint(s[1], f, s[1], s[2], s[3])
         t:SetTexCoord(s[4], s[5], s[6], s[7])
@@ -566,7 +662,8 @@ end
 function Skin.Flourish(f, w, minH)
     local o = OrnamentLayer(f)
     local t = o:CreateTexture(nil, "OVERLAY")
-    t:SetTexture(ART.flourish)
+    t:SetTexture(OrnArt("flourish"))
+    Skin.Orn(t, true)
     t:SetSize(w or 96, (w or 96) / 4)
     t:SetPoint("CENTER", f, "TOP", 0, 0)
     f.flourish = t
@@ -603,7 +700,7 @@ function Skin.Panel(name, parent, w, h, alpha)
     f.sheen:SetPoint("TOPLEFT", 5, -5)
     f.sheen:SetPoint("BOTTOMRIGHT", -5, 5)
     if Skin.Bevel() then
-        local t = Skin.THEMES.ascension
+        local t = Skin.T
         -- the wood: lit along the top edge, darker down the sides
         f.sheen:SetPoint("TOPLEFT", fw, -fw)
         f.sheen:SetPoint("BOTTOMRIGHT", -fw, fw)
@@ -616,14 +713,14 @@ function Skin.Panel(name, parent, w, h, alpha)
         -- texture for depth: wood grain on the frame (the body covers its middle),
         -- a leather mottle on the body, the body's edges darkening inward
         local grain = f:CreateTexture(nil, "BACKGROUND", nil, -7)
-        grain:SetTexture(ART.wood, "REPEAT", "REPEAT")
+        grain:SetTexture(ART[Skin.T.FRAME_TEX or "wood"], "REPEAT", "REPEAT")
         if grain.SetHorizTile then grain:SetHorizTile(true) end
         if grain.SetVertTile then grain:SetVertTile(true) end
         grain:SetPoint("TOPLEFT", 1, -1)
         grain:SetPoint("BOTTOMRIGHT", -1, 1)
         grain:SetAlpha(0.9)
         f.grainWood = grain
-        Skin.Surface(f, "leather", 0.55, fw, "BACKGROUND", -3)
+        Skin.Surface(f, Skin.T.BODY_TEX or "leather", 0.55, fw, "BACKGROUND", -3)
         Skin.Vignette(f, 46, 0.40, fw)
         -- a fine gold line just inside the wood, like a gilded frame
         local gild = Skin.Nine(f, "line", 6, "BACKGROUND", -4, { fw + 1, fw + 1, fw + 1, fw + 1 })
@@ -644,7 +741,7 @@ function Skin.Inset(parent, w, h)
     local e = Skin.Bevel() and Skin.ROW_EDGE or Skin.LINE
     f:SetBackdropBorderColor(e[1], e[2], e[3], 1)
     if Skin.Bevel() then
-        Skin.Surface(f, "leather", 0.40, 2, "BACKGROUND", -3)
+        Skin.Surface(f, Skin.T.BODY_TEX or "leather", 0.40, 2, "BACKGROUND", -3)
         Skin.Vignette(f, 22, 0.30, 2)
         Skin.Flourish(f, 96, 140)
     end
@@ -723,10 +820,23 @@ function Skin.CloseButton(parent, onClick)
 end
 
 -- Texts made here follow the EN/PT switch (Data/Locale.lua).
+-- Item quality colours made for the game's black read dim on our coloured
+-- backgrounds: rare blue and epic purple get a lighter shade of their hue
+-- (4.5:1 or better on every theme's tiles).
+local ON_DARK = { ["0070dd"] = "4da3ff", ["0070DD"] = "4da3ff", a335ee = "c27bff", A335EE = "c27bff" }
+local function Brighten(t)
+    if type(t) ~= "string" or not t:find("|c", 1, true) then return t end
+    return (t:gsub("|c(%x%x)(%x%x%x%x%x%x)", function(a, rgb)
+        local n = ON_DARK[rgb]
+        return n and ("|c" .. a .. n) or nil
+    end))
+end
+Skin.Brighten = Brighten
+
 local function Translated(set)
     return function(self, t, ...)
         if TRM.Translate then t = TRM.Translate(t) end
-        return set(self, t, ...)
+        return set(self, Brighten(t), ...)
     end
 end
 
@@ -773,7 +883,7 @@ function Skin.Button(parent, label, w, h, onClick, tip)
     Skin.Rounded(b, r)
     b.light = TopLight(b, 0.06)
     if Skin.Bevel() then
-        Skin.Surface(b, "leather", 0.30, 2, "BACKGROUND", -3)
+        Skin.Surface(b, Skin.T.BODY_TEX or "leather", 0.30, 2, "BACKGROUND", -3)
         -- relief: a gold-lit top hairline and a shadowed bottom one
         b.light:SetVertexColor(1, 0.88, 0.55, 0.28)
         b.shade = Skin.Fill(b, 0, 0, 0, 0.45, "BORDER")
@@ -804,7 +914,7 @@ function Skin.Button(parent, label, w, h, onClick, tip)
             -- Gold & Wine: a brown tile with a bronze edge; a switch that is on
             -- keeps its tile but gets a gold edge and gold letters (like the open
             -- tab); wine red is kept for the main action of a screen (SetPrimary)
-            local t = Skin.THEMES.ascension
+            local t = Skin.T
             if self.primary then
                 local c = (over or on) and Skin.RED_HI or Skin.RED
                 self:SetBackdropColor(c[1], c[2], c[3], enabled and 1 or 0.5)
@@ -814,7 +924,7 @@ function Skin.Button(parent, label, w, h, onClick, tip)
                 self:SetBackdropColor(c[1], c[2], c[3], enabled and 1 or 0.5)
                 self:SetBackdropBorderColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1)
             else
-                local t = Skin.THEMES.ascension
+                local t = Skin.T
                 local c = over and t.BTN_HI or t.BTN
                 self:SetBackdropColor(c[1], c[2], c[3], enabled and 1 or 0.5)
                 local e = over and Skin.BEIGE or Skin.BTN_EDGE
@@ -834,7 +944,7 @@ function Skin.Button(parent, label, w, h, onClick, tip)
         if not enabled then
             self.text:SetTextColor(0.42, 0.41, 0.39)
         elseif Skin.Bevel() then
-            local t = Skin.THEMES.ascension
+            local t = Skin.T
             local c = self.primary and t.BTN_TEXT_ON or (on and Skin.GOLD) or t.BTN_TEXT
             self.text:SetTextColor(c[1], c[2], c[3])
             self.text:SetShadowOffset(1, -1)
@@ -1011,7 +1121,7 @@ function Skin.Tab(parent, label, icon, w, onClick)
     if Skin.Bevel() then
         -- Gold & Wine: every tab is a dark tile; the icon sits in a gold frame;
         -- the open tab gets a gold edge and a warm glow from the left
-        Skin.Surface(b, "leather", 0.45, 3, "BACKGROUND", -3)
+        Skin.Surface(b, Skin.T.BODY_TEX or "leather", 0.45, 3, "BACKGROUND", -3)
         b.glow = Skin.Fill(b, 1, 1, 1, 1, "BORDER")
         b.glow:SetPoint("TOPLEFT", 2, -2)
         b.glow:SetPoint("BOTTOMRIGHT", -2, 2)
@@ -1026,7 +1136,7 @@ function Skin.Tab(parent, label, icon, w, onClick)
         b.metal:SetPoint("CENTER", b.icon, "CENTER", 0, 0)
         function b:SetSelected(on)
             self.selected = on
-            local t = Skin.THEMES.ascension
+            local t = Skin.T
             if on then
                 self:SetBackdropColor(t.TAB_ON[1], t.TAB_ON[2], t.TAB_ON[3], 1)
                 self:SetBackdropBorderColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1)
@@ -1089,6 +1199,7 @@ local ON_PAPER = {
     ["0070dd"] = "0050a8", a335ee = "7a1fb8", ff8000 = "a85400",
     -- 1.5.6: the brighter greys and reds used on dark get the same inks
     ["9c9c9c"] = "5e4e3b", ["ff6e62"] = "a52015", ["ff6d6d"] = "a52015", ["ff6e5f"] = "a52015",
+    ["4da3ff"] = "0050a8", c27bff = "7a1fb8",
 }
 local function Paper(text)
     if type(text) ~= "string" then return text end
@@ -1110,7 +1221,7 @@ function Skin.ItemRow(parent, h)
     row.light = TopLight(row, 0.04)
     if Skin.Bevel() then
         -- a tile lit from the top, like the bevelled rows of a quest log
-        Skin.Surface(row, "leather", 0.35, 2, "BACKGROUND", -3)
+        Skin.Surface(row, Skin.T.BODY_TEX or "leather", 0.35, 2, "BACKGROUND", -3)
         row.gloss = Skin.Fill(row, 1, 1, 1, 1, "BORDER")
         row.gloss:SetPoint("TOPLEFT", 2, -2)
         row.gloss:SetPoint("BOTTOMRIGHT", -2, 2)
