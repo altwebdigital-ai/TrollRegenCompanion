@@ -52,6 +52,8 @@ Skin.FIELD_EDGE = { 0.40, 0.38, 0.34 }
 Skin.INSET = { 0.035, 0.036, 0.04 }
 Skin.BTN_EDGE = { 0.27, 0.26, 0.24 }
 Skin.ART_TINT = { 0.85, 0.92, 1 }        -- tint of the background scene
+Skin.RED = { 0.45, 0.10, 0.08 }             -- "on" buttons in the Gold & Wine theme
+Skin.RED_HI = { 0.60, 0.14, 0.10 }
 Skin.HEX = { accent = "|cffd8c9a3", bright = "|cffe8dcbf" }
 
 -------------------------------------------------------------------------------
@@ -67,8 +69,20 @@ local function Scale(a, k)
     return { a[1] * k, a[2] * k, a[3] * k }
 end
 
-Skin.THEME_ORDER = { "iron", "horde", "jungle", "arcane", "classic" }
+Skin.THEME_ORDER = { "ascension", "iron", "horde", "jungle", "arcane", "classic" }
 Skin.THEMES = {
+    -- the default since 1.5.1: warm black, gold-bronze edges, dark tiles with a
+    -- gold-ringed icon, wine-red buttons for what's on (style = "bevel")
+    ascension = {
+        name = "Gold & Wine", pt = "Ouro e Vinho", style = "bevel",
+        desc = "Warm black with gold edges and wine-red buttons.", descPt = "Preto quente com bordas douradas e botoes vinho.",
+        IRON = { 0.065, 0.050, 0.036 }, IRON_2 = { 0.120, 0.092, 0.062 }, IRON_3 = { 0.185, 0.140, 0.090 },
+        LINE = { 0.30, 0.23, 0.13 }, BEIGE = { 0.98, 0.80, 0.38 }, BEIGE_DEEP = { 0.83, 0.75, 0.59 },
+        BEIGE_DIM = { 0.70, 0.61, 0.46 }, TEXT = { 0.96, 0.92, 0.84 }, INK = { 0.20, 0.12, 0.05 },
+        INK_DIM = { 0.40, 0.28, 0.14 }, GOLD = { 1.00, 0.82, 0.32 },
+        EDGE = { 0.74, 0.58, 0.28 }, ROW_EDGE = { 0.34, 0.26, 0.14 }, BTN_EDGE = { 0.62, 0.47, 0.22 },
+        RED = { 0.50, 0.06, 0.04 }, RED_HI = { 0.68, 0.10, 0.06 }, ART_TINT = { 1, 0.86, 0.62 },
+    },
     iron = {
         name = "Iron & Parchment", pt = "Ferro e Pergaminho",
         desc = "Neutral dark iron, parchment beige.", descPt = "Ferro escuro neutro, bege pergaminho.",
@@ -132,6 +146,8 @@ local function Derive(t)
     t.INSET = t.INSET or Scale(t.IRON, 0.65)
     t.BTN_EDGE = t.BTN_EDGE or Mix(t.LINE, t.BEIGE, 0.12)
     t.ART_TINT = t.ART_TINT or { 1, 1, 1 }
+    t.RED = t.RED or { 0.45, 0.10, 0.08 }
+    t.RED_HI = t.RED_HI or { 0.60, 0.14, 0.10 }
 end
 
 local function HexOf(c)
@@ -139,7 +155,7 @@ local function HexOf(c)
 end
 
 local COLOR_KEYS = { "IRON", "IRON_2", "IRON_3", "LINE", "BEIGE", "BEIGE_DEEP", "BEIGE_DIM", "TEXT", "INK", "INK_DIM",
-    "GOLD", "EDGE", "CARD_EDGE", "ROW_EDGE", "ROW_EDGE2", "BOX", "BOX_EDGE", "FIELD", "FIELD_EDGE", "INSET", "BTN_EDGE", "ART_TINT" }
+    "GOLD", "EDGE", "CARD_EDGE", "ROW_EDGE", "ROW_EDGE2", "BOX", "BOX_EDGE", "FIELD", "FIELD_EDGE", "INSET", "BTN_EDGE", "ART_TINT", "RED", "RED_HI" }
 
 function Skin.ApplyTheme(key)
     local t = Skin.THEMES[key] or Skin.THEMES.iron
@@ -162,6 +178,12 @@ function Skin.ApplyTheme(key)
         Skin.HEX.bright = HexOf(Mix(t.BEIGE, { 1, 1, 1 }, 0.4))
     end
     Skin.theme = Skin.THEMES[key] and key or "iron"
+    Skin.style = t.style or "pill"
+end
+
+-- The bevel style (Gold & Wine): squarer tiles with a lit top.
+function Skin.Bevel()
+    return Skin.style == "bevel"
 end
 
 local FLAT = Skin.FLAT
@@ -449,7 +471,15 @@ function Skin.Panel(name, parent, w, h, alpha)
     f.sheen = Skin.Fill(f, 1, 1, 1, 1, "BACKGROUND")
     f.sheen:SetPoint("TOPLEFT", 5, -5)
     f.sheen:SetPoint("BOTTOMRIGHT", -5, 5)
-    Skin.Gradient(f.sheen, { 0.16, 0.165, 0.18, 0.55 }, { 0, 0, 0, 0.35 })
+    if Skin.Bevel() then
+        -- warm light from the top, the bottom sinking into black
+        Skin.Gradient(f.sheen, { 0.26, 0.18, 0.09, 0.40 }, { 0, 0, 0, 0.45 })
+        -- a fine inner gold line, like a gilded frame
+        local gild = Skin.Nine(f, "line", 6, "BACKGROUND", -4, { 4, 4, 4, 4 })
+        gild:SetRGBA(Skin.EDGE[1], Skin.EDGE[2], Skin.EDGE[3], 0.35)
+    else
+        Skin.Gradient(f.sheen, { 0.16, 0.165, 0.18, 0.55 }, { 0, 0, 0, 0.35 })
+    end
     return f
 end
 
@@ -459,7 +489,8 @@ function Skin.Inset(parent, w, h)
     if w then f:SetSize(w, h) end
     Skin.Rounded(f, 6)
     f:SetBackdropColor(Skin.INSET[1], Skin.INSET[2], Skin.INSET[3], 0.9)
-    f:SetBackdropBorderColor(Skin.LINE[1], Skin.LINE[2], Skin.LINE[3], 1)
+    local e = Skin.Bevel() and Skin.ROW_EDGE or Skin.LINE
+    f:SetBackdropBorderColor(e[1], e[2], e[3], 1)
     return f
 end
 
@@ -518,6 +549,19 @@ function Skin.CloseButton(parent, onClick)
         self.x:SetTextColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3])
     end)
     b:SetScript("OnClick", onClick)
+    if Skin.Bevel() then
+        -- Gold & Wine: a small wine-red square with a gold edge
+        Skin.Rounded(b, 3)
+        b:SetBackdropColor(Skin.RED[1], Skin.RED[2], Skin.RED[3], 1)
+        b:SetBackdropBorderColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 0.9)
+        b.x:SetTextColor(1, 0.93, 0.8)
+        b:SetScript("OnEnter", function(self)
+            self:SetBackdropColor(Skin.RED_HI[1], Skin.RED_HI[2], Skin.RED_HI[3], 1)
+        end)
+        b:SetScript("OnLeave", function(self)
+            self:SetBackdropColor(Skin.RED[1], Skin.RED[2], Skin.RED[3], 1)
+        end)
+    end
     return b
 end
 
@@ -566,10 +610,17 @@ end
 function Skin.Button(parent, label, w, h, onClick, tip)
     local b = CreateFrame("Button", nil, parent, TEMPLATE)
     b:SetSize(w, math.max(h or 20, 18))
-    -- a pill: the corners meet in a half circle
-    Skin.Rounded(b, math.floor(b:GetHeight() / 2))
+    -- a pill (the corners meet in a half circle), or in the bevel style a
+    -- squarer tile with a lit top fading down
+    local r = Skin.Bevel() and 3 or math.floor(b:GetHeight() / 2)
+    Skin.Rounded(b, r)
     b.light = TopLight(b, 0.06)
-    local r = math.floor(b:GetHeight() / 2)    -- keep the sheen inside the round ends
+    if Skin.Bevel() then
+        b.gloss = Skin.Fill(b, 1, 1, 1, 1, "BORDER")
+        b.gloss:SetPoint("TOPLEFT", 2, -2)
+        b.gloss:SetPoint("BOTTOMRIGHT", -2, 2)
+        Skin.Gradient(b.gloss, { 1, 0.95, 0.8, 0.10 }, { 0, 0, 0, 0.22 })
+    end
     b.light:ClearAllPoints()
     b.light:SetPoint("TOPLEFT", r, -1)
     b.light:SetPoint("TOPRIGHT", -r, -1)
@@ -585,7 +636,20 @@ function Skin.Button(parent, label, w, h, onClick, tip)
     b:SetScript("OnClick", onClick)
     local function paint(self)
         local on, enabled, over = self.selected, self:IsEnabled(), self.over
-        if self.SetBackdropColor then
+        if self.SetBackdropColor and Skin.Bevel() then
+            -- Gold & Wine: dark tile with a bronze edge and gold letters; on =
+            -- wine red with a gold edge
+            if on then
+                local c = over and Skin.RED_HI or Skin.RED
+                self:SetBackdropColor(c[1], c[2], c[3], enabled and 1 or 0.5)
+                self:SetBackdropBorderColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1)
+            else
+                local c = over and Skin.IRON_3 or Skin.IRON_2
+                self:SetBackdropColor(c[1], c[2], c[3], enabled and 1 or 0.5)
+                local e = over and Skin.BEIGE or Skin.BTN_EDGE
+                self:SetBackdropBorderColor(e[1], e[2], e[3], 1)
+            end
+        elseif self.SetBackdropColor then
             if on then
                 self:SetBackdropColor(Skin.BEIGE_DEEP[1], Skin.BEIGE_DEEP[2], Skin.BEIGE_DEEP[3], enabled and 1 or 0.5)
                 self:SetBackdropBorderColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1)
@@ -598,6 +662,13 @@ function Skin.Button(parent, label, w, h, onClick, tip)
         end
         if not enabled then
             self.text:SetTextColor(0.42, 0.41, 0.39)
+        elseif Skin.Bevel() then
+            if on then
+                self.text:SetTextColor(1, 0.93, 0.76)
+            else
+                self.text:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
+            end
+            self.text:SetShadowOffset(1, -1)
         elseif on then
             self.text:SetTextColor(Skin.INK[1], Skin.INK[2], Skin.INK[3])
             self.text:SetShadowOffset(0, 0)
@@ -755,6 +826,35 @@ function Skin.Tab(parent, label, icon, w, onClick)
     b.hl:SetPoint("TOPLEFT", 1, -1)
     b.hl:SetPoint("BOTTOMRIGHT", -1, 1)
     b:SetScript("OnClick", onClick)
+    if Skin.Bevel() then
+        -- Gold & Wine: every tab is a dark tile; the icon sits in a gold frame;
+        -- the open tab gets a gold edge and a warm glow from the left
+        b.glow = Skin.Fill(b, 1, 1, 1, 1, "BORDER")
+        b.glow:SetPoint("TOPLEFT", 2, -2)
+        b.glow:SetPoint("BOTTOMRIGHT", -2, 2)
+        b.ring:SetSize(28, 28)
+        function b:SetSelected(on)
+            self.selected = on
+            if on then
+                self:SetBackdropColor(Skin.IRON_3[1], Skin.IRON_3[2], Skin.IRON_3[3], 1)
+                self:SetBackdropBorderColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1)
+                Skin.Gradient(self.glow, { 1, 0.8, 0.35, 0.16 }, { 0, 0, 0, 0.18 })
+                self.label:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
+                self.ring:SetVertexColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1)
+            else
+                self:SetBackdropColor(Skin.IRON_2[1], Skin.IRON_2[2], Skin.IRON_2[3], 1)
+                self:SetBackdropBorderColor(Skin.ROW_EDGE[1], Skin.ROW_EDGE[2], Skin.ROW_EDGE[3], 1)
+                Skin.Gradient(self.glow, { 1, 0.9, 0.7, 0.05 }, { 0, 0, 0, 0.20 })
+                self.label:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
+                self.ring:SetVertexColor(Skin.EDGE[1], Skin.EDGE[2], Skin.EDGE[3], 1)
+            end
+            self.label:SetShadowOffset(1, -1)
+            self.icon:SetDesaturated(false)
+            self.icon:SetAlpha(on and 1 or 0.85)
+        end
+        b:SetSelected(false)
+        return b
+    end
     function b:SetSelected(on)
         self.selected = on
         if self.SetBackdropColor then
@@ -810,6 +910,13 @@ function Skin.ItemRow(parent, h)
     row:SetHeight(h)
     Backdrop(row, Skin.IRON_2, 0.97, Skin.ROW_EDGE)
     row.light = TopLight(row, 0.04)
+    if Skin.Bevel() then
+        -- a tile lit from the top, like the bevelled rows of a quest log
+        row.gloss = Skin.Fill(row, 1, 1, 1, 1, "BORDER")
+        row.gloss:SetPoint("TOPLEFT", 2, -2)
+        row.gloss:SetPoint("BOTTOMRIGHT", -2, 2)
+        Skin.Gradient(row.gloss, { 1, 0.85, 0.55, 0.07 }, { 0, 0, 0, 0.25 })
+    end
     row.bar = CreateFrame("StatusBar", nil, row)
     row.bar:SetPoint("BOTTOMLEFT", 5, 1)       -- inside the round corners
     row.bar:SetPoint("BOTTOMRIGHT", -5, 1)

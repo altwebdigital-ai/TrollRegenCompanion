@@ -2,7 +2,7 @@
 local ADDON_NAME, TRM = ...
 _G.TrollRegenCompanion = TRM
 
-TRM.version = "1.5.0"
+TRM.version = "1.5.1"
 TRM.color = "|cff3fe08a"
 TRM.MAX_PULLS = 100     -- pull history keeps only the most recent 100
 
@@ -645,7 +645,13 @@ ev:SetScript("OnEvent", function(_, event, arg1, ...)
             TRM.db.lang = (GetLocale and GetLocale() == "ptBR") and "pt" or "en"
         end
         -- colour theme (Options -> Appearance): before any window is built
-        if TRM.Skin and TRM.Skin.ApplyTheme then TRM.Skin.ApplyTheme(TRM.db.theme or "iron") end
+        -- 1.5.1: the Gold & Wine look is the new default, switched on once
+        -- (Appearance can go back to any other theme, and it stays)
+        if not TRM.db.goldWine then
+            TRM.db.goldWine = true
+            TRM.db.theme = "ascension"
+        end
+        if TRM.Skin and TRM.Skin.ApplyTheme then TRM.Skin.ApplyTheme(TRM.db.theme or "ascension") end
         TRM.char.pulls = TRM.char.pulls or {}
         TRM.db.maxPulls = nil
         while #TRM.char.pulls > TRM.MAX_PULLS do

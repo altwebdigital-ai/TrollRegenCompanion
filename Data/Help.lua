@@ -52,6 +52,12 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.5.1", date = "2026-11-28", by = "Azr", items = {
+        "New default look, Gold & Wine: warm black windows with a gold frame and a fine gilded line inside, light from the top fading to black.",
+        "Gold & Wine: the sidebar tabs are dark tiles with the icon in a gold frame; the open tab gets a gold edge, a warm glow and gold letters.",
+        "Gold & Wine: buttons are bevelled tiles with gold letters and a lit top; a switch that is on turns wine red with a gold edge. The close button is a small wine-red square.",
+        "Gold & Wine: list rows are lit from the top with bronze edges. Turned on once for everyone; Appearance on Home or Options can switch back to any other theme.",
+    } },
     { version = "1.5.0", date = "2026-11-28", by = "Azr", items = {
         "New look for every button: pills with fully round ends, so switches and filters read as chips; the sheen stays inside the round ends.",
         "The \"Show:\" label of the Cloth / Leather / Mail / Plate switches is gold like Sort: and Filter:.",
