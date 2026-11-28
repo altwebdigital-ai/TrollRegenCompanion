@@ -93,6 +93,7 @@ local function BuildGear(page)
     local sortLabel = Skin.Text(page, "GameFontNormalSmall")
     sortLabel:SetPoint("TOPLEFT", 262, -44)
     sortLabel:SetText("Sort:")
+    sortLabel:SetWidth(48)       -- Sort: / Filter: / Show: share one column
     page.sortBtns = {}
     local prev = sortLabel
     for _, def in ipairs(TRM.GEAR_SORTS) do
@@ -113,7 +114,11 @@ local function BuildGear(page)
         GearToggle(page, "HP5 gear", 70, "hp5", "Include HP5 items (1 HP5 counts as 2 Spirit)"),
         GearToggle(page, "Show hidden", 86, "showHidden", "Show items you hid (right-click to unhide)"),
     }
-    page.toggles[1]:SetPoint("TOPLEFT", 262, -66)
+    local filterLabel = Skin.Text(page, "GameFontNormalSmall")
+    filterLabel:SetPoint("TOPLEFT", 262, -70)
+    filterLabel:SetWidth(48)
+    filterLabel:SetText("Filter:")
+    page.toggles[1]:SetPoint("LEFT", filterLabel, "RIGHT", 4, 0)
     page.toggles[2]:SetPoint("LEFT", page.toggles[1], "RIGHT", 4, 0)
     page.toggles[3]:SetPoint("LEFT", page.toggles[2], "RIGHT", 4, 0)
     page.typesBtn = Skin.Button(page, "Types...", 64, 18, function()

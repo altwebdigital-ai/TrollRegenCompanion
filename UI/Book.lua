@@ -47,6 +47,7 @@ function BK.ArmorToggles(parent, onChange)
     bar.label = Skin.Text(bar, "GameFontDisableSmall")
     bar.label:SetPoint("LEFT", 0, 0)
     bar.label:SetText("Show:")
+    bar.label:SetWidth(44)        -- lines up with Spirit Gear's Sort: / Filter: column
     bar.buttons = {}
     local defs = {}
     for _, d in ipairs(TRM.TYPE_DEFS.armor) do

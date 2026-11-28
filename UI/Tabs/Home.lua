@@ -248,12 +248,14 @@ local function BuildHome(page)
         t:SetPoint("RIGHT", sc, "RIGHT", -14, 0)
         t:SetWordWrap(false)
         t:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
+        Skin.HoverText(t)       -- a long line is cut: mouse over reads it all
         sc.rows[i] = t
     end
     sc.foot = Skin.Text(sc, "GameFontDisableSmall")
     sc.foot:SetPoint("BOTTOMLEFT", 14, 10)
     sc.foot:SetPoint("RIGHT", -14, 0)
     sc.foot:SetWordWrap(false)
+    Skin.HoverText(sc.foot)
     page.setCard = sc
     page.L2 = L2
 
@@ -306,6 +308,7 @@ local function BuildHome(page)
     page.insNote:SetPoint("RIGHT", page, "RIGHT", -6, 0)
     page.insNote:SetPoint("LEFT", page.insTitle, "RIGHT", 34, 0)   -- clear of the [-] button
     page.insNote:SetWordWrap(false)
+    Skin.HoverText(page.insNote)
     local TONE = {
         warn = { 0.95, 0.52, 0.44 }, tip = Skin.BEIGE, good = { 0.50, 0.88, 0.60 },
     }

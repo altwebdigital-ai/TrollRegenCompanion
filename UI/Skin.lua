@@ -544,6 +544,23 @@ function Skin.Text(parent, font, size, justify)
     return fs
 end
 
+-- A one-line text that may be cut with "...": mouse over it to read it all.
+-- Only for text that is not inside a clickable row (the hover area takes the mouse).
+function Skin.HoverText(fs)
+    local f = CreateFrame("Frame", nil, fs:GetParent())
+    f:SetAllPoints(fs)
+    f:EnableMouse(true)
+    f:SetScript("OnEnter", function(self)
+        local t = fs:GetText()
+        if not t or t == "" then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(t, 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    f:SetScript("OnLeave", GameTooltip_Hide)
+    return f
+end
+
 -- Button: iron with a hairline edge and beige letters; hover warms the edge;
 -- selected = a switch that is on: parchment fill, ink letters.
 function Skin.Button(parent, label, w, h, onClick, tip)

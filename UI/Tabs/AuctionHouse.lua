@@ -81,6 +81,7 @@ local function BuildAH(page)
     page.status:SetPoint("LEFT", page.scanBtn, "RIGHT", 10, 0)
     page.status:SetPoint("RIGHT", page, "RIGHT", -8, 0)
     page.status:SetWordWrap(false)
+    Skin.HoverText(page.status)
 
     local sortLabel = Skin.Text(page, "GameFontNormalSmall")
     sortLabel:SetPoint("TOPLEFT", 10, -36)
