@@ -309,7 +309,8 @@ Skin.SP = { UNIT = 4, PAD = 12, GAP = 10, SECTION = 16, TITLE_GAP = 6, ROW = 28,
 -- A box is drawn in nine pieces, so its corners stay round at any size.
 -------------------------------------------------------------------------------
 local ART_DIR = "Interface\\AddOns\\TrollRegenCompanion\\Art\\"
-local ART = { card = ART_DIR .. "card", line = ART_DIR .. "line", shadow = ART_DIR .. "shadow", grain = ART_DIR .. "grain" }
+local ART = { card = ART_DIR .. "card", line = ART_DIR .. "line", shadow = ART_DIR .. "shadow", grain = ART_DIR .. "grain",
+    corner = ART_DIR .. "orn_corner", flourish = ART_DIR .. "orn_flourish", ring = ART_DIR .. "orn_ring" }
 local CORNER = { card = 0.25, line = 0.25, shadow = 0.375 }   -- the corner's share of the file's side
 Skin.ART = ART
 
@@ -457,6 +458,54 @@ function Skin.Art(f, height, alpha)
     return t
 end
 
+-- Gold & Wine ornaments (our own art, tools/make_art.py): a layer above a
+-- frame's children, so the gilding sits on top of the edges it decorates.
+local function OrnamentLayer(f)
+    if f.ornLayer then return f.ornLayer end
+    local o = CreateFrame("Frame", nil, f)
+    o:SetAllPoints()
+    o:SetFrameLevel(f:GetFrameLevel() + 30)
+    f.ornLayer = o
+    return o
+end
+
+-- Gilded corner brackets on all four corners of f.
+function Skin.Corners4(f, size, inset)
+    local o = OrnamentLayer(f)
+    size, inset = size or 34, inset or 3
+    local spec = {
+        { "TOPLEFT", inset, -inset, 0, 1, 0, 1 }, { "TOPRIGHT", -inset, -inset, 1, 0, 0, 1 },
+        { "BOTTOMLEFT", inset, inset, 0, 1, 1, 0 }, { "BOTTOMRIGHT", -inset, inset, 1, 0, 1, 0 },
+    }
+    f.corners4 = {}
+    for i, s in ipairs(spec) do
+        local t = o:CreateTexture(nil, "OVERLAY")
+        t:SetTexture(ART.corner)
+        t:SetSize(size, size)
+        t:SetPoint(s[1], f, s[1], s[2], s[3])
+        t:SetTexCoord(s[4], s[5], s[6], s[7])
+        f.corners4[i] = t
+    end
+end
+
+-- A gilded flourish centred on f's top edge, shown only on boxes big enough
+-- to carry it (a small row would look crowded).
+function Skin.Flourish(f, w, minH)
+    local o = OrnamentLayer(f)
+    local t = o:CreateTexture(nil, "OVERLAY")
+    t:SetTexture(ART.flourish)
+    t:SetSize(w or 96, (w or 96) / 4)
+    t:SetPoint("CENTER", f, "TOP", 0, 0)
+    f.flourish = t
+    local function fit()
+        local h, fw = f:GetHeight() or 0, f:GetWidth() or 0
+        t:SetShown(h >= (minH or 140) and fw >= (w or 96) * 2)
+    end
+    f:HookScript("OnSizeChanged", fit)
+    fit()
+    return t
+end
+
 -- Window (after GuildOS's Salao): a soft shadow all round, a 2 px metal frame
 -- in the theme's edge colour with round 8 px corners, a thin dark line inside
 -- it, and the iron body with a lifted top sinking into deep iron.
@@ -484,6 +533,7 @@ function Skin.Panel(name, parent, w, h, alpha)
         -- a fine inner gold line, like a gilded frame
         local gild = Skin.Nine(f, "line", 6, "BACKGROUND", -4, { 4, 4, 4, 4 })
         gild:SetRGBA(Skin.EDGE[1], Skin.EDGE[2], Skin.EDGE[3], 0.35)
+        Skin.Corners4(f, 34, 2)
     else
         Skin.Gradient(f.sheen, { 0.16, 0.165, 0.18, 0.55 }, { 0, 0, 0, 0.35 })
     end
@@ -498,6 +548,7 @@ function Skin.Inset(parent, w, h)
     f:SetBackdropColor(Skin.INSET[1], Skin.INSET[2], Skin.INSET[3], 0.9)
     local e = Skin.Bevel() and Skin.ROW_EDGE or Skin.LINE
     f:SetBackdropBorderColor(e[1], e[2], e[3], 1)
+    if Skin.Bevel() then Skin.Flourish(f, 96, 140) end
     return f
 end
 
@@ -845,7 +896,15 @@ function Skin.Tab(parent, label, icon, w, onClick)
         b.glow = Skin.Fill(b, 1, 1, 1, 1, "BORDER")
         b.glow:SetPoint("TOPLEFT", 2, -2)
         b.glow:SetPoint("BOTTOMRIGHT", -2, 2)
-        b.ring:SetSize(28, 28)
+        -- the icon cut round inside a metal ring (gold when open, silver when not)
+        b.ring:SetAlpha(0)
+        b.icon:SetSize(24, 24)
+        local round = pcall(b.icon.SetMask, b.icon, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+        if not round then b.icon:SetSize(17, 17) end
+        b.metal = b:CreateTexture(nil, "OVERLAY")
+        b.metal:SetTexture(ART.ring)
+        b.metal:SetSize(36, 36)
+        b.metal:SetPoint("CENTER", b.icon, "CENTER", 0, 0)
         function b:SetSelected(on)
             self.selected = on
             local t = Skin.THEMES.ascension
@@ -855,7 +914,11 @@ function Skin.Tab(parent, label, icon, w, onClick)
                 Skin.Gradient(self.glow, { 0.9, 0.7, 0.3, 0.14 }, { 0.5, 0.1, 0.05, 0.10 })
                 self.label:SetTextColor(t.TAB_TEXT_ON[1], t.TAB_TEXT_ON[2], t.TAB_TEXT_ON[3])
                 self.ring:SetVertexColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1)
+                self.metal:SetDesaturated(false)
+                self.metal:SetVertexColor(1, 1, 1, 1)
             else
+                self.metal:SetDesaturated(true)
+                self.metal:SetVertexColor(0.85, 0.85, 0.88, 1)
                 self:SetBackdropColor(t.TAB[1], t.TAB[2], t.TAB[3], 1)
                 self:SetBackdropBorderColor(Skin.ROW_EDGE[1], Skin.ROW_EDGE[2], Skin.ROW_EDGE[3], 1)
                 Skin.Gradient(self.glow, { 1, 0.9, 0.7, 0.04 }, { 0, 0, 0, 0.15 })

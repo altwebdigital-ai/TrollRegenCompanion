@@ -501,6 +501,18 @@ local function CreateBook()
     sideRule:SetWidth(1)
     sideRule:SetPoint("TOPLEFT", side, "TOPRIGHT", 6, 0)
     sideRule:SetPoint("BOTTOMLEFT", side, "BOTTOMRIGHT", 6, 0)
+    if Skin.Bevel() then
+        -- Gold & Wine: the scenery shows faintly at the foot of the sidebar,
+        -- fading out toward the tabs
+        local foot = side:CreateTexture(nil, "BACKGROUND", nil, 2)
+        foot:SetTexture(Skin.BACKDROP_ART)
+        foot:SetPoint("BOTTOMLEFT", 0, 0)
+        foot:SetPoint("BOTTOMRIGHT", 0, 0)
+        foot:SetHeight(170)
+        foot:SetTexCoord(0.05, 0.45, 0.25, 1)
+        foot:SetVertexColor(Skin.ART_TINT[1], Skin.ART_TINT[2], Skin.ART_TINT[3], 1)
+        Skin.Gradient(foot, { 1, 0.9, 0.75, 0 }, { 1, 0.9, 0.75, 0.22 })
+    end
     for i, d in ipairs(TAB_DEFS) do
         local t = Skin.Tab(side, d[2], d[3], SIDEBAR_W - 4, function() ShowTab(d[1]) end)
         t:SetPoint("TOPLEFT", 0, -(i - 1) * 42)

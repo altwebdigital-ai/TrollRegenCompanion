@@ -52,6 +52,10 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.5.3", date = "2026-11-28", by = "Azr", items = {
+        "Gold & Wine details (new art, needs a full game restart once): gilded corner brackets on the window's four corners, a gold flourish centred on top of the bigger panes, and the sidebar icons cut round inside a metal ring - gold on the open tab, silver on the others.",
+        "Gold & Wine: the scenery shows faintly at the foot of the sidebar, fading out toward the tabs.",
+    } },
     { version = "1.5.2", date = "2026-11-28", by = "Azr", items = {
         "Gold & Wine retuned from colours measured on the reference windows: warm near-black body, tab tiles darker than the window with grey-bronze edges, the open tab black-red with a gold edge and gold letters, buttons with light beige letters, and \"on\" buttons in deep lacquer red (darker at the top) with peach-gold letters.",
         "Gold & Wine: content panes are a lighter warm brown so the dark rows stand out on them; fields and edges use the measured metal tones.",
