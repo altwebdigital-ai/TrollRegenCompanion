@@ -52,6 +52,10 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.6.1", date = "2026-11-28", by = "Azr", items = {
+        "Auction house upgrades move to Spirit Watch, its own add-on: with it on, the Auction House tab, the floating window's coin, the Home card and /trm ah open Spirit Watch - upgrades as cards, who sells each one, how long they have had it, what it cost them, and an offer ready to whisper. The scan and the Spirit / HP5 scores stay here.",
+        "The Spirit Scan button no longer sits on Auctionator's tabs: with Spirit Watch it is replaced by a round icon in the auction house title bar; without it, it moves to the title bar, next to the close button.",
+    } },
     { version = "1.6.0", date = "2026-11-28", by = "Azr", items = {
         "Portuguese everywhere: with PT on, every tab, button, tooltip, the floating window, search, options and prints are in Brazilian Portuguese with accents and no abbreviations (about 900 texts). Item, boss, zone, talent and addon names stay as the game shows them.",
         "Sidebar grouped by what it does - Regen (Home, Pulls, Buffs), Gear (Spirit Gear, BiS, Easy upgrades, Wishlist, Auction House, Calculator), Dungeons & talents, Help (Commands, Changelog) - with a new Settings entry at the end that opens the options.",

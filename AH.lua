@@ -639,6 +639,11 @@ local ahButton
 -- The auction house window is a load-on-demand part of the game UI: it may not
 -- exist yet when AUCTION_HOUSE_SHOW arrives, so this is retried for a moment.
 local function ShowAHButton(tries)
+    -- (1.6.1) with Spirit Watch on, its round icon in the title bar does this job
+    if _G.SpiritWatch then
+        if ahButton then ahButton:Hide() end
+        return
+    end
     local host = _G.AuctionHouseFrame or _G.AuctionFrame
     if not host then
         if (tries or 0) < 20 and C_Timer then
@@ -650,9 +655,14 @@ local function ShowAHButton(tries)
         ahButton = CreateFrame("Button", "TrollRegenCompanionAHButton", host, "UIPanelButtonTemplate")
         ahButton:SetSize(110, 22)
         ahButton:SetText(L2("Spirit Scan", "Buscar Espírito"))
-        -- under the window's bottom-right corner: the space above the window is
-        -- where Auctionator and others put their own buttons
-        ahButton:SetPoint("TOPRIGHT", host, "BOTTOMRIGHT", -6, -2)
+        -- (1.6.1) in the title bar, next to the close button: under the window
+        -- it sat on Auctionator's tabs
+        local close = host.CloseButton or _G[(host:GetName() or "") .. "CloseButton"]
+        if close then
+            ahButton:SetPoint("RIGHT", close, "LEFT", -4, 0)
+        else
+            ahButton:SetPoint("TOPRIGHT", host, "TOPRIGHT", -30, 2)
+        end
         ahButton:SetFrameStrata("HIGH")
         ahButton:SetScript("OnClick", function()
             -- opens the tab and runs the same scan as its Scan AH button

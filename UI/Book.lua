@@ -98,6 +98,13 @@ local function ShowTabTip(key)
 end
 
 local function ShowTab(key)
+    -- (1.6.1) the sidebar's Auction House opens Spirit Watch when it is on
+    local SW = _G.SpiritWatch
+    if key == "ah" and SW and SW.UI then
+        SW.UI:Show()
+        SW.UI:SetPage("upgrades")
+        return
+    end
     if BK.picker and key ~= "bis" then BK.picker:Hide() end
     for k, p in pairs(pages) do p:SetShown(k == key) end
     for k, t in pairs(tabs) do t:SetSelected(k == key) end
@@ -687,6 +694,13 @@ end
 
 -- keepOpen: show the tab even when it is already open (no toggle)
 function TRM:OpenBook(tab, keepOpen)
+    -- (1.6.1) the auction house part lives in Spirit Watch when it is on
+    local SW = _G.SpiritWatch
+    if tab == "ah" and SW and SW.UI then
+        SW.UI:Show()
+        SW.UI:SetPage("upgrades")
+        return
+    end
     if not BK.book then
         CreateBook()
         BK.book:SetScale(TRM.db.bookScale or 1)
