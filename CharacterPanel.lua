@@ -86,12 +86,133 @@ local function FindSpiritFrames()
     end
 end
 
+-------------------------------------------------------------------------------
+-- (1.8.2) A Troll Regen Companion tab in the character window's side column
+-- (the round tabs outside its right edge), made from the game's own side-tab
+-- template so it looks like the others. Click: open the Companion. Hover:
+-- your regen now. Placed under the last tab of the column, found by where it
+-- sits (no addon publishes that column) - the way ForeverCore does it - and
+-- never moved in combat. Options -> Display turns it off.
+-------------------------------------------------------------------------------
+local TAB_GAP = 2
+local TAB_MAX_W = 70
+local charTab
+
+-- The side column, found by where its tabs sit: frames just outside the right
+-- edge, tab-sized (narrow, not a wide docked panel). Walking down from the
+-- top one, a frame belongs to the column only while it starts within one tab
+-- of the one above (ForeverCore's ColumnOccupant rule). The client's tabs may
+-- hang off CharacterFrame or off another parent, so both trees are searched.
+local function ColumnBottom()
+    local cf = _G.CharacterFrame
+    local right = cf and cf:GetRight()
+    if not right then return nil end
+    local found, seen = {}, {}
+    local function inspect(frame, depth)
+        if not frame or seen[frame] or frame == charTab then return end
+        seen[frame] = true
+        if not (frame.IsShown and frame:IsShown()) then return end
+        local l, t, b, w, h = frame:GetLeft(), frame:GetTop(), frame:GetBottom(), frame:GetWidth(), frame:GetHeight()
+        if l and t and b and w and h and l >= right - 12 and l <= right + 24 and w <= TAB_MAX_W and h >= 24 and h <= 70 then
+            local anchoredToUs = false
+            for k = 1, frame:GetNumPoints() do
+                local _, rel = frame:GetPoint(k)
+                if rel == charTab then anchoredToUs = true end
+            end
+            if not anchoredToUs then found[#found + 1] = { f = frame, top = t, bottom = b, h = h } end
+        end
+        if depth < 2 and frame.GetChildren then
+            for _, child in ipairs({ frame:GetChildren() }) do inspect(child, depth + 1) end
+        end
+    end
+    for _, child in ipairs({ cf:GetChildren() }) do inspect(child, 1) end
+    -- the client may parent its tabs elsewhere: look beside the first one found
+    if found[1] then
+        local parent = found[1].f:GetParent()
+        if parent and parent ~= cf and parent.GetChildren then
+            for _, child in ipairs({ parent:GetChildren() }) do inspect(child, 2) end
+        end
+    end
+    if #found == 0 then return nil end
+    table.sort(found, function(a, b) return a.top > b.top end)
+    local last = found[1]
+    for k = 2, #found do
+        local nxt = found[k]
+        if last.bottom - nxt.top <= last.h + TAB_GAP + 4 then last = nxt else break end
+    end
+    return last.f
+end
+
+-- the template's own tooltip (tooltipText) first, then your regen now
+local function TabTooltip(self)
+    if not GameTooltip:IsOwned(self) then
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Troll Regen Companion", 1, 0.82, 0)
+    end
+    GameTooltip:AddLine(L2("Click: open the Companion", "Clique: abrir o Companion"), 0.8, 0.8, 0.8)
+    if TRM.ready then
+        local m = TRM:Current()
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddDoubleLine(L2("In combat", "Em combate"), string.format("%.1f hp/s", m.combatHPS), 1, 0.4, 0.35, 1, 1, 1)
+        GameTooltip:AddDoubleLine(L2("Out of combat", "Fora de combate"), string.format("%.1f hp/s", m.oocHPS), 0.25, 0.88, 0.54, 1, 1, 1)
+    end
+    GameTooltip:Show()
+end
+
+local function PlaceTab()
+    local cf = _G.CharacterFrame
+    if not cf or (InCombatLockdown and InCombatLockdown()) then return end
+    if TRM.db and TRM.db.charTab == false then
+        if charTab then charTab:Hide() end
+        return
+    end
+    if not charTab then
+        local ok, b = pcall(CreateFrame, "Button", "TrollRegenCompanionCharTab", cf, "LargeSideTabButtonTemplate")
+        if not ok or not b then return end
+        charTab = b
+        -- set up as ForeverCore sets up its side tabs (same template)
+        local icon = b.Icon or b.icon
+        if icon then icon:SetTexture("Interface\\AddOns\\TrollRegenCompanion\\Art\\Logo") end
+        if b.SetFillToInterior then b:SetFillToInterior(true) end
+        b.tooltipText = "Troll Regen Companion"
+        b:EnableMouse(true)
+        local function Open()
+            if b.SetChecked then b:SetChecked(false) end
+            TRM:OpenBook("home", true)
+        end
+        if b.SetCustomOnMouseUpHandler then
+            b:SetCustomOnMouseUpHandler(function(_, button, upInside)
+                if button == "LeftButton" and upInside then Open() end
+            end)
+        else
+            b:SetScript("OnClick", Open)
+        end
+        b:HookScript("OnEnter", TabTooltip)
+        if b.SetChecked then b:SetChecked(false) end
+        b:Hide()
+    end
+    local last = ColumnBottom()
+    if not last then
+        -- no column found (yet): stay hidden rather than sit on a tab we can't see
+        charTab:Hide()
+        return
+    end
+    if last ~= charTab.under then
+        charTab:ClearAllPoints()
+        charTab:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -TAB_GAP)
+        charTab.under = last
+    end
+    charTab:Show()
+end
+TRM.PlaceCharacterTab = PlaceTab
+
 function TRM:InitCharacterPanel()
     FindSpiritFrames()
     if C_Timer and C_Timer.NewTicker then
         C_Timer.NewTicker(2, function()
             if CharacterFrame and CharacterFrame:IsShown() then
                 FindSpiritFrames()
+                TRM:Safe("character tab", PlaceTab)
             end
         end)
     end

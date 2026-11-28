@@ -354,6 +354,16 @@ local function BuildDisplay()
         L2("Spirit and HP5 as in-combat hp/s, and the gear score gained over what you wear in that slot.", "Espírito e HP5 como hp/s em combate, e a pontuação ganha sobre o que você usa naquele espaço."),
         function() return TRM.db.tipUpgrade ~= false end,
         function(v) TRM.db.tipUpgrade = v end)
+    Check(p, L2("Troll Regen tab on the character window", "Aba do Troll Regen na janela de personagem"),
+        L2("A tab with the troll icon in the column of round tabs beside the character window (C). Click opens the Companion.",
+            "Uma aba com o ícone do troll na coluna de abas redondas ao lado da janela de personagem (C). O clique abre o Companion."),
+        function() return TRM.db.charTab ~= false end,
+        function(v)
+            TRM.db.charTab = v
+            if TRM.PlaceCharacterTab then TRM:Safe("character tab", TRM.PlaceCharacterTab) end
+            local t = _G.TrollRegenCompanionCharTab
+            if t and not v then t:Hide() end
+        end)
     Check(p, L2("Item tooltips: Regen / Fury / Protection vs what you wear", "Dicas de item: Regeneração / Fúria / Proteção contra o que você usa"),
         L2("How much the item gains or loses over your item in that slot, for each way to play, and a warning when the armor is lighter than you can wear.", "Quanto o item ganha ou perde em relação ao seu item naquele espaço, para cada estilo de jogo, e um aviso quando a armadura é mais leve do que você pode usar."),
         function() return TRM.db.tipSpecs ~= false end,

@@ -52,6 +52,9 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.8.2", date = "2026-11-28", by = "Azr", items = {
+        "A Troll Regen tab with the troll icon on the character window (C), in the column of round tabs at its right, made from the game's own side-tab template; click opens the Companion, hover shows your regen now. It goes under the last tab of the column, never moves in combat, and Options -> Display turns it off.",
+    } },
     { version = "1.8.1", date = "2026-11-28", by = "Azr", items = {
         "Double-checked: crafting now counts neutral recipe vendors (Booty Bay, Gadgetzan...: Map works for them), quest recipes, your profession skill as this client lists it, and says \"learn the recipe\" when you have the skill but not the recipe. Dungeons: recipes only OneForAll knows go in the folded Recipes section too. Easy upgrades: the numbers move to the row's edge when there is no Map button; +0 reads \"at your level\". Old auction house texts updated.",
     } },
