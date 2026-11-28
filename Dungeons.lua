@@ -42,6 +42,9 @@ local function All()
     for _, d in ipairs(own) do
         all[#all + 1] = d
         have[d.fdj or d.name] = true
+        -- each dungeon's own icon from DungeonJournal (1.5.7)
+        local j = fdj.DB[d.fdj or d.name]
+        if not d.icon and type(j) == "table" and type(j.icon) == "string" then d.icon = j.icon end
     end
     for name, j in pairs(fdj.DB) do
         if not have[name] and type(j) == "table" and type(j.bosses) == "table" then
@@ -52,6 +55,7 @@ local function All()
             end
             if #bosses > 0 then
                 all[#all + 1] = { key = "fdj:" .. name, name = name, fdj = name, journal = true,
+                    icon = type(j.icon) == "string" and j.icon or nil,
                     min = tonumber(lo) or 0, max = tonumber(hi) or tonumber(lo) or 0, bosses = bosses }
             end
         end

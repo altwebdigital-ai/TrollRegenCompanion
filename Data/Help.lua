@@ -52,6 +52,12 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.5.7", date = "2026-11-28", by = "Azr", items = {
+        "Dungeons: the boss page is an accordion - each part (What you need, Why this grade, The boss, How players beat it, Spirit / HP5 loot, Loot table, Your tries, Watch) has its own icon, a count and a [+]/[-] to fold it; what you fold stays folded. The long parts (why, tips, tries, videos) start folded.",
+        "Dungeons: every dungeon in the list shows its own icon (from DungeonJournal); Spirit / HP5 loot lines show the item icon; shorter texts.",
+        "Gold & Wine buttons in relief: warmer brown, a crisper bronze edge, a gold-lit top line and a shadowed bottom one; brighter letters.",
+        "Home: the Target farm box has room so its lines never touch the buttons; the version number sits clear of the gold corner.",
+    } },
     { version = "1.5.6", date = "2026-11-28", by = "Azr", items = {
         "Contrast checked against the new brown backgrounds: 88 fixed text colours that read below 4.5:1 (greys like 888888 / 77736a, reds like d06050 / ff6060, the dark green of \"measured\") are brighter now; separators stay softer at 3:1. On parchment they still turn into dark inks.",
         "More air between lines: wrapped text has 2 px between lines, the Dungeons boss page leaves 5 px between lines and more room under each heading (headings in the theme's gold), Spirit Gear's notes, BiS's swap lines and Home's \"What your fights say\" cards are spaced out, and those cards no longer cut their second line.",

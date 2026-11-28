@@ -525,7 +525,7 @@ local function CreateBook()
 
     -- footer: credit, tip strip, resize grip
     local ver = Skin.Text(BK.book, "GameFontDisableSmall")
-    ver:SetPoint("BOTTOMLEFT", 16, 10)
+    ver:SetPoint("BOTTOMLEFT", Skin.Bevel() and 40 or 16, 10)
     ver:SetText("v" .. (TRM.version or "") .. "  /  made by " .. Skin.HEX.accent .. "Azr|r  (inspired by KallTorak)")
     local grip = CreateFrame("Button", nil, BK.book)
     grip:SetSize(16, 16)

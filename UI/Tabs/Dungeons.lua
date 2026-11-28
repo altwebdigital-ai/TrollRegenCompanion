@@ -67,8 +67,10 @@ local GOLD_HEX, BRONZE = "ffcc4d", { 0.78, 0.63, 0.38 }
 
 -- Vertical flow inside a scroll frame: headers, lines, tip cards, link rows.
 local function NewFlow(content)
-    local f = { fs = {}, cards = {}, links = {}, hovers = {}, nfs = 0, ncard = 0, nlink = 0, nhover = 0, y = 0 }
+    local f = { fs = {}, cards = {}, links = {}, hovers = {}, heads = {}, nfs = 0, ncard = 0, nlink = 0, nhover = 0, nhead = 0, y = 0 }
     function f:Reset()
+        for _, x in ipairs(self.heads) do x:Hide() end
+        self.nhead = 0
         for _, x in ipairs(self.fs) do x:Hide() end
         for _, c in ipairs(self.cards) do c:Hide() end
         for _, b in ipairs(self.links) do b:Hide() end
@@ -131,6 +133,61 @@ local function NewFlow(content)
         fs:Show()
         self.y = self.y - fs:GetStringHeight()
         return fs
+    end
+    -- An accordion section: an icon, the title, a count and a [+]/[-]; a click
+    -- folds or opens it (remembered across sessions). Returns true when open,
+    -- so the caller writes the section's lines only then.
+    function f:Section(key, title, icon, count, foldedByDefault)
+        TRM.db.dgFold = TRM.db.dgFold or {}
+        local folded = TRM.db.dgFold[key]
+        if folded == nil then folded = foldedByDefault and true or false end
+        self.nhead = self.nhead + 1
+        local h = self.heads[self.nhead]
+        if not h then
+            h = CreateFrame("Button", nil, content)
+            h:SetHeight(26)
+            h.bg = h:CreateTexture(nil, "BACKGROUND")
+            h.bg:SetAllPoints()
+            h.bg:SetTexture(Skin.FLAT)
+            h.icon = h:CreateTexture(nil, "ARTWORK")
+            h.icon:SetSize(20, 20)
+            h.icon:SetPoint("LEFT", 4, 0)
+            h.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            h.title = Skin.Text(h, "GameFontNormalLarge")
+            h.title:SetPoint("LEFT", h.icon, "RIGHT", 8, 0)
+            h.count = Skin.Text(h, "GameFontHighlightSmall")
+            h.count:SetPoint("LEFT", h.title, "RIGHT", 8, -1)
+            h.chev = Skin.Text(h, "GameFontNormalLarge", nil, "RIGHT")
+            h.chev:SetPoint("RIGHT", -8, 0)
+            h.line = h:CreateTexture(nil, "ARTWORK")
+            h.line:SetTexture(Skin.FLAT)
+            h.line:SetHeight(1)
+            h.line:SetPoint("BOTTOMLEFT", 2, 0)
+            h.line:SetPoint("BOTTOMRIGHT", -2, 0)
+            h:SetScript("OnClick", function(btn)
+                TRM.db.dgFold[btn.key] = not btn.folded
+                if f.onToggle then f.onToggle() end
+            end)
+            h:SetScript("OnEnter", function(btn) btn.bg:SetVertexColor(1, 0.85, 0.5, 0.10) end)
+            h:SetScript("OnLeave", function(btn) btn.bg:SetVertexColor(1, 0.85, 0.5, 0.04) end)
+            self.heads[self.nhead] = h
+        end
+        h.key, h.folded = key, folded
+        h.bg:SetVertexColor(1, 0.85, 0.5, 0.04)
+        h.line:SetVertexColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3], folded and 0.18 or 0.45)
+        h.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+        h.title:SetText(title)
+        h.title:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
+        h.count:SetText(count and count > 0 and ("|cffa09c92(" .. count .. ")|r") or "")
+        h.chev:SetText(folded and "+" or "-")
+        h.chev:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
+        self.y = self.y - (self.nhead == 1 and 2 or 12)
+        h:ClearAllPoints()
+        h:SetPoint("TOPLEFT", 0, self.y)
+        h:SetWidth(self:Width() + 6)
+        h:Show()
+        self.y = self.y - 26 - (folded and 0 or 4)
+        return not folded
     end
     function f:Header(text)
         self:Text(text, "GameFontNormalLarge", { Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3] }, 18)
@@ -223,10 +280,21 @@ local function GradeText(grade, measured)
 end
 
 local TIP_KINDS = {
-    { "tip", "How players beat it" },
-    { "route", "Getting there" },
-    { "consumes", "Consumables" },
-    { "gear", "Gear" },
+    { "tip", "How players beat it", "Interface\\Icons\\INV_Misc_Book_11" },
+    { "route", "Getting there", "Interface\\Icons\\INV_Misc_Map_01" },
+    { "consumes", "Consumables", "Interface\\Icons\\INV_Potion_01" },
+    { "gear", "Gear", "Interface\\Icons\\INV_Chest_Plate06" },
+}
+
+-- section icons on the boss page (the game's own icons)
+local ICON = {
+    need = "Interface\\Icons\\Spell_Holy_Renew",
+    why = "Interface\\Icons\\INV_Misc_Book_09",
+    boss = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+    spirit = "Interface\\Icons\\Spell_Holy_DivineSpirit",
+    loot = "Interface\\Icons\\INV_Misc_Bag_10",
+    tries = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+    watch = "Interface\\Icons\\INV_Misc_Spyglass_02",
 }
 
 local function IsVideoOnly(e)
@@ -267,7 +335,7 @@ local function RefreshDungeonDetail(page)
     if BK.lootWin and BK.lootWin:IsShown() then BK.ShowLootWindow(dungeon, boss) end
 
     -- what's missing: the first thing to read
-    flow:Header("What you need")
+    flow:Section("need", "What you need", ICON.need)
     local parts = {}
     for _, n in ipairs(needs) do
         if not n.info then parts[#parts + 1] = n.text:gsub(" %(.-%)$", "") end
@@ -284,19 +352,23 @@ local function RefreshDungeonDetail(page)
         flow:Text(string.format("Your tries: |cff3fe08a%d solo|r, |cffff6e5f%d died|r (last 5). They outweigh the estimate.", solos, deaths),
             "GameFontHighlightSmall", nil, 6)
     end
-    for _, r in ipairs(reasons) do
-        flow:Text("- " .. r, "GameFontHighlightSmall", { 0.70, 0.65, 0.55 }, 2)
+    -- the why behind the grade: folded by default (it's the long part)
+    if #reasons > 0 and flow:Section("why", "Why this grade", ICON.why, #reasons, true) then
+        for _, r in ipairs(reasons) do
+            flow:Text("- " .. r, "GameFontHighlightSmall", { 0.80, 0.75, 0.65 }, 4)
+        end
     end
 
     -- the boss itself
     local mech = D:MechanicsFor(boss.name)
     if #mech > 0 then
-        flow:Header("The boss")
-        for _, e in ipairs(mech) do flow:Text("- " .. e.text, nil, nil, 3) end
-        local s = mech[1].source
-        local line = flow:Text("Source: " .. s.author .. ", group guide", "GameFontNormalSmall", BRONZE, 5)
-        flow:LinkButton(line, s.url)
-        flow.y = flow.y - 4
+        if flow:Section("boss", "The boss", ICON.boss, #mech) then
+            for _, e in ipairs(mech) do flow:Text("- " .. e.text, nil, nil, 4) end
+            local s = mech[1].source
+            local line = flow:Text("Source: " .. s.author .. ", group guide", "GameFontNormalSmall", BRONZE, 6)
+            flow:LinkButton(line, s.url)
+            flow.y = flow.y - 4
+        end
     end
 
     -- what players say
@@ -308,8 +380,9 @@ local function RefreshDungeonDetail(page)
         if IsVideoOnly(e) then watch[#watch + 1] = e else tips[#tips + 1] = e end
     end
     if #tips == 0 then
-        flow:Header("How players beat it")
-        flow:Text("No player tip for this boss yet.", nil, { 0.6, 0.6, 0.6 }, 4)
+        if flow:Section("tip", "How players beat it", TIP_KINDS[1][3], 0, true) then
+            flow:Text("No player tip for this boss yet.", nil, { 0.70, 0.68, 0.62 }, 4)
+        end
     else
         local byKind = {}
         for _, e in ipairs(tips) do
@@ -319,8 +392,7 @@ local function RefreshDungeonDetail(page)
         end
         for _, kd in ipairs(TIP_KINDS) do
             local list = byKind[kd[1]]
-            if list then
-                flow:Header(kd[2])
+            if list and flow:Section(kd[1], kd[2], kd[3], #list) then
                 for _, e in ipairs(list) do flow:Card(e) end
             end
         end
@@ -330,8 +402,7 @@ local function RefreshDungeonDetail(page)
     -- only upgrades over what you wear, of the armor/weapon types switched on
     -- (necks, rings, trinkets and cloaks always pass the type switches)
     local loot = D:Loot(dungeon, boss)
-    if #loot > 0 then
-        flow:Header("Spirit / HP5 loot")
+    if #loot > 0 and flow:Section("spirit", "Spirit / HP5 loot", ICON.spirit, #loot) then
         local shown = 0
         for _, l in ipairs(loot) do
             local name, link, quality = TRM.API.GetItemInfo(l.id)
@@ -350,7 +421,7 @@ local function RefreshDungeonDetail(page)
                 if l.spi > 0 then stats[#stats + 1] = l.spi .. " Spirit" end
                 if l.hp5 > 0 then stats[#stats + 1] = l.hp5 .. " HP5" end
                 if item and gain then stats[#stats + 1] = string.format("+%.0f score", gain) end
-                local fs = flow:Text(string.format("|c%s%s|r  |cff3fe08a%s|r", hex, name or ("item " .. l.id), table.concat(stats, ", ")), nil, nil, 3)
+                local fs = flow:Text(string.format("%s|c%s%s|r  |cff3fe08a%s|r", BK.ItemIconTag(l.id), hex, name or ("item " .. l.id), table.concat(stats, ", ")), nil, nil, 4)
                 flow:ItemHover(fs, l.id)
             end
         end
@@ -361,8 +432,11 @@ local function RefreshDungeonDetail(page)
 
     -- the whole loot table: every drop with its chance
     local all = D:LootTable(dungeon, boss)
+    if #all > 0 and not flow:Section("loot", "Loot table", ICON.loot, #all) then
+        -- folded: nothing more to write
+        all = {}
+    end
     if #all > 0 then
-        flow:Header("Loot table")
         local recipes, MAX_RECIPES = 0, 6     -- a long recipe list is in the Loot table window
         for _, l in ipairs(all) do
             if l.recipe then recipes = recipes + 1 end
@@ -410,16 +484,16 @@ local function RefreshDungeonDetail(page)
         if _G.OneForAll and _G.OneForAll.GetDropChance then src[#src + 1] = "drop chances: OneForAll (Smoergi)" end
         flow:Text("Source: " .. table.concat(src, ", "), "GameFontNormalSmall", BRONZE, 5)
     elseif not (_G.ForeverDungeonJournal_NS or _G.OneForAll) then
-        flow:Header("Loot table")
+        flow:Section("loot", "Loot table", ICON.loot)
         flow:Text("Install DungeonJournal or OneForAll to see every drop of this boss here.", "GameFontDisableSmall", nil, 4)
     end
 
     -- your tries
     local log = TRM.char.dungeonLog and TRM.char.dungeonLog[key]
-    flow:Header("Your tries")
-    if not log or #log == 0 then
-        flow:Text("None yet. Fight it and it is logged here by itself with your real numbers: leaving the fight alive counts as a solo, dying as a loss.",
-            nil, { 0.6, 0.6, 0.6 }, 4)
+    if not flow:Section("tries", "Your tries", ICON.tries, log and #log or 0, not (log and #log > 0)) then
+        -- folded
+    elseif not log or #log == 0 then
+        flow:Text("None yet: fight it and it logs itself (alive = solo, dead = loss).", nil, { 0.70, 0.68, 0.62 }, 4)
     else
         for i = 1, math.min(#log, 6) do
             local a = log[i]
@@ -430,8 +504,7 @@ local function RefreshDungeonDetail(page)
     end
 
     -- videos with no written tips: one quiet line each
-    if #watch > 0 then
-        flow:Header("Watch")
+    if #watch > 0 and flow:Section("watch", "Watch", ICON.watch, #watch, true) then
         for _, e in ipairs(watch) do
             local line = flow:Text(e.source.title or e.source.author, "GameFontHighlightSmall", { 0.8, 0.75, 0.65 }, 4)
             flow:LinkButton(line, e.source.url)
@@ -709,11 +782,12 @@ local function BuildDungeons(page)
     end)
     page.scroll = scroll
     page.flow = NewFlow(content)
+    page.flow.onToggle = function() TRM:Safe("dungeon detail", RefreshDungeonDetail, page) end
 
     local note = Skin.Text(page, "GameFontDisableSmall")
     note:SetPoint("BOTTOMLEFT", 8, 6)
     note:SetPoint("RIGHT", det, "LEFT", -10, 0)
-    note:SetText("Boss names and levels: DungeonJournal (Exehn). Grades are estimates until you fight a boss; then your real tries count.")
+    note:SetText("Grades are estimates until you fight the boss. Data: DungeonJournal (Exehn).")
 end
 
 local function RefreshDungeons(page)

@@ -83,14 +83,15 @@ Skin.THEMES = {
         BEIGE_DIM = { 0.70, 0.62, 0.48 }, TEXT = { 0.93, 0.88, 0.78 }, INK = { 0.20, 0.13, 0.06 },
         INK_DIM = { 0.42, 0.31, 0.18 }, GOLD = { 0.871, 0.765, 0.275 },
         EDGE = { 0.330, 0.225, 0.140 }, CARD_EDGE = { 0.341, 0.267, 0.212 }, ROW_EDGE = { 0.275, 0.184, 0.094 },
-        BTN_EDGE = { 0.45, 0.33, 0.17 }, INSET = { 0.150, 0.102, 0.078 },
+        BTN_EDGE = { 0.58, 0.44, 0.23 }, INSET = { 0.150, 0.102, 0.078 },
         FIELD = { 0.085, 0.062, 0.048 }, FIELD_EDGE = { 0.36, 0.26, 0.15 },
         RED = { 0.36, 0.01, 0.00 }, RED_HI = { 0.50, 0.03, 0.02 }, ART_TINT = { 1, 0.86, 0.62 },
         -- Gold & Wine extras: wood frame, tab tiles, button letters
         WOOD = { 0.322, 0.227, 0.145 }, WOOD_DARK = { 0.220, 0.122, 0.075 }, ORN = { 0.761, 0.635, 0.361 },
         TAB = { 0.220, 0.133, 0.098 }, TAB_ON = { 0.300, 0.190, 0.115 },
         TAB_TEXT = { 0.86, 0.78, 0.56 }, TAB_TEXT_ON = { 0.95, 0.82, 0.40 },
-        BTN_TEXT = { 0.90, 0.82, 0.62 }, BTN_TEXT_ON = { 0.95, 0.78, 0.55 },
+        BTN_TEXT = { 0.92, 0.85, 0.66 }, BTN_TEXT_ON = { 1.00, 0.86, 0.60 },
+        BTN = { 0.215, 0.145, 0.098 }, BTN_HI = { 0.300, 0.205, 0.130 },
     },
     iron = {
         name = "Iron & Parchment", pt = "Ferro e Pergaminho",
@@ -741,7 +742,13 @@ function Skin.Button(parent, label, w, h, onClick, tip)
     Skin.Rounded(b, r)
     b.light = TopLight(b, 0.06)
     if Skin.Bevel() then
-        Skin.Surface(b, "leather", 0.40, 2, "BACKGROUND", -3)
+        Skin.Surface(b, "leather", 0.30, 2, "BACKGROUND", -3)
+        -- relief: a gold-lit top hairline and a shadowed bottom one
+        b.light:SetVertexColor(1, 0.88, 0.55, 0.28)
+        b.shade = Skin.Fill(b, 0, 0, 0, 0.45, "BORDER")
+        b.shade:SetHeight(1)
+        b.shade:SetPoint("BOTTOMLEFT", 3, 1)
+        b.shade:SetPoint("BOTTOMRIGHT", -3, 1)
         b.gloss = Skin.Fill(b, 1, 1, 1, 1, "BORDER")
         b.gloss:SetPoint("TOPLEFT", 2, -2)
         b.gloss:SetPoint("BOTTOMRIGHT", -2, 2)
@@ -770,7 +777,8 @@ function Skin.Button(parent, label, w, h, onClick, tip)
                 self:SetBackdropColor(c[1], c[2], c[3], enabled and 1 or 0.5)
                 self:SetBackdropBorderColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1)
             else
-                local c = over and Skin.IRON_3 or Skin.IRON_2
+                local t = Skin.THEMES.ascension
+                local c = over and t.BTN_HI or t.BTN
                 self:SetBackdropColor(c[1], c[2], c[3], enabled and 1 or 0.5)
                 local e = over and Skin.BEIGE or Skin.BTN_EDGE
                 self:SetBackdropBorderColor(e[1], e[2], e[3], 1)
@@ -798,7 +806,7 @@ function Skin.Button(parent, label, w, h, onClick, tip)
                 if on then
                     Skin.Gradient(self.gloss, { 0, 0, 0, 0.30 }, { 1, 0.25, 0.15, 0.06 })
                 else
-                    Skin.Gradient(self.gloss, { 1, 0.95, 0.8, 0.08 }, { 0, 0, 0, 0.22 })
+                    Skin.Gradient(self.gloss, { 1, 0.90, 0.65, 0.12 }, { 0, 0, 0, 0.28 })
                 end
             end
         elseif on then
