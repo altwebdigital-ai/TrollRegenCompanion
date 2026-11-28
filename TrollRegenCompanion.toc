@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Troll Regen Companion
-## Notes: Spirit-stacking Troll warrior companion: in and out of combat regen, pull log, Spirit buffs, Spirit gear, best-in-slot set and auction house upgrades.
+## Notes: Spirit-stacking Troll warrior companion: in and out of combat regen, pull log, Spirit buffs, Spirit gear, best-in-slot set, crafting and dungeons (the auction house is in Spirit Watch).
 ## Author: Azr (inspired by KallTorak)
-## Version: 1.8.0
+## Version: 1.8.1
 ## IconTexture: Interface\AddOns\TrollRegenCompanion\Art\Logo
 ## OptionalDeps: QuestieDB, Questie
 ## SavedVariables: TrollRegenCompanionDB

@@ -266,7 +266,7 @@ end
 
 local function BuildWeapons()
     local p = NewPage("weapons", L2("Weapons and armor", "Armas e armaduras"),
-        L2("What the gear lists and the auction scan may suggest. Saved per character. Changes nothing in the game.", "O que as listas de equipamento e a busca no leilão podem sugerir. Salvo por personagem. Não muda nada no jogo."), true)
+        L2("What the gear lists and Spirit Watch may suggest. Saved per character. Changes nothing in the game.", "O que as listas de equipamento e o Spirit Watch podem sugerir. Salvo por personagem. Não muda nada no jogo."), true)
     Header(p, L2("Weapons", "Armas"))
     Grid(p, TRM.TYPE_DEFS.weapons, 3, 210, function(d, x, y)
         Check(p, TRM.Translate(d.label), nil,

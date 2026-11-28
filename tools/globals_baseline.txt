@@ -103,3 +103,5 @@ GetItemIcon
 SetPortraitTextureFromCreatureDisplayID
 GetNumSkillLines
 GetSkillLineInfo
+GetProfessions
+GetProfessionInfo

@@ -103,21 +103,36 @@ local function BuildUpgrades(page)
         end
         r.left:SetText(string.format("|c%s%s|r  |cffa09d97%s|r", hex, it.name, TRM.Translate(e.slot)))
         r.go.craft = nil
+        -- (1.8.1) with no Map button the numbers move to the row's edge
+        local function Place(withGo)
+            r.right:ClearAllPoints()
+            r.right2:ClearAllPoints()
+            if withGo then
+                r.right:SetPoint("TOPRIGHT", r.go, "TOPLEFT", -10, 0)
+                r.right2:SetPoint("BOTTOMRIGHT", r.go, "BOTTOMLEFT", -10, -2)
+            else
+                r.right:SetPoint("TOPRIGHT", r, "TOPRIGHT", -10, -6)
+                r.right2:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -10, 6)
+            end
+        end
         if e.quest then
             r.sub:SetText(Skin.HEX.accent .. TRM.Quest.Line(e.quest) .. "|r")
             r.go:SetText(L("Map", "Mapa"))
             r.go.quest, r.go.boss, r.go.dungeon = e.quest, nil, nil
             r.go:SetShown(e.quest.starterId ~= nil)
+            Place(e.quest.starterId ~= nil)
         elseif e.craft then
             r.sub:SetText(Skin.HEX.accent .. TRM.Craft.Line(e.craft) .. "|r")
             r.go:SetText(L("Map", "Mapa"))
             r.go.quest, r.go.boss, r.go.dungeon, r.go.craft = nil, nil, nil, e.craft
             r.go:SetShown(TRM.Craft.Vendor(e.craft.e) ~= nil)
+            Place(TRM.Craft.Vendor(e.craft.e) ~= nil)
         else
             r.sub:SetText(Skin.HEX.accent .. string.format(L("Drops from %s, %s (lvl %d-%d)", "Cai de %s, %s (nível %d-%d)"),
                 e.boss.name, e.dungeon.name, e.dungeon.min, e.dungeon.max) .. "|r")
             r.go:SetText("Farm")
             r.go.quest, r.go.boss, r.go.dungeon = nil, e.boss, e.dungeon
+            Place(true)
         end
         r.right:SetText(string.format("+%.0f", e.gain))
         r.right2:SetText(string.format(L("lvl %s%d  %d Spi", "nível %s%d  %d de Espírito"), it.estimated and "~" or "", it.level, it.spi or 0))
@@ -135,8 +150,10 @@ local function RefreshUpgrades(page)
     page.title:SetText(L("Easy upgrades", "Melhorias fáceis"))
     local ahead = tonumber(TRM.db.upgradeAhead) or 2
     page.range:SetText(string.format(L("Up to +%d levels", "Até +%d níveis"), ahead))
-    page.note:SetText(string.format(L("Better than what you wear by your Regen weights, up to %d levels above you.  +N = score gained.  Quests from Questie",
-        "Melhor do que o que você usa pelos seus pesos de Regen, até %d níveis acima.  +N = pontuação ganha.  Missões do Questie"), ahead)
+    page.note:SetText((ahead == 0 and L("Better than what you wear by your Regen weights, at your level.  +N = score gained.  Quests from Questie",
+        "Melhor do que o que você usa pelos seus pesos de Regen, no seu nível.  +N = pontuação ganha.  Missões do Questie")
+        or string.format(L("Better than what you wear by your Regen weights, up to %d levels above you.  +N = score gained.  Quests from Questie",
+        "Melhor do que o que você usa pelos seus pesos de Regen, até %d níveis acima.  +N = pontuação ganha.  Missões do Questie"), ahead))
         .. (TRM.Quest:Available() and "" or L(" (not loaded: no quest list)", " (não carregado: sem lista de missões)"))
         .. (TRM.Craft and TRM.Craft:Available() and L(", recipes from OneForAll", ", receitas do OneForAll") or ""))
     page.types:Update()

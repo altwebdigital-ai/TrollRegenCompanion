@@ -3,7 +3,7 @@ local ADDON_NAME, TRM = ...
 _G.TrollRegenCompanion = TRM
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
-TRM.version = "1.8.0"
+TRM.version = "1.8.1"
 TRM.color = "|cff3fe08a"
 TRM.MAX_PULLS = 100     -- pull history keeps only the most recent 100
 
@@ -759,7 +759,7 @@ local function Help()
     print(L2("  /trm options - settings (also in Options -> AddOns)", "  /trm options - opções (também em Opções -> AddOns)"))
     print(L2("  /trm fold - preview the in-combat fold of the regen window", "  /trm fold - mostra como a janela de regeneração recolhe em combate"))
     print(L2("  /trm status - which parts of the addon loaded (for bug reports)", "  /trm status - quais partes do addon carregaram (para relatar erros)"))
-    print(L2("  /trm ahscan - scan the auction house for Spirit upgrades (AH open)", "  /trm ahscan - procura melhorias de Espírito na casa de leilões (com o leilão aberto)"))
+    print(L2("  /trm ahscan - open Spirit Watch and hunt Spirit upgrades on the auction house (AH open)", "  /trm ahscan - abre o Spirit Watch e caça melhorias de Espírito na casa de leilões (com o leilão aberto)"))
     print(L2("  /trm lock | unlock - lock the window in place", "  /trm lock | unlock - trava a janela no lugar"))
     print(L2("  /trm scale <0.5-2> - window scale", "  /trm scale <0.5-2> - escala da janela"))
     print(L2("  /trm reset - clear this session's totals", "  /trm reset - zera os totais desta sessão"))

@@ -83,6 +83,22 @@ end
 
 -- your skill in a profession (nil = you don't have it)
 function Craft:MySkill(prof)
+    -- (1.8.1) OneForAll reads professions the way this client lists them (GetProfessions)
+    local o = self:Source()
+    if o and o.ProfSkill then
+        local ok, rank = pcall(o.ProfSkill, prof == "FirstAid" and "First Aid" or prof)
+        if ok and type(rank) == "number" then return rank end
+    end
+    if GetProfessions and GetProfessionInfo then
+        local list = { GetProfessions() }
+        local want1, want2 = prof == "FirstAid" and "First Aid" or prof, Craft.PT[prof]
+        for k = 1, 6 do
+            if list[k] then
+                local ok, name, _, rank = pcall(GetProfessionInfo, list[k])
+                if ok and (name == want1 or name == want2) then return rank end
+            end
+        end
+    end
     if not (GetNumSkillLines and GetSkillLineInfo) then return nil end
     local want1, want2 = prof == "FirstAid" and "First Aid" or prof, Craft.PT[prof]
     for i = 1, GetNumSkillLines() do
@@ -101,9 +117,15 @@ local function Vendor(e)
     local v = type(e.src) == "table" and e.src.v
     if type(v) ~= "table" then return nil end
     local side = MySide()
+    local first, n = nil, 0
     for _, s in ipairs(v) do
-        if type(s) == "table" and (not s.fac or s.fac == side) then return s, #v end
+        -- (1.8.1) "AH" = a neutral vendor (Booty Bay, Gadgetzan...): both factions
+        if type(s) == "table" and (not s.fac or s.fac == side or s.fac == "AH") then
+            first = first or s
+            n = n + 1
+        end
     end
+    if first then return first, n end
 end
 Craft.Vendor = Vendor
 
@@ -119,6 +141,10 @@ function Craft.SourceText(e)
     if type(d) == "table" and type(d[1]) == "table" then
         return string.format(L2("Recipe drops from %s, %s", "A receita cai de %s, %s"), tostring(d[1][2]), tostring(d[1][3]))
             .. (#d > 1 and string.format(L2(" (+%d more)", " (+%d outros)"), #d - 1) or "")
+    end
+    local q = type(e.src) == "table" and e.src.qs
+    if type(q) == "table" and type(q[1]) == "table" then
+        return string.format(L2("Recipe: quest %s", "Receita: missão %s"), tostring(q[1][2] or q[1][1]))
     end
     if e.ri then return L2("Recipe: source not listed", "Receita: fonte não listada") end
     return L2("Recipe: trainer", "Receita: instrutor")
@@ -189,13 +215,30 @@ function Craft:Upgrades(ahead)
     return out, pending
 end
 
+-- (1.8.1) true when you know the recipe (OneForAll keeps the list), nil = unknown
+function Craft:Knows(prof, e)
+    -- read OneForAll's saved list directly (never create entries in it); an
+    -- empty list means it hasn't read your trade skill window yet: unknown
+    local db = _G.OneForAllCharDB
+    local p = e.s and type(db) == "table" and type(db.professions) == "table"
+        and db.professions[prof == "FirstAid" and "First Aid" or prof]
+    if type(p) ~= "table" or type(p.known) ~= "table" or next(p.known) == nil then return nil end
+    return p.known[e.s] == true
+end
+
 -- One line about a crafted upgrade: profession, skill, you, recipe source.
 function Craft.Line(c)
     local e = c.e
     local you
     if c.skill then
-        you = (e.req and c.skill >= e.req) and L2("|cff3fe08ayou can make it|r", "|cff3fe08avocê já pode fazer|r")
-            or string.format(L2("you have %d", "você tem %d"), c.skill)
+        local knows = Craft:Knows(c.prof, e)
+        if knows or e.start then
+            you = L2("|cff3fe08ayou can make it|r", "|cff3fe08avocê já pode fazer|r")
+        elseif e.req and c.skill >= e.req then
+            you = L2("|cffffd100skill high enough - learn the recipe|r", "|cffffd100perícia suficiente - aprenda a receita|r")
+        else
+            you = string.format(L2("you have %d", "você tem %d"), c.skill)
+        end
     else
         you = L2("|cff9d9d9dnot your profession|r", "|cff9d9d9dnão é sua profissão|r")
     end

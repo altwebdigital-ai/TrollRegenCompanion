@@ -52,6 +52,9 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.8.1", date = "2026-11-28", by = "Azr", items = {
+        "Double-checked: crafting now counts neutral recipe vendors (Booty Bay, Gadgetzan...: Map works for them), quest recipes, your profession skill as this client lists it, and says \"learn the recipe\" when you have the skill but not the recipe. Dungeons: recipes only OneForAll knows go in the folded Recipes section too. Easy upgrades: the numbers move to the row's edge when there is no Map button; +0 reads \"at your level\". Old auction house texts updated.",
+    } },
     { version = "1.8.0", date = "2026-11-28", by = "Azr", items = {
         "The auction house is all in Spirit Watch now: the Auction House tab, its options page, the Spirit Scan button, the floating window's coin, the Home card and the tooltip's auction price leave Troll Regen Companion. Your scans, price history and auction settings move to Spirit Watch by themselves the first time it loads. /trm ah and /trm ahscan open Spirit Watch.",
         "Troll Regen Companion keeps the base: regen, Spirit / HP5 score, gear, BiS, Easy upgrades, crafting, dungeons, talents and the wishlist (Spirit Watch still sends its for-sale and cheap alerts there).",

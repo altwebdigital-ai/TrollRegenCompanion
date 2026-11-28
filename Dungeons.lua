@@ -560,8 +560,10 @@ function D:LootTable(dungeon, boss)
         if type(id) ~= "number" or seen[id] then return end
         seen[id] = true
         slot = type(slot) == "string" and slot or nil
-        list[#list + 1] = { id = id, name = name, slot = slot, chance = Chance(id),
-            recipe = slot and slot:find("^Recipe") ~= nil }
+        local recipe = slot and slot:find("^Recipe") ~= nil
+        -- (1.8.1) drops only OneForAll knows have no slot text: ask its recipe list
+        if not recipe and TRM.Craft and TRM.Craft:ForRecipe(id) then recipe = true end
+        list[#list + 1] = { id = id, name = name, slot = slot, chance = Chance(id), recipe = recipe }
     end
     local jb = self:JournalBoss(dungeon, boss)
     for _, l in ipairs(jb and jb.loot or {}) do add(l[1], l[2], l[3]) end

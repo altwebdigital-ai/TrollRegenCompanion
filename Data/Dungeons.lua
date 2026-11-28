@@ -280,7 +280,7 @@ DD.general = {
         text = "Troll's Blood elixirs give 2 / 6 / 12 / 20 HP5; the Major one is roughly 44 Spirit of combat regen." },
     { src = "kt_gear", tabs = { "gear", "ah" }, short = "Video: Spirit gear, consumables and enchants.",
         text = "Video guide to Spirit gear, consumables and enchants: random-enchant gear at 13:25, HP5 at 30:00, consumables at 30:52, enchants at 32:45." },
-    { src = "kt_withermaw", tabs = { "ah" }, short = "Most of a 250-Spirit set can be bought as BoE on the AH.",
+    { src = "kt_withermaw", tabs = { "gear", "bis" }, short = "Most of a 250-Spirit set can be bought as BoE on the AH.",
         text = "His 250-Spirit set at 60 was mostly BoE from the auction house (Imbued Plate Armor, Bloodstone Hammer, Girdle of Uther and more) (14:20-15:29)." },
     { src = "kt_questioner", tabs = { "gear", "bis", "ah" }, short = "Lifeblood Amulet (18 HP5) beats any Spirit amulet.",
         text = "Lifeblood Amulet (14 Stamina, 18 HP5) is better than any Spirit amulet you will get (1:58)." },
