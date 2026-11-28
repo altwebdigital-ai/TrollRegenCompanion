@@ -8,7 +8,7 @@ local _, TRM = ...
 local Options = {}
 TRM.Options = Options
 local pages = {}
-local ORDER = { "general", "appearance", "gearlist", "weapons", "weights", "specweights", "ah", "display" }
+local ORDER = { "general", "appearance", "gearlist", "weapons", "weights", "specweights", "display" }
 local category
 
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
@@ -348,51 +348,12 @@ local function BuildSpecWeights()
     p.y = top - 60 - #C.STATS * 26
 end
 
-local function BuildAH()
-    local p = NewPage("ah", L2("Auction house", "Casa de leilões"), L2("Where the auction data comes from and what the Auction House tab lists.", "De onde vêm os dados do leilão e o que a aba Leilão lista."), true)
-    Check(p, L2("Use scans made by other addons", "Usar buscas feitas por outros addons"),
-        L2("When Auctionator or another addon runs a full scan, read it too, so one scan feeds every addon.", "Quando o Auctionator ou outro addon faz uma busca completa, ler essa também, para que uma busca sirva a todos os addons."),
-        function() return TRM.db.ahUseOther ~= false end,
-        function(v) TRM.db.ahUseOther = v end)
-    local label = p:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    label:SetPoint("TOPLEFT", 44, p.y - 5)
-    label:SetText(L2("Full scans are run by:", "Buscas completas feitas por:"))
-    Check(p, "Auctionator", L2("Scan through Auctionator (only when it's installed). Falls back to a direct scan.", "Buscar pelo Auctionator (só quando estiver instalado). Se não, busca direto."),
-        function() return TRM.db.ahScanner == "auctionator" end,
-        function(v) TRM.db.ahScanner = v and "auctionator" or "self" end,
-        220, p.y, function() return TRM.AH:AuctionatorInstalled() end)
-    Check(p, "Troll Regen Companion", L2("Scan directly.", "Buscar direto."),
-        function() return TRM.db.ahScanner ~= "auctionator" end,
-        function(v) TRM.db.ahScanner = v and "self" or "auctionator" end, 360, p.y)
-    p.y = p.y - 30
-    Check(p, L2("Spirit Scan button on the auction house window", "Botão Spirit Scan na janela da casa de leilões"), L2("Opens this addon's Auction House tab.", "Abre a aba Leilão deste addon."),
-        function() return TRM.db.ahButton ~= false end,
-        function(v)
-            TRM.db.ahButton = v
-            local b = _G.TrollRegenCompanionAHButton
-            if b then b:SetShown(v) end
-        end)
-    Check(p, L2("Include items up to 5 levels above me", "Incluir itens até 5 níveis acima de mim"), L2("Lists upgrades you can buy now and wear soon.", "Lista melhorias que você pode comprar agora e usar em breve."),
-        function() return TRM.db.ahAhead end,
-        function(v) TRM.db.ahAhead = v end)
-    Number(p, L2("Max price (gold, 0 = any)", "Preço máximo (ouro, 0 = qualquer)"), L2("Leave out anything dearer than this.", "Deixa de fora tudo que for mais caro que isso."),
-        function() return TRM.db.ahMaxPrice or 0 end,
-        function(v) TRM.db.ahMaxPrice = math.max(0, math.floor(v)) end)
-    Number(p, L2("Deal: % under its usual price", "Oferta: % abaixo do preço de sempre"), L2("An item this far under the median of its earlier scans is marked as a deal.", "Um item tão abaixo da mediana das buscas anteriores é marcado como oferta."),
-        function() return TRM.db.ahDealPct or 40 end,
-        function(v) TRM.db.ahDealPct = Clamp(math.floor(v), 5, 95) end)
-    Note(p, L2("The usual price builds up from your scans: an item needs two earlier scans before it can be called a deal.", "O preço de sempre se forma com as suas buscas: um item precisa de duas buscas anteriores antes de ser chamado de oferta."))
-end
-
 local function BuildDisplay()
     local p = NewPage("display", L2("Display", "Exibição"), L2("Where Troll Regen Companion shows its numbers.", "Onde o Troll Regen Companion mostra os seus números."), true)
     Check(p, L2("Item tooltips: regen value and upgrade", "Dicas de item: valor de regeneração e melhoria"),
         L2("Spirit and HP5 as in-combat hp/s, and the gear score gained over what you wear in that slot.", "Espírito e HP5 como hp/s em combate, e a pontuação ganha sobre o que você usa naquele espaço."),
         function() return TRM.db.tipUpgrade ~= false end,
         function(v) TRM.db.tipUpgrade = v end)
-    Check(p, L2("Item tooltips: lowest auction house price", "Dicas de item: menor preço na casa de leilões"), L2("From your last auction scan, with how far under its usual price it is.", "Da sua última busca no leilão, com o quanto está abaixo do preço de sempre."),
-        function() return TRM.db.tipPrice ~= false end,
-        function(v) TRM.db.tipPrice = v end)
     Check(p, L2("Item tooltips: Regen / Fury / Protection vs what you wear", "Dicas de item: Regeneração / Fúria / Proteção contra o que você usa"),
         L2("How much the item gains or loses over your item in that slot, for each way to play, and a warning when the armor is lighter than you can wear.", "Quanto o item ganha ou perde em relação ao seu item naquele espaço, para cada estilo de jogo, e um aviso quando a armadura é mais leve do que você pode usar."),
         function() return TRM.db.tipSpecs ~= false end,
@@ -563,7 +524,6 @@ function TRM:InitOptions()
     BuildWeapons()
     BuildWeights()
     BuildSpecWeights()
-    BuildAH()
     BuildDisplay()
     Options.sub = {}
     if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then

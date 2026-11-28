@@ -152,7 +152,8 @@ local function BuildWishlist(page)
             or (quest and TRM.Quest.Line(quest)) or source or L2("drop not known yet", "drop ainda desconhecido")
         local lvl = (iLevel or reqLevel) and TRM.EstimateLevel(iLevel, reqLevel)
         r.sub:SetText((lvl and (L2("lvl ", "nível ") .. lvl .. "  -  ") or "") .. Skin.HEX.accent .. where .. "|r")
-        local price = link and TRM.AH and TRM.AH:PriceFor(link)
+        local SWm = _G.SpiritWatch and _G.SpiritWatch.Market
+        local price = link and SWm and SWm:PriceFor(link)
         r.right:SetText(price and TRM.Money(price) or "")
         if e.got then
             r.right2:SetText(L2("|cff3fe08aGot it|r", "|cff3fe08aConseguido|r"))

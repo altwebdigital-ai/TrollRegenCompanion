@@ -3,7 +3,7 @@ local ADDON_NAME, TRM = ...
 _G.TrollRegenCompanion = TRM
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
-TRM.version = "1.7.0"
+TRM.version = "1.8.0"
 TRM.color = "|cff3fe08a"
 TRM.MAX_PULLS = 100     -- pull history keeps only the most recent 100
 
@@ -693,7 +693,6 @@ ev:SetScript("OnEvent", function(_, event, arg1, ...)
         if TRM.InitCharacterPanel then TRM:Safe("character panel", TRM.InitCharacterPanel, TRM) end
         if TRM.Scanner then TRM:Safe("item scan", TRM.Scanner.Start, TRM.Scanner) end
         if TRM.InitMinimap then TRM:Safe("minimap button", TRM.InitMinimap, TRM) end
-        if TRM.InitAH then TRM:Safe("auction house", TRM.InitAH, TRM) end
         if TRM.InitTooltip then TRM:Safe("item tooltips", TRM.InitTooltip, TRM) end
         if TRM.InitOptions then TRM:Safe("options", TRM.InitOptions, TRM) end
         if TRM.InitDungeons then TRM:Safe("dungeons", TRM.InitDungeons, TRM) end
@@ -835,17 +834,15 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
         local missing = TRM:MissingFiles()
         TRM:Print(L2("version ", "versão ") .. TRM.version .. " - " .. (#missing == 0 and L2("|cff3fe08aevery file loaded|r", "|cff3fe08atodos os arquivos carregaram|r")
             or (L2("|cffff6d6ddidn't load:|r ", "|cffff6d6dnão carregou:|r ") .. table.concat(missing, ", "))))
-        print(string.format("  auction house open: %s   scan: %s   Spirit Scan button: %s",
-            tostring(TRM.AH and TRM.AH.open), TRM.AH and TRM.AH.state or "-",
-            _G.TrollRegenCompanionAHButton and (_G.TrollRegenCompanionAHButton:IsShown() and "shown" or "hidden") or "not created"))
+        print("  auction house: " .. (_G.SpiritWatch and ("Spirit Watch " .. tostring(_G.SpiritWatch.version)) or "Spirit Watch not loaded"))
     elseif cmd == "fold" then
         TRM:SetHUDFolded(not TRM.hudCollapsed)
         TRM:Print(TRM.hudCollapsed and L2("window folded (as in combat). /trm fold again to unfold.", "janela recolhida (como em combate). /trm fold de novo para abrir.") or L2("window unfolded.", "janela aberta."))
     elseif cmd == "options" or cmd == "config" or cmd == "opt" then
         TRM:OpenOptions(rest ~= "" and rest or nil)
     elseif cmd == "ahscan" then
-        TRM:OpenBook("ah")
-        TRM.AH:Start(rest == "force")
+        -- (1.8.0) the auction house is Spirit Watch's
+        if TRM:OpenSpiritWatch() and _G.SpiritWatch.Scan then _G.SpiritWatch.Scan:Start(rest == "force") end
     elseif cmd == "scale" then
         local n = tonumber(rest)
         if n and n >= 0.5 and n <= 2 then

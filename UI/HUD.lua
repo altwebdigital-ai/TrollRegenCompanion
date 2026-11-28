@@ -263,7 +263,6 @@ local SHORTCUTS = {
     { "Interface\\Icons\\Spell_Nature_Regeneration", "o_buffs", function() TRM:OpenBook("buffs") end },
     { "Interface\\Icons\\INV_Chest_Plate06", "o_gear", function() TRM:OpenBook("gear") end },
     { "Interface\\Icons\\INV_Misc_Book_09", "o_bis", function() TRM:OpenBook("bis") end },
-    { "Interface\\Icons\\INV_Misc_Coin_01", "o_ah", function() TRM:OpenBook("ah") end },
     { "Interface\\Icons\\INV_Misc_Map_01", "o_dungeons", function() TRM:OpenBook("dungeons") end },
 }
 

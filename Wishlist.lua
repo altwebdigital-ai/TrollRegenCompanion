@@ -211,18 +211,6 @@ local function CheckLootChat(msg)
     if who and who ~= "You" and who ~= UnitName("player") then W:Alert(id, "other", who) end
 end
 
--- After an auction scan: wished items for sale, with the lowest price.
-function W:CheckAuctions()
-    local s = TRM.db.ah
-    if not (s and s.items) then return end
-    for _, e in ipairs(s.items) do
-        local id = tonumber((e.k or ""):match("^(%d+):"))
-        if id and self:Has(id) and not self:List()[id].got then
-            self:Alert(id, "ah", e.p and TRM.Money and TRM.Money(e.p) or nil)
-        end
-    end
-end
-
 function TRM:InitWishlist()
     local f = CreateFrame("Frame")
     f:RegisterEvent("BAG_UPDATE_DELAYED")

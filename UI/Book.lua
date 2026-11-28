@@ -98,11 +98,9 @@ local function ShowTabTip(key)
 end
 
 local function ShowTab(key)
-    -- (1.6.1) the sidebar's Auction House opens Spirit Watch when it is on
-    local SW = _G.SpiritWatch
-    if key == "ah" and SW and SW.UI then
-        SW.UI:Show()
-        SW.UI:SetPage("upgrades")
+    -- (1.8.0) the auction house is Spirit Watch's
+    if key == "ah" then
+        TRM:OpenSpiritWatch()
         return
     end
     if BK.picker and key ~= "bis" then BK.picker:Hide() end
@@ -124,7 +122,6 @@ local TAB_DEFS = {
     { "bis", "BiS Set", "Interface\\Icons\\INV_Misc_Book_09", "gear" },
     { "upgrades", "Easy upgrades", "Interface\\Icons\\INV_Misc_Bag_10", "gear" },
     { "wishlist", "Wishlist", "Interface\\Icons\\INV_Misc_Note_01", "gear" },
-    { "ah", "Auction House", "Interface\\Icons\\INV_Misc_Coin_01", "gear" },
     { "calc", "Calculator", "Interface\\Icons\\INV_Misc_Gear_01", "gear" },
     { "dungeons", "Dungeons", "Interface\\Icons\\INV_Misc_Map_01", "play" },
     { "talents", "Talents", "Interface\\Icons\\Ability_Warrior_DefensiveStance", "play" },
@@ -670,7 +667,6 @@ local function CreateBook()
     BK.BuildBuffs(pages.buffs)
     BK.BuildGear(pages.gear)
     BK.BuildBis(pages.bis)
-    BK.BuildAH(pages.ah)
     BK.BuildDungeons(pages.dungeons)
     BK.BuildUpgrades(pages.upgrades)
     BK.BuildTalents(pages.talents)
@@ -694,11 +690,9 @@ end
 
 -- keepOpen: show the tab even when it is already open (no toggle)
 function TRM:OpenBook(tab, keepOpen)
-    -- (1.6.1) the auction house part lives in Spirit Watch when it is on
-    local SW = _G.SpiritWatch
-    if tab == "ah" and SW and SW.UI then
-        SW.UI:Show()
-        SW.UI:SetPage("upgrades")
+    -- (1.8.0) the auction house is Spirit Watch's
+    if tab == "ah" then
+        TRM:OpenSpiritWatch()
         return
     end
     if not BK.book then
@@ -750,8 +744,6 @@ function TRM:RefreshBookUnsafe()
         self:RefreshGearTabUnsafe()
     elseif BK.book.current == "bis" then
         BK.RefreshBis(pages.bis)
-    elseif BK.book.current == "ah" then
-        BK.RefreshAH(pages.ah)
     elseif BK.book.current == "dungeons" then
         BK.RefreshDungeons(pages.dungeons)
     elseif BK.book.current == "upgrades" then

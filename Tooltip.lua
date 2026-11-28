@@ -119,18 +119,6 @@ local function OnItemTooltip(tooltip)
         TRM.Smart:AddLines(tooltip, link, Head)
     end
 
-    if TRM.db.tipPrice ~= false and TRM.AH then
-        local price, when, usual = TRM.AH:PriceFor(link)
-        if price then
-            Head()
-            local deal = ""
-            if usual and usual > 0 and price < usual then
-                deal = string.format(L2("  |cffffd100(%d%% under usual)|r", "  |cffffd100(%d%% abaixo do normal)|r"), math.floor((1 - price / usual) * 100 + 0.5))
-            end
-            tooltip:AddDoubleLine(L2("Lowest AH price", "Menor preço no leilão") .. deal, TRM.Money(price) .. "  |cff9c9c9c" .. AgoText(when) .. "|r",
-                1, 0.82, 0, 1, 1, 1)
-        end
-    end
     -- quest reward: which quest, who starts it and where (from Questie's database)
     if TRM.db.tipQuest ~= false and TRM.Quest and TRM.Quest:Available() then
         local id = tonumber(link:match("item:(%d+)"))

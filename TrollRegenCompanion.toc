@@ -2,7 +2,7 @@
 ## Title: Troll Regen Companion
 ## Notes: Spirit-stacking Troll warrior companion: in and out of combat regen, pull log, Spirit buffs, Spirit gear, best-in-slot set and auction house upgrades.
 ## Author: Azr (inspired by KallTorak)
-## Version: 1.7.0
+## Version: 1.8.0
 ## IconTexture: Interface\AddOns\TrollRegenCompanion\Art\Logo
 ## OptionalDeps: QuestieDB, Questie
 ## SavedVariables: TrollRegenCompanionDB
@@ -42,7 +42,6 @@ UI\Tabs\Pulls.lua
 UI\Tabs\Buffs.lua
 UI\Tabs\Gear.lua
 UI\Tabs\Bis.lua
-UI\Tabs\AuctionHouse.lua
 UI\Tabs\Dungeons.lua
 UI\Tabs\Upgrades.lua
 UI\Tabs\Talents.lua

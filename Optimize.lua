@@ -41,33 +41,7 @@ function TRM:Optimize(quiet)
     local before = MemoryKB()
     local done = {}
 
-    -- 1. stale auction scan
-    local ah = self.db.ah
-    local current = {}
-    if ah and ah.time and time() - ah.time > STALE_SCAN and ah.items and #ah.items > 0 then
-        local days = math.floor((time() - ah.time) / 86400)
-        done[#done + 1] = string.format(L2("Auction scan from %d days ago cleared (%d items, prices out of date)",
-            "Varredura do leilão de %d dias atrás apagada (%d itens, preços desatualizados)"), days, #ah.items)
-        ah.items = {}
-        ah.time = nil
-    elseif ah and ah.items then
-        for _, e in ipairs(ah.items) do
-            if e.k then current[e.k] = true end
-        end
-    end
-
-    -- 2. one-off price history
-    local hist = self.db.ahHistory
-    if hist then
-        local n = 0
-        for k, h in pairs(hist) do
-            if type(h) ~= "table" or (#h <= 1 and not current[k]) then
-                hist[k] = nil
-                n = n + 1
-            end
-        end
-        if n > 0 then done[#done + 1] = string.format(L2("%d one-off auction prices removed", "%d preços de leilão vistos uma vez só removidos"), n) end
-    end
+    -- (1.8.0) auction scans and prices live in Spirit Watch now
 
     -- 3. long enemy lists in saved pulls
     local trimmed = 0
@@ -81,9 +55,6 @@ function TRM:Optimize(quiet)
     if trimmed > 0 then done[#done + 1] = string.format(L2("%d pulls: enemy lists kept to 5 names", "%d lutas: listas de inimigos reduzidas a 5 nomes"), trimmed) end
 
     -- 4. caches
-    if self.AH then
-        self.AH.priceMap, self.AH.priceMapTime = nil, nil
-    end
     self.equippedCache = nil
     if self.Dungeon then self.Dungeon.index = nil end
 
