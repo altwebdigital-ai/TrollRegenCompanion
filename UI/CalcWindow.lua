@@ -104,7 +104,6 @@ local function Save(r)
     TRM.char.calcLog = TRM.char.calcLog or {}
     local new, old = nm(slots[2].link), nm(slots[1].link)
     if mode == "type" then
-        new, old = L("typed item", "item digitado"), L("typed item", "item digitado")
         local function sum(v) return string.format(L("%d Spi %d HP5", "%d Espírito %d HP5"), v.spi, v.hp5) end
         new, old = sum(TypedStats(2)), sum(TypedStats(1))
     end

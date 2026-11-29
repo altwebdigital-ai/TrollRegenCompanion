@@ -128,8 +128,9 @@ local function BuildGear(page)
     page.toggles[3]:SetPoint("LEFT", page.toggles[2], "RIGHT", 4, 0)
     page.typesBtn = Skin.Button(page, "Types...", 64, 18, function()
         if TRM.OpenOptions then
+            local cur = BK.book.current       -- (1.9.5) back to this tab when the options close
             BK.book:Hide()             -- the options panel opens underneath otherwise
-            TRM:OpenOptions("weapons")
+            TRM:OpenOptions("weapons", cur)
         end
     end, L2("Choose which weapon and armor types are listed (Options -> Troll Regen Companion -> Weapons and armor)",
         "Escolha quais tipos de arma e de armadura aparecem (Opções -> Troll Regen Companion -> Armas e armaduras)"))

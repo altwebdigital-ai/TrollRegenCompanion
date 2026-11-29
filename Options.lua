@@ -2,7 +2,7 @@
 local _, TRM = ...
 
 -- Options -> AddOns -> Troll Regen Companion. Pages: General, Gear list, Weapons
--- and armor, Stat weights, Auction house, Display. Each page reads its values
+-- and armor, Stat weights, Fury & Prot weights, Display, Appearance. (1.9.5: the Auction house page is gone, it is Spirit Watch's.) Each page reads its values
 -- when shown, so the slash commands and the windows stay in step with it.
 
 local Options = {}
@@ -182,6 +182,7 @@ end
 local function BuildGeneral()
     local p = NewPage("general", "Troll Regen Companion", L2("Your companion for Spirit-stacking Troll warriors on WoW Forever.", "Seu companheiro para guerreiros Troll que acumulam Espírito no WoW Forever."))
     Button(p, L2("Open the Troll Regen Companion window", "Abrir a janela do Troll Regen Companion"), 240, function()
+        Options.reopenTab = nil            -- (1.9.5) we are going to the Companion ourselves
         if SettingsPanel and SettingsPanel:IsShown() then pcall(HideUIPanel, SettingsPanel) end
         TRM:OpenBook("home", true)
     end)
@@ -223,8 +224,11 @@ local function BuildGeneral()
 
     Header(p, L2("Fold away in combat", "Recolher em combate"))
     Note(p, L2("These parts of the regen window fold up (like an accordion) while you fight, and come back when combat ends.", "Estas partes da janela de regeneração se recolhem (como um acordeão) enquanto você luta e voltam quando o combate acaba."))
-    Grid(p, TRM.HUD_SECTIONS or {}, 3, 210, function(s, x, y)
-        Check(p, TRM.Translate(s.label), L2("Hidden while you're in combat; back when combat ends.", "Escondido enquanto você está em combate; volta quando o combate acaba."),
+    local foldDefs = {}
+    for _, d in ipairs(TRM.HUD_SECTIONS or {}) do foldDefs[#foldDefs + 1] = d end
+    foldDefs[#foldDefs + 1] = { key = "solo", label = L2("Ready-to-solo line", "Linha de solo pronto"), raw = true }   -- (1.9.5)
+    Grid(p, foldDefs, 3, 210, function(s, x, y)
+        Check(p, s.raw and s.label or TRM.Translate(s.label), L2("Hidden while you're in combat; back when combat ends.", "Escondido enquanto você está em combate; volta quando o combate acaba."),
             function() return TRM:CombatCollapse(s.key) end,
             function(v) TRM:SetCombatCollapse(s.key, v) end, x, y)
     end)
@@ -581,8 +585,10 @@ local function CategoryID(c)
 end
 
 -- Opens the options, on one page when `key` is given ("weapons", "weights"...).
-function TRM:OpenOptions(key)
+-- (1.9.5) fromTab: the Companion tab we came from. When the game's options panel closes, the Companion comes back on it.
+function TRM:OpenOptions(key, fromTab)
     if not Options.ready then self:InitOptions() end
+    Options.reopenTab = fromTab
     if Settings and Settings.OpenToCategory and category then
         local id = CategoryID(key and Options.sub[key]) or CategoryID(category)
         if not pcall(Settings.OpenToCategory, id) then
@@ -592,6 +598,23 @@ function TRM:OpenOptions(key)
         local page = pages[key or "general"] or pages.general
         InterfaceOptionsFrame_OpenToCategory(page)
         InterfaceOptionsFrame_OpenToCategory(page)
+    end
+    -- (1.9.5) hook the panel's OnHide once; it only acts when our flag says we opened it from the Companion
+    -- the panel didn't open after all: forget the tab, so a later close doesn't reopen us
+    if fromTab and C_Timer then
+        C_Timer.After(0.5, function()
+            if Options.reopenTab == fromTab and not (SettingsPanel and SettingsPanel:IsShown()) then Options.reopenTab = nil end
+        end)
+    end
+    if fromTab and not Options.hideHooked and SettingsPanel and SettingsPanel.HookScript then
+        Options.hideHooked = true
+        SettingsPanel:HookScript("OnHide", function()
+            local tab = Options.reopenTab
+            Options.reopenTab = nil
+            if tab and TRM.OpenBook then
+                C_Timer.After(0, function() TRM:Safe("reopen Companion", TRM.OpenBook, TRM, tab, true) end)
+            end
+        end)
     end
 end
 

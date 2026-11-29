@@ -113,80 +113,13 @@ local function BuildHome(page)
     local bottom = TRM:LayoutRegenBody(TRM.homeBody, -10, 12, false)
     live:SetHeight(-bottom + 8)
 
-    -- left, below: appearance. One click switches the theme at once.
-    page.lookTitle = SectionTitle(page, "Appearance")
-    page.lookTitle:SetPoint("TOPLEFT", live, "BOTTOMLEFT", 6, -18)
-    page.lookName = Skin.Text(page, "GameFontDisableSmall", nil, "RIGHT")
-    page.lookName:SetPoint("BOTTOMRIGHT", live, "BOTTOMRIGHT", -4, -36)
-    page.looks = {}
-    local n = #Skin.THEME_ORDER
-    local sw = math.floor((LIVE_W + 12 - (n - 1) * 6) / n)
-    for i, key in ipairs(Skin.THEME_ORDER) do
-        local t = Skin.THEMES[key]
-        local b = CreateFrame("Button", nil, page, Skin.TEMPLATE)
-        b:SetSize(sw, 46)
-        b:SetPoint("TOPLEFT", live, "BOTTOMLEFT", (i - 1) * (sw + 6), -46)
-        if b.SetBackdrop then
-            Skin.Rounded(b, 6)
-            b:SetBackdropColor(t.IRON[1], t.IRON[2], t.IRON[3], 1)
-            b:SetBackdropBorderColor(t.EDGE[1], t.EDGE[2], t.EDGE[3], 1)
-        end
-        -- a tiny window: sidebar, the card with ink, an accent line
-        local side = b:CreateTexture(nil, "ARTWORK")
-        side:SetTexture(Skin.FLAT)
-        side:SetVertexColor(t.IRON_2[1], t.IRON_2[2], t.IRON_2[3], 1)
-        side:SetPoint("TOPLEFT", 5, -5)
-        side:SetPoint("BOTTOMLEFT", 5, 5)
-        side:SetWidth(12)
-        local card = b:CreateTexture(nil, "ARTWORK")
-        card:SetTexture(Skin.FLAT)
-        card:SetVertexColor(t.BEIGE_DEEP[1], t.BEIGE_DEEP[2], t.BEIGE_DEEP[3], 1)
-        card:SetPoint("TOPLEFT", side, "TOPRIGHT", 4, 0)
-        card:SetPoint("RIGHT", b, "RIGHT", -5, 0)
-        card:SetHeight(20)
-        local ink = b:CreateTexture(nil, "OVERLAY")
-        ink:SetTexture(Skin.FLAT)
-        ink:SetVertexColor(t.INK[1], t.INK[2], t.INK[3], 1)
-        ink:SetPoint("LEFT", card, "LEFT", 4, 0)
-        ink:SetSize(16, 6)
-        local acc = b:CreateTexture(nil, "ARTWORK")
-        acc:SetTexture(Skin.FLAT)
-        acc:SetVertexColor(t.BEIGE[1], t.BEIGE[2], t.BEIGE[3], 1)
-        acc:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -8)
-        acc:SetSize(18, 2)
-        local line = b:CreateTexture(nil, "ARTWORK")
-        line:SetTexture(Skin.FLAT)
-        line:SetVertexColor(t.TEXT[1], t.TEXT[2], t.TEXT[3], 0.5)
-        line:SetPoint("TOPLEFT", acc, "BOTTOMLEFT", 0, -5)
-        line:SetPoint("RIGHT", card, "RIGHT", -10, 0)
-        line:SetHeight(2)
-        -- the current theme: a ring in its own accent
-        b.ring = CreateFrame("Frame", nil, b, Skin.TEMPLATE)
-        b.ring:SetPoint("TOPLEFT", -3, 3)
-        b.ring:SetPoint("BOTTOMRIGHT", 3, -3)
-        if b.ring.SetBackdrop then
-            b.ring:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12 })
-            b.ring:SetBackdropBorderColor(t.BEIGE[1], t.BEIGE[2], t.BEIGE[3], 1)
-        end
-        b.key = key
-        b:SetScript("OnClick", function() TRM:SetTheme(key) end)
-        b:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            local pt = TRM.db.lang == "pt"
-            GameTooltip:SetText(pt and t.pt or t.name, t.GOLD[1], t.GOLD[2], t.GOLD[3])
-            GameTooltip:AddLine(pt and t.descPt or t.desc, 0.85, 0.85, 0.85, true)
-            GameTooltip:AddLine(pt and "Clique para usar." or "Click to use it.", 0.6, 0.6, 0.6)
-            GameTooltip:Show()
-        end)
-        b:SetScript("OnLeave", GameTooltip_Hide)
-        page.looks[i] = b
-    end
+    -- (1.9.5) the Appearance theme picker lived here; it moved to Settings in 1.6.0 and the dead block was removed.
 
     -- left, bottom: the farm target, with what you need and how your tries went
     page.farmTitle = SectionTitle(page, "Target farm")
-    page.farmTitle:SetPoint("TOPLEFT", page.looks[1], "BOTTOMLEFT", 6, -16)
+    page.farmTitle:SetPoint("TOPLEFT", live, "BOTTOMLEFT", 6, -20)
     local fc = Box(page)
-    fc:SetPoint("TOPLEFT", page.looks[1], "BOTTOMLEFT", 0, -42)
+    fc:SetPoint("TOPLEFT", page.farmTitle, "BOTTOMLEFT", -6, -10)
     fc:SetWidth(LIVE_W + 12)
     fc:SetHeight(114)          -- room so the three lines never touch the buttons
     fc.icon = fc:CreateTexture(nil, "ARTWORK")
@@ -467,7 +400,7 @@ local function BuildHome(page)
         return b
     end
     page.folds = {
-        live = FoldButton(page.liveTitle, "live"), look = FoldButton(page.lookTitle, "look"),
+        live = FoldButton(page.liveTitle, "live"),
         farm = FoldButton(page.farmTitle, "farm"), set = FoldButton(page.setTitle, "set"),
         opt = FoldButton(page.optTitle, "opt"), ins = FoldButton(page.insTitle, "ins"),
     }
@@ -476,12 +409,6 @@ local function BuildHome(page)
         for key, b in pairs(page.folds) do b.v:SetShown(F(key)) end         -- "+" when folded
         live:SetShown(not F("live"))
         live:SetHeight(F("live") and 1 or liveH)
-        -- (1.6.0) Appearance moved to Settings (sidebar > Settings): the theme
-        -- picker is hidden here and Target farm sits right under the regen box
-        for _, s in ipairs(page.looks) do s:Hide() end
-        page.lookName:Hide()
-        page.lookTitle:Hide()
-        page.folds.look:Hide()
         page.farmTitle:ClearAllPoints()
         page.farmTitle:SetPoint("TOPLEFT", live, "BOTTOMLEFT", 6, -20)
         fc:ClearAllPoints()
@@ -584,11 +511,6 @@ local function RefreshHome(page)
     page.popBtn:SetText(HL("popOut"))
     page.popBtn:SetSelected(TRM.hud and TRM.hud:IsShown() or false)
     TRM:UpdateRegenBody(TRM.homeBody)
-    local cur = Skin.theme or "iron"
-    for _, b in ipairs(page.looks) do b.ring:SetShown(b.key == cur) end
-    local ct = Skin.THEMES[cur]
-    page.lookTitle:SetText(TRM.db.lang == "pt" and "Aparência" or "Appearance")
-    page.lookName:SetText(ct and ((TRM.db.lang == "pt") and ct.pt or ct.name) or "")
 
     -- target farm
     local pt = TRM.db.lang == "pt"

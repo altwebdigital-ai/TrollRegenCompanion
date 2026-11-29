@@ -73,7 +73,7 @@ local EXACT = {
     ["Level 60"] = "Nível 60",
     ["Nothing missing on your numbers."] = "Não falta nada nos seus números.", ["Objective"] = "Objetivo",
     ["Pick a boss"] = "Escolha um chefe", ["Pick a fight on the left."] = "Escolha uma luta à esquerda.",
-    ["Recent"] = "Recentes", ["Reset swaps"] = "Desfazer trocas", ["Scan AH"] = "Escanear leilão",
+    ["Recent"] = "Recentes", ["Reset swaps"] = "Desfazer trocas",
     ["Set as farm target"] = "Definir como alvo de farm", ["Clear farm target"] = "Limpar alvo de farm",
     ["Show optional"] = "Mostrar opcionais", ["Show:"] = "Mostrar:", ["Sort:"] = "Ordenar:", ["Filter:"] = "Filtro:",
     ["Spirit / HP5 loot"] = "Loot de Espírito / HP5", ["The boss"] = "O chefe", ["The set, slot by slot"] = "O conjunto, espaço por espaço",
@@ -97,12 +97,7 @@ local EXACT = {
 
 local PHRASES = {
     { "Farm target:", "Alvo de farm:" }, { "none - pick a boss and press Set as farm target", "nenhum - escolha um chefe e clique em Definir como alvo de farm" },
-    { "Drops from ", "Cai de " }, { " plan|r (you are level ", "|r - plano (você está no nível " }, { "Last scan ", "Última varredura há " }, { " items for sale", " itens à venda" },
-    { "No scan yet: open the auction house and press Scan AH.", "Nenhuma varredura ainda: abra o leilão e clique em Escanear leilão." },
-    { "auction house closed", "leilão fechado" }, { "Upgrades for sale: ", "Melhorias à venda: " },
-    { "(loading ", "(carregando " }, { " items...)", " itens...)" }, { "BEST DEAL", "MELHOR OFERTA" }, { "most upgrade per gold", "mais melhoria por ouro" },
-    { "under its usual price", "abaixo do preço normal" }, { "Click: find in AH", "Clique: achar no leilão" },
-    { "gold|r  |cff9c9c9c(0 = no limit)", "ouro|r  |cff9c9c9c(0 = sem limite)" },
+    { "Drops from ", "Cai de " }, { " plan|r (you are level ", "|r - plano (você está no nível " }, 
     { "|r (Stamina + Spirit)  or  ", "|r (Vigor + Espírito)  ou  " }, { "|r (Strength + Spirit)", "|r (Força + Espírito)" },
     { "Today|r ", "Hoje|r " }, { " fights saved", " lutas salvas" }, { " in combat ", " em combate " }, { "|r healed", "|r curados" },
     { " fights match", " lutas combinam" }, { "No fights saved yet.", "Nenhuma luta salva ainda." },

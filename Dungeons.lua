@@ -122,12 +122,20 @@ function D:Source(id)
 end
 
 -- Tips and mechanics with their source attached; nothing without one.
+local function IsPt() return TRM.db and TRM.db.lang == "pt" end
+
+-- (1.9.5) Text in the player's language: the Portuguese field when it exists.
+local function Pick(en, pt)
+    if pt and IsPt() then return pt end
+    return en
+end
+
 local function Sourced(list)
     local out = {}
     for _, t in ipairs(list or {}) do
         local src = Data().sources[t.src]
         if src and src.url and t.text then
-            out[#out + 1] = { text = t.text, source = src, kind = t.kind }
+            out[#out + 1] = { text = Pick(t.text, t.textPt), en = t.text, source = src, kind = t.kind }
         end
     end
     return out
@@ -166,7 +174,7 @@ function D:TipsForTab(tab)
         if src and src.url and t.short then
             for _, k in ipairs(t.tabs or {}) do
                 if k == tab then
-                    out[#out + 1] = { short = t.short, text = t.text, source = src }
+                    out[#out + 1] = { short = Pick(t.short, t.shortPt), text = Pick(t.text, t.textPt), source = src }
                     break
                 end
             end
@@ -176,7 +184,7 @@ function D:TipsForTab(tab)
 end
 
 -- A video with no written notes is a link, not a tip: counted apart.
-local function IsVideo(e) return e.text:find("no written notes", 1, true) ~= nil end
+local function IsVideo(e) return (e.en or e.text):find("no written notes", 1, true) ~= nil end
 D.IsVideo = IsVideo
 
 -- written tips, videos

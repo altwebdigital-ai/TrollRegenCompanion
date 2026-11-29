@@ -44,16 +44,27 @@ local function BuildCommands(page)
             text = text:gsub("%s*[<%[|].*$", "")
             if ChatFrame_OpenChat then ChatFrame_OpenChat(text .. " ") end
         end)
+        -- (1.9.5) the full description on hover (long ones are cut in the row)
+        r:SetScript("OnEnter", function(self)
+            if not (self.c and self.d and self.d ~= "") then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(self.c, 1, 1, 1)
+            GameTooltip:AddLine(self.d, 0.85, 0.85, 0.85, true)
+            GameTooltip:Show()
+        end)
+        r:SetScript("OnLeave", function() GameTooltip:Hide() end)
         return r
     end, function(r, e)
         if e.group then
             r.c = nil
+            r.d = nil
             r.bg:SetAlpha(0)
             r.cmd:SetText(Skin.HEX.accent .. (HelpPT() and e.groupPt or e.group) .. "|r")
             r.desc:SetText("")
             return
         end
         r.c = e[1]
+        r.d = HelpPT() and e[3] or e[2]
         r.bg:SetAlpha(1)
         r.cmd:SetText(Skin.HEX.bright .. e[1] .. "|r")
         r.desc:SetText(HelpPT() and e[3] or e[2])

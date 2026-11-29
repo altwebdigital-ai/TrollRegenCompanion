@@ -54,6 +54,15 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.9.5", date = "2026-11-28", by = "Azr", itemsPt = {
+        "As dicas de masmorra, as mecânicas dos chefes e o básico de regen de Troll agora aparecem em português (os nomes do jogo continuam em inglês, como no cliente). A busca acha uma dica pela palavra em português ou em inglês.",
+        "Em combate a janela de regen mostra só a regen e a vida com o número grande; a luta, as estatísticas, a linha de solo, os buffs e os atalhos se recolhem (dá para mudar nas Opções). Ao fechar as Opções do jogo ou o \"Tipos...\", o Companion volta na aba em que você estava.",
+        "Botões maiores na janela de regen, o texto completo de cada comando ao passar o mouse, a dica da Lista de desejos não sai mais da página, e os últimos textos em inglês (contagem das listas, \"Luta em\", \"Desconhecido\") agora em português. NÃO TESTADA NO JOGO.",
+    }, items = {
+        "Dungeon tips, boss mechanics and the Troll regen basics now show in Portuguese when the add-on is in Portuguese (game names stay in English, as on the client). Search finds a tip by a Portuguese or an English word.",
+        "In combat the regen window shows only regen and health with the big number; the fight, stats, solo line, buffs and shortcuts fold away (change it in Options). Closing the game's Settings or \"Types...\" brings the Companion back on the tab you were on.",
+        "Bigger buttons on the regen window, every command's full text on hover, a Wishlist hint that no longer runs off the page, and the last English bits (list counts, \"Pull in\", \"Unknown\") now in Portuguese. NOT TESTED IN GAME.",
+    } },
     { version = "1.9.4", date = "2026-11-28", by = "Azr", itemsPt = {
         "Nada que você construiu some sem perguntar: Restaurar trocas, Restaurar valores e os pesos de Fúria/Proteção pedem confirmação. Um item \"Conseguido\" na lista de desejos volta com Shift + clique direito.",
         "As abas dizem o que falta em vez de parecerem vazias: Questie, OneForAll, DungeonJournal e Spirit Watch aparecem pelo nome quando estão desligados, e Talentos diz o que enviar se o jogo não entregar as árvores. Cliques que não fazem nada explicam o motivo.",

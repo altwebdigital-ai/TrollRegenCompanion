@@ -83,7 +83,7 @@ local TEXT = {
         options = "Options", lang = "Language: English  |cff9c9c9c(click for Português)|r",
         locked = "Locked in place - click to unlock", unlocked = "Click to lock the window in place",
         o_pulls = "Fight history", o_buffs = "Spirit buffs & food", o_gear = "Spirit gear",
-        o_bis = "Best gear set", o_ah = "Auction house: Spirit upgrades", o_dungeons = "Dungeons: solo targets",
+        o_bis = "Best gear set", o_dungeons = "Dungeons: solo targets",
         o_home = "Open the Companion (/trc)", o_calc = "Worth swapping? Drag two items in (/trc calc)",
     },
     pt = {
@@ -100,7 +100,7 @@ local TEXT = {
         options = "Opções", lang = "Idioma: Português  |cff9c9c9c(clique para English)|r",
         locked = "Travada no lugar - clique para destravar", unlocked = "Clique para travar a janela no lugar",
         o_pulls = "Histórico de lutas", o_buffs = "Buffs e comida de Espírito", o_gear = "Equipamento de Espírito",
-        o_bis = "Melhor conjunto", o_ah = "Leilão: melhorias de Espírito", o_dungeons = "Masmorras: alvos de solo",
+        o_bis = "Melhor conjunto", o_dungeons = "Masmorras: alvos de solo",
         o_home = "Abrir o Companion (/trc)", o_calc = "Vale a pena trocar? Arraste dois itens (/trc calc)",
     },
 }
@@ -244,7 +244,7 @@ local function Pill(parent, w, onClick)
     local b = CreateFrame("Button", nil, parent, Skin.TEMPLATE)
     b:SetSize(w, 15)
     Skin.Backdrop(b, Skin.IRON_2, 1, Skin.FIELD_EDGE)
-    b.text = Font(b, FONT_WORD, 8, BEIGE, "CENTER")
+    b.text = Font(b, FONT_WORD, 10, BEIGE, "CENTER")   -- (1.9.5) 8 -> 10
     b.text:SetPoint("CENTER", 0, 0)
     b:SetScript("OnClick", onClick)
     b.hl = b:CreateTexture(nil, "HIGHLIGHT")
@@ -485,18 +485,18 @@ function TRM:InitHUD()
     local close = Skin.CloseButton(hud, function() TRM:ToggleHUD() end)
     close:SetSize(18, 18)
     close:SetPoint("TOPRIGHT", -5, -6)
-    local opts = Skin.IconButton(hud, "Interface\\Icons\\INV_Misc_Gear_01", 13, function() return TRM:L("options") end,
+    local opts = Skin.IconButton(hud, "Interface\\Icons\\INV_Misc_Gear_01", 16, function() return TRM:L("options") end,
         function() if TRM.OpenOptions then TRM:OpenOptions() end end)
     opts:SetPoint("RIGHT", close, "LEFT", -6, 0)
-    local book = Skin.IconButton(hud, "Interface\\Icons\\INV_Misc_Book_09", 13, function() return TRM:L("o_home") end,
+    local book = Skin.IconButton(hud, "Interface\\Icons\\INV_Misc_Book_09", 16, function() return TRM:L("o_home") end,
         function() TRM:OpenBook("home") end)
     book:SetPoint("RIGHT", opts, "LEFT", -6, 0)
-    local calc = Skin.IconButton(hud, "Interface\\Icons\\INV_Misc_Coin_17", 13, function() return TRM:L("o_calc") end,
+    local calc = Skin.IconButton(hud, "Interface\\Icons\\INV_Misc_Coin_17", 16, function() return TRM:L("o_calc") end,
         function() TRM:ToggleCalculator() end)
     calc:SetPoint("RIGHT", book, "LEFT", -6, 0)
     calc:SetShown(TRM.db.calcWindow ~= false)
     hud.calcBtn = calc
-    local lang = Pill(hud, 22, function()
+    local lang = Pill(hud, 24, function()   -- (1.9.5) icons 16 px, pill 24 wide; fits (title ~125 px + buttons ~125 px of 300)
         -- (1.8.6) one way for every language switch (also /trm lang, Options)
         TRM:SetLanguage()
     end)
@@ -817,8 +817,21 @@ end
 function TRM:CombatCollapse(key)
     local c = self.char.combatCollapse
     if c == nil then
-        c = { buffs = true, footer = true }
+        -- (1.9.5) in combat only regen + health show by default
+        c = { buffs = true, footer = true, pull = true, stats = true, solo = true }
         self.char.combatCollapse = c
+        self.char.combatCollapse195 = true
+    elseif not self.char.combatCollapse195 then
+        -- (1.9.5) one-time: a saved table that is still exactly the old default was never chosen, so it gets the new default
+        self.char.combatCollapse195 = true
+        local n, only = 0, true
+        for k, val in pairs(c) do
+            n = n + 1
+            if not (val and (k == "buffs" or k == "footer")) then only = false end
+        end
+        if only and n == 2 then
+            c.pull, c.stats, c.solo = true, true, true
+        end
     end
     return c[key] and true or false
 end
@@ -910,8 +923,14 @@ function TRM:LayoutRegenBody(v, y, pad, foldable)
         v.healthBar:Hide()
     end
     if shown("regen") or shown("health") then
-        Place(card, v.solo, cy, 18, 11, 11)
-        cy = cy - 25
+        -- (1.9.5) the solo line folds in combat too (it has no section of its own)
+        if foldable and self.hudCollapsed and self:CombatCollapse("solo") then
+            v.solo:Hide()
+            cy = cy - 3
+        else
+            Place(card, v.solo, cy, 18, 11, 11)
+            cy = cy - 25
+        end
         Place(parent, card, cardTop, -cy, pad - 2, pad - 2)
         y = y + cy - 8
     else

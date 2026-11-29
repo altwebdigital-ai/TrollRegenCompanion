@@ -1511,7 +1511,7 @@ function Skin.List(parent, rowH, numRows, makeRow, fill)
             self.thumb:SetPoint("TOPRIGHT", 0, -(h - th) * (self.offset / maxOff))
             self.thumb:Show()
             self.track:Show()
-            self.footer:SetText(string.format("%d-%d of %d", self.offset + 1, math.min(n, self.offset + numRows), n))
+            self.footer:SetText(string.format((TRM.db and TRM.db.lang == "pt") and "%d-%d de %d" or "%d-%d of %d", self.offset + 1, math.min(n, self.offset + numRows), n))
         else
             self.thumb:Hide()
             self.track:Hide()

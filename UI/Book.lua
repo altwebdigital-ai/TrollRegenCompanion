@@ -6,10 +6,10 @@ local Skin = TRM.Skin
 local BK = {}
 TRM.BookUI = BK
 
--- Log window with four tabs: Pulls (Details-style history), Buffs, Gear, BiS Set.
+-- (1.9.5) The Companion window: sidebar tabs in four groups (Regen, Gear, Dungeons & talents, Help), see TAB_DEFS.
 
 local BW, BH = 1200, 700            -- default size; the window can be resized
-local MIN_W, MIN_H = 1080, 680      -- Home stacks regen, Appearance and Target farm on the left
+local MIN_W, MIN_H = 1080, 680      -- Home stacks regen and Target farm on the left
 local tabs = {}
 local pages = {}
 
@@ -200,9 +200,12 @@ function TRM:SearchAll(q)
                         go = function() TRM:ShowBoss(d.key, b.name) end })
                 end
                 for _, t in ipairs(D:TipsFor(b.name)) do
-                    if not D.IsVideo(t) and t.text:lower():find(q, 1, true) then
-                        local i = t.text:lower():find(q, 1, true)
-                        local snip = t.text:sub(math.max(1, i - 18), i + #q + 26)
+                    -- (1.9.5) in Portuguese the tip shows in PT, but an English word still finds it
+                    local body = t.text
+                    if not t.text:lower():find(q, 1, true) and t.en and t.en:lower():find(q, 1, true) then body = t.en end
+                    if not D.IsVideo(t) and body:lower():find(q, 1, true) then
+                        local i = body:lower():find(q, 1, true)
+                        local snip = body:sub(math.max(1, i - 18), i + #q + 26)
                         AddResult(out, seen, { kind = "Tip", label = b.name .. ": ..." .. snip .. "...", score = 3,
                             icon = "Interface\\Icons\\INV_Misc_Note_01", go = function() TRM:ShowBoss(d.key, b.name) end })
                         break
@@ -558,8 +561,9 @@ local function CreateBook()
     -- (Appearance, fonts, alerts...)
     do
         local t = Skin.Tab(side, pt and "Configurações" or "Settings", "Interface\\Icons\\Trade_Engineering", SIDEBAR_W - 4, function()
+            local cur = BK.book.current       -- (1.9.5) the Companion comes back on this tab when the options close
             BK.book:Hide()            -- the options panel opens underneath otherwise
-            if TRM.OpenOptions then TRM:OpenOptions() end
+            if TRM.OpenOptions then TRM:OpenOptions(nil, cur) end
         end)
         t:SetHeight(TAB_H)
         t:SetPoint("TOPLEFT", 0, y)
@@ -720,7 +724,7 @@ end
 -- Tab names and the header follow the EN/PT switch.
 local TAB_PT = {
     home = "Início", pulls = "Lutas", buffs = "Buffs e comida", gear = "Equipamento de Espírito", bis = "Melhor conjunto",
-    ah = "Leilão", dungeons = "Masmorras", upgrades = "Melhorias fáceis", talents = "Talentos", wishlist = "Lista de desejos", calc = "Calculadora",
+    dungeons = "Masmorras", upgrades = "Melhorias fáceis", talents = "Talentos", wishlist = "Lista de desejos", calc = "Calculadora",
     commands = "Comandos", changelog = "Novidades",
 }
 local function ApplyLanguage()

@@ -60,7 +60,11 @@ local function BuildWishlist(page)
     title:SetPoint("TOPLEFT", 8, -6)
     title:SetText(L2("Wishlist", "Lista de desejos"))
     page.hint = Skin.Text(page, "GameFontHighlightSmall")
-    page.hint:SetPoint("LEFT", title, "RIGHT", 12, 0)
+    -- (1.9.5) its own line under the title, wrapped at the page width (PT is longer)
+    page.hint:SetPoint("TOPLEFT", 8, -28)
+    page.hint:SetPoint("TOPRIGHT", -8, -28)
+    page.hint:SetJustifyH("LEFT")
+    page.hint:SetWordWrap(true)
     page.hint:SetTextColor(0.75, 0.70, 0.58)
     page.hint:SetText(L2("Star items anywhere (click the star or right-click the row). Farm: the boss becomes your target. Map: the quest giver goes on your map.",
         "Marque itens em qualquer lugar (clique na estrela ou com o botão direito na linha). Farmar: o chefe vira seu alvo. Mapa: quem dá a missão aparece no seu mapa."))
@@ -264,7 +268,7 @@ local function BuildWishlist(page)
             r.right2:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -10, 6)
         end
     end)
-    page.list:SetPoint("TOPLEFT", 4, -32)
+    page.list:SetPoint("TOPLEFT", 4, -58)   -- (1.9.5) was -32: the hint has its own line now
     page.list:SetPoint("BOTTOMRIGHT", -4, 22)
     -- (1.9.4) one quiet note, not per row: prices need Spirit Watch
     page.swNote = Skin.Text(page, "GameFontDisableSmall")

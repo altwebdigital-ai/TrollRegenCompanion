@@ -3,7 +3,7 @@ local ADDON_NAME, TRM = ...
 _G.TrollRegenCompanion = TRM
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
-TRM.version = "1.9.4"
+TRM.version = "1.9.5"
 TRM.color = "|cff3fe08a"
 TRM.MAX_PULLS = 100     -- pull history keeps only the most recent 100
 
@@ -476,7 +476,7 @@ function TRM:EndPull()
     end
     table.sort(names, function(a, b) return p.enemies[a] > p.enemies[b] end)
     p.enemyNames = names
-    p.name = bestName or ((p.zone and p.zone ~= "") and ("Pull in " .. p.zone)) or "Unknown"
+    p.name = bestName or ((p.zone and p.zone ~= "") and (L2("Pull in ", "Luta em ") .. p.zone)) or L2("Unknown", "Desconhecido")   -- (1.9.5) PT
     p.enemies = nil
     p.start = nil
 
@@ -955,7 +955,7 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
         end
     elseif cmd == "minimap" then
         TRM:ToggleMinimapButton()
-    elseif cmd == "scan" or cmd == "status" then
+    elseif cmd == "scan" then   -- (1.9.5) "status" is handled above; the duplicate here was never reached
         if TRM.Scanner then
             local pct, found, done = TRM.Scanner:Progress()
             if done then
