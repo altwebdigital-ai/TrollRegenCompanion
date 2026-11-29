@@ -427,33 +427,48 @@ local function RefreshDungeonDetail(page)
     -- loot worth having
     -- only upgrades over what you wear, of the armor/weapon types switched on
     -- (necks, rings, trinkets and cloaks always pass the type switches)
+    -- (1.8.7) up front: only the Spirit / HP5 drops of the armor and weapon
+    -- types you use (Options -> Weapons and armor), upgrades first; the whole
+    -- loot table is folded below it
     local loot = D:Loot(dungeon, boss)
-    if #loot > 0 and flow:Section("spirit", L2("Spirit / HP5 loot", "Loot de Espírito / HP5"), ICON.spirit, #loot) then
-        local shown = 0
-        for _, l in ipairs(loot) do
-            local name, link, quality = TRM.API.GetItemInfo(l.id)
-            if not name and BK.WaitItem then BK.WaitItem(l.id) end
-            local gain, item
-            if TRM.ItemUpgradeFor then gain, item = TRM.ItemUpgradeFor(link or ("item:" .. l.id)) end
-            -- item data not loaded yet: show it rather than hide a possible upgrade
-            local keep = not item or (TRM:ItemTypeAllowed(item) and (gain or 0) > 0.05)
-            if keep then
-                shown = shown + 1
-                local hex = "ffffffff"
-                if quality and TRM.API.GetItemQualityColor then
-                    local _, _, _, h = TRM.API.GetItemQualityColor(quality)
-                    hex = h or hex
-                end
-                local stats = {}
-                if l.spi > 0 then stats[#stats + 1] = l.spi .. L2(" Spirit", " de Espírito") end
-                if l.hp5 > 0 then stats[#stats + 1] = l.hp5 .. " HP5" end
-                if item and gain then stats[#stats + 1] = string.format(L2("+%.0f score", "+%.0f de pontuação"), gain) end
-                local fs = flow:Text(string.format("%s|c%s%s|r  |cff3fe08a%s|r", BK.ItemIconTag(l.id), hex, name or ("item " .. l.id), table.concat(stats, ", ")), nil, nil, 4)
-                flow:ItemHover(fs, l.id)
-            end
+    local mine = {}
+    for _, l in ipairs(loot) do
+        local name, link, quality = TRM.API.GetItemInfo(l.id)
+        if not name and BK.WaitItem then BK.WaitItem(l.id) end
+        local gain, item
+        if TRM.ItemUpgradeFor then gain, item = TRM.ItemUpgradeFor(link or ("item:" .. l.id)) end
+        -- item data not loaded yet: show it rather than hide a possible upgrade
+        if not item or TRM:ItemTypeAllowed(item) then
+            mine[#mine + 1] = { l = l, name = name, quality = quality, gain = item and gain or nil, up = item ~= nil and (gain or 0) > 0.05 }
         end
-        if shown == 0 then
-            flow:Text(L2("Nothing here beats what you wear (or its type is switched off).", "Nada aqui é melhor do que você usa (ou o tipo está desligado)."), "GameFontDisableSmall", nil, 3)
+    end
+    table.sort(mine, function(a, b)
+        if a.up ~= b.up then return a.up end
+        return (a.gain or 0) > (b.gain or 0)
+    end)
+    if #loot > 0 and flow:Section("spirit", L2("Spirit / HP5 loot for you", "Loot de Espírito / HP5 para você"), ICON.spirit, #mine) then
+        for _, m in ipairs(mine) do
+            local l = m.l
+            local hex = "ffffffff"
+            if m.quality and TRM.API.GetItemQualityColor then
+                local _, _, _, h = TRM.API.GetItemQualityColor(m.quality)
+                hex = h or hex
+            end
+            local stats = {}
+            if l.spi > 0 then stats[#stats + 1] = l.spi .. L2(" Spirit", " de Espírito") end
+            if l.hp5 > 0 then stats[#stats + 1] = l.hp5 .. " HP5" end
+            local tail = ""
+            if m.up then
+                tail = string.format(L2("  |cffffd100+%.0f over yours|r", "  |cffffd100+%.0f sobre o seu|r"), m.gain)
+            elseif m.gain then
+                tail = L2("  |cff9c9c9cyou wear better|r", "  |cff9c9c9cvocê usa melhor|r")
+            end
+            local fs = flow:Text(string.format("%s|c%s%s|r  |cff3fe08a%s|r%s", BK.ItemIconTag(l.id), hex, m.name or ("item " .. l.id), table.concat(stats, ", "), tail), nil, nil, 4)
+            flow:ItemHover(fs, l.id)
+        end
+        if #mine == 0 then
+            flow:Text(L2("No Spirit / HP5 drop of the types you use here (Options -> Weapons and armor). All drops are below.",
+                "Nenhum drop de Espírito / HP5 dos tipos que você usa aqui (Opções -> Armas e armaduras). Todos os drops estão abaixo."), "GameFontDisableSmall", nil, 3)
         end
     end
 
@@ -466,7 +481,8 @@ local function RefreshDungeonDetail(page)
     local src = {}
     if _G.ForeverDungeonJournal_NS then src[#src + 1] = "DungeonJournal (Exehn)" end
     if _G.OneForAll and _G.OneForAll.GetDropChance then src[#src + 1] = L2("drop chances: OneForAll (Smoergi)", "chances de drop: OneForAll (Smoergi)") end
-    if #all > 0 and flow:Section("loot", L2("Loot table", "Tabela de loot"), ICON.loot, #all) then
+    -- (1.8.7) a new key: folded for everyone until opened ([+] remembers it)
+    if #all > 0 and flow:Section("allloot", L2("All drops", "Todos os drops"), ICON.loot, #all, true) then
         for _, l in ipairs(all) do
             local name, link, quality = TRM.API.GetItemInfo(l.id)
             if not name and BK.WaitItem then BK.WaitItem(l.id) end
@@ -496,7 +512,7 @@ local function RefreshDungeonDetail(page)
         end
         flow:Text(L2("Source: ", "Fonte: ") .. table.concat(src, ", "), "GameFontNormalSmall", BRONZE, 5)
     elseif #all == 0 and #recs == 0 and not (_G.ForeverDungeonJournal_NS or _G.OneForAll) then
-        flow:Section("loot", L2("Loot table", "Tabela de loot"), ICON.loot)
+        flow:Section("allloot", L2("All drops", "Todos os drops"), ICON.loot)
         flow:Text(L2("Install DungeonJournal or OneForAll to see every drop of this boss here.", "Instale o DungeonJournal ou o OneForAll para ver aqui todos os drops deste chefe."), "GameFontDisableSmall", nil, 4)
     end
 

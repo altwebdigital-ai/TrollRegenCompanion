@@ -52,6 +52,11 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.8.7", date = "2026-11-28", by = "Azr", items = {
+        "Dungeons: a boss page opens on what matters to you - its Spirit / HP5 drops of the armor and weapons you use, upgrades first with how much they beat yours. The whole loot table waits folded under \"All drops\".",
+        "Pulls: four cards on top answer the big questions at a glance - your longest fight, where regen healed most, your best regen and the enemy you fight most. A click opens that fight.",
+        "Talents: round icons like the game's own, and the build list says what each build is for and whose it is (the two Protection 1-60 builds no longer look the same). NOT TESTED IN GAME.",
+    } },
     { version = "1.8.6", date = "2026-11-28", by = "Azr", items = {
         "Prices are easier to read: the number with the game's own coin, so 42 silver no longer reads like \"4200\" (Wishlist).",
         "Nothing you can't undo happens by accident: deleting a pull, /trm wipe and replacing a talent plan now ask first.",

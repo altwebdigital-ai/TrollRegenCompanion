@@ -17,6 +17,7 @@ local KUNGEN = "https://worldofwarcraft.blizzard.com/en-us/forever/eu/armory/cha
 TRM.TalentBuilds = {
     kt_prot = {
         name = "Protection 1-60", pt = "Protection 1-60", author = "KallTorak", url = KT_PROT,
+        use = "Sword and board 1-60, no respec: the regen tank", usePt = "Espada e escudo 1-60, sem respec: o tanque de regen",
         icon = "Interface\\Icons\\INV_Shield_06",
         about = "Sword and board from 1 to 60, no respec: Shield Specialization gives rage on block, the build comes online with Shield Block at 16. Protection up to Shield Slam at 40, then 20 points in Fury for crit and rage.",
         aboutPt = "Espada e escudo do 1 ao 60, sem respec: Shield Specialization dá raiva ao bloquear, a build engrena com Shield Block no 16. Protection até Shield Slam no 40, depois 20 pontos em Fury para crítico e raiva.",
@@ -34,6 +35,7 @@ TRM.TalentBuilds = {
     },
     ahl_prot = {
         name = "Protection 1-60", pt = "Protection 1-60", author = "Ahlaundoh (Mobalytics Verified)", url = AHL,
+        use = "Protection from 16, with Defiance", usePt = "Proteção desde o 16, com Defiance",
         icon = "Interface\\Icons\\Ability_Warrior_DefensiveStance",
         about = "Protection comes online as early as 16. Defiance instead of Improved Sunder Armor, Shield Slam at 40, then Fury (Cruelty, Lingering Rage, Enrage) and a little Arms.",
         aboutPt = "Protection engrena já no 16. Defiance no lugar de Improved Sunder Armor, Shield Slam no 40, depois Fury (Cruelty, Lingering Rage, Enrage) e um pouco de Arms.",
@@ -48,6 +50,7 @@ TRM.TalentBuilds = {
     },
     ahl_fury = {
         name = "Fury 1-60", pt = "Fury 1-60", author = "Ahlaundoh (Mobalytics Verified)", url = AHL,
+        use = "Dual wield damage, strong from 36", usePt = "Dano com duas armas, forte a partir do 36",
         icon = "Interface\\Icons\\Ability_Warrior_InnerRage",
         about = "Fury doesn't really come online until 36: Cruelty and Unbridled Wrath first, dual wield, Death Wish at 30, Flurry, Bloodthirst at 40.",
         aboutPt = "Fury só engrena de verdade no 36: Cruelty e Unbridled Wrath primeiro, duas armas, Death Wish no 30, Flurry, Bloodthirst no 40.",
@@ -64,6 +67,7 @@ TRM.TalentBuilds = {
     },
     ahl_arms = {
         name = "Arms 1-60", pt = "Arms 1-60", author = "Ahlaundoh (Mobalytics Verified)", url = AHL,
+        use = "Two-target damage, little sustain", usePt = "Dano em dois alvos, pouca sustentação",
         icon = "Interface\\Icons\\Ability_Warrior_SavageBlow",
         about = "Strong two-target damage with Sweeping Strikes at 30, Mortal Strike at 40, but no sustain. Then Fury for Cruelty, Unbridled Wrath and Enrage.",
         aboutPt = "Dano forte em dois alvos com Sweeping Strikes no 30, Mortal Strike no 40, mas sem sustentação. Depois Fury para Cruelty, Unbridled Wrath e Enrage.",
@@ -80,6 +84,7 @@ TRM.TalentBuilds = {
     },
     kungen = {
         name = "Fury / Prot (level 60)", pt = "Fury / Prot (nível 60)", author = "Kungen's armory", url = KUNGEN,
+        use = "A level 60 spec to look at, points only", usePt = "Uma spec de nível 60 para consultar, só os pontos",
         icon = "Interface\\Icons\\Ability_Warrior_BattleShout",
         about = "Not a guide: the spec on the level 60 warrior 'Kungen' (guild Nihilum, EU) on the WoW Forever armory, 27 Nov 2026. Points only; the order is just tier by tier.",
         aboutPt = "Não é um guia: a spec do guerreiro nível 60 'Kungen' (guilda Nihilum, EU) na armory do WoW Forever, 27 nov 2026. Só os pontos; a ordem é apenas fileira por fileira.",

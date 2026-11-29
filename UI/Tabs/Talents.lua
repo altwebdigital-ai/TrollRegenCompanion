@@ -294,6 +294,22 @@ local function TalentButton(parent)
     b.ring:SetPoint("TOPLEFT", -5, 5)
     b.ring:SetPoint("BOTTOMRIGHT", 5, -5)
     b.ring:Hide()
+    -- (1.8.7) round, like the game's talent buttons, instead of hard squares:
+    -- the icon, its coloured edge and the next-pick ring are cut to a circle
+    -- (the same mask Atlas and Details use on this client)
+    if b.CreateMaskTexture then
+        for _, tex in ipairs({ b.icon, b.edge, b.ring }) do
+            local m = b:CreateMaskTexture()
+            m:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            m:SetAllPoints(tex)
+            tex:AddMaskTexture(m)
+        end
+        -- the rank sits on a small badge under the circle
+        b.rankBg:ClearAllPoints()
+        b.rankBg:SetPoint("TOP", b, "BOTTOM", 0, 4)
+        b.goal:ClearAllPoints()
+        b.goal:SetPoint("TOPLEFT", -4, 5)
+    end
     b:SetScript("OnEnter", function(self)
         if not self.t then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -730,13 +746,17 @@ local function RefreshTalents(page)
     end
     local nm, by = Label(talentBuild)
     page.pickBtn:SetText(nm .. "  |cffa09c92-  " .. by .. "|r")
+    -- (1.8.7) each row: the build and whose it is, then what it is for (two
+    -- "Protection 1-60" used to look the same)
     for i, k in ipairs(page.menu.rows) do
         local row = page.menu[i]
         local rn, rb = Label(k)
-        row.name:SetText(rn)
+        local bd = TRM.TalentBuilds[k]
+        local who = rb and rb:gsub("%s*%(.-%)", "") or ""
+        row.name:SetText(bd and (rn .. "  |cffa09c92· " .. who .. "|r") or rn)
         row.name:SetTextColor(k == talentBuild and Skin.BEIGE[1] or Skin.TEXT[1], k == talentBuild and Skin.BEIGE[2] or Skin.TEXT[2],
             k == talentBuild and Skin.BEIGE[3] or Skin.TEXT[3])
-        row.by:SetText(rb)
+        row.by:SetText(bd and bd.use and TT(bd.use, bd.usePt) or rb)
     end
     local src = TRM.TalentBuilds[talentBuild]
     page.about:SetText((b and TT(b.about, b.aboutPt) or "")
@@ -771,7 +791,7 @@ local function RefreshTalents(page)
             local w = f:GetWidth()
             local gapX = math.max(TAL_SIZE + 6, math.floor((w - 24 - TAL_SIZE) / 3))
             local left = math.floor((w - (gapX * 3 + TAL_SIZE)) / 2)
-            local top, gapY = 52, math.max(TAL_SIZE + 10, math.floor((f:GetHeight() - 64 - TAL_SIZE) / 6))
+            local top, gapY = 52, math.max(TAL_SIZE + 16, math.floor((f:GetHeight() - 64 - TAL_SIZE) / 6))   -- (1.8.7) room for the rank badge under the circle
             local pos = {}
             for k, t in ipairs(tb.talents) do
                 local btn = f.buttons[k]
