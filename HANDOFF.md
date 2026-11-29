@@ -1,7 +1,18 @@
 # Troll Regen Companion — handoff
 
-Made by **Azr** (inspired by KallTorak). Current version: **1.8.5** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
+Made by **Azr** (inspired by KallTorak). Current version: **1.9.2** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
 Nothing below has been tested in-game by the assistant: every change was checked with the tools in `tools/` only.
+The work board (what's next, what's waiting for an in-game test) is `docs/ROADMAP.md`; the audit is `docs/TRC-study.md`.
+
+## (1.8.6 - 1.9.2) What changed in the code
+- `TRM:Confirm(text, onYes)` (StaticPopup) before anything that can't be undone; `TRM:SetLanguage(lang)` is the one language switch (HUD pill, `/trm lang`, Options > General).
+- `TRM.Money` = number + game coin icon, no "00" parts (same as Spirit Watch's `SW.Money`).
+- Spirit Watch link (`AH.lua`): `TRM:SWDeal(itemRef)`, `TRM:SWOpen`, `TRM:SWDealText` on `SpiritWatch.API.DealFor / Open`; tooltip line (`db.tipAH`), Wishlist rows.
+- `QuestSource.lua`: `Q:Chain` / `Q.ChainLine` (Questie preQuestSingle / preQuestGroup); `TRM.Rep` reads OneForAll's `ARMORY_REPUTATION` live (rank 0-7 there, game standing = rank + 1), used by tooltips, `TRM.SourceFor`, Wishlist and Easy upgrades (4th list from `TRM:EasyUpgrades`).
+- `Craft:Guide()` (crafting by level, outlier = 20%+ over the best non-crafted item of the slot up to its level); Easy upgrades has two modes (`db.upgradeMode`). `TRM.ItemUpgradeFor` returns gain, item, pools.
+- Changelog entries can carry `itemsPt`; `BK.ShowWhatsNew` shows the newest entry once per version (`db.newsSeen`, `/trc news`).
+- Dungeons: Spirit / HP5 loot of your types first, the rest folded ("allloot"); `D:SolosFor` + `DD.solos` / `DD.dungeonSolos` (only numbers the source states) for "Regen to solo it".
+- Pulls headline cards; talent icons masked round (TempPortraitAlphaMask); build list `use` / `usePt` lines.
 
 ## How we work
 - **Every change:** add a line to `TRM.Changelog` in `Data/Help.lua` (newest first), bump `TRM.version` in `Core.lua` **and** `## Version` in the `.toc`, then `git commit` (author Azr, azr@localhost).
