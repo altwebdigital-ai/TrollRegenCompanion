@@ -385,6 +385,49 @@ local function RefreshDungeonDetail(page)
         end
     end
 
+    -- (1.9.2) Regen to solo it: you against players who soloed it, with the
+    -- numbers their source states. The gap becomes HP5 (1 HP5 = 0.2 hp/s) or
+    -- Spirit (this add-on's formula, in combat).
+    local solos = not isList and D:SolosFor(boss.name, dungeon.key) or {}
+    if #solos > 0 and flow:Section("solo", L2("Regen to solo it", "Regen para solar"), "Interface\\Icons\\Spell_Nature_Rejuvenation", #solos) then
+        local p = D:Player()
+        local perSpi = p.model and p.model.hpsPerSpiritCombat
+        flow:Text(string.format(L2("You now: |cff3fe08a%.1f hp/s|r in combat  (%d Spirit, %d HP5)", "Você agora: |cff3fe08a%.1f hp/s|r em combate  (%d de Espírito, %d de HP5)"),
+            p.combatHPS or 0, p.spirit or 0, p.hp5 or 0), "GameFontHighlight", nil, 4)
+        for _, s in ipairs(solos) do
+            local hps = s.hps or (s.perMin and s.perMin / 60) or nil
+            local parts = { s.source.author }
+            if s.level then parts[#parts + 1] = string.format(L2("level %s", "nível %s"), tostring(s.level)) end
+            if s.spirit then
+                parts[#parts + 1] = string.format(L2("%d%s%s Spirit", "%d%s%s de Espírito"), s.spirit,
+                    s.spiritMax and ("-" .. s.spiritMax) or "", s.plus and "+" or "")
+            end
+            if s.hps then parts[#parts + 1] = string.format(L2("%.1f hp/s in combat", "%.1f hp/s em combate"), s.hps) end
+            if s.perMin then parts[#parts + 1] = string.format(L2("%s%d HP per minute in combat", "%s%d de vida por minuto em combate"), s.plus and L2("over ", "mais de ") or "", s.perMin) end
+            local note = s.note and ("  |cff9c9c9c" .. L2(s.note, s.notePt or s.note) .. "|r") or ""
+            local line = flow:Text(table.concat(parts, ", ") .. note, "GameFontHighlightSmall", { 0.85, 0.78, 0.62 }, 3)
+            flow:LinkButton(line, s.source.url)
+            -- what it takes you to match it
+            local gapHps = hps and (hps - (p.combatHPS or 0)) or nil
+            local gapSpi = s.spirit and (s.spirit - (p.spirit or 0)) or nil
+            if gapHps and gapHps > 0.05 then
+                local hp5 = math.ceil(gapHps * 5)
+                local spi = perSpi and perSpi > 0 and math.ceil(gapHps / perSpi) or nil
+                flow:Text(spi and string.format(L2("To match: +%d HP5, or +%d Spirit", "Para igualar: +%d de HP5, ou +%d de Espírito"), hp5, spi)
+                    or string.format(L2("To match: +%d HP5", "Para igualar: +%d de HP5"), hp5), "GameFontHighlightSmall", { 1, 0.62, 0.52 }, 6)
+            elseif gapHps then
+                flow:Text(L2("Your in-combat regen is already at or above theirs.", "A sua regen em combate já está igual ou acima da deles."), "GameFontHighlightSmall", { 0.4, 0.95, 0.5 }, 6)
+            elseif gapSpi and gapSpi > 0 then
+                flow:Text(string.format(L2("To match their Spirit: +%d Spirit", "Para igualar o Espírito: +%d de Espírito"), gapSpi), "GameFontHighlightSmall", { 1, 0.62, 0.52 }, 6)
+            elseif gapSpi then
+                flow:Text(L2("Your Spirit is already at or above theirs.", "O seu Espírito já está igual ou acima do deles."), "GameFontHighlightSmall", { 0.4, 0.95, 0.5 }, 6)
+            end
+        end
+        flow:Text(L2("A reference, not a promise: level, gear, consumables and play count too. Their numbers are what their video or post says.",
+            "Uma referência, não uma promessa: nível, equipamento, consumíveis e jogo também contam. Os números são os que o vídeo ou post deles diz."),
+            "GameFontDisableSmall", nil, 6)
+    end
+
     -- the boss itself
     local mech = D:MechanicsFor(boss.name)
     if #mech > 0 then

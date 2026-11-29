@@ -174,6 +174,27 @@ DD.dungeonTips = {
 }
 
 -------------------------------------------------------------------------------
+-- (1.9.2) Solo references: only the numbers the source itself states (copied
+-- from the tips above, same videos). level: number or "lo-hi"; spirit / hps /
+-- perMin only when said; plus = "or more".
+-------------------------------------------------------------------------------
+DD.solos = {
+    ["The Questioner"] = {
+        { src = "kt_questioner", level = 59, spirit = 270, hps = 34.6, note = "deep Protection, buffed", notePt = "Proteção profunda, com buffs" },
+    },
+    ["Withermaw"] = {
+        { src = "kt_withermaw", level = "58-59", spirit = 250, spiritMax = 270, note = "three kills on stream", notePt = "três vitórias na live" },
+    },
+    ["Princess Theradras"] = {
+        { src = "kt_princess", level = 55, spirit = 200, plus = true, note = "deep Protection, 4 levels above her", notePt = "Proteção profunda, 4 níveis acima dela" },
+        { src = "fr_princess", level = 55, spirit = 235 },
+    },
+}
+DD.dungeonSolos = {
+    alcaz = { { src = "kt_alcaz", perMin = 2000, plus = true, note = "boss by boss", notePt = "chefe por chefe" } },
+}
+
+-------------------------------------------------------------------------------
 -- Mechanics (wowcalc.net group guides: a factual base, not solo advice)
 -------------------------------------------------------------------------------
 local function M(src, text) return { src = src, text = text } end

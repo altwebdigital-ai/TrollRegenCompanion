@@ -54,6 +54,13 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.9.2", date = "2026-11-28", by = "Azr", itemsPt = {
+        "Regen para solar: na página de um chefe que alguém já solou (The Questioner, Withermaw, Princess Theradras, os chefes de Alcaz Prison), você vê a sua regen em combate ao lado da de quem solou - nível, Espírito, hp/s, com o link da fonte - e quanto falta para igualar em HP5 ou em Espírito.",
+        "Só números que o vídeo ou post da pessoa diz; a conta para chegar lá usa a fórmula do addon (1 HP5 = 0,2 hp/s). É uma referência, não uma promessa. NÃO TESTADA NO JOGO.",
+    }, items = {
+        "Regen to solo it: on a boss someone has soloed (The Questioner, Withermaw, Princess Theradras, the Alcaz Prison bosses), you see your in-combat regen next to theirs - level, Spirit, hp/s, with the source link - and how much HP5 or Spirit you'd need to match it.",
+        "Only the numbers their own video or post states; the math to get there is the add-on's formula (1 HP5 = 0.2 hp/s). A reference, not a promise. NOT TESTED IN GAME.",
+    } },
     { version = "1.9.1", date = "2026-11-28", by = "Azr", itemsPt = {
         "Ao abrir o Companion depois de uma atualização, um quadro mostra as novidades daquela versão em poucas frases, em português ou inglês. \"Ver tudo\" abre esta aba; \"Entendi\" fecha até a próxima versão.",
         "As novidades da 1.8.6 em diante também estão em português aqui. NÃO TESTADA NO JOGO.",

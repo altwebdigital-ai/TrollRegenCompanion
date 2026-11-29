@@ -133,6 +133,26 @@ local function Sourced(list)
     return out
 end
 
+-- (1.9.2) Players who soloed this boss (or this dungeon), with the numbers
+-- their own video or post states, the source attached; nothing without one.
+function D:SolosFor(bossName, dungeonKey)
+    local out = {}
+    local function Add(list)
+        for _, s in ipairs(list or {}) do
+            local src = Data().sources[s.src]
+            if src and src.url then
+                local e = {}
+                for k, v in pairs(s) do e[k] = v end
+                e.source = src
+                out[#out + 1] = e
+            end
+        end
+    end
+    Add((Data().solos or {})[bossName])
+    Add((Data().dungeonSolos or {})[dungeonKey])
+    return out
+end
+
 function D:TipsFor(bossName) return Sourced(Data().tips[bossName]) end
 function D:MechanicsFor(bossName) return Sourced(Data().mechanics[bossName]) end
 function D:GeneralTips() return Sourced(Data().general) end
