@@ -3,7 +3,7 @@ local ADDON_NAME, TRM = ...
 _G.TrollRegenCompanion = TRM
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
-TRM.version = "1.8.5"
+TRM.version = "1.8.6"
 TRM.color = "|cff3fe08a"
 TRM.MAX_PULLS = 100     -- pull history keeps only the most recent 100
 
@@ -970,10 +970,15 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
         TRM.session = { pulls = 0, time = 0, effective = 0, potential = 0, started = time() }
         TRM:Print(L2("session totals reset.", "totais da sessão zerados."))
     elseif cmd == "wipe" then
-        wipe(TRM.char.pulls)
-        TRM.char.pullCounter = 0
-        TRM:Print(L2("all saved pulls deleted.", "todas as lutas salvas foram apagadas."))
-        if TRM.RefreshBook then TRM:RefreshBook() end
+        -- (1.8.6) asks first: there is no way back
+        TRM:Confirm(string.format(L2("Delete all %d saved pulls? This can't be undone.", "Apagar todas as %d lutas salvas? Não tem volta."), #TRM.char.pulls), function()
+            wipe(TRM.char.pulls)
+            TRM.char.pullCounter = 0
+            TRM:Print(L2("all saved pulls deleted.", "todas as lutas salvas foram apagadas."))
+            if TRM.RefreshBook then TRM:RefreshBook() end
+        end)
+    elseif cmd == "lang" or cmd == "language" or cmd == "idioma" then
+        TRM:SetLanguage(rest ~= "" and rest or nil)
     elseif cmd == "optional" then
         TRM.db.showOptional = not TRM.db.showOptional
         TRM:Print(TRM.db.showOptional and L2("optional buff categories shown.", "categorias opcionais de buffs visíveis.") or L2("optional buff categories hidden.", "categorias opcionais de buffs escondidas."))
@@ -991,6 +996,35 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
     else
         Help()
     end
+end
+
+-- (1.8.6) A yes / no question before something that can't be undone.
+function TRM:Confirm(text, onYes)
+    if not StaticPopupDialogs then return onYes() end
+    StaticPopupDialogs.TROLLREGENCOMPANION_CONFIRM = StaticPopupDialogs.TROLLREGENCOMPANION_CONFIRM or {
+        button1 = YES or "Yes", button2 = NO or "No",
+        timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+    }
+    local d = StaticPopupDialogs.TROLLREGENCOMPANION_CONFIRM
+    d.text = (text:gsub("%%", "%%%%"))       -- the popup formats its text: keep a % as it is
+    d.OnAccept = function() onYes() end
+    StaticPopup_Show("TROLLREGENCOMPANION_CONFIRM")
+end
+
+-- (1.8.6) The language, from anywhere: the HUD pill, /trm lang [en|pt],
+-- Options -> General. The HUD and the Companion switch at once; the Options
+-- pages are built once by the game, so they follow after a /reload.
+function TRM:SetLanguage(lang)
+    lang = lang and lang:lower()
+    if lang == "pt-br" or lang == "ptbr" or lang == "português" or lang == "portugues" then lang = "pt" end
+    if lang == "english" then lang = "en" end
+    if lang ~= "pt" and lang ~= "en" then lang = (self.db.lang == "pt") and "en" or "pt" end
+    self.db.lang = lang
+    if self.ApplyHUDTexts then self:ApplyHUDTexts() end
+    if self.RefreshHUD then self:RefreshHUD() end
+    if self.RebuildBook then self:RebuildBook() elseif self.RefreshBook then self:RefreshBook() end
+    self:Print(lang == "pt" and "idioma: português. As páginas das Opções mudam depois de /reload."
+        or "language: English. The Options pages follow after /reload.")
 end
 
 -- /trc opens the Companion on Home; /trc <command> works like /trm <command>.

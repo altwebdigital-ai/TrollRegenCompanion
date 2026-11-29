@@ -429,8 +429,13 @@ local function BuildHome(page)
     -- Folding: a [-] / [+] after each title hides that box and lets what is
     -- below move up. Saved per character.
     local liveH, scH, optH = live:GetHeight(), sc:GetHeight(), opt:GetHeight()
+    -- (1.8.6) the right column ran past the page: the Krol'dok card starts
+    -- folded while you wear none of it (your own [-] / [+] choice wins)
     function page.Folded(key)
-        return TRM.char.homeFold and TRM.char.homeFold[key] or false
+        local v = TRM.char.homeFold and TRM.char.homeFold[key]
+        if v ~= nil then return v end
+        if key == "set" then return not ((page.setWorn or 0) > 0) end
+        return false
     end
     local function FoldButton(title, key)
         local b = CreateFrame("Button", nil, page)
@@ -449,7 +454,7 @@ local function BuildHome(page)
         b.v:SetPoint("CENTER")
         b:SetScript("OnClick", function()
             TRM.char.homeFold = TRM.char.homeFold or {}
-            TRM.char.homeFold[key] = not page.Folded(key) or nil
+            TRM.char.homeFold[key] = not page.Folded(key)
             TRM:RefreshBook()
         end)
         b:SetScript("OnEnter", function(self)
@@ -671,6 +676,10 @@ local function RefreshHome(page)
     local sc, L2 = page.setCard, page.L2
     local ok, sum = pcall(TRM.Smart.SetSummary, TRM.Smart, "Krol'dok Battlegear")
     if ok and sum then
+        if page.setWorn ~= sum.worn then
+            page.setWorn = sum.worn
+            if page.Relayout then page.Relayout() end
+        end
         page.setTitle:SetText(L2("Krol'dok set or more Spirit?", "Conjunto de Krol'dok ou mais Espírito?"))
         local A = TRM.Smart:Assumptions()
         if sum.net then

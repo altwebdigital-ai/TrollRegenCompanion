@@ -490,11 +490,8 @@ function TRM:InitHUD()
     calc:SetShown(TRM.db.calcWindow ~= false)
     hud.calcBtn = calc
     local lang = Pill(hud, 22, function()
-        TRM.db.lang = (TRM.db.lang == "pt") and "en" or "pt"
-        TRM:ApplyHUDTexts()
-        TRM:RefreshHUD()
-        -- the Companion is rebuilt so every text switches language
-        if TRM.RebuildBook then TRM:RebuildBook() elseif TRM.RefreshBook then TRM:RefreshBook() end
+        -- (1.8.6) one way for every language switch (also /trm lang, Options)
+        TRM:SetLanguage()
     end)
     lang:SetPoint("RIGHT", calc, "LEFT", -7, 0)
     Tip(lang, function() return TRM:L("lang") end)

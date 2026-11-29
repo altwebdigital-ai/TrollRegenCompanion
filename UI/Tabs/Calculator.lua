@@ -38,7 +38,14 @@ local function BuildCalculator(page)
     card.text:SetSpacing(2)
     card.text:SetTextColor(Skin.INK_DIM[1], Skin.INK_DIM[2], Skin.INK_DIM[3])
     card.text:SetShadowOffset(0, 0)
-    card.open = Skin.Button(card, "", 160, 28, function() TRM:OpenCalculator() end)
+    card.open = Skin.Button(card, "", 160, 28, function()
+        if TRM.db.calcWindow == false then
+            TRM.db.calcWindow = true
+            if TRM.hud and TRM.hud.calcBtn then TRM.hud.calcBtn:SetShown(true) end
+            BK.RefreshCalculator(page)
+        end
+        TRM:OpenCalculator()
+    end)
     card.open:SetPoint("RIGHT", -18, 0)
     card.open:SetPrimary(true)
     page.card = card
@@ -99,9 +106,9 @@ local function RefreshCalculator(page)
     card.head:SetText(L("Worth swapping?", "Compensa trocar?"))
     card.text:SetText(L("Open the window and drag the new item in: your item in that slot fills in by itself, and you see right away if you gain or lose health per second.",
         "Abra a janela e arraste o item novo: o seu item daquele espaço entra sozinho, e você vê na hora se ganha ou perde vida por segundo."))
+    -- (1.8.6) turned off in Options: the button turns it back on and opens it
     local enabled = TRM.db.calcWindow ~= false
-    card.open:SetText(enabled and L("Open the window", "Abrir a janela") or L("Off in Options", "Desligada nas Opções"))
-    card.open:SetEnabled(enabled)
+    card.open:SetText(enabled and L("Open the window", "Abrir a janela") or L("Turn it on", "Ligar a calculadora"))
     page.logTitle:SetText(L("Your last comparisons  (click one to open it again)", "Suas últimas comparações  (clique para abrir de novo)"))
     local items = TRM.char.calcLog or {}
     page.log.items = items

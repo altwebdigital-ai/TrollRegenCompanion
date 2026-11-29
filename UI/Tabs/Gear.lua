@@ -147,6 +147,8 @@ local function BuildGear(page)
 
     page.items = Skin.List(page, 36, 9, function(parent)
         local r = Skin.ItemRow(parent, 36)
+        -- (1.8.6) right-click here hides the item; the star stays on its own button
+        r.noRightStar = true
         r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         r:SetScript("OnEnter", GearRowTooltip)
         r:SetScript("OnLeave", GameTooltip_Hide)
@@ -221,6 +223,41 @@ local function BuildGear(page)
     page.notes:SetSpacing(4)
 end
 
+-- (1.8.6) The score formula from the weights really in use, so a change in
+-- Options or /trm weight shows here; "your weights" when any differs.
+function TRM:ScoreFormulaText()
+    local w = self:Weights()
+    local pt = TRM.db and TRM.db.lang == "pt"
+    local function N(v)
+        local s = string.format("%.2f", v):gsub("0+$", ""):gsub("%.$", "")
+        return pt and s:gsub("%.", ",") or s
+    end
+    local function Term(v, en, ptName)
+        if (v or 0) <= 0 then return nil end
+        local name = pt and ptName or en
+        return v == 1 and name or (N(v) .. "x " .. name)
+    end
+    local parts = {}
+    for _, t in ipairs({
+        { w.spi, "Spirit", "Espírito" }, { w.hp5, "HP5", "HP5" }, { w.sta, "Sta", "Vigor" },
+        { w.str, "Str", "Força" }, { w.agi, "Agi", "Agilidade" }, { w.def, "Def", "Defesa" },
+    }) do
+        parts[#parts + 1] = Term(t[1], t[2], t[3])
+    end
+    if (w.hit or 0) > 0 or (w.crit or 0) > 0 or (w.hitPct or 0) > 0 or (w.critPct or 0) > 0 then
+        parts[#parts + 1] = L2("hit/crit", "acerto/crítico")
+    end
+    local text = L2("Score = ", "Pontuação = ") .. table.concat(parts, " + ")
+    if (w.dps or 0) > 0 then
+        text = text .. L2(", weapons + ", ", armas + ") .. N(w.dps) .. "x DPS"
+    end
+    local custom = false
+    for k, v in pairs(self.db.weights or {}) do
+        if TRM.DEFAULT_WEIGHTS[k] and v ~= TRM.DEFAULT_WEIGHTS[k] then custom = true end
+    end
+    return text .. (custom and L2("  |cffffd100(your weights)|r", "  |cffffd100(seus pesos)|r") or "") .. " (/trm weight)"
+end
+
 function TRM:RefreshGearTab()
     local page = pages.gear
     if not page or not page:IsShown() then
@@ -262,8 +299,7 @@ function TRM:RefreshGearTabUnsafe()
             status = string.format(L2("|cffffd100loading %d item names...|r   ", "|cffffd100carregando %d nomes de itens...|r   "), waiting)
         end
     end
-    page.summary2:SetText(status .. L2("Score = Spirit + 2x HP5 + 0.75 Sta + 0.6 Str + 0.5 Agi + hit/crit, weapons + 3x DPS (/trm weight)",
-        "Pontuação = Espírito + 2x HP5 + 0,75 Vigor + 0,6 Força + 0,5 Agilidade + acerto/crítico, armas + 3x DPS (/trm weight)"))
+    page.summary2:SetText(status .. self:ScoreFormulaText())
 
     for _, b in ipairs(page.sortBtns) do b:SetSelected(b.key == g.sort) end
     for _, b in ipairs(page.toggles) do b:SetSelected(g[b.key] and true or false) end

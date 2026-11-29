@@ -11,15 +11,22 @@ local _, TRM = ...
 local AH = {}
 TRM.AH = AH
 
+-- (1.8.6) the game's way, like Spirit Watch: the number, then its coin, no
+-- "00" parts (42 silver, not "42s 00c"); copper is dropped next to gold.
+local COIN = {
+    g = "|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t",
+    s = "|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t",
+    c = "|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:0|t",
+}
 function TRM.Money(copper)
     copper = math.floor(copper or 0)
     local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
     if g > 0 then
-        return string.format("|cffffd700%dg|r |cffc7c7cf%02ds|r", g, s)
+        return s > 0 and string.format("%d%s %d%s", g, COIN.g, s, COIN.s) or string.format("%d%s", g, COIN.g)
     elseif s > 0 then
-        return string.format("|cffc7c7cf%ds|r |cffeda55f%02dc|r", s, c)
+        return c > 0 and string.format("%d%s %d%s", s, COIN.s, c, COIN.c) or string.format("%d%s", s, COIN.s)
     end
-    return string.format("|cffeda55f%dc|r", c)
+    return string.format("%d%s", c, COIN.c)
 end
 
 AH.ROWS = {

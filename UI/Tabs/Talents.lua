@@ -454,8 +454,13 @@ function TRM:PlanTalent(t, delta)
 end
 
 -- Start the plan from a recommended build or from your talents now.
-function TRM:PlanFrom(source)
+-- (1.8.6) a plan with points in it is replaced only after a yes.
+function TRM:PlanFrom(source, sure)
     local order = CustomOrder()
+    if #order > 0 and not sure then
+        return TRM:Confirm(string.format(TT("Replace your plan (%d points)? It can't be brought back.", "Trocar o seu plano (%d pontos)? Não dá para recuperar."), #order),
+            function() TRM:PlanFrom(source, true) end)
+    end
     wipe(order)
     if source == "mine" then
         local _, tabs = self:ReadTalents()

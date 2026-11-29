@@ -107,3 +107,7 @@ GetProfessions
 GetProfessionInfo
 BreakUpLargeNumbers
 EnumerateFrames
+NO
+StaticPopupDialogs
+StaticPopup_Show
+YES

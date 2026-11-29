@@ -183,8 +183,17 @@ local function BuildGeneral()
     local p = NewPage("general", "Troll Regen Companion", L2("Your companion for Spirit-stacking Troll warriors on WoW Forever.", "Seu companheiro para guerreiros Troll que acumulam Espírito no WoW Forever."))
     Button(p, L2("Open the Troll Regen Companion window", "Abrir a janela do Troll Regen Companion"), 240, function()
         if SettingsPanel and SettingsPanel:IsShown() then pcall(HideUIPanel, SettingsPanel) end
-        TRM:OpenBook("gear")
+        TRM:OpenBook("home", true)
     end)
+
+    -- (1.8.6) the language, here too (it was only on the regen window's pill)
+    Header(p, L2("Language", "Idioma"))
+    Note(p, L2("Windows switch at once; these Options pages after /reload. Also: /trm lang",
+        "As janelas mudam na hora; estas Opções depois de /reload. Também: /trm lang"))
+    local langY = p.y
+    Button(p, "English", 140, function() TRM:SetLanguage("en") end, nil, 16, langY)
+    Button(p, "Português", 140, function() TRM:SetLanguage("pt") end, nil, 166, langY)
+    p.y = langY - 30
 
     Header(p, L2("Regen window", "Janela de regeneração"))
     Check(p, L2("Show the regen window", "Mostrar a janela de regeneração"), L2("The floating window with in-combat and out-of-combat regen. Also: /trm", "A janela flutuante com a regeneração em combate e fora de combate. Também: /trm"),

@@ -367,6 +367,15 @@ function D:SetTarget(dungeonKey, bossName)
         TRM.char.farmTarget = nil
         TRM:Print(L2("farm target cleared.", "alvo de farm removido."))
     end
+    -- (1.8.6) "Farming <item>" only while the target is the boss that drops it
+    local fi = TRM.char.farmItem
+    if fi then
+        local boss, dungeon
+        if TRM.Wish and TRM.Wish.DropFor then boss, dungeon = TRM.Wish:DropFor(fi) end
+        if not dungeonKey or not boss or dungeon.key ~= dungeonKey or boss.name ~= bossName then
+            TRM.char.farmItem = nil
+        end
+    end
     if TRM.RefreshHUD then TRM:RefreshHUD() end
     if TRM.RefreshBook then TRM:RefreshBook() end
 end

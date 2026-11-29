@@ -1356,7 +1356,9 @@ function Skin.ItemRow(parent, h)
         if button == "RightButton" and not self.noRightStar and self.star.id and self.star:IsShown() and TRM.Wish then
             TRM.Wish:Toggle(self.star.id)
             local _, link = TRM.API.GetItemInfo(self.star.id)
-            TRM:Print((TRM.Wish:Has(self.star.id) and "added to your wishlist: " or "removed from your wishlist: ")
+            local pt = TRM.db and TRM.db.lang == "pt"
+            TRM:Print((TRM.Wish:Has(self.star.id) and (pt and "adicionado à lista de desejos: " or "added to your wishlist: ")
+                or (pt and "removido da lista de desejos: " or "removed from your wishlist: "))
                 .. (link or ("item " .. self.star.id)))
         end
     end)

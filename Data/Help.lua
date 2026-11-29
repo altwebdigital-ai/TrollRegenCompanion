@@ -52,6 +52,13 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.8.6", date = "2026-11-28", by = "Azr", items = {
+        "Prices are easier to read: the number with the game's own coin, so 42 silver no longer reads like \"4200\" (Wishlist).",
+        "Nothing you can't undo happens by accident: deleting a pull, /trm wipe and replacing a talent plan now ask first.",
+        "Change the language wherever you are: the EN/PT pill, /trm lang, or Options > General.",
+        "Spirit Gear: right-click hides an item and nothing else (the star stays on its own button), and the score line shows the weights you really use, with \"your weights\" when you changed them.",
+        "Home fits the page: the Krol'dok card starts folded until you wear a piece, so First steps shows again. \"Farming\" only stays on while your target is the boss that drops that item. The Calculator's button turns the window back on when it was off. NOT TESTED IN GAME.",
+    } },
     { version = "1.8.5", date = "2026-11-28", by = "Azr", items = {
         "Character window side tab: it now finds the column of mode tabs on its own and sits under the last one, with the same parent, strata and level, so it isn't drawn under them. A second tab under it opens Spirit Watch (auction house) when that add-on is loaded. /trc tabcheck prints where the tabs are. NOT TESTED IN GAME yet.",
     } },

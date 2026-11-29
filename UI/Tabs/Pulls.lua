@@ -223,14 +223,18 @@ local function BuildPulls(page)
 
     d.delete = Skin.Button(d, L2("Delete pull", "Apagar luta"), 96, 20, function()
         if not selectedPull then return end
-        for i, p in ipairs(TRM.char.pulls) do
-            if p == selectedPull then
-                table.remove(TRM.char.pulls, i)
-                break
+        -- (1.8.6) asks first: a deleted pull can't come back
+        local target = selectedPull
+        TRM:Confirm(string.format(L2("Delete this pull (%s)? This can't be undone.", "Apagar esta luta (%s)? Não tem volta."), target.name or "?"), function()
+            for i, p in ipairs(TRM.char.pulls) do
+                if p == target then
+                    table.remove(TRM.char.pulls, i)
+                    break
+                end
             end
-        end
-        selectedPull = nil
-        TRM:RefreshBook()
+            if selectedPull == target then selectedPull = nil end
+            TRM:RefreshBook()
+        end)
     end)
     d.delete:SetPoint("BOTTOMRIGHT", -10, 10)
     d.same = Skin.Button(d, L2("All fights vs this enemy", "Todas as lutas contra este inimigo"), 170, 20, function()
