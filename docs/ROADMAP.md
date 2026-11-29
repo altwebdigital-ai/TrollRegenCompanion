@@ -16,7 +16,8 @@ Columns: **Waiting** (blocked) → **Next** → **Doing** → **Review** → **T
 - TRC 1.8.6 (6d9c7fb) and 1.8.7 (ca848dc), Spirit Watch 1.8.0 / 1.8.1 — see Done.
 
 ## Next — fixes still open (P2 / P3 in `docs/TRC-study.md`)
-- HUD contrast (#11), disabled button contrast (#12), "estimated" labels (#8), HUD in combat (#9, #10), honest dependency states (#14), weight validation badge (#15), Options reopen the Companion (#18), and the rest of P2 / P3.
+- Done in 1.9.3 / 1.9.4: #8 #10 #11 #12 #13 #14 #15 (no Calculator badge: it would mislead) #20 #23 #24 #25 #26 #27 #28 #30 #31 #34 #40 #41.
+- Still open: #9 (HUD folds pull/stats/solo in combat by default), #16 (Home's main action), #18 (closing Options reopens the Companion), #21 (Dungeons boss panel at min width — check in game), #22 (Gear "Filters" menu), #29 (Buffs list scroll — check in game), #32 (dungeon tips in PT, large), #33 rest of PT strings, #35 dead code, #36 unused themes, #37 bigger HUD hit areas, #38 Commands hover, #39 Wishlist hint line.
 
 ## Next — new things
 5. **Spirit Watch link** (`SpiritWatch.API.DealFor` / `Open`, SW 1.8.0+): "on the AH now" in Spirit Gear, BiS, Easy upgrades, Wishlist rows and tooltips, with a button to open Spirit Watch; nothing shown without Spirit Watch.
@@ -30,6 +31,8 @@ Columns: **Waiting** (blocked) → **Next** → **Doing** → **Review** → **T
 8. **Regen to solo it** (`docs/TRC-solo-regen-design.md`, `docs/solo-research.md`; Troll Regeneration 20 % / 20 % confirmed by the in-game tooltip and Wowhead Forever news 2026-10-15).
 
 ## Done
+- TRC 1.9.4 (0886265): confirms before resets; Questie / OneForAll / DungeonJournal / Spirit Watch named when off; weights 0-10 (and /trm set limits); click hints; BiS units + header + "ordered by regen"; HUD shortcuts keep the tab open; Wishlist "still need it" (Shift+right-click) — NOT TESTED IN GAME.
+- TRC 1.9.3 (da632ba): "~" estimate / "calibrated" on the HUD, "(estimated)" in Pulls; steady HUD label + timer only in combat; parchment and disabled-button contrast; gold "+N"; accents — NOT TESTED IN GAME.
 - TRC 1.9.2 (60e8757): "Regen to solo it" on boss pages (The Questioner, Withermaw, Princess Theradras, Alcaz Prison) — your in-combat regen vs players who soloed it, gap as +HP5 / +Spirit, source links — NOT TESTED IN GAME. (Item 8 done.)
 - TRC 1.9.1 (3b63d50): What's new card once per version (our concept from GuildOS's idea), changelog in Portuguese from 1.8.6 on, /trc news — NOT TESTED IN GAME. (Item 7: What's new done; the self-ticking "next steps" already exists as Home > First steps.)
 - TRC 1.9.0 (364d985): Easy upgrades > "Crafting by level" — every crafted Spirit / HP5 piece of your types, level 1-60 in bands of 10, measured vs the best non-crafted item of its slot up to its level; * = 20%+ above it (or the only one); profession, skill, "you can make it", recipe source, Map — NOT TESTED IN GAME.
