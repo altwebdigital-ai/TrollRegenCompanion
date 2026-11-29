@@ -52,6 +52,9 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.8.5", date = "2026-11-28", by = "Azr", items = {
+        "Character window side tab: it now finds the column of mode tabs on its own and sits under the last one, with the same parent, strata and level, so it isn't drawn under them. A second tab under it opens Spirit Watch (auction house) when that add-on is loaded. /trc tabcheck prints where the tabs are. NOT TESTED IN GAME yet.",
+    } },
     { version = "1.8.4", date = "2026-11-28", by = "Azr", items = {
         "Item tooltips say what the Regen / Fury / Protection percents were measured against (\"Compared with: Aegis of the Scarlet Commander (off hand)\"): a one-hander is put against the weaker of your two hands, which can be your shield. When the swap costs armor, a red line says how much (Regen and Fury don't count armor). Double-checked.",
     } },

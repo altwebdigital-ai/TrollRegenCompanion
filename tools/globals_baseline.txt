@@ -106,3 +106,4 @@ GetSkillLineInfo
 GetProfessions
 GetProfessionInfo
 BreakUpLargeNumbers
+EnumerateFrames
