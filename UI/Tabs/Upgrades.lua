@@ -35,8 +35,21 @@ local function BuildUpgrades(page)
         TRM:RefreshBook()
     end, L("How far above your level to look: +0, +2, +5 or +10 levels.", "Até quantos níveis acima do seu procurar: +0, +2, +5 ou +10."))
     page.range:SetPoint("RIGHT", page.types, "LEFT", -10, 0)
+    -- (1.9.0) two views: what beats your gear now, and the crafting guide by level
+    page.mode = Skin.Segmented(page, {
+        { "now", L("For you now", "Para você agora"), L("Quest, reputation, boss and crafted items that beat what you wear, near your level.",
+            "Itens de missão, reputação, chefe e craft que superam o que você usa, perto do seu nível.") },
+        { "craft", L("Crafting by level", "Craft por nível"), L("Every crafted Spirit / HP5 piece of your types, level 1 to 60, against the best item that isn't crafted. Star = far above it.",
+            "Cada peça de Espírito / HP5 fabricável dos seus tipos, do nível 1 ao 60, contra o melhor item que não é fabricado. Estrela = bem acima dele.") },
+    }, 130, function(k)
+        TRM.db.upgradeMode = k
+        page.at = nil
+        TRM:RefreshBook()
+    end)
+    -- on its own row under the title: beside it, it ran into the range button
+    page.mode:SetPoint("TOPLEFT", page.title, "BOTTOMLEFT", 0, -8)
     page.note = Skin.Text(page, "GameFontDisableSmall")
-    page.note:SetPoint("TOPLEFT", page.title, "BOTTOMLEFT", 0, -4)
+    page.note:SetPoint("TOPLEFT", page.title, "BOTTOMLEFT", 0, -34)    -- (1.9.0) under the mode buttons
     page.note:SetPoint("RIGHT", page, "RIGHT", -6, 0)
     page.note:SetWordWrap(false)
 
@@ -131,6 +144,13 @@ local function BuildUpgrades(page)
             r.go.quest, r.go.boss, r.go.dungeon, r.go.rep = nil, nil, nil, e.rep
             r.go:SetShown(e.rep.vendors[1] ~= nil)
             Place(e.rep.vendors[1] ~= nil)
+        elseif e.guide then
+            -- (1.9.0) crafting guide row: profession, skill, you, recipe source
+            r.sub:SetText(Skin.HEX.accent .. TRM.Craft.Line(e.guide) .. "|r")
+            r.go:SetText(L("Map", "Mapa"))
+            r.go.quest, r.go.boss, r.go.dungeon, r.go.craft = nil, nil, nil, e.guide
+            r.go:SetShown(TRM.Craft.Vendor(e.guide.e) ~= nil)
+            Place(TRM.Craft.Vendor(e.guide.e) ~= nil)
         elseif e.craft then
             r.sub:SetText(Skin.HEX.accent .. TRM.Craft.Line(e.craft) .. "|r")
             r.go:SetText(L("Map", "Mapa"))
@@ -146,8 +166,19 @@ local function BuildUpgrades(page)
         end
         r.right:SetText(string.format("+%.0f", e.gain))
         r.right2:SetText(string.format(L("lvl %s%d  %d Spi", "nível %s%d  %d de Espírito"), it.estimated and "~" or "", it.level, it.spi or 0))
+        if e.guide then
+            -- against the best item that isn't crafted, wearable by its level
+            local g = e.guide
+            if g.best == 0 then
+                r.right:SetText(L("|cffffd100* only one|r", "|cffffd100* único|r"))
+            elseif g.outlier then
+                r.right:SetText(string.format(L("|cffffd100* +%.0f%%|r", "|cffffd100* +%.0f%%|r"), g.pct))
+            else
+                r.right:SetText(string.format("|cffa09c92%+.0f%%|r", g.pct or 0))
+            end
+        end
     end)
-    page.list:SetPoint("TOPLEFT", 4, -46)
+    page.list:SetPoint("TOPLEFT", 4, -76)
     page.list:SetPoint("BOTTOMRIGHT", -4, 20)
     page.empty = Skin.Text(page, "GameFontHighlight", nil, "CENTER")
     page.empty:SetPoint("CENTER", 0, 20)
@@ -169,7 +200,41 @@ local function RefreshUpgrades(page)
     page.types:Update()
     local key = table.concat({ tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[1])), tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[2])),
         tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[3])), tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[4])) }, ",")
-    if not page.at or GetTime() - page.at > 5 or page.key ~= key then
+    local mode = TRM.db.upgradeMode == "craft" and "craft" or "now"
+    page.mode:Select(mode)
+    page.range:SetShown(mode == "now")
+    if mode == "craft" then
+        page.note:SetText(L("Crafted Spirit / HP5 gear of your types by level, vs the best item that isn't crafted up to that level.  * = 20%+ above it (or the only one).  Recipes from OneForAll.",
+            "Equipamento de Espírito / HP5 fabricável dos seus tipos por nível, contra o melhor item não fabricado até aquele nível.  * = 20%+ acima dele (ou o único).  Receitas do OneForAll."))
+    end
+    if mode == "craft" and (not page.at or GetTime() - page.at > 5 or page.key ~= key .. "craft") then
+        page.at, page.key = GetTime(), key .. "craft"
+        local guide, pending = {}, 0
+        if TRM.Craft and TRM.Craft:Available() then guide, pending = TRM.Craft:Guide() end
+        local rows, band, bandRows, stars = {}, nil, nil, 0
+        local function Close()
+            if band then
+                bandRows.sub = string.format(L("%d items, %d far above the rest", "%d itens, %d bem acima do resto"), bandRows.n, stars)
+            end
+        end
+        for _, g in ipairs(guide) do
+            local b = math.floor((math.max(1, g.it.level or 1) - 1) / 10)
+            if b ~= band then
+                Close()
+                band, stars = b, 0
+                bandRows = { header = string.format(L("Levels %d-%d", "Níveis %d-%d"), b * 10 + 1, b * 10 + 10),
+                    icon = TRM.Craft.HEADER_ICON, sub = "", n = 0 }
+                rows[#rows + 1] = bandRows
+            end
+            bandRows.n = bandRows.n + 1
+            if g.outlier then stars = stars + 1 end
+            rows[#rows + 1] = { it = g.it, gain = g.gain or 0, slot = g.it.equipLoc and _G[g.it.equipLoc] or "", guide = g }
+        end
+        Close()
+        page.rows = rows
+        page.pending = pending
+        page.list.offset = 0
+    elseif mode == "now" and (not page.at or GetTime() - page.at > 5 or page.key ~= key) then
         page.at, page.key = GetTime(), key
         local quests, bosses, crafts, reps = TRM:EasyUpgrades()
         crafts, reps = crafts or {}, reps or {}
@@ -203,6 +268,14 @@ local function RefreshUpgrades(page)
     end
     page.list.items = page.rows or {}
     page.list:Refresh()
+    if mode == "craft" then
+        page.empty:SetText(#(page.rows or {}) > 0 and ""
+            or not (TRM.Craft and TRM.Craft:Available()) and L("The crafting guide needs OneForAll (Smoergi): it reads every recipe from it.",
+                "O guia de craft precisa do OneForAll (Smoergi): ele lê todas as receitas dele.")
+            or (page.pending or 0) > 0 and L("Loading item data... look again in a moment.", "Carregando os dados dos itens... veja de novo daqui a pouco.")
+            or L("No crafted Spirit / HP5 piece of the types you use.", "Nenhuma peça de Espírito / HP5 fabricável dos tipos que você usa."))
+        return
+    end
     page.empty:SetText(#(page.rows or {}) == 0 and L("Nothing found right now: your gear already beats what the gear list knows near your level,\nor item data is still loading (look again in a moment).",
         "Nada por agora: o seu equipamento já supera o que a lista conhece perto do seu nível,\nou os dados dos itens ainda estão carregando (veja de novo daqui a pouco).") or "")
 end

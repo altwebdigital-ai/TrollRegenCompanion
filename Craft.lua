@@ -215,6 +215,70 @@ function Craft:Upgrades(ahead)
     return out, pending
 end
 
+-- (1.9.0) The crafting guide: every crafted Spirit / HP5 piece of the armor
+-- and weapon types you use, from level 1 to 60, each measured against the
+-- best item that is NOT crafted, of the same slot, wearable at its level
+-- (the add-on's gear list, your weights). "Outlier" = 20% or more above it,
+-- or nothing else exists for that slot by then. Worked out at most every 30 s.
+-- { { it, prof, e, skill, gain (vs what you wear), best (other score), pct, outlier }, ... }
+Craft.OUTLIER_PCT = 20
+function Craft:Guide()
+    -- the cache follows the armor / weapon types switched on, and is short
+    -- while item data is still arriving
+    local sig = {}
+    for _, group in pairs(TRM.TYPE_DEFS or {}) do
+        for _, def in ipairs(group) do sig[#sig + 1] = tostring(TRM:TypeEnabled(def)) end
+    end
+    sig = table.concat(sig, ",")
+    local ttl = (self.guidePending or 0) > 0 and 3 or 30
+    if self.guide and self.guideSig == sig and GetTime() - (self.guideAt or 0) < ttl then return self.guide, self.guidePending end
+    self.guideSig = sig
+    local o = self:Source()
+    local index = TRM.BuildGearIndex and TRM:BuildGearIndex()
+    if not (o and index and TRM.ItemUpgradeFor) then return {}, 0 end
+    local side = MySide()
+    local info = GetItemInfoInstant or (C_Item and C_Item.GetItemInfoInstant)
+    local out, pending, skills, seen = {}, 0, {}, {}
+    for prof, list in pairs(o.PROFESSION_RECIPES) do
+        if type(list) == "table" then
+            for _, e in ipairs(list) do
+                local id = type(e) == "table" and e.i
+                if type(id) == "number" and not seen[id] and (not e.side or e.side == side) then
+                    local _, _, _, equipLoc = info(id)
+                    if equipLoc and equipLoc ~= "" and equipLoc ~= "INVTYPE_BAG" then
+                        local ok, gain, item, pools = pcall(TRM.ItemUpgradeFor, "item:" .. id)
+                        if ok and item and item.level and TRM:ItemTypeAllowed(item) then
+                            seen[id] = true
+                            local best = 0
+                            for _, pool in ipairs(type(pools) == "table" and pools or {}) do
+                                for _, x in ipairs(index[pool] or {}) do
+                                    if x.id ~= id and x.level and x.level <= item.level and (x.score or 0) > best
+                                        and not self:ForItem(x.id) then
+                                        best = x.score
+                                    end
+                                end
+                            end
+                            local pct = best > 0 and ((item.score or 0) / best - 1) * 100 or nil
+                            if skills[prof] == nil then skills[prof] = self:MySkill(prof) or false end
+                            out[#out + 1] = { it = item, prof = prof, e = e, skill = skills[prof] or nil, gain = gain,
+                                best = best, pct = pct, outlier = (best == 0) or (pct or 0) >= Craft.OUTLIER_PCT }
+                        elseif ok and not item and not TRM.API.GetItemInfo(id) then
+                            pending = pending + 1
+                            if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    table.sort(out, function(a, b)
+        if a.it.level ~= b.it.level then return a.it.level < b.it.level end
+        return (a.it.score or 0) > (b.it.score or 0)
+    end)
+    self.guide, self.guidePending, self.guideAt = out, pending, GetTime()
+    return out, pending
+end
+
 -- (1.8.1) true when you know the recipe (OneForAll keeps the list), nil = unknown
 function Craft:Knows(prof, e)
     -- read OneForAll's saved list directly (never create entries in it); an

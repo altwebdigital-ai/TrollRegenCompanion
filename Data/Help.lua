@@ -52,6 +52,10 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.9.0", date = "2026-11-28", by = "Azr", items = {
+        "A crafting guide for the whole climb: Easy upgrades > \"Crafting by level\" lists every crafted Spirit / HP5 piece of the armor and weapons you use, level 1 to 60, in bands of ten. Each one is measured against the best item that isn't crafted for that slot up to its level, so the pieces worth making stand out with a star (20% or more above anything else, or the only one) - like a low-level Blacksmithing piece that carries you for levels.",
+        "Every row says the profession and skill, whether you can make it now, and where the recipe comes from, with a Map button to its vendor. Recipes read live from OneForAll. NOT TESTED IN GAME.",
+    } },
     { version = "1.8.9", date = "2026-11-28", by = "Azr", items = {
         "Reputation gear is on your radar: an item a faction's quartermaster sells tells you the standing it needs, where you stand now and where the vendor is - \"Honored with Darkspear Raiders (you: Friendly) - Creeg Bothunk, The Barrens (65.0, 34.4)\". It shows in item tooltips, the Wishlist, Spirit Gear, and as its own group in Easy upgrades with a Map button. Data read live from OneForAll.",
         "Quest chains: when a reward sits at the end of a chain, the tooltip says how long the chain is and where it begins, so you start at the right quest (Questie's data). NOT TESTED IN GAME.",
