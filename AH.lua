@@ -61,6 +61,52 @@ local function Baseline(pool, eq)
 end
 AH.Baseline = Baseline
 
+-------------------------------------------------------------------------------
+-- (1.8.8) Spirit Watch link: its current good deal for an item, through its
+-- small API (SpiritWatch.API, 1.8.0+). Nothing when Spirit Watch isn't loaded
+-- or has no deal: no placeholder is ever shown.
+-------------------------------------------------------------------------------
+local function SWApi()
+    local sw = _G.SpiritWatch
+    return sw and type(sw.API) == "table" and sw.API or nil
+end
+
+-- itemRef: a link (that exact variant) or an itemID (its best variant)
+function TRM:SWDeal(itemRef)
+    local api = SWApi()
+    if not (api and api.DealFor and itemRef) then return nil end
+    local ok, d = pcall(api.DealFor, itemRef)
+    if ok and type(d) == "table" and d.price then return d end
+    return nil
+end
+
+function TRM:SWOpen(itemRef)
+    local api = SWApi()
+    if api and api.Open then return (pcall(api.Open, itemRef)) end
+    return false
+end
+
+local VERDICT = {
+    BUY = { "BUY", "COMPRAR", 0.50, 0.88, 0.60 },
+    WAIT = { "WAIT", "ESPERAR", 1.00, 0.82, 0.30 },
+    PRICEY = { "PRICEY", "CARO", 0.95, 0.52, 0.44 },
+}
+-- "On the AH now: 42s (BUY, -29% vs usual) · Zireael, 4 days" and its colour
+function TRM:SWDealText(d)
+    local pt = self.db and self.db.lang == "pt"
+    local v = VERDICT[d.verdict] or VERDICT.WAIT
+    local pct = tonumber(d.pct)
+    local vs = pct and string.format(pt and ", %+d%% do normal" or ", %+d%% vs usual", math.floor(pct + (pct >= 0 and 0.5 or -0.5))) or ""
+    local who = ""
+    if d.seller then
+        local days = tonumber(d.days)
+        who = " · " .. d.seller .. ((days and days >= 1)
+            and string.format(pt and ", há %d dia%s" or ", %d day%s", math.floor(days), math.floor(days) > 1 and "s" or "") or "")
+    end
+    return string.format(pt and "Na AH agora: %s (%s%s)%s" or "On the AH now: %s (%s%s)%s",
+        TRM.Money(d.price), pt and v[2] or v[1], vs, who), v[3], v[4], v[5]
+end
+
 -- Opens Spirit Watch (the auction house add-on), or says where to get it.
 function TRM:OpenSpiritWatch()
     local SW = _G.SpiritWatch

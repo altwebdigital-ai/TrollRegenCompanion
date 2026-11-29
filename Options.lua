@@ -390,6 +390,10 @@ local function BuildDisplay()
     Check(p, L2("Item tooltips: quest that rewards it", "Dicas de item: missão que dá o item"), L2("Which quest gives the item, who starts it and where (map coordinates). Needs Questie.", "Qual missão dá o item, quem a inicia e onde (coordenadas no mapa). Precisa do Questie."),
         function() return TRM.db.tipQuest ~= false end,
         function(v) TRM.db.tipQuest = v end)
+    -- (1.8.8)
+    Check(p, L2("Item tooltips: on the AH now", "Dicas de item: na AH agora"), L2("A good deal Spirit Watch has for the item: price, verdict vs the usual price and the seller. Needs Spirit Watch.", "Um bom negócio que o Spirit Watch tem para o item: preço, veredito contra o preço normal e o vendedor. Precisa do Spirit Watch."),
+        function() return TRM.db.tipAH ~= false end,
+        function(v) TRM.db.tipAH = v end)
     Check(p, L2("Wishlist alerts", "Avisos da lista de desejos"), L2("A message at the top of the screen when a wishlist item drops, is up for a roll, goes to someone in your group, is on the auction house after a scan, or reaches your bags.", "Uma mensagem no alto da tela quando um item da lista de desejos cai, está em rolagem, vai para alguém do seu grupo, aparece no leilão depois de uma busca ou chega às suas bolsas."),
         function() return TRM.db.wishAlert ~= false end,
         function(v) TRM.db.wishAlert = v end)

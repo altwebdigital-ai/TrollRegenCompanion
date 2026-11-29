@@ -97,13 +97,21 @@ local function BuildWishlist(page)
         r.right:SetPoint("TOPRIGHT", r.web, "TOPLEFT", -10, 0)
         r.right2:ClearAllPoints()
         r.right2:SetPoint("BOTTOMRIGHT", r.web, "BOTTOMLEFT", -10, -2)
-        r:SetScript("OnClick", function(self)
-            if self.link and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then ChatEdit_InsertLink(self.link) end
+        r:SetScript("OnClick", function(self, button)
+            if self.link and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
+                ChatEdit_InsertLink(self.link)
+            elseif button ~= "RightButton" and self.deal then
+                -- (1.8.8) for sale now: the deal opens in Spirit Watch
+                TRM:SWOpen(self.deal)
+            end
         end)
         r:SetScript("OnEnter", function(self)
             if not self.link then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetHyperlink(self.link)
+            if self.deal then
+                GameTooltip:AddLine(L2("Click: open the deal in Spirit Watch", "Clique: abrir o negócio no Spirit Watch"), 0.5, 0.88, 0.6)
+            end
             -- the quest behind it: what to do and where
             local q = self.quest
             if q then
@@ -147,7 +155,7 @@ local function BuildWishlist(page)
             end
         end
         if isHeader then
-            r.link, r.quest = nil, nil
+            r.link, r.quest, r.deal = nil, nil, nil
             r:SetStar(nil)
             r.go:Hide()
             r.web:Hide()
@@ -199,13 +207,20 @@ local function BuildWishlist(page)
             or (quest and TRM.Quest.Line(quest)) or source or L2("drop not known yet", "drop ainda desconhecido")
         local lvl = (iLevel or reqLevel) and TRM.EstimateLevel(iLevel, reqLevel)
         r.sub:SetText((lvl and (L2("lvl ", "nível ") .. lvl .. "  -  ") or "") .. Skin.HEX.accent .. where .. "|r")
+        -- (1.8.8) Spirit Watch's deal (a real seller now) wins over the scan price
+        local deal = not e.got and TRM.SWDeal and TRM:SWDeal(e.id) or nil
+        r.deal = deal and e.id or nil
         local SWm = _G.SpiritWatch and _G.SpiritWatch.Market
-        local price = link and SWm and SWm:PriceFor(link)
+        local price = deal and deal.price or (link and SWm and SWm:PriceFor(link))
         r.right:SetText(price and TRM.Money(price) or "")
         if e.got then
             r.right2:SetText(L2("|cff3fe08aGot it|r", "|cff3fe08aConseguido|r"))
+        elseif deal and deal.verdict == "BUY" then
+            r.right2:SetText(L2("|cff7fd99aCheap on the AH now|r", "|cff7fd99aBarato na AH agora|r"))
         elseif TRM.char.farmItem == e.id then
             r.right2:SetText(L2("|cffffcc4dFarming|r", "|cffffcc4dFarmando|r"))
+        elseif deal then
+            r.right2:SetText(L2("|cffa09c92On the AH now|r", "|cffa09c92Na AH agora|r"))
         else
             r.right2:SetText("")
         end

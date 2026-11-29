@@ -136,6 +136,15 @@ local function OnItemTooltip(tooltip)
             end
         end
     end
+    -- (1.8.8) for sale now, from Spirit Watch (only when it has a current deal)
+    if TRM.db.tipAH ~= false and TRM.SWDeal then
+        local d = TRM:SWDeal(link)
+        if d then
+            Head()
+            local text, r, g, b = TRM:SWDealText(d)
+            tooltip:AddLine(text, r, g, b, true)
+        end
+    end
     if header then tooltip:Show() end
 end
 
