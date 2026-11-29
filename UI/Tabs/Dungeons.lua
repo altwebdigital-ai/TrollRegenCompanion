@@ -801,6 +801,11 @@ local function BuildDungeons(page)
     page.dungeons:SetPoint("TOPLEFT", 4, -32)
     page.dungeons:SetPoint("BOTTOMLEFT", 4, 22)
     page.dungeons:SetWidth(250)
+    -- (1.9.4) honest footer: the list is short without DungeonJournal
+    page.djNote = Skin.Text(page, "GameFontDisableSmall")
+    page.djNote:SetPoint("BOTTOMLEFT", 8, 4)
+    page.djNote:SetWidth(246)
+    page.djNote:SetWordWrap(false)
 
     -- bosses of the chosen dungeon
     page.bossTitle = Skin.Text(page, "GameFontNormal")
@@ -983,6 +988,12 @@ local function RefreshDungeons(page)
 
     page.dungeons.items = list
     page.dungeons:Refresh()
+    if _G.ForeverDungeonJournal_NS then
+        page.djNote:SetText("")
+    else
+        page.djNote:SetText(string.format(L2("Only %d dungeons: turn on DungeonJournal to see them all",
+            "Só %d masmorras: ative o DungeonJournal para ver todas"), #list))
+    end
     local d = D:Find(BK.dgSelected)
     page.bossTitle:SetText(d and (d.name .. L2("  |cff9c9c9clvl ", "  |cff9c9c9cnível ") .. d.min .. "-" .. d.max .. "|r") or "")
     page.bosses.items = d and d.bosses or {}

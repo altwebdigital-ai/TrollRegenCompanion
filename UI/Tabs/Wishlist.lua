@@ -112,6 +112,9 @@ local function BuildWishlist(page)
             if self.deal then
                 GameTooltip:AddLine(L2("Click: open the deal in Spirit Watch", "Clique: abrir o negócio no Spirit Watch"), 0.5, 0.88, 0.6)
             end
+            if self.gotId then
+                GameTooltip:AddLine(L2("Shift+right-click: still need it", "Shift + clique direito: ainda preciso"), 0.5, 0.88, 0.6)
+            end
             -- the quest behind it: what to do and where
             local q = self.quest
             if q then
@@ -135,6 +138,16 @@ local function BuildWishlist(page)
             GameTooltip:Show()
         end)
         r:SetScript("OnLeave", GameTooltip_Hide)
+        -- (1.9.4) Shift+right-click on a "Got it" row: still need it. Any other
+        -- right-click keeps the star toggle from Skin.ItemRow.
+        local skinUp = r:GetScript("OnMouseUp")
+        r:SetScript("OnMouseUp", function(self, button)
+            if button == "RightButton" and IsShiftKeyDown() and self.gotId then
+                TRM.Wish:Unget(self.gotId)
+                return
+            end
+            if skinUp then skinUp(self, button) end
+        end)
         return r
     end, function(r, e)
         -- a slot header ("Head  2 items"): a quiet line, no icon or buttons
@@ -155,7 +168,7 @@ local function BuildWishlist(page)
             end
         end
         if isHeader then
-            r.link, r.quest, r.deal = nil, nil, nil
+            r.link, r.quest, r.deal, r.gotId = nil, nil, nil, nil
             r:SetStar(nil)
             r.go:Hide()
             r.web:Hide()
@@ -187,6 +200,7 @@ local function BuildWishlist(page)
             name = ok and n or nil
         end
         r.link = link
+        r.gotId = e.got and e.id or nil     -- (1.9.4) for "still need it"
         r:SetStar(e.id)
         r.bar:SetValue(0)
         r.icon:SetTexture(icon or BK.ItemIconFor(e.id) or "Interface\\Icons\\INV_Misc_QuestionMark")
@@ -252,6 +266,10 @@ local function BuildWishlist(page)
     end)
     page.list:SetPoint("TOPLEFT", 4, -32)
     page.list:SetPoint("BOTTOMRIGHT", -4, 22)
+    -- (1.9.4) one quiet note, not per row: prices need Spirit Watch
+    page.swNote = Skin.Text(page, "GameFontDisableSmall")
+    page.swNote:SetPoint("BOTTOMLEFT", 8, 4)
+    page.swNote:SetText(L2("Price: Spirit Watch is off", "Preço: Spirit Watch desligado"))
 
     page.empty = Skin.Text(page, "GameFontHighlightLarge", nil, "CENTER")
     page.empty:SetPoint("CENTER", 0, 30)
@@ -304,6 +322,7 @@ local function RefreshWishlist(page)
     end
     page.list.items = rows
     page.list:Refresh()
+    page.swNote:SetShown(not _G.SpiritWatch and #items > 0)
     local empty = #items == 0
     page.empty:SetShown(empty)
     page.emptyBtn:SetShown(empty)

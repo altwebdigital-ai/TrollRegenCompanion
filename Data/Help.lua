@@ -54,6 +54,15 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.9.4", date = "2026-11-28", by = "Azr", itemsPt = {
+        "Nada que você construiu some sem perguntar: Restaurar trocas, Restaurar valores e os pesos de Fúria/Proteção pedem confirmação. Um item \"Conseguido\" na lista de desejos volta com Shift + clique direito.",
+        "As abas dizem o que falta em vez de parecerem vazias: Questie, OneForAll, DungeonJournal e Spirit Watch aparecem pelo nome quando estão desligados, e Talentos diz o que enviar se o jogo não entregar as árvores. Cliques que não fazem nada explicam o motivo.",
+        "Os pesos ficam entre 0 e 10 (e o /trm set com os limites das Opções), o Melhor conjunto mostra unidades legíveis com cabeçalho e diz que ordena por regen, e os atalhos da janela de regen não fecham uma aba já aberta. NÃO TESTADA NO JOGO.",
+    }, items = {
+        "Nothing you built disappears without asking: Reset swaps, Reset values and the Fury/Protection weights ask first. A wishlist item marked \"Got it\" comes back with Shift+right-click.",
+        "Tabs say what is missing instead of looking empty: Questie, OneForAll, DungeonJournal and Spirit Watch are named when they are off, and Talents says what to send if the game gives no trees. Clicks that do nothing explain why.",
+        "Weights stay between 0 and 10 (and /trm set keeps the Options limits), the BiS set shows readable units with a header and says it is ordered by regen, and the regen window's shortcuts no longer close a tab that is already open. NOT TESTED IN GAME.",
+    } },
     { version = "1.9.3", date = "2026-11-28", by = "Azr", itemsPt = {
         "O número de regen em combate agora avisa quando é estimativa (\"~\") e passa a \"calibrado\" quando os seus próprios ticks em descanso o ajustam. O rótulo da janela de regen fica fixo (\"REGEN EM COMBATE\") e o cronômetro da luta só aparece durante a luta, sem vermelho.",
         "Mais fácil de ler: textos do pergaminho, botões desativados, e o \"+N\" das melhorias em Equipamento agora em dourado (vermelho só para acima do seu nível). Lutas esconde os números vazios quando nenhuma luta está escolhida.",

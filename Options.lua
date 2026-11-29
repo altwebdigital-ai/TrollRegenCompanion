@@ -239,10 +239,10 @@ local function BuildGeneral()
     Number(p, L2("Shortest pull saved (seconds)", "Luta mais curta salva (segundos)"), L2("Fights shorter than this aren't saved in the pull log.", "Lutas mais curtas que isso não são salvas no histórico de lutas."),
         function() return TRM.db.minPullSeconds or 3 end,
         function(v) TRM.db.minPullSeconds = Clamp(v, 0, 120) end)
-    Number(p, L2("Troll regen bonus", "Bônus de regeneração Troll"), L2("Regeneration racial multiplier on Spirit regen (guide value 1.2).", "Multiplicador racial Regeneration sobre a regeneração de Espírito (valor do guia: 1,2)."),
+    Number(p, L2("Troll regen bonus", "Bônus de regeneração Troll"), L2("Regeneration racial multiplier on Spirit regen (guide value 1.2). Changes all regen numbers.", "Multiplicador racial Regeneration sobre a regeneração de Espírito (valor do guia: 1,2). Muda todos os números de regen."),   -- (1.9.4)
         function() return TRM.db.trollBonus end,
         function(v) TRM.db.trollBonus = Clamp(v, 0, 5) end)
-    Number(p, L2("In-combat fraction", "Fração em combate"), L2("Share of Spirit regen that keeps going in combat (guide value 0.2).", "Parte da regeneração de Espírito que continua em combate (valor do guia: 0,2)."),
+    Number(p, L2("In-combat fraction", "Fração em combate"), L2("Share of Spirit regen that keeps going in combat (guide value 0.2). Changes all regen numbers.", "Parte da regeneração de Espírito que continua em combate (valor do guia: 0,2). Muda todos os números de regen."),   -- (1.9.4)
         function() return TRM.db.combatFraction end,
         function(v) TRM.db.combatFraction = Clamp(v, 0, 1) end)
 end
@@ -310,7 +310,7 @@ local WEIGHT_ROWS = {
 
 local function BuildWeights()
     local p = NewPage("weights", L2("Stat weights", "Pesos dos atributos"),
-        L2("Gear score = each stat x its weight. 1 HP5 is worth about 2 Spirit of in-combat regen.", "Pontuação do equipamento = cada atributo x o seu peso. 1 de HP5 vale cerca de 2 de Espírito em regeneração em combate."), true)
+        L2("Gear score = each stat x its weight (0 to 10). 1 HP5 is worth about 2 Spirit of in-combat regen.", "Pontuação do equipamento = cada atributo x o seu peso (0 a 10). 1 de HP5 vale cerca de 2 de Espírito em regeneração em combate."), true)
     Note(p, L2("Type a value and press Enter. Also: /trm weight <stat> <value>", "Digite um valor e aperte Enter. Também: /trm weight <stat> <value>"))
     p.y = p.y - 6
     local top = p.y
@@ -320,14 +320,19 @@ local function BuildWeights()
             function() return TRM:Weights()[row[1]] end,
             function(v)
                 TRM.db.weights = TRM.db.weights or {}
-                TRM.db.weights[row[1]] = v
+                TRM.db.weights[row[1]] = Clamp(v, 0, 10)   -- (1.9.4) 0..10
                 TRM:InvalidateScores()
             end, 20 + col * 300, top - line * 28, 120)
     end
     p.y = top - math.ceil(#WEIGHT_ROWS / 2) * 28 - 8
     Button(p, L2("Reset values", "Restaurar valores"), 120, function()
-        TRM.db.weights = {}
-        TRM:InvalidateScores()
+        -- (1.9.4) ask first
+        TRM:Confirm(L2("Reset every stat weight to the built-in values?", "Restaurar todos os pesos para os valores padrão?"), function()
+            TRM.db.weights = {}
+            TRM:InvalidateScores()
+            Changed()       -- the yes comes after the button's own refresh: lists follow now
+            ReloadPage(p)   -- show the built-in values at once
+        end)
     end, L2("Back to the built-in weights. Also: /trm weight reset", "Volta aos pesos padrão. Também: /trm weight reset"))
 end
 
@@ -351,7 +356,10 @@ local function BuildSpecWeights()
                 function(v) C:SetWeight(key, row[1], v) end,
                 x, top - 20 - (i - 1) * 26, 120)
         end
-        Button(p, key == "fury" and L2("Reset Fury", "Restaurar Fúria") or L2("Reset Protection", "Restaurar Proteção"), 140, function() C:ResetWeights(key) end,
+        Button(p, key == "fury" and L2("Reset Fury", "Restaurar Fúria") or L2("Reset Protection", "Restaurar Proteção"), 140, function()
+            -- (1.9.4) ask first
+            TRM:Confirm(L2("Reset these weights to the built-in values?", "Restaurar estes pesos para os valores padrão?"), function() C:ResetWeights(key); Changed(); ReloadPage(p) end)
+        end,
             L2("Back to the built-in weights for this way to play.", "Volta aos pesos padrão para este estilo de jogo."), x, top - 26 - #C.STATS * 26)
     end
     p.y = top - 60 - #C.STATS * 26

@@ -46,7 +46,7 @@ end
 local HOME_TEXT = {
     en = {
         live = "Your regen, live", popOut = "Floating window", popTip = "Show or hide the small regen window you keep on screen while you play",
-        opt = "Optimize add-on", optText = "Frees memory and trims old saved data. Your pulls, wishlist, boss tries and settings stay.",
+        opt = "Optimize add-on", optText = "Frees memory and trims old saved data (enemy names beyond 5 per saved fight are removed). Your pulls, wishlist, boss tries and settings stay.",   -- (1.9.4)
         optBtn = "Optimize now", light = "Light mode", lightTip = "Out of combat the regen panels refresh once a second instead of four times. Combat stays live.",
         using = "Using %s", lastRun = "last run %s", never = "never run",
         start = "Getting started", allDone = "All done - you know your way around.", progress = "%d of %d done",
@@ -55,7 +55,7 @@ local HOME_TEXT = {
     },
     pt = {
         live = "Sua regen, ao vivo", popOut = "Janela flutuante", popTip = "Mostra ou esconde a janelinha de regen que fica na tela enquanto você joga",
-        opt = "Otimizar addon", optText = "Libera memória e limpa dados antigos salvos. Suas lutas, lista de desejos, tentativas nos chefes e opções ficam.",
+        opt = "Otimizar addon", optText = "Libera memória e limpa dados antigos salvos (nomes de inimigos além de 5 por luta salva são apagados). Suas lutas, lista de desejos, tentativas nos chefes e opções ficam.",   -- (1.9.4)
         optBtn = "Otimizar agora", light = "Modo leve", lightTip = "Fora de combate os painéis de regen atualizam uma vez por segundo em vez de quatro. Em combate continua ao vivo.",
         using = "Usando %s", lastRun = "última vez: %s", never = "nunca rodou",
         start = "Primeiros passos", allDone = "Tudo feito - você já conhece o addon.", progress = "%d de %d feitos",

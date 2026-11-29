@@ -337,6 +337,9 @@ local function TalentButton(parent)
         if talentBuild == "custom" and self.t then
             TRM:PlanTalent(self.t, button == "RightButton" and -1 or 1)
             if self:IsMouseOver() then self:GetScript("OnEnter")(self) end
+        elseif self.t and UIErrorsFrame then
+            -- (1.9.4) a click that does nothing says why
+            UIErrorsFrame:AddMessage(TT("Switch to My build to plan", "Mude para Minha build para planejar"), 1, 0.82, 0)
         end
     end)
     return b
@@ -771,6 +774,15 @@ local function RefreshTalents(page)
     page.status:SetText(string.format(TT("Level %d  /  %d spent  /  %s unspent", "Nível %d  /  %d gastos  /  %s livres"),
         UnitLevel("player"), spent, (unspent and unspent > 0) and ("|cff7fd99a" .. unspent .. "|r") or "0"))
 
+    -- (1.9.4) empty state: the game gave no trees
+    if not page.noTrees then
+        page.noTrees = Skin.Text(page, "GameFontHighlight", nil, "CENTER")
+        page.noTrees:SetPoint("CENTER", 0, 0)
+        page.noTrees:SetWidth(460)
+        page.noTrees:SetTextColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3])
+    end
+    page.noTrees:SetText(tabs[1] and "" or TT("The game didn't send the talent trees. Use /trc talentcheck and send the result.",
+        "O jogo não entregou as árvores de talentos. Use /trc talentcheck e mande o resultado."))
     -- trees
     page.nextButton = nil
     page.nextStep = plan and plan.nextStep

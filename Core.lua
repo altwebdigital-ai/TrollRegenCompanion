@@ -3,7 +3,7 @@ local ADDON_NAME, TRM = ...
 _G.TrollRegenCompanion = TRM
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
-TRM.version = "1.9.3"
+TRM.version = "1.9.4"
 TRM.color = "|cff3fe08a"
 TRM.MAX_PULLS = 100     -- pull history keeps only the most recent 100
 
@@ -907,6 +907,7 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
         key = ({ hitpct = "hitPct", critpct = "critPct" })[key] or key
         if key and val and TRM.DEFAULT_WEIGHTS[key] then
             TRM.db.weights = TRM.db.weights or {}
+            val = math.max(0, math.min(10, val))   -- (1.9.4) 0..10, like Options
             TRM.db.weights[key] = val
             TRM:InvalidateScores()
             TRM:Print(string.format(L2("%s weight = %.2f", "peso de %s = %.2f"), key, val))
@@ -992,6 +993,8 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
         val = tonumber(val)
         local map = { trollbonus = "trollBonus", combatfraction = "combatFraction" }
         if key and map[key] and val then
+            -- (1.9.4) same limits as Options: troll bonus 0..5, in-combat fraction 0..1
+            val = map[key] == "trollBonus" and math.max(0, math.min(5, val)) or math.max(0, math.min(1, val))
             TRM.db[map[key]] = val
             TRM:Print(map[key] .. " = " .. val)
         else

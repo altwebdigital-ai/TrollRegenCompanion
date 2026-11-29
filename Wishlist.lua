@@ -26,6 +26,16 @@ function W:Count()
     return n
 end
 
+-- (1.9.4) "Still need it": undo "Got it". stillNeed stops the bag check from
+-- marking it again while the item is still in your bags.
+function W:Unget(id)
+    local e = id and self:List()[id]
+    if not e or not e.got then return end
+    e.got = nil
+    e.stillNeed = true
+    if TRM.RefreshBook then TRM:RefreshBook() end
+end
+
 function W:Toggle(id)
     if not id then return end
     local list = self:List()
@@ -177,7 +187,8 @@ local function CheckBags()
     local count = GetItemCount or (C_Item and C_Item.GetItemCount)
     if not count then return end
     for id, e in pairs(list) do
-        if not e.got and (count(id) or 0) > 0 then
+        if e.stillNeed and (count(id) or 0) == 0 then e.stillNeed = nil end   -- (1.9.4) a new pickup counts again
+        if not e.got and not e.stillNeed and (count(id) or 0) > 0 then
             e.got = time()
             W:Alert(id, "bags")
             if TRM.char.farmItem == id then

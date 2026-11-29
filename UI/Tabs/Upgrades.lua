@@ -263,6 +263,17 @@ local function RefreshUpgrades(page)
                 sub = string.format(L("%d you or a crafter can make", "%d que você ou um artesão pode fazer"), #crafts) }
             for i = 1, math.min(#crafts, 20) do rows[#rows + 1] = crafts[i] end
         end
+        -- (1.9.4) honest dependency states: a quiet line, not an error
+        if not TRM.Quest:Available() then
+            rows[#rows + 1] = { header = L("Quests", "Missões"),
+                sub = L("Questie is off - turn it on to see quest rewards", "Questie desligado - ative para ver recompensas de missão"),
+                icon = "Interface\\Icons\\INV_Misc_Note_02" }
+        end
+        if not (TRM.Craft and TRM.Craft:Available()) then
+            rows[#rows + 1] = { header = L("Crafted / reputation", "Fabricado / reputação"),
+                sub = L("OneForAll is off", "OneForAll desligado"),
+                icon = TRM.Craft and TRM.Craft.HEADER_ICON or "Interface\\Icons\\INV_Misc_Note_02" }
+        end
         page.rows = rows
         page.list.offset = 0
     end

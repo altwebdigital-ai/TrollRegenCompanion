@@ -298,7 +298,8 @@ local function CreatePicker()
     close:SetPoint("TOPRIGHT", -2, -2)
     BK.picker.hint = Skin.Text(BK.picker, "GameFontDisableSmall")
     BK.picker.hint:SetPoint("TOPLEFT", 10, -24)
-    BK.picker.hint:SetText(L2("HP/s vs your current pick: combat / out of combat", "HP/s contra a sua escolha atual: em combate / fora de combate"))
+    -- (1.9.4) column header: level / item / Spirit HP5 / hp/s vs your pick
+    BK.picker.hint:SetText(L2("Level / Item / Spi HP5 / hp/s vs pick: combat / out", "Nível / Item / Esp HP5 / hp/s vs escolha: combate / fora"))
     BK.picker.list = Skin.List(BK.picker, 18, PICK_ROWS, function(parent)
         local r = Skin.BarRow(parent, 18)
         r:SetScript("OnEnter", function(self)
@@ -346,9 +347,10 @@ local function CreatePicker()
         local src = it.source and (" |cffc8a060" .. (not isRep and it.source:match(",%s*(.+)$") or it.source) .. "|r") or ""
         r.left:SetText(string.format("%s|cff9c9c9c%d|r %s|c%s%s|r%s", mark, it.level, icon, hex, it.name, src))
         local st = {}
-        if it.spi > 0 then st[#st + 1] = it.spi .. "s" end
-        if it.hp5 > 0 then st[#st + 1] = it.hp5 .. "h" end
-        r.right:SetText(string.format("|cff3fe08a%s|r  %s / %s", table.concat(st, " "), fmt(dc), fmt(dr)))
+        -- (1.9.4) readable units instead of "12s 5h"
+        if it.spi > 0 then st[#st + 1] = it.spi .. L2(" Spi", " Esp") end
+        if it.hp5 > 0 then st[#st + 1] = it.hp5 .. " HP5" end
+        r.right:SetText(string.format("|cff3fe08a%s|r  %s / %s", table.concat(st, "  "), fmt(dc), fmt(dr)))
         r.bar:SetValue((it.bisValue or 0) / (BK.picker.maxValue or 1))
         r.bar:SetStatusBarColor(Skin.ACCENT[1], Skin.ACCENT[2], Skin.ACCENT[3], (cur and cur.id == it.id) and 0.7 or 0.35)
     end)
@@ -420,6 +422,9 @@ local function PaperTooltip(self)
     if not it.current then
         GameTooltip:AddLine(L2("|cffffd100Click:|r try other items in this slot", "|cffffd100Clique:|r experimentar outros itens neste espaço"), 1, 1, 1)
         GameTooltip:AddLine(L2("|cffffd100Right-click:|r back to the automatic pick", "|cffffd100Clique direito:|r voltar à escolha automática"), 1, 1, 1)
+    else
+        -- (1.9.4) a click here does nothing: say why
+        GameTooltip:AddLine(L2("Pick a set to swap items", "Escolha um conjunto para trocar itens"), 0.7, 0.7, 0.7)
     end
     AddSuffixLine(self.key)
     GameTooltip:Show()
@@ -525,8 +530,11 @@ local function BuildBis(page)
     page.lvlBtn:SetPoint("TOPLEFT", x + 312, -50)
 
     page.resetBtn = Skin.Button(page, "Reset swaps", 100, 20, function()
-        TRM:BisSettings().bisPicks = {}
-        TRM:RefreshBisTab()
+        -- (1.9.4) can't be undone: ask first
+        TRM:Confirm(L2("Undo every item you swapped in by hand?", "Desfazer todos os itens que você trocou à mão?"), function()
+            TRM:BisSettings().bisPicks = {}
+            TRM:RefreshBisTab()
+        end)
     end, L2("Undo every item you swapped in by hand", "Desfaz todos os itens que você trocou à mão"))
     page.resetBtn:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", x, 6)
     local tip = Skin.Text(page, "GameFontDisableSmall")
@@ -720,6 +728,9 @@ local function RefreshBis(page)
             "|cffaaaaaaSuas trocas: %d   Espaços vazios: %d   -   usa os seus buffs atuais e o seu Espírito base.|r"), swapped, missing),
         L2("|cffaaaaaaClick a slot (or a line) to try other items there.|r",
             "|cffaaaaaaClique num espaço (ou numa linha) para experimentar outros itens ali.|r"),
+        -- (1.9.4) one fixed line: two different rulers
+        L2("|cffaaaaaaOrdered by regen (hp/s). Spirit Gear uses the score.|r",
+            "|cffaaaaaaOrdenado por regen (hp/s). Equipamento de Espírito usa a pontuação.|r"),
     }
     page.picks:SetText(table.concat(notes, "\n"))
 

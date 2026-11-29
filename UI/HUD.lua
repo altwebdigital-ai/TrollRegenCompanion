@@ -257,13 +257,14 @@ end
 -------------------------------------------------------------------------------
 -- The body: the same panel in the window and on the Home page
 -------------------------------------------------------------------------------
+-- (1.9.4) OpenBook(tab, true): a shortcut never closes a tab that is already open
 local SHORTCUTS = {
-    { "Interface\\Icons\\Spell_Nature_Regenerate", "o_home", function() TRM:OpenBook("home") end },
-    { "Interface\\Icons\\INV_Misc_PocketWatch_01", "o_pulls", function() TRM:OpenBook("pulls") end },
-    { "Interface\\Icons\\Spell_Nature_Regeneration", "o_buffs", function() TRM:OpenBook("buffs") end },
-    { "Interface\\Icons\\INV_Chest_Plate06", "o_gear", function() TRM:OpenBook("gear") end },
-    { "Interface\\Icons\\INV_Misc_Book_09", "o_bis", function() TRM:OpenBook("bis") end },
-    { "Interface\\Icons\\INV_Misc_Map_01", "o_dungeons", function() TRM:OpenBook("dungeons") end },
+    { "Interface\\Icons\\Spell_Nature_Regenerate", "o_home", function() TRM:OpenBook("home", true) end },
+    { "Interface\\Icons\\INV_Misc_PocketWatch_01", "o_pulls", function() TRM:OpenBook("pulls", true) end },
+    { "Interface\\Icons\\Spell_Nature_Regeneration", "o_buffs", function() TRM:OpenBook("buffs", true) end },
+    { "Interface\\Icons\\INV_Chest_Plate06", "o_gear", function() TRM:OpenBook("gear", true) end },
+    { "Interface\\Icons\\INV_Misc_Book_09", "o_bis", function() TRM:OpenBook("bis", true) end },
+    { "Interface\\Icons\\INV_Misc_Map_01", "o_dungeons", function() TRM:OpenBook("dungeons", true) end },
 }
 
 -- opts.width: inner width (for buff icon fitting); opts.foldable: rows get
@@ -357,7 +358,8 @@ function TRM:BuildRegenBody(parent, opts)
     solo.hl:SetVertexColor(INK[1], INK[2], INK[3], 0.07)
     solo.hl:SetPoint("TOPLEFT", -4, 1)
     solo.hl:SetPoint("BOTTOMRIGHT", 4, -1)
-    solo:SetScript("OnClick", function() TRM:OpenBook("dungeons") end)
+    -- (1.9.4) the solo line and the shortcuts only open: they never close a tab that is already open
+    solo:SetScript("OnClick", function() TRM:OpenBook("dungeons", true) end)
     v.solo = solo
 
     -- folding rows (window) or plain titled rows (Home page)
