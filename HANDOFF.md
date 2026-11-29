@@ -1,6 +1,6 @@
 # Troll Regen Companion — handoff
 
-Made by **Azr** (inspired by KallTorak). Current version: **1.9.4** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
+Made by **Azr** (inspired by KallTorak). Current version: **1.9.5** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
 Nothing below has been tested in-game by the assistant: every change was checked with the tools in `tools/` only.
 The work board (what's next, what's waiting for an in-game test) is `docs/ROADMAP.md`; the audit is `docs/TRC-study.md`.
 

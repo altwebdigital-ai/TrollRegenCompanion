@@ -17,7 +17,8 @@ Columns: **Waiting** (blocked) → **Next** → **Doing** → **Review** → **T
 
 ## Next — fixes still open (P2 / P3 in `docs/TRC-study.md`)
 - Done in 1.9.3 / 1.9.4: #8 #10 #11 #12 #13 #14 #15 (no Calculator badge: it would mislead) #20 #23 #24 #25 #26 #27 #28 #30 #31 #34 #40 #41.
-- Still open: #9 (HUD folds pull/stats/solo in combat by default), #16 (Home's main action), #18 (closing Options reopens the Companion), #21 (Dungeons boss panel at min width — check in game), #22 (Gear "Filters" menu), #29 (Buffs list scroll — check in game), #32 (dungeon tips in PT, large), #33 rest of PT strings, #35 dead code, #36 unused themes, #37 bigger HUD hit areas, #38 Commands hover, #39 Wishlist hint line.
+- Done in 1.9.5: #9 #18 #32 #33 #35 #37 #38 #39.
+- Still open: #16 (Home's main action), #21 (Dungeons boss panel at min width — check in game), #22 (Gear "Filters" menu), #29 (Buffs list scroll — check in game), #36 (unused "arcane" / "classic" themes: offer "Blizzard Classic" or delete — the user's call).
 
 ## Next — new things
 5. **Spirit Watch link** (`SpiritWatch.API.DealFor` / `Open`, SW 1.8.0+): "on the AH now" in Spirit Gear, BiS, Easy upgrades, Wishlist rows and tooltips, with a button to open Spirit Watch; nothing shown without Spirit Watch.
@@ -31,6 +32,7 @@ Columns: **Waiting** (blocked) → **Next** → **Doing** → **Review** → **T
 8. **Regen to solo it** (`docs/TRC-solo-regen-design.md`, `docs/solo-research.md`; Troll Regeneration 20 % / 20 % confirmed by the in-game tooltip and Wowhead Forever news 2026-10-15).
 
 ## Done
+- TRC 1.9.5 (80c7694): dungeon tips / mechanics / general tips in Portuguese (search finds EN or PT words); HUD folds pull, stats, solo line, buffs and shortcuts in combat; closing Options / Types... reopens the Companion tab; bigger HUD buttons; Commands hover; Wishlist hint line; last PT strings; dead code removed — NOT TESTED IN GAME.
 - TRC 1.9.4 (0886265): confirms before resets; Questie / OneForAll / DungeonJournal / Spirit Watch named when off; weights 0-10 (and /trm set limits); click hints; BiS units + header + "ordered by regen"; HUD shortcuts keep the tab open; Wishlist "still need it" (Shift+right-click) — NOT TESTED IN GAME.
 - TRC 1.9.3 (da632ba): "~" estimate / "calibrated" on the HUD, "(estimated)" in Pulls; steady HUD label + timer only in combat; parchment and disabled-button contrast; gold "+N"; accents — NOT TESTED IN GAME.
 - TRC 1.9.2 (60e8757): "Regen to solo it" on boss pages (The Questioner, Withermaw, Princess Theradras, Alcaz Prison) — your in-combat regen vs players who soloed it, gap as +HP5 / +Spirit, source links — NOT TESTED IN GAME. (Item 8 done.)
