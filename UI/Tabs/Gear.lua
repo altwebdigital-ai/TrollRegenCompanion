@@ -331,7 +331,7 @@ function TRM:RefreshGearTabUnsafe()
         local shown = tex or (best and best.icon) or ROW_ICONS[slot.key]
         r.icon:SetTexture(shown or "Interface\\PaperDoll\\UI-Backpack-EmptySlot")
         r.icon:SetDesaturated(not tex)
-        local up = bestScore > eq.score + 0.5 and string.format("  |cffff8060(+%.0f)|r", bestScore - eq.score) or ""
+        local up = bestScore > eq.score + 0.5 and string.format("  |cffffd100(+%.0f)|r", bestScore - eq.score) or ""
         r.right:SetText(string.format("%.0f / %.0f%s", eq.score, bestScore, up))
     end
 

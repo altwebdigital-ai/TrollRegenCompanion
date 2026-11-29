@@ -157,7 +157,7 @@ local function Update()
             v.big:SetText(L("Type the stats of both items", "Digite os atributos dos dois itens"))
             v.why:SetText(L("Leave a box empty for 0.", "Uma caixa vazia conta como 0."))
         end
-        v.big:SetTextColor(Skin.INK_DIM[1], Skin.INK_DIM[2], Skin.INK_DIM[3])
+        v.big:SetTextColor(0.32, 0.22, 0.11)   -- (1.9.3) INK_DIM, darker
         v.foot:SetText("")
         return
     end
@@ -167,10 +167,10 @@ local function Update()
         v.big:SetTextColor(Skin.INK[1], Skin.INK[2], Skin.INK[3])
     elseif up then
         v.big:SetText(string.format(L("YOU GAIN  %+.2f hp/s", "VOCÊ GANHA  %+.2f hp/s"), r.total))
-        v.big:SetTextColor(0.10, 0.42, 0.18)
+        v.big:SetTextColor(0.03, 0.30, 0.10)   -- (1.9.3) GREEN_INK
     else
         v.big:SetText(string.format(L("YOU LOSE  %+.2f hp/s", "VOCÊ PERDE  %+.2f hp/s"), r.total))
-        v.big:SetTextColor(0.55, 0.14, 0.09)
+        v.big:SetTextColor(0.52, 0.06, 0.04)   -- (1.9.3) BLOOD
     end
     local parts = { string.format(L("regen %+.2f (%+d Spirit, %+d HP5)", "regeneração %+.2f (%+d Espírito, %+d HP5)"), r.regen, r.dSpi, r.dHp5) }
     if r.dArmor ~= 0 then
@@ -383,7 +383,7 @@ local function Create()
     v.foot:SetPoint("TOP", v.why, "BOTTOM", 0, -4)
     v.foot:SetWidth(400)
     v.foot:SetWordWrap(false)
-    v.foot:SetTextColor(Skin.INK_DIM[1], Skin.INK_DIM[2], Skin.INK_DIM[3])
+    v.foot:SetTextColor(0.32, 0.22, 0.11)   -- (1.9.3) INK_DIM, darker
     v.foot:SetShadowOffset(0, 0)
     win.verdict = v
     win:Hide()

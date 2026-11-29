@@ -505,8 +505,8 @@ local function BuildAppearance()
         local current = Skin.theme or "iron"
         for _, c in ipairs(cards) do c.ring:SetShown(c.key == current) end
         local t = Skin.THEMES[current]
-        status:SetText((pt and "Tema atual: " or "Current theme: ") .. (pt and t.pt or t.name)
-            .. (pt and "   |cff9c9c9c(também na aba Início do Companion)|r" or "   |cff9c9c9c(also on the Companion's Home tab)|r"))
+        -- (1.9.3) removed the false "(also on the Home tab)" note
+        status:SetText((pt and "Tema atual: " or "Current theme: ") .. (pt and t.pt or t.name))
     end
     local function Pick(key)
         TRM:SetTheme(key)

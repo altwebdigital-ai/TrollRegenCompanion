@@ -223,7 +223,7 @@ local function BuildPulls(page)
 
     -- the headline: healed, hp/s, time
     d.big = {}
-    local labels = { L2("Regen healed", "Curado pela regen"), L2("Combat hp/s", "Hp/s em combate"), L2("Combat time", "Tempo de combate") }
+    local labels = { L2("Healed by regen (estimated)", "Curado pela regen (estimado)"), L2("Combat hp/s", "Hp/s em combate"), L2("Combat time", "Tempo de combate") }
     for i = 1, 3 do
         local col = CreateFrame("Frame", nil, d)
         col:SetSize(110, 40)
@@ -233,6 +233,8 @@ local function BuildPulls(page)
         col.v:SetPoint("TOPLEFT", 0, 0)
         col.l = Skin.Text(col, "GameFontDisableSmall")
         col.l:SetPoint("TOPLEFT", 0, -24)
+        col.l:SetWidth(112)   -- (1.9.3) the longer label wraps inside its column
+        col.l:SetJustifyH("LEFT")
         col.l:SetText(labels[i])
         d.big[i] = col
     end
@@ -399,7 +401,7 @@ local function RefreshPulls(page)
     if not p then
         d.title:SetText(L2("No fight selected", "Nenhuma luta escolhida"))
         d.sub:SetText(L2("Pick a fight on the left.", "Escolha uma luta à esquerda."))
-        for i = 1, 3 do d.big[i].v:SetText("-") end
+        for i = 1, 3 do d.big[i]:Hide() end   -- (1.9.3) no fight: hide the three big numbers
         for i = 1, 4 do SetLine(d.regen, i) end
         for i = 1, 3 do SetLine(d.you, i) end
         d.extra:SetText("")
@@ -411,6 +413,10 @@ local function RefreshPulls(page)
     d.same:Show()
     d.title:SetText((p.died and L2("|cffdb867aDied:|r ", "|cffdb867aMorreu:|r ") or "") .. (p.name or "?"))
     d.sub:SetText(string.format(L2("#%d  -  %s  -  %s  -  level %d", "#%d  -  %s  -  %s  -  nível %d"), p.id or 0, date(L2("%b %d %H:%M", "%d/%m %H:%M"), p.date or 0), p.zone or "", p.level or 0))
+    for i = 1, 3 do d.big[i]:Show() end   -- (1.9.3)
+    -- (1.9.3) a saved pull's healing is the model's estimate (the calibration
+    -- at the time of that fight isn't kept, so it never claims "calibrated")
+    d.big[1].l:SetText(L2("Healed by regen (estimated)", "Curado pela regen (estimado)"))
     d.big[1].v:SetText("|cff7fd99a" .. TRM.FormatNumber(p.effective) .. "|r")
     d.big[2].v:SetText(string.format("%.1f", p.combatHPS or p.avgHPS or 0))
     d.big[3].v:SetText(TRM.FormatTime(p.duration))

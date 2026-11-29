@@ -28,12 +28,12 @@ local DIM = Skin.BEIGE_DIM
 local BEIGE = Skin.BEIGE
 local GOLD = Skin.GOLD
 local INK = Skin.INK
-local INK_DIM = Skin.INK_DIM
+local INK_DIM = { 0.32, 0.22, 0.11 }       -- (1.9.3) darker: readable on the parchment
 local GREEN = { 0.45, 0.92, 0.56 }       -- regen on iron
 local GREEN_DIM = { 0.32, 0.60, 0.40 }
-local GREEN_INK = { 0.06, 0.36, 0.14 }   -- regen on parchment
-local BLOOD = { 0.62, 0.10, 0.07 }       -- missing, on parchment
-local AMBER = { 0.48, 0.30, 0.02 }
+local GREEN_INK = { 0.03, 0.30, 0.10 }   -- regen on parchment (1.9.3: darker)
+local BLOOD = { 0.52, 0.06, 0.04 }       -- missing, on parchment (1.9.3: darker)
+local AMBER = { 0.40, 0.24, 0.00 }       -- (1.9.3: darker)
 local RED_LIT = { 0.95, 0.45, 0.38 }
 local AMBER_LIT = Skin.AMBER
 
@@ -70,7 +70,7 @@ end
 -------------------------------------------------------------------------------
 local TEXT = {
     en = {
-        fighting = "IN COMBAT", resting = "RESTING", bloodrage = "BLOODRAGE: NO SPIRIT REGEN",
+        fighting = "IN-COMBAT REGEN", fightingNow = "FIGHTING", calibrated = "calibrated", resting = "RESTING", bloodrage = "BLOODRAGE: NO SPIRIT REGEN",
         perMin = "%s a minute", fullIn = "full in %s",
         sec_pull = "This fight", sec_stats = "Spirit & today", sec_buffs = "Buffs", sec_footer = "Shortcuts",
         fightTime = "fight time", healed = "healed", lastFight = "last: %s", noFight = "no fight yet", now = "now",
@@ -87,7 +87,7 @@ local TEXT = {
         o_home = "Open the Companion (/trc)", o_calc = "Worth swapping? Drag two items in (/trc calc)",
     },
     pt = {
-        fighting = "EM COMBATE", resting = "DESCANSANDO", bloodrage = "BLOODRAGE: SEM REGEN DE ESPÍRITO",
+        fighting = "REGEN EM COMBATE", fightingNow = "LUTANDO", calibrated = "calibrado", resting = "DESCANSANDO", bloodrage = "BLOODRAGE: SEM REGEN DE ESPÍRITO",
         perMin = "%s por minuto", fullIn = "cheio em %s",
         sec_pull = "Luta atual", sec_stats = "Espírito e hoje", sec_buffs = "Buffs", sec_footer = "Atalhos",
         fightTime = "tempo de luta", healed = "curados", lastFight = "última: %s", noFight = "nenhuma luta ainda", now = "agora",
@@ -281,12 +281,17 @@ function TRM:BuildRegenBody(parent, opts)
     regen:SetHeight(62)
     regen.fightLabel = Font(regen, FONT_WORD, 10, INK_DIM, nil, nil, true)
     regen.fightLabel:SetPoint("TOPLEFT", 0, 0)
+    -- (1.9.3) kept inside the fight column (the divider sits at 56%)
+    regen.fightLabel:SetWidth(math.floor((v.width or 280) * 0.56) - 6)
+    regen.fightLabel:SetWordWrap(false)
     regen.fight = Font(regen, FONT_BIG, 36, INK, nil, nil, true)
     regen.fight:SetPoint("TOPLEFT", -1, -12)
     regen.fightUnit = Font(regen, FONT_WORD, 11, INK_DIM, nil, nil, true)
     regen.fightUnit:SetPoint("BOTTOMLEFT", regen.fight, "BOTTOMRIGHT", 3, 6)
     regen.fightUnit:SetText("HP/s")
     regen.fightSub = Font(regen, FONT_WORD, 10, INK_DIM, nil, nil, true)
+    regen.fightSub:SetWidth(math.floor((v.width or 280) * 0.56) - 6)
+    regen.fightSub:SetWordWrap(false)
     regen.fightSub:SetPoint("TOPLEFT", regen.fight, "BOTTOMLEFT", 1, -1)
     -- a hairline of ink between the two numbers
     regen.div = Skin.Fill(regen, INK[1], INK[2], INK[3], 0.22, "ARTWORK")
@@ -640,21 +645,28 @@ function TRM:UpdateRegenBody(v, m)
     local inCombat = self.pull ~= nil
     local regen = v.regen
 
-    regen.fight:SetText(string.format("%.1f", m.combatHPS))
-    regen.fightSub:SetText(string.format(self:L("perMin"), TRM.FormatNumber(m.combatPerMin)))
+    -- (1.9.3) the in-combat number is a model: "~" until your own ticks calibrate it
+    local calibrated = false
+    if self.RegenFactor then
+        local _, nCal = self:RegenFactor()
+        calibrated = (nCal or 0) >= 15
+    end
+    regen.fight:SetText((calibrated and "" or "~") .. string.format("%.1f", m.combatHPS))
+    regen.fightSub:SetText(string.format(self:L("perMin"), TRM.FormatNumber(m.combatPerMin))
+        .. (calibrated and (" - " .. self:L("calibrated")) or ""))
     if m.bloodrage then
         regen.fight:SetTextColor(BLOOD[1], BLOOD[2], BLOOD[3])
         regen.fightLabel:SetText(self:L("bloodrage"))
         regen.fightLabel:SetTextColor(BLOOD[1], BLOOD[2], BLOOD[3])
     else
         regen.fight:SetTextColor(INK[1], INK[2], INK[3])
+        -- (1.9.3) fixed label; the fight timer only in combat, in a neutral colour
         local label = self:L("fighting")
         if self.pull then
-            label = label .. "  |cff" .. Hex(INK) .. TRM.FormatTime(GetTime() - self.pull.start) .. "|r"
+            label = label .. "  |cff" .. Hex(INK) .. TRM.FormatTime(GetTime() - self.pull.start) .. "|r"   -- just the timer: the word ran past the column
         end
         regen.fightLabel:SetText(label)
-        local c = inCombat and BLOOD or INK_DIM
-        regen.fightLabel:SetTextColor(c[1], c[2], c[3])
+        regen.fightLabel:SetTextColor(INK_DIM[1], INK_DIM[2], INK_DIM[3])
     end
     regen.rest:SetText(string.format("%.1f", m.oocHPS))
     regen.restSub:SetText(string.format(self:L("perMin"), TRM.FormatNumber(m.oocPerMin)))

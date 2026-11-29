@@ -155,7 +155,7 @@ Skin.THEMES = {
         BTN = { 0.120, 0.100, 0.200 }, BTN_HI = { 0.170, 0.140, 0.280 }, BTN_SEL = { 0.180, 0.140, 0.320 }, BTN_TEXT = { 0.900, 0.880, 0.980 }, BTN_TEXT_ON = { 1.000, 0.920, 1.000 },
     },
     classic = {
-        name = "Blizzard Classic", pt = "Classico Blizzard", style = "bevel",
+        name = "Blizzard Classic", pt = "Clássico Blizzard", style = "bevel",
         desc = "Black stone, bright gold, red buttons - close to the game.", descPt = "Pedra preta, ouro vivo, botões vermelhos - perto do jogo.",
         IRON = { 0.040, 0.038, 0.035 }, IRON_2 = { 0.090, 0.084, 0.074 }, IRON_3 = { 0.140, 0.128, 0.108 },
         LINE = { 0.260, 0.220, 0.140 }, BEIGE = { 1.000, 0.820, 0.100 }, BEIGE_DEEP = { 0.860, 0.770, 0.560 },
@@ -169,7 +169,7 @@ Skin.THEMES = {
         BTN = { 0.100, 0.092, 0.080 }, BTN_HI = { 0.160, 0.140, 0.110 }, BTN_SEL = { 0.180, 0.150, 0.080 }, BTN_TEXT = { 1.000, 0.920, 0.700 }, BTN_TEXT_ON = { 1.000, 0.860, 0.500 },
     },
     alliance = {
-        name = "Alliance", pt = "Alianca", style = "bevel",
+        name = "Alliance", pt = "Aliança", style = "bevel",
         desc = "Royal blue, white stone and gold, sapphire details.", descPt = "Azul real, pedra branca e ouro, detalhes de safira.",
         IRON = { 0.050, 0.070, 0.130 }, IRON_2 = { 0.090, 0.130, 0.240 }, IRON_3 = { 0.130, 0.190, 0.340 },
         LINE = { 0.200, 0.260, 0.420 }, BEIGE = { 1.000, 0.840, 0.380 }, BEIGE_DEEP = { 0.900, 0.880, 0.820 },
@@ -965,7 +965,7 @@ function Skin.Button(parent, label, w, h, onClick, tip)
             end
         end
         if not enabled then
-            self.text:SetTextColor(0.42, 0.41, 0.39)
+            self.text:SetTextColor(0.62, 0.58, 0.50)   -- (1.9.3) disabled text, readable
         elseif Skin.Bevel() then
             local t = Skin.T
             local c = self.primary and t.BTN_TEXT_ON or (on and Skin.GOLD) or t.BTN_TEXT

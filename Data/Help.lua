@@ -54,6 +54,15 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.9.3", date = "2026-11-28", by = "Azr", itemsPt = {
+        "O número de regen em combate agora avisa quando é estimativa (\"~\") e passa a \"calibrado\" quando os seus próprios ticks em descanso o ajustam. O rótulo da janela de regen fica fixo (\"REGEN EM COMBATE\") e o cronômetro da luta só aparece durante a luta, sem vermelho.",
+        "Mais fácil de ler: textos do pergaminho, botões desativados, e o \"+N\" das melhorias em Equipamento agora em dourado (vermelho só para acima do seu nível). Lutas esconde os números vazios quando nenhuma luta está escolhida.",
+        "Pequenos acertos: saiu das Opções um aviso errado (\"também na aba Início\") e os temas \"Aliança\" e \"Clássico\" ganharam os acentos. NÃO TESTADA NO JOGO.",
+    }, items = {
+        "The in-combat regen number now says when it is an estimate (\"~\") and switches to \"calibrated\" once your own resting ticks have tuned it. The regen window's label stays put (\"IN-COMBAT REGEN\") and the fight timer only shows during a fight, never in red.",
+        "Easier to read: parchment text, disabled buttons, and Spirit Gear's upgrade \"+N\" now in gold (red only for above your level). Pulls hides empty numbers when no fight is selected.",
+        "Small fixes: a wrong \"also on the Home tab\" note left Options, and the \"Aliança\" and \"Clássico\" themes got their accents. NOT TESTED IN GAME.",
+    } },
     { version = "1.9.2", date = "2026-11-28", by = "Azr", itemsPt = {
         "Regen para solar: na página de um chefe que alguém já solou (The Questioner, Withermaw, Princess Theradras, os chefes de Alcaz Prison), você vê a sua regen em combate ao lado da de quem solou - nível, Espírito, hp/s, com o link da fonte - e quanto falta para igualar em HP5 ou em Espírito.",
         "Só números que o vídeo ou post da pessoa diz; a conta para chegar lá usa a fórmula do addon (1 HP5 = 0,2 hp/s). É uma referência, não uma promessa. NÃO TESTADA NO JOGO.",
