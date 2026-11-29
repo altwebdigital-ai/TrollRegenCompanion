@@ -49,7 +49,7 @@ end
 TRM.ItemUpgradeFor = function(link)
     local c = ItemFor(link)
     if not c then return nil end
-    return BestGain(c), c.item
+    return BestGain(c), c.item, c.pools        -- (1.9.0) its slot pools too
 end
 
 local POOL_LABEL = {}
@@ -130,12 +130,27 @@ local function OnItemTooltip(tooltip)
             if e.starter then
                 tooltip:AddLine(L2("Starts: ", "Começa com: ") .. e.starter .. (TRM.Quest.Where(e) and (", " .. TRM.Quest.Where(e)) or ""), 0.8, 0.8, 0.8, true)
             end
+            -- (1.8.9) the quests before it
+            local chain = TRM.Quest.ChainLine and TRM.Quest.ChainLine(e)
+            if chain then tooltip:AddLine(chain, 0.85, 0.75, 0.45, true) end
             if #quests > 1 then
                 tooltip:AddLine((#quests > 2 and string.format(L2("+%d more quests reward it", "+%d outras missões dão o item"), #quests - 1)
                     or L2("+1 more quest rewards it", "+1 outra missão dá o item")), 0.6, 0.6, 0.6)
             end
         end
     end
+    -- (1.8.9) a reputation reward: the standing it needs, yours, and the vendor
+    if TRM.db.tipQuest ~= false and TRM.Rep and TRM.Rep:Available() then
+        local id = tonumber(link:match("item:(%d+)"))
+        local r = id and TRM.Rep:ForItem(id)
+        if r then
+            Head()
+            local need, at, ok = TRM.Rep.Lines(r)
+            tooltip:AddLine(L2("Reputation: ", "Reputação: ") .. need, ok and 0.5 or 1, ok and 0.88 or 0.82, ok and 0.6 or 0, true)
+            if at then tooltip:AddLine(L2("Sold by ", "Vendido por ") .. at, 0.8, 0.8, 0.8, true) end
+        end
+    end
+
     -- (1.8.8) for sale now, from Spirit Watch (only when it has a current deal)
     if TRM.db.tipAH ~= false and TRM.SWDeal then
         local d = TRM:SWDeal(link)

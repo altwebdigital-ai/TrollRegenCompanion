@@ -111,3 +111,5 @@ NO
 StaticPopupDialogs
 StaticPopup_Show
 YES
+C_Reputation
+GetFactionInfoByID

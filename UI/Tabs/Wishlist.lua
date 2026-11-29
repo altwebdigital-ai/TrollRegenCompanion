@@ -203,8 +203,15 @@ local function BuildWishlist(page)
         -- a quest reward (Questie's database): the quest and where it starts
         local quest = not boss and TRM.Quest and TRM.Quest:ForItem(e.id)[1] or nil
         r.quest = quest
+        -- (1.8.9) a quartermaster's reward: the standing it needs and the vendor
+        local rep = not boss and not quest and TRM.Rep and TRM.Rep:ForItem(e.id) or nil
+        local repLine
+        if rep then
+            local need, at = TRM.Rep.Lines(rep)
+            repLine = need .. (at and (" - " .. at) or "")
+        end
         local where = boss and string.format("%s, %s", boss.name, dungeon.name)
-            or (quest and TRM.Quest.Line(quest)) or source or L2("drop not known yet", "drop ainda desconhecido")
+            or (quest and TRM.Quest.Line(quest)) or repLine or source or L2("drop not known yet", "drop ainda desconhecido")
         local lvl = (iLevel or reqLevel) and TRM.EstimateLevel(iLevel, reqLevel)
         r.sub:SetText((lvl and (L2("lvl ", "nível ") .. lvl .. "  -  ") or "") .. Skin.HEX.accent .. where .. "|r")
         -- (1.8.8) Spirit Watch's deal (a real seller now) wins over the scan price

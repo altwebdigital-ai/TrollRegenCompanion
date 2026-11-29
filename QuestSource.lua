@@ -100,6 +100,25 @@ function Q:ForItem(itemId)
             e.ender = Call(Npc, "name", endNpc)
             e.enderZone = FirstSpawn(Call(Npc, "spawns", endNpc))
         end
+        -- (1.8.9) the chain behind it: how many quests, and where it begins
+        local chain = Q:Chain(qid)
+        if #chain > 1 then
+            e.chain = #chain
+            local first = chain[1]
+            local f = { id = first, name = Call(Quest, "name", first) or (L2("Quest ", "Missão ") .. first),
+                level = Call(Quest, "questLevel", first) }
+            local fsb = Call(Quest, "startedBy", first) or {}
+            local fNpc = type(fsb[1]) == "table" and fsb[1][1]
+            local fObj = type(fsb[2]) == "table" and fsb[2][1]
+            if fNpc then
+                f.starterKind, f.starterId, f.starter = "npc", fNpc, Call(Npc, "name", fNpc)
+                f.zone, f.x, f.y, f.areaId = FirstSpawn(Call(Npc, "spawns", fNpc))
+            elseif fObj then
+                f.starterKind, f.starterId, f.starter = "object", fObj, Call(Obj, "name", fObj)
+                f.zone, f.x, f.y, f.areaId = FirstSpawn(Call(Obj, "spawns", fObj))
+            end
+            e.first = f
+        end
         out[#out + 1] = e
       end
     end
@@ -109,6 +128,40 @@ function Q:ForItem(itemId)
     end)
     cache[itemId] = out
     return out
+end
+
+-- (1.8.9) The quests before this one, oldest first, this one last: Questie's
+-- preQuestSingle (any one of them) / preQuestGroup (all of them); the first
+-- listed is followed. At most 15 steps, never a loop.
+local chainCache = {}
+function Q:Chain(qid)
+    if chainCache[qid] then return chainCache[qid] end
+    local _, Quest = DB()
+    local steps, seen, cur = { qid }, { [qid] = true }, qid
+    while Quest and #steps < 15 do
+        local pre = Call(Quest, "preQuestSingle", cur)
+        if type(pre) ~= "table" or not pre[1] then pre = Call(Quest, "preQuestGroup", cur) end
+        local p = type(pre) == "table" and pre[1]
+        if type(p) ~= "number" or seen[p] then break end
+        seen[p] = true
+        table.insert(steps, 1, p)
+        cur = p
+    end
+    chainCache[qid] = steps
+    return steps
+end
+
+-- "Chain of 4 quests: begins with X - NPC, Zone (x, y)" or nil
+function Q.ChainLine(e)
+    if not (e and e.chain and e.first) then return nil end
+    local f = e.first
+    local s = string.format(L2("Chain of %d quests: begins with %s", "Cadeia de %d missões: começa com %s"), e.chain, f.name)
+    if f.starter then
+        s = s .. " - " .. f.starter
+        local w = Q.Where(f)
+        if w then s = s .. ", " .. w end
+    end
+    return s
 end
 
 -- "Zone (45.2, 61.0)"
@@ -126,6 +179,8 @@ function Q.Line(e)
         local w = Q.Where(e)
         if w then s = s .. ", " .. w end
     end
+    -- (1.8.9) the last step of a chain says so (the tooltip says where it begins)
+    if e.chain then s = s .. string.format(L2("  (last of a %d-quest chain)", "  (última de uma cadeia de %d)"), e.chain) end
     return s
 end
 
@@ -215,7 +270,7 @@ function TRM:EasyUpgrades()
     -- (1.7.0) how far above your level to look: set on the Easy upgrades tab
     local ahead = tonumber(self.db.upgradeAhead) or 2
     local eq = self:EquippedSpirit()
-    local quests, bosses, seen = {}, {}, {}
+    local quests, bosses, seen, reps = {}, {}, {}, {}
     -- rings and trinkets: an upgrade must beat the weaker of the two you wear
     local weakest = {}
     for _, slot in ipairs(TRM.Slots) do
@@ -241,10 +296,16 @@ function TRM:EasyUpgrades()
                 and self:ItemTypeAllowed(it) and (it.score or 0) > cur + 0.5 then
                 local e = { it = it, gain = it.score - cur, slot = slot.label }
                 local q = Q:Available() and Q:ForItem(it.id)[1] or nil
+                -- (1.8.9) a quartermaster's reward (OneForAll)
+                local rep = not q and TRM.Rep and TRM.Rep:ForItem(it.id) or nil
                 if q then
                     seen[it.id] = true
                     e.quest = q
                     quests[#quests + 1] = e
+                elseif rep then
+                    seen[it.id] = true
+                    e.rep = rep
+                    reps[#reps + 1] = e
                 else
                     local boss, dungeon
                     if TRM.Wish then boss, dungeon = TRM.Wish:DropFor(it.id) end
@@ -260,6 +321,7 @@ function TRM:EasyUpgrades()
     local function byGain(a, b) return a.gain > b.gain end
     table.sort(quests, byGain)
     table.sort(bosses, byGain)
+    table.sort(reps, byGain)
     -- (1.7.0) crafted upgrades (OneForAll's recipes), not already listed above
     local crafts = {}
     if TRM.Craft then
@@ -270,7 +332,114 @@ function TRM:EasyUpgrades()
             end
         end
     end
-    return quests, bosses, crafts
+    return quests, bosses, crafts, reps
+end
+
+-------------------------------------------------------------------------------
+-- (1.8.9) Reputation rewards, read live from OneForAll (Smoergi): its armory
+-- data lists each faction's quartermaster items with the standing they need
+-- and the vendor's spot (built from the client's database, Wowhead Forever
+-- and QuestieDB). Nothing is copied here; without OneForAll this is quiet.
+-- OneForAll's item rank is 0-7 (4 = Friendly); the game's standing is 1-8.
+-------------------------------------------------------------------------------
+local Rep = {}
+TRM.Rep = Rep
+
+local function RepSource()
+    local o = rawget(_G, "OneForAll")
+    if type(o) == "table" and type(o.ARMORY_REPUTATION) == "table" then return o.ARMORY_REPUTATION end
+end
+
+function Rep:Available() return RepSource() ~= nil end
+
+-- itemID -> { faction, factionID, rank (game standing 1-8 needed), vendors = { {name, zone, x, y, uiMapID} } }
+function Rep:Index()
+    if self.index then return self.index end
+    local src = RepSource()
+    if not src then return nil end
+    local mine = UnitFactionGroup and UnitFactionGroup("player")
+    local side = mine == "Horde" and "H" or (mine == "Alliance" and "A" or nil)
+    local idx = {}
+    for _, f in ipairs(src) do
+        if type(f) == "table" and f.st ~= 0 and type(f.i) == "table" and (not f.side or not side or f.side == side) then
+            local byNpc = {}
+            for _, v in ipairs(type(f.v) == "table" and f.v or {}) do
+                if type(v) == "table" and v[1] then byNpc[v[1]] = { name = v[2], uiMapID = v[3], x = v[4], y = v[5], zone = v[6] } end
+            end
+            for _, it in ipairs(f.i) do
+                if type(it) == "table" and type(it[1]) == "number" and type(it[6]) == "number" then
+                    local vendors = {}
+                    for _, npc in ipairs(type(it[8]) == "table" and it[8] or {}) do
+                        if byNpc[npc] then vendors[#vendors + 1] = byNpc[npc] end
+                    end
+                    local e = { faction = f.n, factionID = f.id, rank = it[6] + 1, kind = it[7], vendors = vendors }
+                    if not idx[it[1]] then idx[it[1]] = e end
+                    for _, variant in ipairs(type(it[9]) == "table" and it[9] or {}) do
+                        if type(variant) == "number" and not idx[variant] then idx[variant] = e end
+                    end
+                end
+            end
+        end
+    end
+    self.index = idx
+    return idx
+end
+
+function Rep:ForItem(id)
+    local idx = id and self:Index()
+    return idx and idx[id] or nil
+end
+
+-- the game's name for a standing (1-8), in the client's language
+function Rep.StandingName(st)
+    local g = st and rawget(_G, "FACTION_STANDING_LABEL" .. st)
+    if type(g) == "string" then return g end
+    local EN = { "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }
+    return EN[st or 0] or "?"
+end
+
+-- your standing with a faction now (1-8), or nil
+function Rep.Yours(factionID)
+    if C_Reputation and C_Reputation.GetFactionDataByID then
+        local ok, d = pcall(C_Reputation.GetFactionDataByID, factionID)
+        if ok and type(d) == "table" and d.reaction and d.reaction > 0 then return d.reaction end
+    end
+    if GetFactionInfoByID then
+        local ok, _, _, st = pcall(GetFactionInfoByID, factionID)
+        if ok and st then return st end
+    end
+    return nil
+end
+
+-- "Honored with Darkspear Raiders (you: Friendly)" and "Creeg Bothunk, The Barrens (65, 34.4)"
+function Rep.Lines(e)
+    local yours = Rep.Yours(e.factionID)
+    local need = string.format(L2("%s with %s", "%s com %s"), Rep.StandingName(e.rank), e.faction or "?")
+    local you
+    if yours then
+        you = yours >= e.rank and L2("|cff7fd99ayou have it|r", "|cff7fd99avocê já tem|r")
+            or string.format(L2("you: %s", "você: %s"), Rep.StandingName(yours))
+    end
+    local v = e.vendors[1]
+    local at = v and (v.name or "?") .. (v.zone and (", " .. v.zone) or "") .. (v.x and string.format(" (%.1f, %.1f)", v.x, v.y) or "") or nil
+    return need .. (you and (" (" .. you .. ")") or ""), at, yours and yours >= e.rank
+end
+
+-- the quartermaster on your map: the game's own waypoint and arrow
+function Rep.ShowVendor(e)
+    local v = e and e.vendors and e.vendors[1]
+    if not v then return false end
+    if v.uiMapID and v.x and C_Map and C_Map.SetUserWaypoint and UiMapPoint then
+        local okP, point = pcall(UiMapPoint.CreateFromCoordinates, v.uiMapID, v.x / 100, v.y / 100)
+        if okP and point and pcall(C_Map.SetUserWaypoint, point) then
+            if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true) end
+            if OpenWorldMap then pcall(OpenWorldMap, v.uiMapID) end
+            TRM:Print(string.format(L2("waypoint set: %s - %s (%.1f, %.1f).", "ponto marcado: %s - %s (%.1f, %.1f)."), v.name or "?", v.zone or "?", v.x, v.y))
+            return true
+        end
+    end
+    TRM:Print(string.format(L2("|cffffd100%s|r is in %s.", "|cffffd100%s|r fica em %s."), v.name or "?", v.zone or L2("an unknown place", "um local desconhecido")))
+    return false
 end
 
 TRM.loadedFiles = TRM.loadedFiles or {}

@@ -44,6 +44,7 @@ local function BuildUpgrades(page)
         local r = Skin.ItemRow(parent, 40)
         r.go = Skin.Button(r.fg, L("Map", "Mapa"), 64, 20, function(btn)
             if btn.quest then TRM.Quest:ShowOnMap(btn.quest)
+            elseif btn.rep then TRM.Rep.ShowVendor(btn.rep)
             elseif btn.craft then TRM.Craft.ShowVendor(btn.craft.e)
             elseif btn.boss then TRM.Dungeon:SetTarget(btn.dungeon.key, btn.boss.name) end
         end)
@@ -51,6 +52,7 @@ local function BuildUpgrades(page)
         r.go:HookScript("OnEnter", function(btn)
             GameTooltip:SetOwner(btn, "ANCHOR_TOP")
             GameTooltip:SetText(btn.quest and L("Mark the quest giver on your map", "Marcar no mapa quem dá a missão")
+                or btn.rep and L("Mark the quartermaster on your map", "Marcar no mapa o vendedor da facção")
                 or btn.craft and L("Mark the recipe vendor on your map", "Marcar no mapa o vendedor da receita")
                 or L("Make this boss your farm target", "Fazer deste chefe o seu alvo de farm"), 1, 1, 1)
             GameTooltip:Show()
@@ -102,7 +104,7 @@ local function BuildUpgrades(page)
             hex = h or hex
         end
         r.left:SetText(string.format("|c%s%s|r  |cffa09d97%s|r", hex, it.name, TRM.Translate(e.slot)))
-        r.go.craft = nil
+        r.go.craft, r.go.rep = nil, nil
         -- (1.8.1) with no Map button the numbers move to the row's edge
         local function Place(withGo)
             r.right:ClearAllPoints()
@@ -121,6 +123,14 @@ local function BuildUpgrades(page)
             r.go.quest, r.go.boss, r.go.dungeon = e.quest, nil, nil
             r.go:SetShown(e.quest.starterId ~= nil)
             Place(e.quest.starterId ~= nil)
+        elseif e.rep then
+            -- (1.8.9) "Honored with Darkspear Raiders (you: Friendly) - Creeg Bothunk, The Barrens (65.0, 34.4)"
+            local need, at = TRM.Rep.Lines(e.rep)
+            r.sub:SetText(Skin.HEX.accent .. need .. (at and (" - " .. at) or "") .. "|r")
+            r.go:SetText(L("Map", "Mapa"))
+            r.go.quest, r.go.boss, r.go.dungeon, r.go.rep = nil, nil, nil, e.rep
+            r.go:SetShown(e.rep.vendors[1] ~= nil)
+            Place(e.rep.vendors[1] ~= nil)
         elseif e.craft then
             r.sub:SetText(Skin.HEX.accent .. TRM.Craft.Line(e.craft) .. "|r")
             r.go:SetText(L("Map", "Mapa"))
@@ -155,20 +165,27 @@ local function RefreshUpgrades(page)
         or string.format(L("Better than what you wear by your Regen weights, up to %d levels above you.  +N = score gained.  Quests from Questie",
         "Melhor do que o que você usa pelos seus pesos de Regen, até %d níveis acima.  +N = pontuação ganha.  Missões do Questie"), ahead))
         .. (TRM.Quest:Available() and "" or L(" (not loaded: no quest list)", " (não carregado: sem lista de missões)"))
-        .. (TRM.Craft and TRM.Craft:Available() and L(", recipes from OneForAll", ", receitas do OneForAll") or ""))
+        .. (TRM.Craft and TRM.Craft:Available() and L(", recipes and reputation from OneForAll", ", receitas e reputação do OneForAll") or ""))
     page.types:Update()
     local key = table.concat({ tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[1])), tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[2])),
         tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[3])), tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[4])) }, ",")
     if not page.at or GetTime() - page.at > 5 or page.key ~= key then
         page.at, page.key = GetTime(), key
-        local quests, bosses, crafts = TRM:EasyUpgrades()
-        crafts = crafts or {}
+        local quests, bosses, crafts, reps = TRM:EasyUpgrades()
+        crafts, reps = crafts or {}, reps or {}
         local rows = {}
         if #quests > 0 then
             rows[#rows + 1] = { header = L("Guaranteed: quest rewards", "Garantidos: recompensas de missão"),
                 icon = "Interface\\Icons\\INV_Misc_Note_02",
                 sub = string.format(L("%d for your level", "%d para o seu nível"), #quests) }
             for i = 1, math.min(#quests, 20) do rows[#rows + 1] = quests[i] end
+        end
+        -- (1.8.9) bought from a faction's quartermaster (OneForAll's data)
+        if #reps > 0 then
+            rows[#rows + 1] = { header = L("Reputation rewards", "Recompensas de reputação"),
+                icon = "Interface\\Icons\\INV_Misc_Token_ArgentDawn",
+                sub = string.format(L("%d from quartermasters", "%d de vendedores de facção"), #reps) }
+            for i = 1, math.min(#reps, 20) do rows[#rows + 1] = reps[i] end
         end
         if #bosses > 0 then
             rows[#rows + 1] = { header = L("Boss drops near your level", "Loot de chefes perto do seu nível"),

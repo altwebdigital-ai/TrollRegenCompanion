@@ -126,6 +126,9 @@ TRM.gearIndex = nil
 function TRM.SourceFor(id, bind)
     local s = TRM.Sources and TRM.Sources[id]
     if s then return s end
+    -- (1.8.9) a reputation reward (OneForAll): "Darkspear Raiders, Honored"
+    local r = TRM.Rep and TRM.Rep:ForItem(id)
+    if r then return (r.faction or "?") .. ", " .. TRM.Rep.StandingName(r.rank) end
     if bind == 2 then return "BoE" end
     return nil
 end

@@ -341,7 +341,9 @@ local function CreatePicker()
         end
         local icon = it.icon and ("|T" .. it.icon .. ":14:14:0:0:64:64:5:59:5:59|t ") or ""
         local mark = (cur and cur.id == it.id) and "|TInterface\\RaidFrame\\ReadyCheck-Ready:13|t " or ""
-        local src = it.source and (" |cffc8a060" .. (it.source:match(",%s*(.+)$") or it.source) .. "|r") or ""
+        -- (1.8.9) a reputation source keeps its faction ("Darkspear Raiders, Honored")
+        local isRep = TRM.Rep and TRM.Rep:ForItem(it.id)
+        local src = it.source and (" |cffc8a060" .. (not isRep and it.source:match(",%s*(.+)$") or it.source) .. "|r") or ""
         r.left:SetText(string.format("%s|cff9c9c9c%d|r %s|c%s%s|r%s", mark, it.level, icon, hex, it.name, src))
         local st = {}
         if it.spi > 0 then st[#st + 1] = it.spi .. "s" end

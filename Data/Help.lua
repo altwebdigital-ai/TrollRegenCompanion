@@ -52,6 +52,10 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.8.9", date = "2026-11-28", by = "Azr", items = {
+        "Reputation gear is on your radar: an item a faction's quartermaster sells tells you the standing it needs, where you stand now and where the vendor is - \"Honored with Darkspear Raiders (you: Friendly) - Creeg Bothunk, The Barrens (65.0, 34.4)\". It shows in item tooltips, the Wishlist, Spirit Gear, and as its own group in Easy upgrades with a Map button. Data read live from OneForAll.",
+        "Quest chains: when a reward sits at the end of a chain, the tooltip says how long the chain is and where it begins, so you start at the right quest (Questie's data). NOT TESTED IN GAME.",
+    } },
     { version = "1.8.8", date = "2026-11-28", by = "Azr", items = {
         "Troll Regen and Spirit Watch now talk to each other: when Spirit Watch has a good deal for an item, its tooltip says so - \"On the AH now: 42 silver (BUY, -29% vs usual) · the seller, 4 days\" - everywhere you hover it (Spirit Gear, BiS, Upgrades, Wishlist).",
         "Wishlist: an item a real seller has cheap right now says \"Cheap on the AH now\" with their price, and a click opens that deal in Spirit Watch, ready to whisper. Without Spirit Watch nothing changes; the tooltip line can be turned off in Options > Display. NOT TESTED IN GAME.",
