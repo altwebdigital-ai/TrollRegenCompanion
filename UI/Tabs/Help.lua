@@ -91,11 +91,100 @@ local function RefreshChangelog(page)
     flow:Reset()
     for _, v in ipairs(TRM.Changelog or {}) do
         flow:Header("v" .. v.version .. "  |cffa09d97" .. v.date .. (v.by and ("  -  " .. v.by) or "") .. "|r")
-        for _, item in ipairs(v.items) do
+        -- (1.9.1) in Portuguese where the version has it
+        for _, item in ipairs(HelpPT() and v.itemsPt or v.items) do
             flow:Text("-  " .. item, "GameFontHighlight", nil, 4, 6)
         end
     end
     flow:Finish()
+end
+
+-------------------------------------------------------------------------------
+-- (1.9.1) What's new: the first time the Companion opens on a new version, a
+-- card over it says what changed for you in that version (its own lines, in
+-- your language) and how many versions you skipped. "See all" opens the
+-- Changelog tab, "Got it" closes it until the next version.
+-------------------------------------------------------------------------------
+local card
+local function NewsCard()
+    -- a rebuilt Companion (theme or language switch) gets a new card
+    if card and card:GetParent() == BK.book then return card end
+    if card then card:Hide() end
+    card = Skin.Panel(nil, BK.book, 560, 200, 0.98)
+    card:SetFrameStrata("DIALOG")
+    card:SetPoint("CENTER", BK.book, "CENTER", 0, 20)
+    card:EnableMouse(true)
+    card.icon = card:CreateTexture(nil, "ARTWORK")
+    card.icon:SetTexture(Skin.LOGO)
+    card.icon:SetSize(40, 40)
+    card.icon:SetPoint("TOPLEFT", 18, -16)
+    card.title = Skin.Text(card, "GameFontNormal")
+    Skin.TitleFont(card.title, 19)
+    card.title:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
+    card.title:SetPoint("TOPLEFT", card.icon, "TOPRIGHT", 12, -2)
+    card.sub = Skin.Text(card, "GameFontDisableSmall")
+    card.sub:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 0, -4)
+    card.lines = {}
+    card.ok = Skin.Button(card, "", 110, 24, function()
+        TRM.db.newsSeen = TRM.version
+        card:Hide()
+    end)
+    card.ok:SetPoint("BOTTOMRIGHT", -18, 16)
+    card.ok:SetPrimary(true)
+    card.all = Skin.Button(card, "", 110, 24, function()
+        TRM.db.newsSeen = TRM.version
+        card:Hide()
+        TRM:OpenBook("changelog", true)
+    end)
+    card.all:SetPoint("RIGHT", card.ok, "LEFT", -8, 0)
+    return card
+end
+
+function BK.ShowWhatsNew()
+    if not (BK.book and TRM.Changelog and TRM.Changelog[1]) then return end
+    local seen = TRM.db.newsSeen
+    if seen == TRM.version then return end
+    local v = TRM.Changelog[1]
+    if v.version ~= TRM.version then return end     -- no entry for this version: nothing to say
+    local pt = HelpPT()
+    local c = NewsCard()
+    c.title:SetText(string.format(pt and "Novidades da %s" or "What's new in %s", v.version))
+    -- versions between your last look and now
+    local skipped = 0
+    if seen then
+        for i = 2, #TRM.Changelog do
+            if TRM.Changelog[i].version == seen then break end
+            skipped = skipped + 1
+        end
+        if skipped >= #TRM.Changelog - 1 then skipped = 0 end    -- the version seen isn't listed: say nothing
+    end
+    c.sub:SetText(skipped > 0 and string.format(pt and "+%d versões desde a sua última olhada - veja todas em Novidades" or "+%d more versions since your last look - all in the Changelog", skipped)
+        or (pt and "O que mudou para você nesta versão" or "What changed for you in this version"))
+    c.ok:SetText(pt and "Entendi" or "Got it")
+    c.all:SetText(pt and "Ver tudo" or "See all")
+    local items = pt and v.itemsPt or v.items
+    local y = -70
+    for i, text in ipairs(items) do
+        local fs = c.lines[i]
+        if not fs then
+            fs = Skin.Text(c, "GameFontHighlight")
+            fs:SetPoint("LEFT", c, "LEFT", 24, 0)
+            fs:SetWidth(512)
+            fs:SetJustifyH("LEFT")
+            fs:SetSpacing(2)
+            c.lines[i] = fs
+        end
+        fs:ClearAllPoints()
+        fs:SetPoint("TOPLEFT", 24, y)
+        fs:SetWidth(512)
+        fs:SetText("|cffd9b95a-|r  " .. text)
+        fs:Show()
+        y = y - math.max(16, fs:GetStringHeight()) - 8
+    end
+    for i = #items + 1, #c.lines do c.lines[i]:Hide() end
+    c:SetHeight(-y + 50)
+    c:Show()
+    c:Raise()
 end
 
 -- what the window and the other tabs call

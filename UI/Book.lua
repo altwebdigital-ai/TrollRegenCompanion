@@ -706,6 +706,8 @@ function TRM:OpenBook(tab, keepOpen)
     BK.book:Show()
     BK.book:Raise()
     ShowTab(tab or BK.book.current or "home")
+    -- (1.9.1) once per version: what's new, over the window
+    if BK.ShowWhatsNew then TRM:Safe("what's new", BK.ShowWhatsNew) end
 end
 
 function TRM:RefreshBook()

@@ -49,27 +49,55 @@ TRM.Commands = {
     { "/trc optimize", "Trim old saved data and free memory", "Limpa dados antigos e libera memória" },
     { "/trc light", "Light mode: slower refresh out of combat", "Modo leve: atualiza mais devagar fora de combate" },
     { "/trm status", "Which parts of the add-on loaded (for bug reports)", "Quais partes do addon carregaram (para relatar erro)" },
+    { "/trc news", "What's new in this version, again", "As novidades desta versão, de novo" },
+    { "/trc lang en|pt", "Switch the language", "Trocar o idioma" },
 }
 
 TRM.Changelog = {
-    { version = "1.9.0", date = "2026-11-28", by = "Azr", items = {
+    { version = "1.9.1", date = "2026-11-28", by = "Azr", itemsPt = {
+        "Ao abrir o Companion depois de uma atualização, um quadro mostra as novidades daquela versão em poucas frases, em português ou inglês. \"Ver tudo\" abre esta aba; \"Entendi\" fecha até a próxima versão.",
+        "As novidades da 1.8.6 em diante também estão em português aqui. NÃO TESTADA NO JOGO.",
+    }, items = {
+        "When you open the Companion after an update, a card tells you what's new in that version in a few lines, in your language. \"See all\" opens this tab; \"Got it\" closes it until the next version.",
+        "The changes from 1.8.6 on are in Portuguese here too. NOT TESTED IN GAME.",
+    } },
+    { version = "1.9.0", date = "2026-11-28", by = "Azr", itemsPt = {
+        "Um guia de craft para a subida inteira: Melhorias fáceis > \"Craft por nível\" lista cada peça de Espírito / HP5 fabricável dos tipos de armadura e arma que você usa, do nível 1 ao 60, em faixas de dez. Cada uma é comparada com o melhor item não fabricado daquele espaço até o nível dela, então as que valem a pena fazer ganham estrela (20% ou mais acima de tudo, ou a única) - como uma peça de Ferraria de nível baixo que segura vários níveis.",
+        "Cada linha diz a profissão e a perícia, se você já pode fazer e de onde vem a receita, com um botão Mapa até o vendedor. Receitas lidas ao vivo do OneForAll. NÃO TESTADA NO JOGO.",
+    }, items = {
         "A crafting guide for the whole climb: Easy upgrades > \"Crafting by level\" lists every crafted Spirit / HP5 piece of the armor and weapons you use, level 1 to 60, in bands of ten. Each one is measured against the best item that isn't crafted for that slot up to its level, so the pieces worth making stand out with a star (20% or more above anything else, or the only one) - like a low-level Blacksmithing piece that carries you for levels.",
         "Every row says the profession and skill, whether you can make it now, and where the recipe comes from, with a Map button to its vendor. Recipes read live from OneForAll. NOT TESTED IN GAME.",
     } },
-    { version = "1.8.9", date = "2026-11-28", by = "Azr", items = {
+    { version = "1.8.9", date = "2026-11-28", by = "Azr", itemsPt = {
+        "Equipamento de reputação no seu radar: um item vendido pelo intendente de uma facção diz o nível de reputação que pede, onde você está agora e onde fica o vendedor - \"Honrado com Darkspear Raiders (você: Amigável) - Creeg Bothunk, The Barrens (65.0, 34.4)\". Aparece nas dicas de item, na Lista de desejos, em Equipamento de Espírito e como grupo próprio em Melhorias fáceis, com botão Mapa. Dados lidos ao vivo do OneForAll.",
+        "Cadeias de missões: quando a recompensa fica no fim de uma cadeia, a dica diz quantas missões são e onde ela começa, para você começar pela certa (dados do Questie). NÃO TESTADA NO JOGO.",
+    }, items = {
         "Reputation gear is on your radar: an item a faction's quartermaster sells tells you the standing it needs, where you stand now and where the vendor is - \"Honored with Darkspear Raiders (you: Friendly) - Creeg Bothunk, The Barrens (65.0, 34.4)\". It shows in item tooltips, the Wishlist, Spirit Gear, and as its own group in Easy upgrades with a Map button. Data read live from OneForAll.",
         "Quest chains: when a reward sits at the end of a chain, the tooltip says how long the chain is and where it begins, so you start at the right quest (Questie's data). NOT TESTED IN GAME.",
     } },
-    { version = "1.8.8", date = "2026-11-28", by = "Azr", items = {
+    { version = "1.8.8", date = "2026-11-28", by = "Azr", itemsPt = {
+        "O Troll Regen e o Spirit Watch agora conversam: quando o Spirit Watch tem um bom negócio para um item, a dica dele diz - \"Na AH agora: 42 de prata (COMPRAR, -29% do normal) · o vendedor, há 4 dias\" - em qualquer lugar que você passar o mouse (Equipamento, BiS, Melhorias, Lista de desejos).",
+        "Lista de desejos: um item que um vendedor real tem barato agora diz \"Barato na AH agora\" com o preço dele, e um clique abre o negócio no Spirit Watch, pronto para sussurrar. Sem o Spirit Watch nada muda; a linha da dica pode ser desligada em Opções > Exibição. NÃO TESTADA NO JOGO.",
+    }, items = {
         "Troll Regen and Spirit Watch now talk to each other: when Spirit Watch has a good deal for an item, its tooltip says so - \"On the AH now: 42 silver (BUY, -29% vs usual) · the seller, 4 days\" - everywhere you hover it (Spirit Gear, BiS, Upgrades, Wishlist).",
         "Wishlist: an item a real seller has cheap right now says \"Cheap on the AH now\" with their price, and a click opens that deal in Spirit Watch, ready to whisper. Without Spirit Watch nothing changes; the tooltip line can be turned off in Options > Display. NOT TESTED IN GAME.",
     } },
-    { version = "1.8.7", date = "2026-11-28", by = "Azr", items = {
+    { version = "1.8.7", date = "2026-11-28", by = "Azr", itemsPt = {
+        "Masmorras: a página do chefe abre no que importa para você - os drops de Espírito / HP5 dos tipos que você usa, melhorias primeiro e quanto superam o seu. A tabela inteira fica recolhida em \"Todos os drops\".",
+        "Lutas: quatro cartões no topo respondem o principal de relance - sua luta mais longa, onde a regen mais curou, sua melhor regen e o inimigo que você mais enfrenta. Um clique abre a luta.",
+        "Talentos: ícones redondos como os do jogo, e a lista de builds diz para que serve cada uma e de quem é (as duas Protection 1-60 não parecem mais iguais). NÃO TESTADA NO JOGO.",
+    }, items = {
         "Dungeons: a boss page opens on what matters to you - its Spirit / HP5 drops of the armor and weapons you use, upgrades first with how much they beat yours. The whole loot table waits folded under \"All drops\".",
         "Pulls: four cards on top answer the big questions at a glance - your longest fight, where regen healed most, your best regen and the enemy you fight most. A click opens that fight.",
         "Talents: round icons like the game's own, and the build list says what each build is for and whose it is (the two Protection 1-60 builds no longer look the same). NOT TESTED IN GAME.",
     } },
-    { version = "1.8.6", date = "2026-11-28", by = "Azr", items = {
+    { version = "1.8.6", date = "2026-11-28", by = "Azr", itemsPt = {
+        "Preços mais fáceis de ler: o número com a moeda do jogo, então 42 de prata não parece mais \"4200\" (Lista de desejos).",
+        "Nada sem volta acontece sem querer: apagar uma luta, /trm wipe e trocar um plano de talentos agora perguntam antes.",
+        "Troque o idioma de onde estiver: a pílula EN/PT, /trm lang, ou Opções > Geral.",
+        "Equipamento de Espírito: o clique direito só esconde o item (a estrela fica no botão dela), e a linha da pontuação mostra os pesos que você usa de verdade, com \"seus pesos\" quando você mudou algum.",
+        "O Início cabe na página: o cartão do Krol'dok começa recolhido até você usar uma peça, e os Primeiros passos voltam a aparecer. \"Farmando\" só fica enquanto o alvo é o chefe que dropa o item. O botão da Calculadora liga a janela quando ela estava desligada. NÃO TESTADA NO JOGO.",
+    }, items = {
         "Prices are easier to read: the number with the game's own coin, so 42 silver no longer reads like \"4200\" (Wishlist).",
         "Nothing you can't undo happens by accident: deleting a pull, /trm wipe and replacing a talent plan now ask first.",
         "Change the language wherever you are: the EN/PT pill, /trm lang, or Options > General.",

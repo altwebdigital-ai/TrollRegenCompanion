@@ -3,7 +3,7 @@ local ADDON_NAME, TRM = ...
 _G.TrollRegenCompanion = TRM
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
-TRM.version = "1.9.0"
+TRM.version = "1.9.1"
 TRM.color = "|cff3fe08a"
 TRM.MAX_PULLS = 100     -- pull history keeps only the most recent 100
 
@@ -979,6 +979,10 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
         end)
     elseif cmd == "lang" or cmd == "language" or cmd == "idioma" then
         TRM:SetLanguage(rest ~= "" and rest or nil)
+    elseif cmd == "news" or cmd == "novidades" then
+        -- (1.9.1) the What's new card again
+        TRM.db.newsSeen = nil
+        TRM:OpenBook("home", true)
     elseif cmd == "optional" then
         TRM.db.showOptional = not TRM.db.showOptional
         TRM:Print(TRM.db.showOptional and L2("optional buff categories shown.", "categorias opcionais de buffs visíveis.") or L2("optional buff categories hidden.", "categorias opcionais de buffs escondidas."))
