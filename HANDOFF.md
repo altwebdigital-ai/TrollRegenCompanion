@@ -30,7 +30,7 @@ python tools/globals.py  *.lua UI/*.lua UI/Tabs/*.lua Data/*.lua         # globa
 Also make sure no `.lua` file is empty. When a script edits a file: read it fully first, then write (never open for writing before reading).
 
 ## Layout of the code
-- `Core.lua` regen model, pulls, slash commands (`/trc`, `/trm`) · `Smart.lua` damage taken, self heals, regen calibration, "worth it?" in hp/s, set bonuses (Krol'dok known set) · `SpecCompare.lua` Regen/Fury/Prot tooltip lines (user weights) · `Insights.lua` "What your fights say" · `QuestSource.lua` Questie quests, Map waypoint, Easy upgrades · `Wishlist.lua` wishlist + alerts · `Craft.lua` recipes read live from OneForAll (`_G.OneForAll.PROFESSION_RECIPES`): recipe -> crafted item, crafted upgrades, recipe vendor on the map · `Optimize.lua`.
+- `Core.lua` regen model, pulls, slash commands (`/trc`, `/trm`) · `Smart.lua` damage taken, self heals, regen calibration, "worth it?" in hp/s, set bonuses (Krol'dok known set) · `SpecCompare.lua` Tank/Regen tooltip lines (user weights; Fury removed in 1.9.8) · `Insights.lua` "What your fights say" · `QuestSource.lua` Questie quests, Map waypoint, Easy upgrades · `Wishlist.lua` wishlist + alerts · `Craft.lua` recipes read live from OneForAll (`_G.OneForAll.PROFESSION_RECIPES`): recipe -> crafted item, crafted upgrades, recipe vendor on the map · `Optimize.lua`.
 - `UI/Skin.lua` look + themes + translation hook · `UI/HUD.lua` floating regen window · `UI/Book.lua` the Companion window, search, shared helpers (`TRM.BookUI`) · `UI/Tabs/*.lua` one file per tab · `UI/CalcWindow.lua` "Worth swapping?" window.
 - `Data/Talents.lua` sourced builds (KallTorak, Ahlaundoh, Kungen's armory) · `Data/Help.lua` commands + changelog · `Data/Locale.lua` Portuguese.
 

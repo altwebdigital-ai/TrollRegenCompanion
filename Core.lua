@@ -3,7 +3,7 @@ local ADDON_NAME, TRM = ...
 _G.TrollRegenCompanion = TRM
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
-TRM.version = "1.9.7"
+TRM.version = "1.9.8"
 TRM.color = "|cff3fe08a"
 TRM.MAX_PULLS = 100     -- pull history keeps only the most recent 100
 
@@ -876,9 +876,10 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
                 A.procChance and (A.procChance * 100 .. "%") or L2("not set", "sem valor"), A.armorUptime and (A.armorUptime * 100 .. "%") or L2("not set", "sem valor")))
         end
     elseif cmd == "specweight" or cmd == "specweights" then
-        -- /trm specweight fury str 1.2 | /trm specweight prot reset
+        -- /trm specweight prot str 1.2 | /trm specweight prot reset
+        -- (1.9.8) Tank only: the Fury line is gone from the tooltips
         local spec, stat, val = rest:match("^(%S+)%s*(%S*)%s*(%S*)$")
-        spec = ({ fury = "fury", prot = "prot", protection = "prot" })[spec or ""]
+        spec = ({ prot = "prot", protection = "prot", tank = "prot" })[spec or ""]
         local C = TRM.SpecCompare
         if spec and stat == "reset" then
             C:ResetWeights(spec)
@@ -899,7 +900,7 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
             end
             TRM:Print(string.format(L2("%s weights: ", "pesos de %s: "), spec) .. table.concat(parts, ", "))
         else
-            TRM:Print(L2("usage: /trm specweight fury|prot [stat value | reset]", "uso: /trm specweight fury|prot [atributo valor | reset]"))
+            TRM:Print(L2("usage: /trm specweight prot [stat value | reset]", "uso: /trm specweight prot [atributo valor | reset]"))
         end
     elseif cmd == "weight" or cmd == "weights" then
         local key, val = rest:match("^(%S+)%s+(%S+)$")

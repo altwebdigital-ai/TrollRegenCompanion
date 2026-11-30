@@ -3,28 +3,26 @@ local _, TRM = ...
 
 -- Item comparison for item tooltips (a regen troll first: Spirit and HP5 lead
 -- every spec): how much an item gains or loses over
--- what you wear in that slot, for three ways to play a warrior:
+-- what you wear in that slot, for two ways to play a warrior:
+--   Tank        survival: Stamina, armor, Defense, avoidance, block (Protection)
 --   Regen       the add-on's own Spirit-stacking score (your weights, /trm weight)
---   Fury        damage: Strength, Attack Power, crit, hit, weapon DPS
---   Protection  survival: Stamina, armor, Defense, avoidance, block
 -- plus a warning when the armor is a lighter type than you can wear.
+-- (1.9.8) Tank first, Fury gone: the user plays a regen warrior tank.
 --
--- The Fury and Protection weights are rough, simple rules of thumb (one
--- point of Strength = 1, the rest relative to it); they rank items, they
--- are not a simulation. The percent is the change in that score for the slot.
+-- The Tank weights are rough, simple rules of thumb (one point of Strength
+-- = 1, the rest relative to it); they rank items, they are not a
+-- simulation. The percent is the change in that score for the slot.
 
 local C = {}
 TRM.SpecCompare = C
 
 C.PROFILES = {
-    { key = "regen", name = "Regen", pt = "Regeneração" },
-    -- A regen troll first: Spirit and HP5 take your Regen weights in both
+    -- A regen troll first: Spirit and HP5 take your Regen weights in Tank too
     -- (see C:Weights); the combat stats below come after them.
-    { key = "fury", name = "Fury", pt = "Fúria",
-      w = { str = 0.6, ap = 0.3, agi = 0.4, critPct = 8, hitPct = 8, sta = 0.4, dps = 3.0 } },
-    { key = "prot", name = "Protection", pt = "Proteção",
+    { key = "prot", name = "Tank", pt = "Tanque",
       w = { sta = 0.75, armor = 0.03, def = 0.6, agi = 0.4, str = 0.3, ap = 0.15, dodgePct = 6, parryPct = 6,
             blockPct = 5, blockValue = 0.25, hitPct = 4 } },
+    { key = "regen", name = "Regen", pt = "Regeneração" },
 }
 
 -- equip location -> inventory slot(s) it competes for
@@ -66,8 +64,8 @@ local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 f:SetScript("OnEvent", function() wipe(statCache) end)
 
--- Every stat a Fury or Protection weight can be set for (Options -> Fury &
--- Prot weights, or /trm specweight fury str 1.2).
+-- Every stat a Tank weight can be set for (Options -> Tank weights, or
+-- /trm specweight prot str 1.2).
 C.STATS = {
     { "str", "Strength" }, { "agi", "Agility" }, { "sta", "Stamina" }, { "ap", "Attack Power" },
     { "critPct", "% Crit" }, { "hitPct", "% Hit" }, { "dps", "Weapon DPS" }, { "armor", "Armor" },
@@ -77,7 +75,7 @@ C.STATS = {
 
 -- Your weights for a way to play: the built-in values with your changes on top.
 function C:Weights(key)
-    local base = key == "fury" and C.PROFILES[2].w or C.PROFILES[3].w
+    local base = key == "prot" and C.PROFILES[1].w or {}
     local mine = TRM.db.specWeights and TRM.db.specWeights[key] or {}
     local regen = TRM:Weights()
     local w = {}
@@ -164,7 +162,7 @@ function C:Compare(link)
         cur = cur or 0
         local total = 0
         for _, w in ipairs(wornAll) do total = total + Score(p, w) end
-        local row = { name = (TRM.db.lang == "pt") and p.pt or p.name, pick = pick }
+        local row = { key = p.key, name = (TRM.db.lang == "pt") and p.pt or p.name, pick = pick }
         if total <= 0.01 then
             row.newSlot = ns > 0
         else
@@ -199,7 +197,7 @@ function C:Compare(link)
         end
     end
 
-    -- the armor you'd give up, as plain numbers (Regen and Fury don't weigh it)
+    -- the armor you'd give up, as plain numbers (Regen doesn't weigh it)
     local ref = first and worn[first]
     if ref or offWith2H then
         local lost = (ref and ref.armor or 0) + (offWith2H and offWith2H.armor or 0) - (new.armor or 0)
@@ -233,8 +231,8 @@ function C:AddLines(tooltip, link, Head)
     end
     if r.armorLost then
         local n = BreakUpLargeNumbers and BreakUpLargeNumbers(r.armorLost) or tostring(r.armorLost)
-        tooltip:AddLine(string.format(L2("Loses %s armor (Regen and Fury don't count it)",
-            "Perde %s de armadura (Regeneração e Fúria não contam isso)"), n)
+        tooltip:AddLine(string.format(L2("Loses %s armor (Regen doesn't count it)",
+            "Perde %s de armadura (Regeneração não conta isso)"), n)
             .. (r.armorVs and (L2(", vs ", ", contra ") .. r.armorVs) or ""), 1, 0.35, 0.3, true)
     end
 end

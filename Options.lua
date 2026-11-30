@@ -2,7 +2,7 @@
 local _, TRM = ...
 
 -- Options -> AddOns -> Troll Regen Companion. Pages: General, Gear list, Weapons
--- and armor, Stat weights, Fury & Prot weights, Display, Appearance. (1.9.5: the Auction house page is gone, it is Spirit Watch's.) Each page reads its values
+-- and armor, Stat weights, Tank weights, Display, Appearance. (1.9.5: the Auction house page is gone, it is Spirit Watch's.) Each page reads its values
 -- when shown, so the slash commands and the windows stay in step with it.
 
 local Options = {}
@@ -340,27 +340,27 @@ local function BuildWeights()
     end, L2("Back to the built-in weights. Also: /trm weight reset", "Volta aos pesos padrão. Também: /trm weight reset"))
 end
 
--- Fury and Protection weights: what the item tooltips' Fury / Protection
--- lines are based on. Regen uses the Stat weights page above.
+-- Tank (Protection) weights: what the item tooltips' Tank line is based on.
+-- Regen uses the Stat weights page above. (1.9.8) Fury is gone.
 local function BuildSpecWeights()
-    local p = NewPage("specweights", L2("Fury & Prot weights", "Pesos de Fúria e Proteção"),
-        L2("Item tooltips compare items for Fury and Protection with these weights. Spirit and HP5 lead both: they follow your Regen weights (Stat weights page) unless you set them here.", "As dicas de item comparam itens para Fúria e Proteção com estes pesos. Espírito e HP5 lideram os dois: seguem os seus pesos de regeneração (página Pesos dos atributos), a não ser que você os defina aqui."), true)
-    Note(p, L2("Type a value and press Enter. 0 = the stat doesn't count. Also: /trm specweight fury str 1.2", "Digite um valor e aperte Enter. 0 = o atributo não conta. Também: /trm specweight fury str 1.2"))
+    local p = NewPage("specweights", L2("Tank weights", "Pesos de tanque"),
+        L2("Item tooltips compare items for tanking (Protection) with these weights. Spirit and HP5 lead: they follow your Regen weights (Stat weights page) unless you set them here.", "As dicas de item comparam itens para tanquear (Proteção) com estes pesos. Espírito e HP5 lideram: seguem os seus pesos de regeneração (página Pesos dos atributos), a não ser que você os defina aqui."), true)
+    Note(p, L2("Type a value and press Enter. 0 = the stat doesn't count. Also: /trm specweight prot str 1.2", "Digite um valor e aperte Enter. 0 = o atributo não conta. Também: /trm specweight prot str 1.2"))
     p.y = p.y - 6
     local C = TRM.SpecCompare
     local top = p.y
-    for col, key in ipairs({ "fury", "prot" }) do
+    for col, key in ipairs({ "prot" }) do
         local x = 20 + (col - 1) * 300
         local h = p:CreateFontString(nil, "ARTWORK", "GameFontNormal")
         h:SetPoint("TOPLEFT", x, top)
-        h:SetText(key == "fury" and L2("Fury", "Fúria") or L2("Protection", "Proteção"))
+        h:SetText(L2("Tank (Protection)", "Tanque (Proteção)"))
         for i, row in ipairs(C.STATS) do
             Number(p, TRM.Translate(row[2]), nil,
                 function() return C:Weights(key)[row[1]] end,
                 function(v) C:SetWeight(key, row[1], v) end,
                 x, top - 20 - (i - 1) * 26, 120)
         end
-        Button(p, key == "fury" and L2("Reset Fury", "Restaurar Fúria") or L2("Reset Protection", "Restaurar Proteção"), 140, function()
+        Button(p, L2("Reset Tank", "Restaurar Tanque"), 140, function()
             -- (1.9.4) ask first
             TRM:Confirm(L2("Reset these weights to the built-in values?", "Restaurar estes pesos para os valores padrão?"), function() C:ResetWeights(key); Changed(); ReloadPage(p) end)
         end,
@@ -385,7 +385,7 @@ local function BuildDisplay()
             local t = _G.TrollRegenCompanionCharTab
             if t and not v then t:Hide() end
         end)
-    Check(p, L2("Item tooltips: Regen / Fury / Protection vs what you wear", "Dicas de item: Regeneração / Fúria / Proteção contra o que você usa"),
+    Check(p, L2("Item tooltips: Tank / Regen vs what you wear", "Dicas de item: Tanque / Regeneração contra o que você usa"),
         L2("How much the item gains or loses over your item in that slot, for each way to play, and a warning when the armor is lighter than you can wear.", "Quanto o item ganha ou perde em relação ao seu item naquele espaço, para cada estilo de jogo, e um aviso quando a armadura é mais leve do que você pode usar."),
         function() return TRM.db.tipSpecs ~= false end,
         function(v) TRM.db.tipSpecs = v end)

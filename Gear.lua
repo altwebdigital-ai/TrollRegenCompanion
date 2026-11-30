@@ -446,7 +446,7 @@ function TRM:LinkStatsRaw(link)
         def = st.ITEM_MOD_DEFENSE_SKILL_RATING_SHORT or 0, hitPct = 0, critPct = 0,
         dps = st.ITEM_MOD_DAMAGE_PER_SECOND_SHORT or 0,
         armor = st.RESISTANCE0_NAME or 0,
-        -- for the Fury / Protection comparisons in item tooltips
+        -- for the Tank comparison in item tooltips
         ap = (st.ITEM_MOD_ATTACK_POWER_SHORT or 0) + (st.ITEM_MOD_MELEE_ATTACK_POWER_SHORT or 0),
         dodgePct = 0, parryPct = 0, blockPct = 0, blockValue = st.ITEM_MOD_BLOCK_VALUE_SHORT or 0,
     }

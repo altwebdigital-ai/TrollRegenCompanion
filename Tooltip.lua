@@ -109,7 +109,7 @@ local function OnItemTooltip(tooltip)
         end
     end
 
-    -- vs what you wear: Regen / Fury / Protection, and the armor type
+    -- vs what you wear: Tank / Regen, and the armor type
     if TRM.db.tipSpecs ~= false and TRM.SpecCompare then
         TRM.SpecCompare:AddLines(tooltip, link, Head)
     end

@@ -28,7 +28,7 @@ TRM.Commands = {
 
     { group = "Gear and items", groupPt = "Equipamento e itens" },
     { "/trm weight [stat value]", "Show or change your Regen stat weights (also: weight reset)", "Mostra ou muda seus pesos de regeneração (também: weight reset)" },
-    { "/trm specweight fury|prot [stat value | reset]", "Show or change the Fury / Protection weights", "Mostra ou muda os pesos de Fúria / Proteção" },
+    { "/trm specweight prot [stat value | reset]", "Show or change the Tank (Protection) weights", "Mostra ou muda os pesos de tanque (Proteção)" },
     { "/trm assume chance <n> | uptime <n>", "Proc numbers the game doesn't publish (counted only once you set them)", "Números de proc que o jogo não publica (só contam quando você define)" },
     { "/trc wish [item]", "Shift-click an item after it: add it to the wishlist", "Shift+clique em um item depois: adiciona à lista de desejos" },
     { "/trc wishtest", "Preview the wishlist alert", "Mostra um exemplo do aviso da lista de desejos" },
@@ -54,6 +54,13 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.9.8", date = "2026-11-30", by = "Azr", itemsPt = {
+        "A dica do item agora compara só como você joga: Tanque em cima, depois Regeneração. A linha de Fúria saiu, e os pesos dela também (Opções -> Pesos de tanque, ou /trm specweight prot).",
+        "Na página da masmorra, o loot de Espírito / HP5 volta a ficar em cima. As peças do Krol'dok Battlegear descem para logo abaixo, numa seção \"Set de tanque\", e cada peça que falta mostra quanto ela muda o seu Tanque contra o que você usa.",
+    }, items = {
+        "Item tooltips now compare only the way you play: Tank on top, then Regen. The Fury line is gone, and so are its weights (Options -> Tank weights, or /trm specweight prot).",
+        "On the dungeon page, the Spirit / HP5 loot is back on top. The Krol'dok Battlegear pieces move just below it, in a \"Tank set\" section, and each piece you lack shows how much it changes your Tank score over what you wear.",
+    } },
     { version = "1.9.7", date = "2026-11-29", by = "Azr", itemsPt = {
         "As peças do Krol'dok Battlegear agora aparecem com destaque na página da masmorra: no Trash Drops e no Nar'gurk, uma seção própria mostra cada peça que cai ali, se você tem ou falta, se é BoE (dá para comprar na AH) ou vincula ao pegar (farme aqui), e quantas você usa. Antes elas ficavam escondidas porque não têm Espírito.",
         "Com o Spirit Watch ligado, cada peça BoE que falta mostra o preço na AH agora, se está barata ou cara contra o normal e quem vende; os vendedores, os depósitos que perderam e uma oferta ficam na aba Krol'dok do Spirit Watch. A dica do item também mostra \"Na AH agora\" para essas peças quando o Spirit Watch já tem o preço e o preço normal para comparar.",
@@ -349,7 +356,7 @@ TRM.Changelog = {
         "Pulls: each fight, by enemy or by zone, with a filter.",
         "Dungeons: tips show at once; every known boss you fight is logged with your real numbers; Easy upgrades (quest rewards and boss drops).",
         "Talents tab: your real WoW Forever trees, sourced builds (KallTorak, Ahlaundoh, Kungen's armory), Fury or Prot? and My build planner.",
-        "Item tooltips: Regen / Fury / Protection vs what you wear (your weights), armor type warning, the quest that rewards an item (Questie).",
+        "Item tooltips: Tank / Regen vs what you wear (your weights), armor type warning, the quest that rewards an item (Questie).",
         "Worth it?: Spirit, armor, Defense, set bonuses and procs in health per second, from the damage you take in your fights.",
         "Krol'dok set or more Spirit? card on Home.",
         "Wishlist: grouped by slot, right-click to star, Map and Wowhead for quest items.",
