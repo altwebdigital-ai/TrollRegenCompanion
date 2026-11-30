@@ -54,6 +54,15 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.9.9", date = "2026-11-30", by = "Azr", itemsPt = {
+        "A pontuação do equipamento agora é Espírito + Tanque: Espírito e HP5 primeiro, depois Vigor, armadura, Defesa, esquiva, aparar e bloqueio pelos seus pesos de tanque. Vale para a aba Equipamento de Espírito, os alvos de cada espaço, as Melhorias fáceis, o BiS e a dica do item. O botão \"Espírito + Tanque\" (ou Opções -> Pesos de tanque) volta para só regeneração.",
+        "Novo filtro \"Fonte\" na aba Equipamento de Espírito: Todos, Missão, Craft, Drop, BoE / AH ou Outros (PvP e reputação). A lista, o alvo do espaço e a próxima melhoria seguem a fonte escolhida. Missões vêm da nossa lista e do Questie; craft e reputação, do OneForAll.",
+        "A leitura dos itens agora guarda também poder de ataque, esquiva, aparar, chance e valor de bloqueio. A lista é conferida de novo em segundo plano, sem sumir da tela.",
+    }, items = {
+        "The gear score is now Spirit + Tank: Spirit and HP5 first, then Stamina, armor, Defense, dodge, parry and block by your Tank weights. It ranks the Spirit Gear tab, each slot's target, Easy upgrades, BiS and the item tooltip. The \"Spirit + Tank\" button (or Options -> Tank weights) goes back to regen only.",
+        "New \"From\" filter on the Spirit Gear tab: All, Quest, Craft, Drop, BoE / AH or Other (PvP and reputation). The list, the slot's target and the next upgrade follow the source you pick. Quests come from our list and Questie; crafts and reputation from OneForAll.",
+        "The item reader now also keeps attack power, dodge, parry, block chance and block value. The list is re-checked in the background without leaving the screen.",
+    } },
     { version = "1.9.8", date = "2026-11-30", by = "Azr", itemsPt = {
         "A dica do item agora compara só como você joga: Tanque em cima, depois Regeneração. A linha de Fúria saiu, e os pesos dela também (Opções -> Pesos de tanque, ou /trm specweight prot).",
         "Na página da masmorra, o loot de Espírito / HP5 volta a ficar em cima. As peças do Krol'dok Battlegear descem para logo abaixo, numa seção \"Set de tanque\", e cada peça que falta mostra quanto ela muda o seu Tanque contra o que você usa.",

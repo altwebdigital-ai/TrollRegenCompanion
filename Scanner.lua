@@ -24,7 +24,8 @@ local FOREVER_POSITIONS = (290000 - 270000 + 1) + (269999 - 200000 + 1)
 local CHECKS_PER_FRAME = 60     -- cheap local lookups per frame
 local MAX_IN_FLIGHT = 12        -- server item requests at once
 local REQUEST_TIMEOUT = 8       -- seconds before giving up on an item
-local RULES_VERSION = 11        -- bump when the filters change: forces a rescan
+local RULES_VERSION = 12        -- bump when the filters change: forces a rescan
+-- (12, 1.9.9) records also keep attack power, dodge, parry, block % and block value
 
 local Item = C_Item or {}
 local GetInfoInstant = GetItemInfoInstant or Item.GetItemInfoInstant
@@ -60,7 +61,7 @@ end
 -- Reads the item's tooltip lines: flags caster effects and picks up
 -- "Equip:" stats that aren't in the stat table (HP5, hit %, crit %, defense).
 local function TooltipInfo(id)
-    local info = { hp5 = 0, hitPct = 0, critPct = 0, def = 0, spells = false }
+    local info = { hp5 = 0, hitPct = 0, critPct = 0, def = 0, ap = 0, dodgePct = 0, parryPct = 0, blockPct = 0, blockValue = 0, spells = false }
     if not (C_TooltipInfo and C_TooltipInfo.GetItemByID) then
         return info
     end
@@ -90,6 +91,17 @@ local function TooltipInfo(id)
             if crit then info.critPct = info.critPct + tonumber(crit) end
             local def = l:match("increased defense %+(%d+)") or l:match("defense by (%d+)")
             if def then info.def = info.def + tonumber(def) end
+            -- (1.9.9) tank stats, for the Spirit + Tank score
+            local ap = l:match("%+(%d+) attack power")
+            if ap then info.ap = info.ap + tonumber(ap) end
+            local dodge = l:match("dodge an attack by ([%d%.]+)%%")
+            if dodge then info.dodgePct = info.dodgePct + tonumber(dodge) end
+            local parry = l:match("parry an attack by ([%d%.]+)%%")
+            if parry then info.parryPct = info.parryPct + tonumber(parry) end
+            local block = l:match("block attacks with a shield by ([%d%.]+)%%")
+            if block then info.blockPct = info.blockPct + tonumber(block) end
+            local bv = l:match("block value of your shield by (%d+)")
+            if bv then info.blockValue = info.blockValue + tonumber(bv) end
         end
     end
     return info
@@ -138,9 +150,16 @@ local function Evaluate(id, linkOverride)
     local def = (stats.ITEM_MOD_DEFENSE_SKILL_RATING_SHORT or 0) + tip.def
     local _, _, _, ilvl, req, _, _, _, _, _, _, _, _, bind = TRM.API.GetItemInfo(linkOverride or id)
     local dps = stats.ITEM_MOD_DAMAGE_PER_SECOND_SHORT or 0
+    -- (1.9.9) tank stats: the stat table first, else the "Equip:" line (one, not both)
+    local ap = (stats.ITEM_MOD_ATTACK_POWER_SHORT or 0) + (stats.ITEM_MOD_MELEE_ATTACK_POWER_SHORT or 0)
+    if ap == 0 then ap = tip.ap end
+    local bv = stats.ITEM_MOD_BLOCK_VALUE_SHORT or 0
+    if bv == 0 then bv = tip.blockValue end
     -- { spirit, stamina, strength, agility, armor, hp5, hit, crit, defense,
-    --   hit %, crit %, item level, required level, bind type, weapon dps }
-    return { spi, sta, str, agi, armor, hp5, hit, crit, def, tip.hitPct, tip.critPct, ilvl or 0, req or 0, bind or 0, dps }
+    --   hit %, crit %, item level, required level, bind type, weapon dps,
+    --   attack power, dodge %, parry %, block %, block value }
+    return { spi, sta, str, agi, armor, hp5, hit, crit, def, tip.hitPct, tip.critPct, ilvl or 0, req or 0, bind or 0, dps,
+        ap, tip.dodgePct, tip.parryPct, tip.blockPct, bv }
 end
 
 -- For the auction scan and item tooltips.

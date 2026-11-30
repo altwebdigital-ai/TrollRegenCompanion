@@ -191,10 +191,12 @@ local function RefreshUpgrades(page)
     page.title:SetText(L("Easy upgrades", "Melhorias fáceis"))
     local ahead = tonumber(TRM.db.upgradeAhead) or 2
     page.range:SetText(string.format(L("Up to +%d levels", "Até +%d níveis"), ahead))
-    page.note:SetText((ahead == 0 and L("Better than what you wear by your Regen weights, at your level.  +N = score gained.  Quests from Questie",
-        "Melhor do que o que você usa pelos seus pesos de Regen, no seu nível.  +N = pontuação ganha.  Missões do Questie")
-        or string.format(L("Better than what you wear by your Regen weights, up to %d levels above you.  +N = score gained.  Quests from Questie",
-        "Melhor do que o que você usa pelos seus pesos de Regen, até %d níveis acima.  +N = pontuação ganha.  Missões do Questie"), ahead))
+    -- (1.9.9) the score in use: Spirit + Tank (default) or Regen
+    local by = TRM:ScoreTank() and L("the Spirit + Tank score", "a pontuação Espírito + Tanque") or L("your Regen weights", "os seus pesos de Regen")
+    page.note:SetText((ahead == 0 and string.format(L("Better than what you wear by %s, at your level.  +N = score gained.  Quests from Questie",
+        "Melhor do que o que você usa por %s, no seu nível.  +N = pontuação ganha.  Missões do Questie"), by)
+        or string.format(L("Better than what you wear by %s, up to %d levels above you.  +N = score gained.  Quests from Questie",
+        "Melhor do que o que você usa por %s, até %d níveis acima.  +N = pontuação ganha.  Missões do Questie"), by, ahead))
         .. (TRM.Quest:Available() and "" or L(" (not loaded: no quest list)", " (não carregado: sem lista de missões)"))
         .. (TRM.Craft and TRM.Craft:Available() and L(", recipes and reputation from OneForAll", ", receitas e reputação do OneForAll") or ""))
     page.types:Update()

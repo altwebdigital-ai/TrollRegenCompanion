@@ -48,7 +48,11 @@ local function GearRowTooltip(self)
     if it.source then
         GameTooltip:AddDoubleLine(L2("Source", "Fonte"), TRM.Translate(it.source), 1, 0.82, 0, 1, 1, 1)
     end
-    GameTooltip:AddDoubleLine(L2("Regen warrior score", "Pontuação de regen do guerreiro"), string.format("%.1f", it.score or 0), 1, 0.82, 0, 1, 1, 1)
+    GameTooltip:AddDoubleLine(TRM:ScoreName(), string.format("%.1f", it.score or 0), 1, 0.82, 0, 1, 1, 1)
+    local kind = TRM.SourceKind(it)
+    for _, d in ipairs(TRM.GEAR_FROM) do
+        if d[1] == kind then GameTooltip:AddDoubleLine(L2("Comes from", "Vem de"), L2(d[2], d[3]), 1, 0.82, 0, 1, 1, 1) end
+    end
     local parts = {}
     if (it.dps or 0) > 0 then parts[#parts + 1] = string.format("%.1f DPS (x%.1f)", it.dps, TRM:Weights().dps) end
     if it.spi > 0 then parts[#parts + 1] = it.spi .. L2(" Spi", " de Espírito") end
@@ -57,6 +61,13 @@ local function GearRowTooltip(self)
     if it.str > 0 then parts[#parts + 1] = it.str .. L2(" Str", " de Força") end
     if it.agi > 0 then parts[#parts + 1] = it.agi .. L2(" Agi", " de Agilidade") end
     if (it.hit or 0) + (it.hitPct or 0) > 0 then parts[#parts + 1] = L2("Hit", "Acerto") end
+    -- (1.9.9) the tank stats the Spirit + Tank score counts
+    if (it.armor or 0) > 0 then parts[#parts + 1] = it.armor .. L2(" Armor", " de Armadura") end
+    if (it.def or 0) > 0 then parts[#parts + 1] = it.def .. L2(" Def", " de Defesa") end
+    if (it.dodgePct or 0) > 0 then parts[#parts + 1] = it.dodgePct .. L2("% Dodge", "% de Esquiva") end
+    if (it.parryPct or 0) > 0 then parts[#parts + 1] = it.parryPct .. L2("% Parry", "% de Aparar") end
+    if (it.blockPct or 0) > 0 then parts[#parts + 1] = it.blockPct .. L2("% Block", "% de Bloqueio") end
+    if (it.blockValue or 0) > 0 then parts[#parts + 1] = it.blockValue .. L2(" Block value", " de valor de bloqueio") end
     GameTooltip:AddLine(table.concat(parts, ", "), 0.7, 0.7, 0.7, true)
     if it.estimated then
         GameTooltip:AddLine(L2("No required level (likely a quest reward): level shown is the item level.",
@@ -146,6 +157,31 @@ local function BuildGear(page)
     -- on its own line: next to the toggles it ran past the window's edge
     page.armorBar:SetPoint("TOPLEFT", 262, -90)
 
+    -- (1.9.9) where the items come from, and the score: Spirit + Tank or Regen
+    local fromLabel = Skin.Text(page, "GameFontNormalSmall")
+    fromLabel:SetPoint("TOPLEFT", 262, -114)
+    fromLabel:SetWidth(48)
+    fromLabel:SetText(L2("From:", "Fonte:"))
+    page.fromBtns = {}
+    prev = fromLabel
+    for _, d in ipairs(TRM.GEAR_FROM) do
+        local b = Skin.Button(page, L2(d[2], d[3]), d[1] == "boe" and 70 or 56, 18, function()
+            TRM:GearSettings().from = d[1]
+            TRM:RefreshGearTab()
+        end, L2(d[4], d[5]))
+        b:SetPoint("LEFT", prev, "RIGHT", 4, 0)
+        b.key = d[1]
+        page.fromBtns[#page.fromBtns + 1] = b
+        prev = b
+    end
+    page.tankBtn = Skin.Button(page, L2("Spirit + Tank", "Espírito + Tanque"), 112, 18, function()
+        TRM.db.scoreTank = not TRM:ScoreTank()
+        TRM:InvalidateScores()
+        if TRM.RefreshBook then TRM:RefreshBook() else TRM:RefreshGearTab() end
+    end, L2("On: the score counts Spirit and HP5 first, then the tank stats (Stamina, armor, Defense, dodge, parry, block) by your Tank weights. Off: your Regen weights only. Used by every list, target and upgrade.",
+        "Ligado: a pontuação conta Espírito e HP5 primeiro, depois os atributos de tanque (Vigor, armadura, Defesa, esquiva, aparar, bloqueio) pelos seus pesos de tanque. Desligado: só os seus pesos de regeneração. Vale para todas as listas, alvos e melhorias."))
+    page.tankBtn:SetPoint("LEFT", prev, "RIGHT", 10, 0)
+
     page.items = Skin.List(page, 36, 9, function(parent)
         local r = Skin.ItemRow(parent, 36)
         -- (1.8.6) right-click here hides the item; the star stays on its own button
@@ -201,7 +237,15 @@ local function BuildGear(page)
         -- detail line: level (grey when above you), where it comes from, armor type
         local lvColor = item.level <= lvl and "ffffffff" or "ffff6060"
         local parts = { string.format(L2("|c%slvl %s%d|r", "|c%snível %s%d|r"), lvColor, item.estimated and "~" or "", item.level) }
-        if item.source then parts[#parts + 1] = "|cffc8a060" .. item.source .. "|r" end
+        if item.source then
+            parts[#parts + 1] = "|cffc8a060" .. item.source .. "|r"
+        else
+            -- (1.9.9) no source in our list: what Questie / OneForAll say
+            local kind = TRM.SourceKind(item)
+            for _, d in ipairs(TRM.GEAR_FROM) do
+                if d[1] == kind and kind ~= "other" then parts[#parts + 1] = "|cffc8a060" .. L2(d[2], d[3]) .. "|r" end
+            end
+        end
         if item.armorType == "Mail" or item.armorType == "Leather" then parts[#parts + 1] = TRM.Translate(item.armorType) end
         if item.hidden then parts[#parts + 1] = L2("hidden", "escondido") end
         r.sub:SetText(table.concat(parts, "  -  "))
@@ -211,9 +255,10 @@ local function BuildGear(page)
         stats[#stats + 1] = "|cff3fe08a" .. item.spi .. L2(" spi|r", " de Espírito|r")
         if item.hp5 > 0 then stats[#stats + 1] = "|cff3fe08a" .. item.hp5 .. " hp5|r" end
         if (item.sta or 0) > 0 then stats[#stats + 1] = item.sta .. L2(" sta", " de Vigor") end
+        if (item.def or 0) > 0 then stats[#stats + 1] = item.def .. L2(" def", " de Defesa") end
         r.right2:SetText(table.concat(stats, "  "))
     end)
-    page.items:SetPoint("TOPLEFT", 262, -116)
+    page.items:SetPoint("TOPLEFT", 262, -138)
     page.items:SetPoint("BOTTOMRIGHT", -8, 104)
 
     page.notes = Skin.Text(page, "GameFontHighlightSmall")
@@ -226,6 +271,12 @@ end
 
 -- (1.8.6) The score formula from the weights really in use, so a change in
 -- Options or /trm weight shows here; "your weights" when any differs.
+-- (1.9.9) The score's name, for labels: Spirit + Tank, or Regen.
+function TRM:ScoreName()
+    return self:ScoreTank() and L2("Spirit + Tank score", "Pontuação Espírito + Tanque")
+        or L2("Regen warrior score", "Pontuação de regen do guerreiro")
+end
+
 function TRM:ScoreFormulaText()
     local w = self:Weights()
     local pt = TRM.db and TRM.db.lang == "pt"
@@ -237,6 +288,24 @@ function TRM:ScoreFormulaText()
         if (v or 0) <= 0 then return nil end
         local name = pt and ptName or en
         return v == 1 and name or (N(v) .. "x " .. name)
+    end
+    local tw = self:ScoreTank() and self:TankWeights()
+    if tw then
+        local parts = {}
+        for _, s in ipairs({
+            { "spi", "Spirit", "Espírito" }, { "hp5", "HP5", "HP5" }, { "sta", "Sta", "Vigor" }, { "armor", "Armor", "Armadura" },
+            { "def", "Def", "Defesa" }, { "agi", "Agi", "Agilidade" }, { "str", "Str", "Força" },
+        }) do
+            parts[#parts + 1] = Term(tw[s[1]], s[2], s[3])
+        end
+        if (tw.dodgePct or 0) + (tw.parryPct or 0) + (tw.blockPct or 0) + (tw.blockValue or 0) > 0 then
+            parts[#parts + 1] = L2("dodge/parry/block", "esquiva/aparar/bloqueio")
+        end
+        local text = L2("Spirit + Tank score = ", "Pontuação Espírito + Tanque = ") .. table.concat(parts, " + ")
+        if (w.dps or 0) > 0 then
+            text = text .. L2(", weapons + ", ", armas + ") .. N(w.dps) .. "x DPS"
+        end
+        return text .. L2(" (Options -> Tank weights)", " (Opções -> Pesos de tanque)")
     end
     local parts = {}
     for _, t in ipairs({
@@ -303,13 +372,15 @@ function TRM:RefreshGearTabUnsafe()
     page.summary2:SetText(status .. self:ScoreFormulaText())
 
     for _, b in ipairs(page.sortBtns) do b:SetSelected(b.key == g.sort) end
+    for _, b in ipairs(page.fromBtns) do b:SetSelected(b.key == (g.from or "all")) end
+    page.tankBtn:SetSelected(self:ScoreTank())
     for _, b in ipairs(page.toggles) do b:SetSelected(g[b.key] and true or false) end
     page.raidBtn:SetSelected(g.raids and true or false)
 
     for i, slot in ipairs(TRM.Slots) do
         local r = page.slots[i]
         local eq = equipped[slot.key]
-        local best = self:BestForSlot(slot, level)
+        local best = self:BestForSlot(slot, level, true)
         local bestScore = best and best.score or 0
         r.bar:SetValue(bestScore > 0 and math.min(1, eq.score / bestScore) or (eq.score > 0 and 1 or 0))
         if i == selectedSlot then
@@ -337,7 +408,7 @@ function TRM:RefreshGearTabUnsafe()
     end
 
     local slot = TRM.Slots[selectedSlot]
-    local best, nextUp, manual = self:BestForSlot(slot, level)
+    local best, nextUp, manual = self:BestForSlot(slot, level, true)
     page.targetId = best and best.id
     local list = self:GearList(slot, true)
     local maxScore = 1

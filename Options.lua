@@ -346,6 +346,12 @@ local function BuildSpecWeights()
     local p = NewPage("specweights", L2("Tank weights", "Pesos de tanque"),
         L2("Item tooltips compare items for tanking (Protection) with these weights. Spirit and HP5 lead: they follow your Regen weights (Stat weights page) unless you set them here.", "As dicas de item comparam itens para tanquear (Proteção) com estes pesos. Espírito e HP5 lideram: seguem os seus pesos de regeneração (página Pesos dos atributos), a não ser que você os defina aqui."), true)
     Note(p, L2("Type a value and press Enter. 0 = the stat doesn't count. Also: /trm specweight prot str 1.2", "Digite um valor e aperte Enter. 0 = o atributo não conta. Também: /trm specweight prot str 1.2"))
+    -- (1.9.9) the gear score itself can use these (Spirit + Tank)
+    Check(p, L2("Gear score: Spirit + Tank", "Pontuação do equipamento: Espírito + Tanque"),
+        L2("Every list, target and upgrade ranks gear by Spirit and HP5 first, then these tank stats. Off: your Regen weights only (Stat weights page).",
+            "Todas as listas, alvos e melhorias ordenam o equipamento por Espírito e HP5 primeiro, depois estes atributos de tanque. Desligado: só os seus pesos de regeneração (página Pesos dos atributos)."),
+        function() return TRM:ScoreTank() end,
+        function(v) TRM.db.scoreTank = v and true or false; TRM:InvalidateScores() end)
     p.y = p.y - 6
     local C = TRM.SpecCompare
     local top = p.y

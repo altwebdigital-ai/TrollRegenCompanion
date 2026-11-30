@@ -189,17 +189,119 @@ end
 -- After a weight changes: every cached score is stale.
 function TRM:InvalidateScores()
     self.weightsCache = nil
+    self.tankWeightsCache = nil
     self.gearIndex = nil
     self.equippedCache = nil
     if self.tooltipCache then wipe(self.tooltipCache) end
 end
 
-function TRM:ItemScore(it)
+-- The Regen score alone: your Stat weights page (the item tooltip's Regen line).
+function TRM:RegenScore(it)
     local w = self:Weights()
     return (it.spi or 0) * w.spi + (it.hp5 or 0) * w.hp5 + (it.sta or 0) * w.sta
         + (it.str or 0) * w.str + (it.agi or 0) * w.agi + (it.hit or 0) * w.hit
         + (it.crit or 0) * w.crit + (it.def or 0) * w.def + (it.hitPct or 0) * w.hitPct
         + (it.critPct or 0) * w.critPct + (it.armor or 0) * w.armor + (it.dps or 0) * w.dps
+end
+
+-- (1.9.9) Spirit + Tank: on by default (the user is a regen warrior tank).
+-- Off: the Regen score as before. Switch: Spirit Gear tab, or Options.
+function TRM:ScoreTank()
+    return not (self.db and self.db.scoreTank == false)
+end
+
+-- Your Tank weights (Options -> Tank weights; Spirit and HP5 follow your
+-- Regen weights there), cached like Weights().
+function TRM:TankWeights()
+    if self.tankWeightsCache then return self.tankWeightsCache end
+    local C = self.SpecCompare
+    if not (C and C.Weights) then return nil end
+    self.tankWeightsCache = C:Weights("prot")
+    return self.tankWeightsCache
+end
+
+-- One number that ranks gear everywhere (lists, targets, upgrades, BiS):
+-- Spirit + Tank = Spirit and HP5 first, then Stamina, armor, Defense,
+-- dodge, parry, block (your Tank weights), plus weapon DPS (your Regen DPS
+-- weight). Spirit + Tank off: the Regen score.
+function TRM:ItemScore(it)
+    local tw = self:ScoreTank() and self:TankWeights()
+    if not tw then return self:RegenScore(it) end
+    local s = (it.dps or 0) * (self:Weights().dps or 0)
+    for k, w in pairs(tw) do
+        if k ~= "dps" then s = s + (it[k] or 0) * w end      -- DPS counted once, above
+    end
+    return s
+end
+
+-- (1.9.9) Where an item comes from, for the Spirit Gear "From:" filter:
+-- quest, craft, drop, pvp, rep, boe (world drop / auction house) or other.
+-- Our source list first, then OneForAll's recipes, Questie's quest rewards,
+-- OneForAll's reputation vendors, DungeonJournal's boss loot, then the bind
+-- type. Kept on the item only once every source add-on could be asked (an
+-- add-on still loading must not leave it as "other" until the next rebuild).
+local KIND_OF_SOURCE = { Quest = "quest", Crafted = "craft", PvP = "pvp" }
+local journalDrops
+local function JournalDrop(id)
+    if not journalDrops then
+        local fdj = _G.ForeverDungeonJournal_NS
+        if not (fdj and type(fdj.DB) == "table") then return false end
+        journalDrops = {}
+        for _, d in pairs(fdj.DB) do
+            for _, b in ipairs(type(d) == "table" and type(d.bosses) == "table" and d.bosses or {}) do
+                for _, l in ipairs(type(b) == "table" and type(b.loot) == "table" and b.loot or {}) do
+                    if type(l) == "table" and type(l[1]) == "number" then journalDrops[l[1]] = true end
+                end
+            end
+        end
+    end
+    return journalDrops[id] or false
+end
+function TRM.SourceKind(it)
+    if it.kind then return it.kind end
+    local id = it.id
+    local kn = TRM.KnownItems and id and TRM.KnownItems[id]
+    local src = (TRM.Sources and TRM.Sources[id]) or (it.known and it.known.source) or (kn and kn.source)
+    local k = type(src) == "string" and (KIND_OF_SOURCE[src] or "drop") or nil
+    local sure = true
+    if not k and id then
+        local craftOK = TRM.Craft and TRM.Craft:Available()
+        local questOK = TRM.Quest and TRM.Quest:Available()
+        local repOK = TRM.Rep and TRM.Rep:Available()
+        if craftOK and TRM.Craft:ForItem(id) then
+            k = "craft"
+        elseif questOK then
+            local ok, q = pcall(TRM.Quest.ForItem, TRM.Quest, id)
+            if ok and type(q) == "table" and #q > 0 then k = "quest" end
+        end
+        if not k and repOK and TRM.Rep:ForItem(id) then k = "rep" end
+        if not k and JournalDrop(id) then k = "drop" end
+        -- bind on pickup with no quest, recipe or vendor behind it: a drop
+        -- (only said when Questie could be asked, else it may be a quest reward)
+        if not k and it.bind == 1 and questOK then k = "drop" end
+        if not k then sure = craftOK and questOK and repOK and _G.ForeverDungeonJournal_NS ~= nil end
+    end
+    if not k and it.bind == 2 then k = "boe" end
+    k = k or "other"
+    if sure then it.kind = k end
+    return k
+end
+
+-- The "From:" buttons: key, English, Portuguese, tooltip
+TRM.GEAR_FROM = {
+    { "all", "All", "Todos", "Every source", "Todas as fontes" },
+    { "quest", "Quest", "Missão", "Quest rewards (our list and Questie)", "Recompensas de missão (nossa lista e o Questie)" },
+    { "craft", "Craft", "Craft", "Crafted (our list and OneForAll's recipes)", "Feitos por profissão (nossa lista e as receitas do OneForAll)" },
+    { "drop", "Drop", "Drop", "Dungeon, raid and boss drops", "Drops de masmorra, raide e chefe" },
+    { "boe", "BoE / AH", "BoE / AH", "Bind on equip with no known source: world drops, buy them on the auction house", "Vincula ao equipar sem fonte conhecida: drops do mundo, compre na casa de leilões" },
+    { "other", "Other", "Outros", "PvP, reputation vendors and unknown sources", "PvP, vendedores de reputação e fontes desconhecidas" },
+}
+function TRM:FromOK(it)
+    local f = self:GearSettings().from
+    if not f or f == "all" then return true end
+    local k = TRM.SourceKind(it)
+    if f == "other" then return k == "pvp" or k == "rep" or k == "other" end
+    return k == f
 end
 
 -- Per-character gear tab settings.
@@ -273,6 +375,8 @@ function TRM:MakeItem(id, s, itemRef)
         spi = s[1] or 0, sta = s[2] or 0, str = s[3] or 0, agi = s[4] or 0, armor = s[5] or 0,
         hp5 = s[6] or 0, hit = s[7] or 0, crit = s[8] or 0, def = s[9] or 0,
         hitPct = s[10] or 0, critPct = s[11] or 0, dps = s[15] or 0,
+        -- (1.9.9) tank stats (records from before rules 12 have none until re-checked)
+        ap = s[16] or 0, dodgePct = s[17] or 0, parryPct = s[18] or 0, blockPct = s[19] or 0, blockValue = s[20] or 0,
         armorType = classID == 4 and equipLoc ~= "INVTYPE_CLOAK" and ARMOR_NAMES[subclassID] or nil,
         twoHand = equipLoc == "INVTYPE_2HWEAPON",
         classID = classID, subclassID = subclassID, equipLoc = equipLoc,
@@ -335,6 +439,7 @@ function TRM:BuildGearIndex()
                 spi = k.spi or 0, sta = k.sta or 0, str = k.str or 0, agi = k.agi or 0, armor = k.armor or 0,
                 hp5 = k.hp5 or 0, hit = k.hit or 0, crit = k.crit or 0, def = k.def or 0,
                 hitPct = k.hitPct or 0, critPct = k.critPct or 0, dps = k.dps or 0,
+                ap = k.ap or 0, dodgePct = k.dodgePct or 0, parryPct = k.parryPct or 0, blockPct = k.blockPct or 0, blockValue = k.blockValue or 0,
                 armorType = k.type, twoHand = k.loc == "INVTYPE_2HWEAPON",
                 classID = KNOWN_SUB[k.type] and 4 or nil, subclassID = KNOWN_SUB[k.type], equipLoc = k.loc,
                 source = TRM.SourceFor(id, k.bind) or k.source,
@@ -408,6 +513,7 @@ function TRM:GearList(slot, forDisplay)
             and (not g.hideAbove or it.level <= level)
             and not self:RaidHidden(it)
             and self:ItemTypeAllowed(it)
+            and self:FromOK(it)
             and (not hidden or (forDisplay and g.showHidden))
         if ok then
             it.hidden = hidden       -- it.score was set when the index was built
@@ -524,7 +630,8 @@ end
 
 -- Target for a slot: your own pick if you made one, else the best score at
 -- or below `level`. Also returns the next upgrade within 10 levels.
-function TRM:BestForSlot(slot, level)
+-- (1.9.9) useFrom: only from the Spirit Gear tab's "From:" choice.
+function TRM:BestForSlot(slot, level, useFrom)
     local g = self:GearSettings()
     local index = self:BuildGearIndex()
     local src = index[slot.pool or slot.key]
@@ -544,7 +651,7 @@ function TRM:BestForSlot(slot, level)
     if not best then
         for _, it in ipairs(src) do
             if not g.hidden[it.id] and (g.hp5 or it.spi > 0) and it.level <= level and not self:RaidHidden(it)
-                and self:ItemTypeAllowed(it) then
+                and self:ItemTypeAllowed(it) and (not useFrom or self:FromOK(it)) then
                 if not best or it.score > best.score then
                     best = it
                 end
@@ -557,6 +664,7 @@ function TRM:BestForSlot(slot, level)
         if not g.hidden[it.id] and (g.hp5 or it.spi > 0) and it.level > level and it.level <= level + 10
             and not self:RaidHidden(it)
             and self:ItemTypeAllowed(it)
+            and (not useFrom or self:FromOK(it))
             and it.score > floor then
             if not nextUp or it.level < nextUp.level then
                 nextUp = it

@@ -32,7 +32,8 @@ local function Build()
                 hp5 = s[6], hit = s[7], crit = s[8], def = s[9], hitPct = s[10], critPct = s[11],
                 bind = s[14], score = TRM.ItemScore and TRM:ItemScore({
                     spi = s[1], sta = s[2], str = s[3], agi = s[4], armor = s[5], hp5 = s[6],
-                    hit = s[7], crit = s[8], def = s[9], hitPct = s[10], critPct = s[11] }) or nil,
+                    hit = s[7], crit = s[8], def = s[9], hitPct = s[10], critPct = s[11], dps = s[15],
+                    ap = s[16], dodgePct = s[17], parryPct = s[18], blockPct = s[19], blockValue = s[20] }) or nil,
             }
         else
             missing = missing + 1

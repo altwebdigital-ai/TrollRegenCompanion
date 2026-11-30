@@ -93,14 +93,16 @@ function C:SetWeight(key, stat, value)
     TRM.db.specWeights = TRM.db.specWeights or {}
     TRM.db.specWeights[key] = TRM.db.specWeights[key] or {}
     TRM.db.specWeights[key][stat] = value
+    TRM:InvalidateScores()      -- (1.9.9) the Spirit + Tank score uses these
 end
 
 function C:ResetWeights(key)
     if TRM.db.specWeights then TRM.db.specWeights[key] = nil end
+    TRM:InvalidateScores()
 end
 
 local function Score(profile, it)
-    if profile.key == "regen" then return TRM:ItemScore(it) end       -- your Regen weights (Stat weights page)
+    if profile.key == "regen" then return TRM:RegenScore(it) end      -- your Regen weights (Stat weights page)
     local s = 0
     for k, w in pairs(C:Weights(profile.key)) do s = s + (it[k] or 0) * w end
     return s
