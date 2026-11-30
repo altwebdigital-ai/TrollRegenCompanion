@@ -30,6 +30,13 @@ local function Data()
     return TRM.DungeonData or { dungeons = {}, sources = {}, tips = {}, mechanics = {}, general = {} }
 end
 
+-- Names compared loosely: case, punctuation and a leading "The" don't matter
+-- ("Mekgineer Thermaplugg" = "mekgineer thermaplugg", "The Stockade" = "Stockade").
+local function Norm(s)
+    s = tostring(s or ""):lower():gsub("^the ", ""):gsub("[^%w]", "")
+    return s
+end
+
 -- Our dungeons plus every other one DungeonJournal (Exehn) knows, read live
 -- (nothing copied): its name, level range and bosses. Those bosses have no
 -- level there, so they get no solo estimate until a level is known; their
@@ -65,6 +72,19 @@ local function All()
         -- each dungeon's own icon from DungeonJournal (1.5.7)
         local j = fdj.DB[d.fdj or d.name]
         if not d.icon and type(j) == "table" and type(j.icon) == "string" then d.icon = j.icon end
+        -- (1.9.6) our dungeons get DungeonJournal's lists too: trash drops
+        -- (Krol'dok's bind-on-equip set pieces...), the recipe tab, loot chests
+        if type(j) == "table" and type(j.bosses) == "table" then
+            local named = {}
+            for _, b in ipairs(d.bosses or {}) do named[Norm(b.name)] = true end
+            for _, b in ipairs(j.bosses) do
+                if type(b.name) == "string" and (b.trash or b.recipeTab or b.lootChest) and not named[Norm(b.name)] then
+                    d.bosses = d.bosses or {}
+                    d.bosses[#d.bosses + 1] = { name = b.name, trash = b.trash and true or nil,
+                        recipeTab = b.recipeTab and true or nil, lootChest = b.lootChest and true or nil }
+                end
+            end
+        end
     end
     for name, j in pairs(fdj.DB) do
         if not have[name] and type(j) == "table" and type(j.bosses) == "table" then
@@ -526,13 +546,6 @@ function D:Loot(dungeon, boss)
     end
     table.sort(found, function(a, b) return a.spi + a.hp5 * 2 > b.spi + b.hp5 * 2 end)
     return found
-end
-
--- Names compared loosely: case, punctuation and a leading "The" don't matter
--- ("Mekgineer Thermaplugg" = "mekgineer thermaplugg", "The Stockade" = "Stockade").
-local function Norm(s)
-    s = tostring(s or ""):lower():gsub("^the ", ""):gsub("[^%w]", "")
-    return s
 end
 
 -- OneForAll's drop chances for a boss: { [itemID] = percent } or nil. Indexed

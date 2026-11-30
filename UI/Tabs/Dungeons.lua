@@ -793,7 +793,12 @@ local function BuildDungeons(page)
         r.left:SetText((inRange and "|cffffffff" or "|cffc8c0b0") .. d.name .. "|r")
         -- short: levels and bosses; tips only when there are some
         local tips = TRM.Dungeon:TipCount(d)
-        r.sub:SetText(string.format(L2("Level %d-%d  |cff7e7c77|||r  %d bosses%s", "Nível %d-%d  |cff7e7c77|||r  %d chefes%s"), d.min, d.max, #d.bosses,
+        -- (1.9.6) trash, recipe and chest lists aren't bosses
+        local nb = 0
+        for _, b in ipairs(d.bosses or {}) do
+            if not (b.trash or b.recipeTab or b.lootChest) then nb = nb + 1 end
+        end
+        r.sub:SetText(string.format(L2("Level %d-%d  |cff7e7c77|||r  %d bosses%s", "Nível %d-%d  |cff7e7c77|||r  %d chefes%s"), d.min, d.max, nb,
             (tips and tips > 0) and ("  |cff7e7c77|||r  " .. TRM.Dungeon.TipText(tips)) or ""))
         r.right:SetText("")
         r.right2:SetText("")

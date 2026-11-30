@@ -54,6 +54,11 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.9.6", date = "2026-11-29", by = "Azr", itemsPt = {
+        "As masmorras do Companion agora mostram também o que cai dos inimigos comuns (trash), além dos chefes - por exemplo as peças vincula-ao-equipar do Krol'dok Battlegear (ombreiras, calça e manoplas) na Krol'dok Stronghold. Vem do DungeonJournal, como as listas de receitas e baús quando a masmorra tem.",
+    }, items = {
+        "The Companion's dungeons now show what the regular enemies drop (trash), not only the bosses - for example the bind-on-equip Krol'dok Battlegear pieces (pauldrons, legplates, gauntlets) in Krol'dok Stronghold. It comes from DungeonJournal, like the recipe and chest lists where a dungeon has them.",
+    } },
     { version = "1.9.5", date = "2026-11-28", by = "Azr", itemsPt = {
         "As dicas de masmorra, as mecânicas dos chefes e o básico de regen de Troll agora aparecem em português (os nomes do jogo continuam em inglês, como no cliente). A busca acha uma dica pela palavra em português ou em inglês.",
         "Em combate a janela de regen mostra só a regen e a vida com o número grande; a luta, as estatísticas, a linha de solo, os buffs e os atalhos se recolhem (dá para mudar nas Opções). Ao fechar as Opções do jogo ou o \"Tipos...\", o Companion volta na aba em que você estava.",
