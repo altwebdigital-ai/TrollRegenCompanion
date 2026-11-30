@@ -41,7 +41,7 @@ BK.pages, BK.tabs = pages, tabs
 BK.SuffixRoll, BK.SUFFIX_NAMES, BK.Header = SuffixRoll, SUFFIX_NAMES, Header
 
 -- Armor types to show: Cloth / Leather / Mail / Plate, any mix. The same
--- switches as Spirit Gear's "Types..." (one setting for the whole add-on).
+-- switches as the Spirit + Tank tab's "Types..." (one setting for the whole add-on).
 -- onChange runs after a click so the list can redraw.
 function BK.ArmorToggles(parent, onChange)
     local bar = CreateFrame("Frame", nil, parent)
@@ -49,7 +49,7 @@ function BK.ArmorToggles(parent, onChange)
     bar.label = Skin.Text(bar, "GameFontNormalSmall")
     bar.label:SetPoint("LEFT", 0, 0)
     bar.label:SetText("Show:")
-    bar.label:SetWidth(44)        -- lines up with Spirit Gear's Sort: / Filter: column
+    bar.label:SetWidth(44)        -- lines up with the Spirit + Tank tab's Sort: / Filter: column
     bar.buttons = {}
     local defs = {}
     for _, d in ipairs(TRM.TYPE_DEFS.armor) do
@@ -62,8 +62,8 @@ function BK.ArmorToggles(parent, onChange)
             btn:SetSelected(TRM:TypeEnabled(d))
             if TRM.RefreshGearTab then TRM:RefreshGearTab() end
             if onChange then onChange() end
-        end, L2("Click to show or hide " .. d.label:lower() .. " items (same switch as Spirit Gear > Types)",
-            "Clique para mostrar ou esconder itens de " .. TRM.Translate(d.label):lower() .. " (a mesma chave de Equipamento de Espírito > Tipos)"))
+        end, L2("Click to show or hide " .. d.label:lower() .. " items (same switch as Spirit + Tank > Types)",
+            "Clique para mostrar ou esconder itens de " .. TRM.Translate(d.label):lower() .. " (a mesma chave de Espírito + Tanque > Tipos)"))
         if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("LEFT", bar.label, "RIGHT", 8, 0) end
         b.def = d
         bar.buttons[i] = b
@@ -118,7 +118,7 @@ local TAB_DEFS = {
     { "home", "Home", "Interface\\Icons\\Spell_Nature_Regenerate", "regen" },
     { "pulls", "Pulls", "Interface\\Icons\\INV_Misc_PocketWatch_01", "regen" },
     { "buffs", "Buffs & Food", "Interface\\Icons\\Spell_Nature_Regeneration", "regen" },
-    { "gear", "Spirit Gear", "Interface\\Icons\\INV_Chest_Plate06", "gear" },
+    { "gear", "Spirit + Tank", "Interface\\Icons\\INV_Chest_Plate06", "gear" },     -- (2.0.0) was Spirit Gear
     { "bis", "BiS Set", "Interface\\Icons\\INV_Misc_Book_09", "gear" },
     { "upgrades", "Easy upgrades", "Interface\\Icons\\INV_Misc_Bag_10", "gear" },
     { "wishlist", "Wishlist", "Interface\\Icons\\INV_Misc_Note_01", "gear" },
@@ -723,7 +723,7 @@ end
 
 -- Tab names and the header follow the EN/PT switch.
 local TAB_PT = {
-    home = "Início", pulls = "Lutas", buffs = "Buffs e comida", gear = "Equipamento de Espírito", bis = "Melhor conjunto",
+    home = "Início", pulls = "Lutas", buffs = "Buffs e comida", gear = "Espírito + Tanque", bis = "Melhor conjunto",
     dungeons = "Masmorras", upgrades = "Melhorias fáceis", talents = "Talentos", wishlist = "Lista de desejos", calc = "Calculadora",
     commands = "Comandos", changelog = "Novidades",
 }

@@ -729,8 +729,8 @@ local function RefreshBis(page)
         L2("|cffaaaaaaClick a slot (or a line) to try other items there.|r",
             "|cffaaaaaaClique num espaço (ou numa linha) para experimentar outros itens ali.|r"),
         -- (1.9.4) one fixed line: two different rulers
-        L2("|cffaaaaaaOrdered by regen (hp/s). Spirit Gear uses the score.|r",
-            "|cffaaaaaaOrdenado por regen (hp/s). Equipamento de Espírito usa a pontuação.|r"),
+        L2("|cffaaaaaaOrdered by regen (hp/s). Spirit + Tank uses the score.|r",
+            "|cffaaaaaaOrdenado por regen (hp/s). Espírito + Tanque usa a pontuação.|r"),
     }
     page.picks:SetText(table.concat(notes, "\n"))
 

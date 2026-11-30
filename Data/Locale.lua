@@ -16,7 +16,7 @@ local EXACT = {
     ["Click the star or right-click the row."] = "Clique na estrela ou com o botão direito na linha.",
     ["Why this grade"] = "Por que esta nota", ["Loot table"] = "Tabela de loot", ["Settings"] = "Configurações",
     -- tabs
-    ["Home"] = "Início", ["Pulls"] = "Lutas", ["Buffs & Food"] = "Buffs e comida", ["Spirit Gear"] = "Equipamento de Espírito",
+    ["Home"] = "Início", ["Pulls"] = "Lutas", ["Buffs & Food"] = "Buffs e comida", ["Spirit Gear"] = "Equipamento de Espírito", ["Spirit + Tank"] = "Espírito + Tanque",
     ["BiS Set"] = "Melhor conjunto", ["Auction House"] = "Leilão", ["Talents"] = "Talentos", ["Calculator"] = "Calculadora",
     ["Dungeons"] = "Masmorras", ["Wishlist"] = "Lista de desejos",
     ["Commands"] = "Comandos", ["Changelog"] = "Novidades", ["Easy upgrades"] = "Melhorias fáceis",

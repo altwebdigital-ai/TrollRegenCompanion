@@ -205,7 +205,7 @@ function TRM:RegenScore(it)
 end
 
 -- (1.9.9) Spirit + Tank: on by default (the user is a regen warrior tank).
--- Off: the Regen score as before. Switch: Spirit Gear tab, or Options.
+-- Off: the Regen score as before. Switch: Spirit + Tank tab, or Options.
 function TRM:ScoreTank()
     return not (self.db and self.db.scoreTank == false)
 end
@@ -234,7 +234,7 @@ function TRM:ItemScore(it)
     return s
 end
 
--- (1.9.9) Where an item comes from, for the Spirit Gear "From:" filter:
+-- (1.9.9) Where an item comes from, for the Spirit + Tank tab's "From:" filter:
 -- quest, craft, drop, pvp, rep, boe (world drop / auction house) or other.
 -- Our source list first, then OneForAll's recipes, Questie's quest rewards,
 -- OneForAll's reputation vendors, DungeonJournal's boss loot, then the bind
@@ -630,7 +630,7 @@ end
 
 -- Target for a slot: your own pick if you made one, else the best score at
 -- or below `level`. Also returns the next upgrade within 10 levels.
--- (1.9.9) useFrom: only from the Spirit Gear tab's "From:" choice.
+-- (1.9.9) useFrom: only from the Spirit + Tank tab's "From:" choice.
 function TRM:BestForSlot(slot, level, useFrom)
     local g = self:GearSettings()
     local index = self:BuildGearIndex()

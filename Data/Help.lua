@@ -54,6 +54,11 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "2.0.0", date = "2026-11-30", by = "Azr", itemsPt = {
+        "A aba Equipamento de Espírito agora se chama Espírito + Tanque, como a pontuação dela: Espírito e HP5 primeiro, depois os atributos de tanque. O nome muda também no menu do ícone do minimapa, nas Opções e no Melhor conjunto.",
+    }, items = {
+        "The Spirit Gear tab is now called Spirit + Tank, like its score: Spirit and HP5 first, then the tank stats. The name changes in the minimap button's menu, the Options and BiS Set too.",
+    } },
     { version = "1.9.9", date = "2026-11-30", by = "Azr", itemsPt = {
         "A pontuação do equipamento agora é Espírito + Tanque: Espírito e HP5 primeiro, depois Vigor, armadura, Defesa, esquiva, aparar e bloqueio pelos seus pesos de tanque. Vale para a aba Equipamento de Espírito, os alvos de cada espaço, as Melhorias fáceis, o BiS e a dica do item. O botão \"Espírito + Tanque\" (ou Opções -> Pesos de tanque) volta para só regeneração.",
         "Novo filtro \"Fonte\" na aba Equipamento de Espírito: Todos, Missão, Craft, Drop, BoE / AH ou Outros (PvP e reputação). A lista, o alvo do espaço e a próxima melhoria seguem a fonte escolhida. Missões vêm da nossa lista e do Questie; craft e reputação, do OneForAll.",
