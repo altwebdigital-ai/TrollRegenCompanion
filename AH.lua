@@ -80,6 +80,22 @@ function TRM:SWDeal(itemRef)
     return nil
 end
 
+-- (1.9.7) a watched set's pieces (Krol'dok Battlegear) from Spirit Watch 1.8.5+:
+-- { { id, have, boe, boss, price, usual, verdict, pct, seller, sellers, searched } }, how many you have
+function TRM:SWSetPieces(setKey)
+    local api = SWApi()
+    if not (api and api.SetPieces) then return nil end
+    local ok, list, have = pcall(api.SetPieces, setKey)
+    if ok and type(list) == "table" then return list, have end
+    return nil
+end
+
+function TRM:SWOpenSet(setKey)
+    local api = SWApi()
+    if api and api.OpenSet then return (pcall(api.OpenSet, setKey)) end
+    return false
+end
+
 function TRM:SWOpen(itemRef)
     local api = SWApi()
     if api and api.Open then return (pcall(api.Open, itemRef)) end

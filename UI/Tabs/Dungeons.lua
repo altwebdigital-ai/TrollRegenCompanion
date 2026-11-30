@@ -467,6 +467,78 @@ local function RefreshDungeonDetail(page)
         end
     end
 
+    -- (1.9.7) gear-set pieces dropped here (Krol'dok Battlegear): they have no
+    -- Spirit, so the regen lists leave them out - here each one says whether
+    -- you have it, bind on equip (buy it) or not (farm it), and its price on
+    -- the AH now (Spirit Watch)
+    local KNOWN = TRM.Smart and TRM.Smart.KNOWN or {}
+    local setHits = {}
+    for _, l in ipairs(D:LootTable(dungeon, boss)) do
+        local name = TRM.API.GetItemInfo(l.id) or l.name
+        for _, si in pairs(KNOWN) do
+            for _, pn in ipairs(si.pieces or {}) do
+                if name == pn then setHits[#setHits + 1] = { l = l, name = name, si = si } end
+            end
+        end
+    end
+    if #setHits > 0 then
+        local si = setHits[1].si
+        local worn = (TRM.Smart.SetWorn and TRM.Smart:SetWorn(si.name)) or 0
+        local pieces = TRM:SWSetPieces("kroldok")
+        local byID = {}
+        for _, pc in ipairs(pieces or {}) do byID[pc.id] = pc end
+        if flow:Section("setpieces", string.format(L2("%s pieces", "Peças do %s"), si.name), ICON.loot, #setHits) then
+            flow:Text(string.format(L2("You wear %d of %d. 4 pieces: chance on block to heal, doubled in Strongholds and cities.",
+                "Você usa %d de %d. 4 peças: chance de curar ao bloquear, dobrada em Strongholds e cidades."), worn, si.total or 5),
+                "GameFontHighlightSmall", nil, 3)
+            for _, h in ipairs(setHits) do
+                local id = h.l.id
+                local pc = byID[id]
+                local _, _, quality, _, _, _, _, _, _, _, _, _, _, bind = TRM.API.GetItemInfo(id)
+                local count = (C_Item and C_Item.GetItemCount) or GetItemCount
+                local have = (pc and pc.have) or (count and (count(id, true) or 0) > 0)
+                local boe = (pc and pc.boe) or bind == 2
+                local hex = "ffffffff"
+                if quality and TRM.API.GetItemQualityColor then
+                    local _, _, _, hx = TRM.API.GetItemQualityColor(quality)
+                    hex = hx or hex
+                end
+                -- bind on pickup only when the game says so (item data not loaded: nothing said)
+                local bindText = boe and L2("  |cff9c9c9c·|r  |cffffd100BoE|r: buyable on the AH", "  |cff9c9c9c·|r  |cffffd100BoE|r: dá para comprar na AH")
+                    or (bind == 1 and L2("  |cff9c9c9c·|r  bind on pickup: farm it here", "  |cff9c9c9c·|r  vincula ao pegar: farme aqui")) or ""
+                local fs = flow:Text(string.format("%s|c%s%s|r  %s%s", BK.ItemIconTag(id), hex, h.name,
+                    have and L2("|cff3fe08ayou have it|r", "|cff3fe08avocê tem|r") or L2("|cffffd100missing|r", "|cffffd100falta|r"),
+                    bindText), nil, nil, 4)
+                flow:ItemHover(fs, id)
+                -- the auction house now, from Spirit Watch
+                if boe and not have then
+                    local line, r, g, b
+                    if pc and pc.price and pc.verdict then
+                        line, r, g, b = TRM:SWDealText(pc)
+                    elseif pc and pc.price then
+                        line = string.format(L2("On the AH now: %s%s (no usual price yet)", "Na AH agora: %s%s (ainda sem preço normal)"),
+                            TRM.Money(pc.price), pc.seller and (" · " .. pc.seller) or "")
+                    elseif pc and pc.searched then
+                        line = L2("Spirit Watch: nobody sells it right now.", "Spirit Watch: ninguém vende agora.")
+                    elseif pieces then
+                        line = L2("Spirit Watch searches it when you open the auction house (its Krol'dok tab).",
+                            "O Spirit Watch procura quando você abre a casa de leilões (aba Krol'dok dele).")
+                    else
+                        line = L2("Spirit Watch (on, 1.8.5+) shows its price and sellers on the AH.",
+                            "O Spirit Watch (ligado, 1.8.5+) mostra o preço e os vendedores na AH.")
+                    end
+                    local t = flow:Text("      " .. line, "GameFontHighlightSmall", nil, 2)
+                    if r then t:SetTextColor(r, g, b) end
+                end
+            end
+            if pieces then
+                flow:Text(L2("Sellers, how long they have had it, deposits they lost and an offer: Spirit Watch -> Krol'dok tab.",
+                    "Vendedores, há quanto tempo estão com a peça, depósitos perdidos e uma oferta: Spirit Watch -> aba Krol'dok."),
+                    "GameFontNormalSmall", BRONZE, 4)
+            end
+        end
+    end
+
     -- loot worth having
     -- only upgrades over what you wear, of the armor/weapon types switched on
     -- (necks, rings, trinkets and cloaks always pass the type switches)

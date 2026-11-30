@@ -54,6 +54,13 @@ TRM.Commands = {
 }
 
 TRM.Changelog = {
+    { version = "1.9.7", date = "2026-11-29", by = "Azr", itemsPt = {
+        "As peças do Krol'dok Battlegear agora aparecem com destaque na página da masmorra: no Trash Drops e no Nar'gurk, uma seção própria mostra cada peça que cai ali, se você tem ou falta, se é BoE (dá para comprar na AH) ou vincula ao pegar (farme aqui), e quantas você usa. Antes elas ficavam escondidas porque não têm Espírito.",
+        "Com o Spirit Watch ligado, cada peça BoE que falta mostra o preço na AH agora, se está barata ou cara contra o normal e quem vende; os vendedores, os depósitos que perderam e uma oferta ficam na aba Krol'dok do Spirit Watch. A dica do item também mostra \"Na AH agora\" para essas peças quando o Spirit Watch já tem o preço e o preço normal para comparar.",
+    }, items = {
+        "The Krol'dok Battlegear pieces now stand out on the dungeon page: on Trash Drops and Nar'gurk, a section of their own shows each piece that drops there, whether you have it or lack it, whether it is BoE (buy it on the AH) or bind on pickup (farm it here), and how many you wear. They were hidden before because they have no Spirit.",
+        "With Spirit Watch on, each BoE piece you lack shows its AH price now, whether it is cheap or pricey against the usual price, and who sells it; the sellers, the deposits they lost and an offer are on Spirit Watch's Krol'dok tab. The item tooltip shows \"On the AH now\" for these pieces too once Spirit Watch has a price and a usual price to compare.",
+    } },
     { version = "1.9.6", date = "2026-11-29", by = "Azr", itemsPt = {
         "As masmorras do Companion agora mostram também o que cai dos inimigos comuns (trash), além dos chefes - por exemplo as peças vincula-ao-equipar do Krol'dok Battlegear (ombreiras, calça e manoplas) na Krol'dok Stronghold. Vem do DungeonJournal, como as listas de receitas e baús quando a masmorra tem.",
     }, items = {
