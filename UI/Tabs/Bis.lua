@@ -21,17 +21,24 @@ local EMPTY_TEX = {
     Finger0 = "Finger", Finger1 = "Finger", Trinket0 = "Trinket", Trinket1 = "Trinket",
     MainHand = "MainHand", OffHand = "SecondaryHand", Ranged = "Ranged",
 }
--- The three sets the tab offers. All of them rank by in-combat regen.
+-- The sets the tab offers. (2.1.0) Two warrior tank sets first (see
+-- TankBis.lua), then the regen sets, which rank by in-combat regen.
 local BIS_PRESETS = {
+    { "goldfarm", "Gold farm", "Solo gold farm, room after room: Spirit, HP5 and Defense count double on top of your Tank weights",
+        "Farm de ouro solo, sala após sala: Espírito, HP5 e Defesa contam em dobro sobre os seus pesos de tanque" },
+    { "raid", "Raid / Dungeon", "Tanking a group: your Tank weights (Stamina, armor, Defense, avoidance, block); Spirit and HP5 count a quarter",
+        "Tanquear em grupo: os seus pesos de tanque (Vigor, armadura, Defesa, esquiva, bloqueio); Espírito e HP5 contam um quarto" },
+    { "current", "Current gear", "What you are wearing now, to compare against the sets",
+        "O que você está usando agora, para comparar com os conjuntos" },
     { "combat", "Combat regen", "Best regen while fighting: HP5 counts at its in-combat worth",
         "Melhor regen lutando: o HP5 conta pelo que vale em combate" },
     { "noepic", "No epics", "Best combat regen using only rare and lower items",
         "Melhor regen em combate usando só itens raros ou de qualidade menor" },
     { "hit", "Hit cap", "Best combat regen that still reaches 6% hit (level 62 dungeon bosses)",
         "Melhor regen em combate que ainda chega a 6% de acerto (chefes de masmorra de nível 62)" },
-    { "current", "Current gear", "What you are wearing now, to compare against the sets",
-        "O que você está usando agora, para comparar com os conjuntos" },
 }
+-- (2.1.0) the tank sets: how much Spirit / HP5 and Defense count against your Tank weights
+local TANK_MODES = { goldfarm = { spi = 2, def = 2 }, raid = { spi = 0.25, def = 1 } }
 local PAPER_INV = { Head = 1, Neck = 2, Shoulder = 3, Back = 15, Chest = 5, Wrist = 9, Hands = 10,
     Waist = 6, Legs = 7, Feet = 8, Finger0 = 11, Finger1 = 12, Trinket0 = 13, Trinket1 = 14,
     MainHand = 16, OffHand = 17, Ranged = 18 }
@@ -46,7 +53,7 @@ function TRM:BisSettings()
     local g = self:GearSettings()
     g.bisWeapon = g.bisWeapon or "1h"
     g.bisPreset = g.bisPreset or "combat"
-    g.bisMode = "combat"
+    g.bisMode = TANK_MODES[g.bisPreset] and g.bisPreset or "combat"
     g.bisNoEpic = g.bisPreset == "noepic" or nil
     g.bisHitCap = g.bisPreset == "hit" and 6 or nil
     return g
@@ -67,6 +74,19 @@ end
 local function BisValue(it, mode, m)
     if mode == "score" then
         return TRM:ItemScore(it)
+    end
+    local tm = TANK_MODES[mode]
+    if tm then
+        local tw = TRM:TankWeights()
+        if not tw then return TRM:ItemScore(it) end
+        local s = (it.dps or 0) * (TRM:Weights().dps or 0)
+        for k, w in pairs(tw) do
+            if k ~= "dps" then
+                local mult = (k == "spi" or k == "hp5") and tm.spi or (k == "def" and tm.def) or 1
+                s = s + (it[k] or 0) * w * mult
+            end
+        end
+        return s
     end
     local perSpirit = mode == "combat" and m.hpsPerSpiritCombat or m.hpsPerSpiritOOC
     local hp5Worth = perSpirit > 0 and (0.2 / perSpirit) or 2
@@ -95,7 +115,24 @@ function TRM:BisCandidates(key)
     local m = self:Model(100, 0)
     local otherFaction = UnitFactionGroup("player") == "Horde" and "Stormpike" or "Frostwolf"
     local out = {}
-    for _, it in ipairs(index[(PoolFor(key, g))] or {}) do
+    local pool = PoolFor(key, g)
+    local src = index[pool] or {}
+    -- (2.1.0) the tank sets add the listed tank items (wowsims, KallTorak...),
+    -- which the Spirit list doesn't hold
+    if TANK_MODES[g.bisMode] and TRM.TankBis then
+        local extra, pending = TRM.TankBis:ForPool(pool)
+        self.tankBisPending = pending
+        local seen, all = {}, {}
+        for _, it in ipairs(src) do
+            seen[it.id] = true
+            all[#all + 1] = it
+        end
+        for _, it in ipairs(extra) do
+            if not seen[it.id] then all[#all + 1] = it end
+        end
+        src = all
+    end
+    for _, it in ipairs(src) do
         if not g.hidden[it.id] and it.level <= level
             and not (g.bisNoEpic and (it.quality or 0) >= 4)
             and not self:RaidHidden(it)
@@ -350,6 +387,10 @@ local function CreatePicker()
         -- (1.9.4) readable units instead of "12s 5h"
         if it.spi > 0 then st[#st + 1] = it.spi .. L2(" Spi", " Esp") end
         if it.hp5 > 0 then st[#st + 1] = it.hp5 .. " HP5" end
+        if TANK_MODES[TRM:BisSettings().bisMode] then      -- (2.1.0)
+            if (it.sta or 0) > 0 then st[#st + 1] = "|cffd0c8b0" .. it.sta .. L2(" Sta", " Vig") .. "|r" end
+            if (it.def or 0) > 0 then st[#st + 1] = "|cffd0c8b0" .. it.def .. L2(" Def", " Def") .. "|r" end
+        end
         r.right:SetText(string.format("|cff3fe08a%s|r  %s / %s", table.concat(st, "  "), fmt(dc), fmt(dr)))
         r.bar:SetValue((it.bisValue or 0) / (BK.picker.maxValue or 1))
         r.bar:SetStatusBarColor(Skin.ACCENT[1], Skin.ACCENT[2], Skin.ACCENT[3], (cur and cur.id == it.id) and 0.7 or 0.35)
@@ -497,7 +538,7 @@ local function BuildBis(page)
             TRM:BisSettings().bisPreset = d[1]
             TRM:RefreshBisTab()
         end, L2(d[3], d[4]))
-        b:SetPoint("TOPLEFT", x + (i - 1) * 104, -26)
+        b:SetPoint("TOPLEFT", x + ((i - 1) % 3) * 104, -26 - math.floor((i - 1) / 3) * 24)   -- (2.1.0) two rows
         b.key = d[1]
         page.modeBtns[i] = b
     end
@@ -507,7 +548,7 @@ local function BuildBis(page)
             TRM:BisSettings().bisWeapon = d[1]
             TRM:RefreshBisTab()
         end)
-        b:SetPoint("TOPLEFT", x + (i - 1) * 104, -50)
+        b:SetPoint("TOPLEFT", x + (i - 1) * 104, -74)
         b.key = d[1]
         page.weaponBtns[i] = b
     end
@@ -517,7 +558,7 @@ local function BuildBis(page)
         TRM:RefreshBisTab()
     end, L2("Raid loot (MC, Onyxia, ZG, BWL, AQ, Naxx, world bosses) is left out unless this is on",
         "O loot de raid (MC, Onyxia, ZG, BWL, AQ, Naxx, chefes mundiais) fica de fora, a menos que isto esteja ligado"))
-    page.raidBtn:SetPoint("TOPLEFT", x + 208, -50)
+    page.raidBtn:SetPoint("TOPLEFT", x + 208, -74)
 
     page.lvlBtn = Skin.Button(page, "Level 60", 100, 20, function()
         local g = TRM:BisSettings()
@@ -527,7 +568,7 @@ local function BuildBis(page)
         TRM:RefreshBisTab()
     end, L2("Plan the level 60 set: items up to level 60 instead of your level. Off: items up to your level",
         "Planejar o conjunto do nível 60: itens até o nível 60 em vez do seu nível. Desligado: itens até o seu nível"))
-    page.lvlBtn:SetPoint("TOPLEFT", x + 312, -50)
+    page.lvlBtn:SetPoint("TOPLEFT", x + 312, -74)
 
     page.resetBtn = Skin.Button(page, "Reset swaps", 100, 20, function()
         -- (1.9.4) can't be undone: ask first
@@ -544,7 +585,7 @@ local function BuildBis(page)
     tip:SetText(L2("Click: swap  |  Right-click: undo", "Clique: trocar  |  Clique direito: desfazer"))
 
     page.stats = Skin.Text(page, "GameFontHighlight")
-    page.stats:SetPoint("TOPLEFT", x, -82)
+    page.stats:SetPoint("TOPLEFT", x, -106)
     page.stats:SetPoint("RIGHT", -10, 0)
     page.stats:SetJustifyV("TOP")
     page.stats:SetSpacing(3)
@@ -557,7 +598,7 @@ local function BuildBis(page)
 
     -- the set as a list: slot, item, where it drops, Spirit / HP5
     local listTitle = Skin.Text(page, "GameFontNormal")
-    listTitle:SetPoint("TOPLEFT", x, -194)
+    listTitle:SetPoint("TOPLEFT", x, -232)
     listTitle:SetText("The set, slot by slot")
     page.setList = Skin.List(page, 36, 8, function(parent)
         local r = Skin.ItemRow(parent, 36)
@@ -602,16 +643,22 @@ local function BuildBis(page)
         local parts = { "|cffffd100" .. TRM.Translate(e.label) .. "|r" }
         if it.level then parts[#parts + 1] = string.format(L2("lvl %s%d", "nível %s%d"), it.estimated and "~" or "", it.level) end
         if it.source then parts[#parts + 1] = "|cffc8a060" .. it.source .. "|r" end
+        local listed = TRM.TankBis and TRM.TankBis:LabelFor(it.id)      -- (2.1.0) wowsims, KallTorak...
+        if listed then parts[#parts + 1] = "|cff8fb8ff" .. listed .. "|r" end
         r.sub:SetText(table.concat(parts, "  -  "))
         local st = {}
         if (it.spi or 0) > 0 then st[#st + 1] = it.spi .. L2(" spi", " de Espírito") end
         if (it.hp5 or 0) > 0 then st[#st + 1] = it.hp5 .. " hp5" end
         if (it.hitPct or 0) > 0 then st[#st + 1] = it.hitPct .. L2("% hit", "% de acerto") end
+        if TANK_MODES[TRM:BisSettings().bisMode] then      -- (2.1.0)
+            if (it.sta or 0) > 0 then st[#st + 1] = "|cffd0c8b0" .. it.sta .. L2(" sta", " vig") .. "|r" end
+            if (it.def or 0) > 0 then st[#st + 1] = "|cffd0c8b0" .. it.def .. " def|r" end
+        end
         r.right:SetText("|cff3fe08a" .. (#st > 0 and table.concat(st, "  ") or "-") .. "|r")
         r.right2:SetText("")
     end)
-    page.setList:SetPoint("TOPLEFT", x, -214)
-    page.setList:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -8, 92)
+    page.setList:SetPoint("TOPLEFT", x, -252)
+    page.setList:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -8, 108)     -- (2.1.0) room for one more note line
     page:SetScript("OnShow", function() TRM:RefreshBisTab() end)
     return title
 end
@@ -704,13 +751,23 @@ local function RefreshBis(page)
     else
         hitText = string.format(L2("|cffffffff%.1f%% hit|r", "|cffffffff%.1f%% de acerto|r"), hit)
     end
+    -- (2.1.0) the tank sets: what the set gives a tank, in place of the empty line
+    local tankLine = "\n"
+    if TANK_MODES[g.bisMode] then
+        local sta, def, armor, bv = 0, 0, 0, 0
+        for _, it in pairs(set) do
+            sta, def, armor, bv = sta + (it.sta or 0), def + (it.def or 0), armor + (it.armor or 0), bv + (it.blockValue or 0)
+        end
+        tankLine = string.format(L2("Tank: |cffffffff%d Stamina|r, |cffffffff%d Defense|r, |cffffffff%d armor|r, |cffffffff%d block value|r\n",
+            "Tanque: |cffffffff%d de Vigor|r, |cffffffff%d de Defesa|r, |cffffffff%d de armadura|r, |cffffffff%d de valor de bloqueio|r\n"), sta, def, armor, bv)
+    end
     page.stats:SetText((plan60 and string.format(L2("|cffffd100Level %d plan|r (you are level %d)\n",
         "|cffffd100Plano do nível %d|r (você está no nível %d)\n"),
         TRM.BIS_PLAN_LEVEL, UnitLevel("player") or 1) or "") .. string.format(
         (g.bisPreset == "current" and L2("Your gear gives", "O seu equipamento dá") or L2("Set gives", "O conjunto dá")) ..
         L2(" |cffffffff%d Spirit|r, |cffffffff%d HP5|r, ", " |cffffffff%d de Espírito|r, |cffffffff%d de HP5|r, ") .. hitText:gsub("%%", "%%%%") .. "\n" ..
-        L2("Total with your buffs: |cffffffff%d Spirit|r, |cffffffff%d HP5|r\n\n",
-            "Total com os seus buffs: |cffffffff%d de Espírito|r, |cffffffff%d de HP5|r\n\n") ..
+        L2("Total with your buffs: |cffffffff%d Spirit|r, |cffffffff%d HP5|r\n",
+            "Total com os seus buffs: |cffffffff%d de Espírito|r, |cffffffff%d de HP5|r\n") .. tankLine:gsub("%%", "%%%%") ..
         (g.bisPreset == "current" and L2("Your regen now:\n", "A sua regen agora:\n")
             or L2("Projected regen with this set:\n", "Regen prevista com este conjunto:\n")) ..
         L2("  In combat:          |cffffffff%.1f HP/s|r  (%s vs now)\n", "  Em combate:          |cffffffff%.1f HP/s|r  (%s em relação a agora)\n") ..
@@ -729,9 +786,17 @@ local function RefreshBis(page)
         L2("|cffaaaaaaClick a slot (or a line) to try other items there.|r",
             "|cffaaaaaaClique num espaço (ou numa linha) para experimentar outros itens ali.|r"),
         -- (1.9.4) one fixed line: two different rulers
-        L2("|cffaaaaaaOrdered by regen (hp/s). Spirit + Tank uses the score.|r",
-            "|cffaaaaaaOrdenado por regen (hp/s). Espírito + Tanque usa a pontuação.|r"),
+        -- (2.1.0) one line each: a second line ran into the list above
+        g.bisMode == "goldfarm" and L2("|cffaaaaaaGold farm: Tank weights, Spirit / HP5 / Defense x2.|r",
+            "|cffaaaaaaFarm de ouro: pesos de tanque, Espírito / HP5 / Defesa x2.|r")
+        or g.bisMode == "raid" and L2("|cffaaaaaaRaid / Dungeon: Tank weights, Spirit / HP5 x0.25.|r",
+            "|cffaaaaaaRaid / Masmorra: pesos de tanque, Espírito / HP5 x0,25.|r")
+        or L2("|cffaaaaaaOrdered by regen (hp/s). Gear finder uses the score.|r",
+            "|cffaaaaaaOrdenado por regen (hp/s). Achar equipamento usa a pontuação.|r"),
     }
+    if TANK_MODES[g.bisMode] and (TRM.tankBisPending or 0) > 0 then
+        notes[#notes + 1] = string.format(L2("|cffaaaaaaLoading %d tank items from the game...|r", "|cffaaaaaaCarregando %d itens de tanque do jogo...|r"), TRM.tankBisPending)
+    end
     page.picks:SetText(table.concat(notes, "\n"))
 
     local rows = {}

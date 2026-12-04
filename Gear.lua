@@ -193,6 +193,7 @@ function TRM:InvalidateScores()
     self.gearIndex = nil
     self.equippedCache = nil
     if self.tooltipCache then wipe(self.tooltipCache) end
+    if self.TankBis then self.TankBis:Reset() end      -- (2.1.0) the BiS tank items too
 end
 
 -- The Regen score alone: your Stat weights page (the item tooltip's Regen line).
@@ -205,7 +206,7 @@ function TRM:RegenScore(it)
 end
 
 -- (1.9.9) Spirit + Tank: on by default (the user is a regen warrior tank).
--- Off: the Regen score as before. Switch: Spirit + Tank tab, or Options.
+-- Off: the Regen score as before. Switch: Gear finder tab, or Options.
 function TRM:ScoreTank()
     return not (self.db and self.db.scoreTank == false)
 end
@@ -234,7 +235,7 @@ function TRM:ItemScore(it)
     return s
 end
 
--- (1.9.9) Where an item comes from, for the Spirit + Tank tab's "From:" filter:
+-- (1.9.9) Where an item comes from, for the Gear finder tab's "From:" filter:
 -- quest, craft, drop, pvp, rep, boe (world drop / auction house) or other.
 -- Our source list first, then OneForAll's recipes, Questie's quest rewards,
 -- OneForAll's reputation vendors, DungeonJournal's boss loot, then the bind
@@ -325,6 +326,7 @@ end
 function TRM:MarkGearDirty()
     gearDirty = true
     self.equippedCache = nil
+    if self.TankBis then self.TankBis:Reset() end      -- (2.1.0) mail / leather caps may have changed
     if self.RefreshGearTab then
         self:RefreshGearTab()
     end
@@ -630,7 +632,7 @@ end
 
 -- Target for a slot: your own pick if you made one, else the best score at
 -- or below `level`. Also returns the next upgrade within 10 levels.
--- (1.9.9) useFrom: only from the Spirit + Tank tab's "From:" choice.
+-- (1.9.9) useFrom: only from the Gear finder tab's "From:" choice.
 function TRM:BestForSlot(slot, level, useFrom)
     local g = self:GearSettings()
     local index = self:BuildGearIndex()

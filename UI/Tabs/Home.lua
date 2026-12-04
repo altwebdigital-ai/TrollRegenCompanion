@@ -20,11 +20,11 @@ local STEPS = {
       text = "See which Spirit buffs and foods you're missing.",
       titlePt = "Pegue seus buffs de Espírito", textPt = "Veja quais buffs e comidas de Espírito estão faltando.",
       done = function() return Visited("buffs") end },
-    { icon = "Interface\\Icons\\INV_Chest_Plate06", title = "Check your Spirit gear", tab = "gear",
-      text = "The best Spirit and HP5 item for each slot at your level.",
-      titlePt = "Confira seu equipamento de Espírito", textPt = "O melhor item de Espírito e HP5 para cada espaço no seu nível.",
+    { icon = "Interface\\Icons\\INV_Chest_Plate06", title = "Check your gear", tab = "gear",
+      text = "Gear finder: the best Spirit, HP5 and tank item for each slot at your level.",
+      titlePt = "Confira seu equipamento", textPt = "Achar equipamento: o melhor item de Espírito, HP5 e tanque para cada espaço no seu nível.",
       done = function() return Visited("gear") end },
-    { icon = "Interface\\Icons\\INV_Misc_Map_01", title = "Pick a solo target", tab = "dungeons",
+    { icon = "Interface\\Icons\\INV_Misc_Map_01", title = "Pick a solo target", tab = "farm",
       text = "Pick a boss: the regen window shows what's missing to solo it.",
       titlePt = "Escolha um alvo de solo", textPt = "Escolha um chefe: a janela de regen mostra o que falta para solar.",
       done = function() return TRM.char.farmTarget ~= nil end },
@@ -139,11 +139,12 @@ local function BuildHome(page)
         t:SetPoint("RIGHT", -12, 0)
         t:SetWordWrap(false)
         t:SetTextColor(Skin.BEIGE_DIM[1] + 0.15, Skin.BEIGE_DIM[2] + 0.15, Skin.BEIGE_DIM[3] + 0.12)
+        Skin.HoverText(t)       -- (2.1.0) a cut line reads in full on mouse over
         fc.lines[i] = t
     end
+    -- (2.1.0) Open goes to the Target farm tab (boss page, loot, session, queue)
     fc.open = Skin.Button(fc, "Open", 70, 20, function()
-        local boss, dungeon = TRM.Dungeon:Target()
-        if boss then TRM:ShowBoss(dungeon.key, boss.name) else TRM:OpenBook("dungeons") end
+        TRM:OpenBook("farm")
     end)
     fc.open:SetPoint("BOTTOMLEFT", 10, 8)
     fc.easy = Skin.Button(fc, "Easy upgrades", 116, 20, function()
@@ -186,7 +187,23 @@ local function BuildHome(page)
         t:SetWordWrap(false)
         t:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
         Skin.HoverText(t)       -- a long line is cut: mouse over reads it all
+        t.icon = ic
         sc.rows[i] = t
+    end
+    -- (2.1.0) a row with nothing to say (no heal-on-block numbers yet) left an
+    -- icon with no text: hide it and move the rows below up
+    function sc.Reflow()
+        local n = 0
+        for _, row in ipairs(sc.rows) do
+            local has = (row:GetText() or "") ~= ""
+            row.icon:SetShown(has)
+            row:SetShown(has)
+            if has then
+                row.icon:ClearAllPoints()
+                row.icon:SetPoint("TOPLEFT", 14, -38 - n * 22)
+                n = n + 1
+            end
+        end
     end
     sc.foot = Skin.Text(sc, "GameFontDisableSmall")
     sc.foot:SetPoint("BOTTOMLEFT", 14, 10)
@@ -312,6 +329,10 @@ local function BuildHome(page)
     page.insights:SetPoint("TOPLEFT", page.insTitle, "BOTTOMLEFT", 0, -10)
     page.insights:SetPoint("RIGHT", page, "RIGHT", -4, 0)
     page.insights:SetHeight(3 * 54 - 2)
+    -- (2.1.0) the "2-3 of 3" count sat on Getting started's "4 of 5 done":
+    -- right under the list, and the progress text moved left of its bar
+    page.insights.footer:ClearAllPoints()
+    page.insights.footer:SetPoint("TOPRIGHT", page.insights, "BOTTOMRIGHT", -6, -2)
     page.insEmpty = Skin.Text(page, "GameFontHighlight")
     page.insEmpty:SetPoint("TOPLEFT", page.insights, "TOPLEFT", 4, -6)
     page.insEmpty:SetPoint("RIGHT", page, "RIGHT", -10, 0)
@@ -319,17 +340,18 @@ local function BuildHome(page)
 
     -- right, below: getting started
     page.startTitle = SectionTitle(page, HL("start"))
-    page.startTitle:SetPoint("TOPLEFT", page.insights, "BOTTOMLEFT", 0, -18)
+    page.startTitle:SetPoint("TOPLEFT", page.insights, "BOTTOMLEFT", 0, -22)
     local bar = CreateFrame("StatusBar", nil, page)
-    bar:SetPoint("LEFT", page.startTitle, "RIGHT", 14, 0)
+    page.progressText = Skin.Text(page, "GameFontDisableSmall")
+    page.progressText:SetPoint("LEFT", page.startTitle, "RIGHT", 14, 0)
+    bar:SetPoint("LEFT", page.progressText, "RIGHT", 12, 0)
     bar:SetPoint("RIGHT", page, "RIGHT", -6, 0)
     bar:SetHeight(6)
     bar:SetStatusBarTexture(Skin.FLAT)
     bar:SetStatusBarColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 0.9)
     bar.bg = Skin.Fill(bar, 1, 1, 1, 0.07)
     bar.bg:SetAllPoints()
-    bar.text = Skin.Text(page, "GameFontDisableSmall", nil, "RIGHT")
-    bar.text:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", 0, 4)
+    bar.text = page.progressText
     page.progress = bar
 
     page.steps = Skin.List(page, 40, 6, function(parent)
@@ -618,6 +640,8 @@ local function RefreshHome(page)
         sc.rows[1]:SetText(string.format(L2("Armor %+d (%s)%s", "Armadura %+d (%s)%s"), sum.armor,
             sum.fromPieces > 0 and L2("pieces + 2-piece bonus", "peças + bônus de 2 peças") or L2("+100 at 2 pieces", "+100 com 2 peças"),
             sum.armorPct and string.format(L2("  ->  about %.0f%% less physical damage", "  ->  cerca de %.0f%% menos dano físico"), sum.armorPct) or ""))
+        sc.rows[2]:SetText("")      -- (2.1.0) set again below only when there is something to say
+        sc.rows[3]:SetText("")
         if sum.heal and sum.heal.measured then
             sc.rows[2]:SetText(string.format(L2("Heal on block (%d pieces): |cff7ba884measured %+.2f hp/s|r from %d procs in your fights",
                 "Cura ao bloquear (%d peças): |cff7ba884medido %+.2f hp/s|r em %d procs nas suas lutas"), sum.heal.n, sum.heal.measured, sum.heal.procs))
@@ -641,11 +665,13 @@ local function RefreshHome(page)
         end
         -- what a reference player wears now, as his armory shows it (not a recommendation)
         -- sources: his armory (27 Nov) and "Kungen's Solo Warrior Gold Farm in WoW Forever, Explained" (Azeroth Autopsy, 25 Nov)
-        sc.rows[5]:SetText(L2("|cffa09c92Kungen:|r soloed Krol'dok Stronghold at 60 to farm gold and sold the set pieces; his armory: 0/5, Battlegear of Heroism 6/8",
-            "|cffa09c92Kungen:|r solou a Krol'dok Stronghold no 60 para farmar ouro e vendia as peças; armory dele: 0/5, Battlegear of Heroism 6/8"))
+        -- (2.1.0) shorter: the old line was cut at the card's edge
+        sc.rows[5]:SetText(L2("|cffa09c92Kungen:|r soloed Krol'dok at 60 for gold, sold the pieces; wears 0/5, Heroism 6/8",
+            "|cffa09c92Kungen:|r solou Krol'dok no 60 por ouro e vendia as peças; usa 0/5, Heroism 6/8"))
         sc.foot:SetText(string.format(L2("You wear %d/%d", "Você usa %d/%d"), sum.worn, sum.total) .. "   |cff7e7c77/|r   "
             .. (sum.phys and string.format(L2("from your last %d fights: %.1f physical damage/s taken", "das suas últimas %d lutas: %.1f de dano físico/s recebido"), sum.measured, sum.phys)
                 or L2("fight 3-5 times (with a shield) for your exact numbers", "lute de 3 a 5 vezes (de escudo) para ter os seus números exatos")))
+        sc.Reflow()
     end
     if not page.insAt or GetTime() - page.insAt > 5 or page.insLang ~= TRM.db.lang then
         page.insAt, page.insLang = GetTime(), TRM.db.lang

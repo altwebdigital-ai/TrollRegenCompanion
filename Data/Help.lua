@@ -10,7 +10,7 @@ TRM.Commands = {
     { "/trc", "Open the Companion on Home", "Abre o Companion na aba Início" },
     { "/trm", "Show or hide the floating regen window", "Mostra ou esconde a janela flutuante de regeneração" },
     { "/trc hud", "Same as /trm: the floating window", "Igual ao /trm: a janela flutuante" },
-    { "/trc pulls | buffs | gear | bis | ah | dungeons | talents | wishlist", "Open the Companion on that tab", "Abre o Companion nessa aba" },
+    { "/trc pulls | buffs | gear | bis | ah | dungeons | farm | talents | wishlist", "Open the Companion on that tab", "Abre o Companion nessa aba" },
     { "/trc upgrades", "Easy upgrades: quest rewards (guaranteed) and boss drops near your level", "Melhorias fáceis: recompensas de missão (garantidas) e itens que chefes deixam cair perto do seu nível" },
     { "/trc search <text>", "Search the whole add-on: bosses, enemies, items, buffs, talents", "Busca no addon inteiro: chefes, inimigos, itens, buffs, talentos" },
     { "/trm options", "Settings (also Options -> AddOns -> Troll Regen Companion)", "Opções (também em Opções -> AddOns -> Troll Regen Companion)" },
@@ -53,7 +53,39 @@ TRM.Commands = {
     { "/trc lang en|pt", "Switch the language", "Trocar o idioma" },
 }
 
+-- (2.1.0) Add-ons that work together with this one, for the Commands tab:
+-- { folder (to check it is on), name, what we use it for EN, PT }
+TRM.WorksWith = {
+    { "SpiritWatch", "Spirit Watch", "Auction house: Spirit and tank upgrades for sale, sellers, prices. Our AH buttons and the tooltip price line open it.",
+        "Casa de leilões: melhorias de Espírito e de tanque à venda, vendedores, preços. Nossos botões de leilão e a linha de preço da descrição abrem ele." },
+    { "Auctionator", "Auctionator", "Does the full auction house scan that Spirit Watch reads.",
+        "Faz a varredura completa da casa de leilões que o Spirit Watch lê." },
+    { "Questie", "Questie", "Quest rewards: the \"From: quest\" filter, Easy upgrades' quests and their map waypoint.",
+        "Recompensas de missão: o filtro \"Origem: missão\", as missões de Melhorias fáceis e o ponto no mapa." },
+    { "OneForAll", "OneForAll", "Crafted upgrades and recipes, reputation rewards, and the drop chances on Target farm.",
+        "Melhorias fabricadas e receitas, recompensas de reputação e as chances de drop no Alvo de farm." },
+    { "ForeverDungeonJournal", "Forever Dungeon Journal", "Every dungeon, its bosses and loot in the Dungeons tab; boss drops for the \"From: drop\" filter.",
+        "Todas as masmorras, chefes e loot na aba Masmorras; drops de chefes para o filtro \"Origem: drop\"." },
+    { "NaowhForever_BiS", "NaowhForever BiS", "Its Protection Warrior pre-raid list joins BiS Set's Gold farm and Raid / Dungeon sets.",
+        "A lista pré-raid de Guerreiro Proteção dele entra nos conjuntos Farm de ouro e Raid / Masmorra do Melhor conjunto." },
+    { "!BugGrabber", "BugGrabber + BugSack", "Catches Lua errors so you can send them when something breaks.",
+        "Guarda os erros de Lua para você enviar quando algo quebrar." },
+}
+
 TRM.Changelog = {
+    { version = "2.1.0", date = "2026-12-04", by = "Azr", itemsPt = {
+        "Nova aba Alvo de farm: o chefe que você está farmando, o que falta para solar, o item que você quer com a chance de drop (quando o OneForAll informa) e quantas mortes isso dá, um contador de sessão, o loot do chefe e uma fila de próximos alvos. O botão Abrir do card da Início e /trc farm levam até ela.",
+        "Melhor conjunto tem dois conjuntos de tanque: Farm de ouro (Espírito, HP5 e Defesa valem em dobro, para puxar sala após sala sozinho) e Raid / Masmorra (seus pesos de tanque, Espírito e HP5 valem um quarto). Eles incluem as peças de tanque das listas do wowsims e do guia do KallTorak, mesmo sem Espírito, e mostram Vigor, Defesa, armadura e bloqueio do conjunto.",
+        "A aba Espírito + Tanque agora se chama Achar equipamento. A pontuação continua a mesma: Espírito e HP5 somados aos atributos de tanque.",
+        "Início sem sobreposições: o contador da lista não fica mais em cima do progresso dos Primeiros passos, o card de Krol'dok esconde as linhas vazias e a linha do Kungen cabe inteira.",
+        "Comandos lista os addons que funcionam junto com este (Spirit Watch, Auctionator, Questie, OneForAll, Forever Dungeon Journal, NaowhForever BiS, BugGrabber), o que cada um acrescenta e se está ligado.",
+    }, items = {
+        "New Target farm tab: the boss you farm, what is missing to solo it, the item you want with its drop chance (when OneForAll gives one) and how many kills that means, a session counter, the boss's loot and a queue of next targets. Home's Open button and /trc farm go there.",
+        "BiS Set has two tank sets: Gold farm (Spirit, HP5 and Defense count double, to pull room after room solo) and Raid / Dungeon (your Tank weights, Spirit and HP5 count a quarter). They include the tank pieces from wowsims' lists and KallTorak's guide even without Spirit, and show the set's Stamina, Defense, armor and block.",
+        "The Spirit + Tank tab is now called Gear finder. The score stays the same: Spirit and HP5 added to the tank stats.",
+        "Home no longer overlaps: the list counter stays off Getting started's progress, the Krol'dok card hides empty rows and the Kungen line fits.",
+        "Commands lists the add-ons that work together with this one (Spirit Watch, Auctionator, Questie, OneForAll, Forever Dungeon Journal, NaowhForever BiS, BugGrabber), what each one adds and whether it is on.",
+    } },
     { version = "2.0.0", date = "2026-11-30", by = "Azr", itemsPt = {
         "A aba Equipamento de Espírito agora se chama Espírito + Tanque, como a pontuação dela: Espírito e HP5 primeiro, depois os atributos de tanque. O nome muda também no menu do ícone do minimapa, nas Opções e no Melhor conjunto.",
     }, items = {

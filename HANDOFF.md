@@ -1,6 +1,6 @@
 # Troll Regen Companion — handoff
 
-Made by **Azr** (inspired by KallTorak). Current version: **1.9.7** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
+Made by **Azr** (inspired by KallTorak). Current version: **2.1.0** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
 Nothing below has been tested in-game by the assistant: every change was checked with the tools in `tools/` only.
 The work board (what's next, what's waiting for an in-game test) is `docs/ROADMAP.md`; the audit is `docs/TRC-study.md`.
 
@@ -13,6 +13,13 @@ The work board (what's next, what's waiting for an in-game test) is `docs/ROADMA
 - Changelog entries can carry `itemsPt`; `BK.ShowWhatsNew` shows the newest entry once per version (`db.newsSeen`, `/trc news`).
 - Dungeons: Spirit / HP5 loot of your types first, the rest folded ("allloot"); `D:SolosFor` + `DD.solos` / `DD.dungeonSolos` (only numbers the source states) for "Regen to solo it".
 - Pulls headline cards; talent icons masked round (TempPortraitAlphaMask); build list `use` / `usePt` lines.
+
+## (2.1.0) What changed in the code
+- `TankBis.lua` (`TRM.TankBis`): wowsims Protection Warrior preset IDs + KallTorak guide IDs, plus live NaowhForever / OneForAll pre-raid lists; `T:ForPool(pool)` builds items via `MakeItem` + `LinkStatsRaw`, `T:LabelFor(id)`, `T:Reset()` (from `InvalidateScores` / `MarkGearDirty`).
+- `UI/Tabs/Bis.lua`: presets `goldfarm` / `raid` (`TANK_MODES`: Spirit/HP5 and Defense multipliers over `TRM:TankWeights()`), the tank items join the candidates in those modes; presets in two rows.
+- `UI/Tabs/Farm.lua`: Target farm tab (`BK.BuildFarm` / `BK.RefreshFarm`, `TRM:RefreshFarmTab`). Home's farm card Open goes there; `/trc farm`, `/trc target`.
+- Tab "gear" renamed Gear finder / Achar equipamento. Home: list footer and progress text no longer collide, Krol'dok card `sc.Reflow()` hides empty rows.
+- New files (TankBis.lua, UI/Tabs/Farm.lua): **full game restart** needed.
 
 ## How we work
 - **Every change:** add a line to `TRM.Changelog` in `Data/Help.lua` (newest first), bump `TRM.version` in `Core.lua` **and** `## Version` in the `.toc`, then `git commit` (author Azr, azr@localhost).

@@ -39,7 +39,7 @@ local function BuildCommands(page)
         r.hl:SetAllPoints()
         -- click: the command goes into the chat box, ready to finish and send
         r:SetScript("OnClick", function(self)
-            if not self.c then return end
+            if not self.c or self.isAddon then return end       -- an add-on row: nothing to type
             local text = self.c:match("^(/%S+%s?%S*)") or self.c
             text = text:gsub("%s*[<%[|].*$", "")
             if ChatFrame_OpenChat then ChatFrame_OpenChat(text .. " ") end
@@ -63,6 +63,17 @@ local function BuildCommands(page)
             r.desc:SetText("")
             return
         end
+        r.isAddon = e.addon
+        if e.addon then
+            -- (2.1.0) an add-on that works with this one: name, on or not, what it adds
+            local on = e.on
+            r.c = e[2] .. (on and (HelpPT() and "  (ligado)" or "  (on)") or (HelpPT() and "  (não instalado ou desligado)" or "  (not installed or off)"))
+            r.d = HelpPT() and e[4] or e[3]
+            r.bg:SetAlpha(1)
+            r.cmd:SetText((on and "|cff7fd99a" or "|cff9c9c9c") .. e[2] .. "|r")
+            r.desc:SetText(r.d)
+            return
+        end
         r.c = e[1]
         r.d = HelpPT() and e[3] or e[2]
         r.bg:SetAlpha(1)
@@ -77,7 +88,21 @@ local function RefreshCommands(page)
     page.title:SetText(HelpPT() and "Comandos" or "Commands")
     page.hint:SetText(HelpPT() and "/trc e /trm aceitam os mesmos comandos. Clique em um comando para colocá-lo no chat."
         or "/trc and /trm take the same commands. Click one to put it in the chat box.")
-    page.list.items = TRM.Commands or {}
+    -- (2.1.0) the commands, then the add-ons that work together with this one
+    -- (green: on now). Built once per language; on / off is read each time.
+    local items = {}
+    for _, e in ipairs(TRM.Commands or {}) do items[#items + 1] = e end
+    if TRM.WorksWith then
+        local C = _G.C_AddOns
+        local isLoaded = (C and C.IsAddOnLoaded) or _G.IsAddOnLoaded
+        items[#items + 1] = { group = "Works together with", groupPt = "Funciona junto com" }
+        for _, a in ipairs(TRM.WorksWith) do
+            local ok, on = false, false
+            if isLoaded then ok, on = pcall(isLoaded, a[1]) end
+            items[#items + 1] = { addon = true, on = ok and on and true or false, a[1], a[2], a[3], a[4] }
+        end
+    end
+    page.list.items = items
     page.list:Refresh()
 end
 

@@ -1,0 +1,819 @@
+-- Troll Regen Companion - Copyright (c) 2026 Azr. All rights reserved. Inspired by KallTorak. See LICENSE.txt.
+local _, TRM = ...
+local Skin = TRM.Skin
+local BK = TRM.BookUI
+
+-------------------------------------------------------------------------------
+-- Target farm: one page for the boss you farm over and over (for an item or
+-- for gold). Left: the target and what is missing to solo it, the farmed item
+-- and its odds, a session timer. Right: the boss loot and a queue of next
+-- targets. Saved per character: TRM.char.farmSession, TRM.char.farmQueue.
+-------------------------------------------------------------------------------
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
+
+local LEFT_W = 404                 -- the cards column; the lists take the rest
+local INNER = LEFT_W - 24          -- text width inside a card
+local X2 = LEFT_W + 14             -- where the right column starts
+local ROW_H, LOOT_ROWS, QUEUE_ROWS = 36, 7, 4
+local QUEUE_MAX = 10
+local DIM = "|cffa09c92"
+local GREEN, RED = "|cff7fd99a", "|cffdb867a"
+local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
+local MAP_ICON = "Interface\\Icons\\INV_Misc_Map_01"
+
+local function SectionTitle(parent, text)
+    local fs = Skin.Text(parent, "GameFontNormal")
+    Skin.TitleFont(fs, 17)
+    fs:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
+    fs:SetText(text)
+    return fs
+end
+
+-- A rounded iron box for a group on a page (same as Home).
+local function Box(parent)
+    local f = CreateFrame("Frame", nil, parent, Skin.TEMPLATE)
+    if f.SetBackdrop then
+        Skin.Rounded(f, 6)
+        f:SetBackdropColor(Skin.BOX[1], Skin.BOX[2], Skin.BOX[3], 0.88)
+        f:SetBackdropBorderColor(Skin.BOX_EDGE[1], Skin.BOX_EDGE[2], Skin.BOX_EDGE[3], 1)
+    end
+    f.fade = Skin.Fill(f, 1, 1, 1, 1, "BORDER")
+    f.fade:SetPoint("TOPLEFT", 3, -3)
+    f.fade:SetPoint("BOTTOMRIGHT", -3, 3)
+    Skin.Gradient(f.fade, { 1, 1, 1, 0.035 }, { 1, 1, 1, 0 })
+    Skin.Corners(f, 5, Skin.BEIGE, 0.45, 4)
+    return f
+end
+
+-- One line of a card, fixed width (no two-sided anchors): a cut line is read
+-- in full with the mouse over it.
+local function Line(parent, x, y, w, font)
+    local t = Skin.Text(parent, font or "GameFontHighlightSmall")
+    t:SetPoint("TOPLEFT", x, y)
+    t:SetWidth(w)
+    t:SetWordWrap(false)
+    t:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
+    Skin.HoverText(t)
+    return t
+end
+
+-- Enable / Disable from a flag (true or false, never nil).
+local function Able(btn, on)
+    if on then btn:Enable() else btn:Disable() end
+end
+
+-- Button tooltips read at hover time, so they follow the EN/PT switch.
+local function Tip(btn, en, pt)
+    btn:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(L2(en, pt), 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+end
+
+local function Ago(t)
+    if not t then return "" end
+    local s = time() - t
+    if s < 90 then return L2("just now", "agora") end
+    if s < 3600 then return string.format(L2("%d min ago", "há %d min"), math.floor(s / 60)) end
+    if s < 86400 then return string.format(L2("%d h ago", "há %d h"), math.floor(s / 3600)) end
+    return string.format(L2("%d d ago", "há %d dia(s)"), math.floor(s / 86400))
+end
+
+local function Pct(c)
+    if c >= 10 then return string.format("%.0f%%", c) end
+    if c >= 1 then return string.format("%.1f%%", c) end
+    return string.format("%.2g%%", c)
+end
+
+-- Kills for a chance q of at least one drop at p per kill.
+local function KillsFor(p, q)
+    if p >= 1 then return 1 end
+    return math.ceil(math.log(1 - q) / math.log(1 - p))
+end
+
+-- name, link, quality hex, icon, r, g, b (asks the game for an uncached item)
+local function ItemInfo(id)
+    local get = TRM.API and TRM.API.GetItemInfo
+    local name, link, quality, tex
+    if get then
+        local _
+        name, link, quality, _, _, _, _, _, _, tex = get(id)
+    end
+    if not name and BK.WaitItem then BK.WaitItem(id) end
+    local hex, r, g, b = "ffffffff", 1, 1, 1
+    if quality and TRM.API.GetItemQualityColor then
+        local cr, cg, cb, h = TRM.API.GetItemQualityColor(quality)
+        if cr then r, g, b = cr, cg, cb end
+        hex = h or hex
+    end
+    local icon = tex or (BK.ItemIconFor and BK.ItemIconFor(id)) or QUESTION
+    return name, link, hex, icon, r, g, b
+end
+
+local function GradeText(grade, measured)
+    local D = TRM.Dungeon
+    return "|cff" .. D.COLOR[grade] .. L2(D.LABEL[grade], D.LABEL_PT[grade] or D.LABEL[grade]) .. "|r  " .. DIM
+        .. (measured and L2("your tries", "suas tentativas") or L2("estimate", "estimativa")) .. "|r"
+end
+
+-------------------------------------------------------------------------------
+-- Session: tries logged on one boss since Start. Counted two ways: a hook on
+-- the dungeon log (it sees every try) and the log itself (it survives a
+-- /reload but keeps only 20 tries); the higher count wins.
+-------------------------------------------------------------------------------
+local function OnTry(_, p)
+    local s = TRM.char and TRM.char.farmSession
+    if not (s and s.start and not s.stop and p and p.targetResult and p.target == s.boss) then return end
+    if p.targetResult == "solo" then s.solo = (s.solo or 0) + 1 else s.died = (s.died or 0) + 1 end
+end
+if TRM.Dungeon and type(TRM.Dungeon.OnPullEnd) == "function" and hooksecurefunc then
+    hooksecurefunc(TRM.Dungeon, "OnPullEnd", function(...) pcall(OnTry, ...) end)
+end
+
+local function SessionTries(s)
+    local solo, died, dur, n = 0, 0, 0, 0
+    local log = s.key and TRM.char.dungeonLog and TRM.char.dungeonLog[s.key]
+    local stop = (s.stop or time()) + 5
+    for _, a in ipairs(log or {}) do
+        local t = a.t or 0
+        if t >= s.start and t <= stop then
+            if a.r == "solo" then
+                solo, n, dur = solo + 1, n + 1, dur + (a.d or 0)
+            else
+                died = died + 1
+            end
+        end
+    end
+    return math.max(solo, s.solo or 0), math.max(died, s.died or 0), n > 0 and dur / n or nil
+end
+
+-------------------------------------------------------------------------------
+-- Queue: { dungeon = key, boss = name, item = id or nil }, oldest first
+-------------------------------------------------------------------------------
+local function Queue()
+    TRM.char.farmQueue = TRM.char.farmQueue or {}
+    return TRM.char.farmQueue
+end
+
+local function Same(e, dkey, bname) return e.dungeon == dkey and e.boss == bname end
+
+-- Target from a queue entry; the item after SetTarget (it clears an item
+-- that another boss drops).
+local function SetFrom(e)
+    local D = TRM.Dungeon
+    if not D:Boss(e.dungeon, e.boss) then return end
+    D:SetTarget(e.dungeon, e.boss)
+    TRM.char.farmItem = e.item
+    if TRM.RefreshHUD then TRM:RefreshHUD() end
+end
+
+local function QueueAdd()
+    local boss, dungeon = TRM.Dungeon:Target()
+    if not boss then return end
+    local q = Queue()
+    for _, e in ipairs(q) do
+        if Same(e, dungeon.key, boss.name) then
+            e.item = TRM.char.farmItem or e.item
+            return
+        end
+    end
+    if #q >= QUEUE_MAX then
+        TRM:Print(string.format(L2("the farm queue is full (%d).", "a fila de farm está cheia (%d)."), QUEUE_MAX))
+        return
+    end
+    q[#q + 1] = { dungeon = dungeon.key, boss = boss.name, item = TRM.char.farmItem }
+end
+
+-- Next: the first queued boss that isn't the target; the target goes last.
+local function QueueNext()
+    local D = TRM.Dungeon
+    local q = Queue()
+    local boss, dungeon = D:Target()
+    local idx
+    for i, e in ipairs(q) do
+        if not (boss and Same(e, dungeon.key, boss.name)) and D:Boss(e.dungeon, e.boss) then idx = i break end
+    end
+    if not idx then return end
+    local e = table.remove(q, idx)
+    if boss then
+        local queued = false
+        for _, x in ipairs(q) do
+            if Same(x, dungeon.key, boss.name) then queued = true end
+        end
+        if not queued then q[#q + 1] = { dungeon = dungeon.key, boss = boss.name, item = TRM.char.farmItem } end
+    end
+    SetFrom(e)
+end
+
+-------------------------------------------------------------------------------
+-- Heavy work, cached by RefreshFarm: grade and needs, the loot rows, the odds
+-------------------------------------------------------------------------------
+local function Slow(boss, dungeon)
+    local D, s = TRM.Dungeon, {}
+    if boss then
+        s.isList = D.IsList and D:IsList(dungeon, boss) or false
+        if not s.isList then
+            local ok, g, measured = pcall(D.Grade, D, dungeon.key, boss)
+            if ok then s.grade, s.measured = g, measured end
+            local ok2, _, _, needs = pcall(D.Estimate, D, boss)
+            if ok2 then s.needs = needs end
+        end
+        s.tips, s.videos = D:BossTipCount(boss.name)
+    end
+    -- queue rows with their grade
+    local rows = {}
+    for i, e in ipairs(Queue()) do
+        local b, d = D:Boss(e.dungeon, e.boss)
+        local r = { e = e, i = i, boss = b, dungeon = d }
+        if b and not (D.IsList and D:IsList(d, b)) then
+            local ok, g, measured = pcall(D.Grade, D, d.key, b)
+            if ok then r.grade, r.measured = g, measured end
+        end
+        rows[#rows + 1] = r
+    end
+    s.queue = rows
+    return s
+end
+
+local function BuildLoot(boss, dungeon)
+    local D, out, missing = TRM.Dungeon, {}, false
+    local ok, list = pcall(D.LootTable, D, dungeon, boss)
+    if not ok or type(list) ~= "table" then return out, false end
+    for _, l in ipairs(list) do
+        local name, link, hex, icon, r, g, b = ItemInfo(l.id)
+        if not name then missing = true end
+        local e = { id = l.id, name = name or l.name or ("item " .. l.id), link = link, hex = hex, icon = icon,
+            qr = r, qg = g, qb = b, slot = l.slot, chance = l.chance, recipe = l.recipe }
+        if link and not l.recipe then
+            local okS, st = pcall(TRM.LinkStats, TRM, link)
+            if okS and type(st) == "table" then e.spi, e.hp5, e.sta, e.def = st.spi, st.hp5, st.sta, st.def end
+            -- better than what you wear: the tooltip's own comparison
+            if TRM.ItemUpgradeFor then
+                local okG, gain, item = pcall(TRM.ItemUpgradeFor, link)
+                if okG and type(gain) == "number" and gain > 0.05 and item
+                    and (not TRM.ItemTypeAllowed or TRM:ItemTypeAllowed(item)) then e.gain = gain end
+            end
+        end
+        out[#out + 1] = e
+    end
+    return out, missing
+end
+
+-- Drop chance of the farmed item: OneForAll's GetDropChance (percent, and
+-- the Wowhead Forever kill count when it was measured there), else its
+-- table read loosely by D:ChanceTable. Never a guessed number.
+local function FarmChance(fi, boss, dungeon, loot)
+    local D = TRM.Dungeon
+    local tableChance, inTarget
+    for _, e in ipairs(loot or {}) do
+        if e.id == fi then inTarget, tableChance = true, e.chance break end
+    end
+    local b, d = boss, dungeon
+    if not inTarget then
+        b, d = nil, nil
+        if TRM.Wish and TRM.Wish.DropFor then
+            local ok, b2, d2 = pcall(TRM.Wish.DropFor, TRM.Wish, fi)
+            if ok and b2 and d2 then
+                b, d = b2, d2
+                local okC, t = pcall(D.ChanceTable, D, d, b)
+                if okC and type(t) == "table" and type(t[fi]) == "number" then tableChance = t[fi] end
+            end
+        end
+    end
+    local res = { inTarget = inTarget, boss = b, dungeon = d }
+    local ofa = _G.OneForAll
+    if b and type(ofa) == "table" and type(ofa.GetDropChance) == "function" then
+        local names = {}
+        if type(d.fdj) == "string" then names[#names + 1] = d.fdj end
+        if type(d.name) == "string" then names[#names + 1] = d.name end
+        for _, dn in ipairs(names) do
+            local ok, c, kills = pcall(ofa.GetDropChance, dn, b.name, fi)
+            if ok and type(c) == "number" and c > 0 then
+                res.chance, res.src = c, (type(kills) == "number") and "forever" or "classic"
+                res.kills = type(kills) == "number" and kills or nil
+                return res
+            end
+        end
+    end
+    if type(tableChance) == "number" and tableChance > 0 then res.chance, res.src = tableChance, "table" end
+    return res
+end
+
+-------------------------------------------------------------------------------
+-- Build
+-------------------------------------------------------------------------------
+local function Invalidate(page)
+    page.slowAt, page.lootAt = nil, nil
+end
+
+local function Changed(page)
+    Invalidate(page)
+    TRM:RefreshFarmTab()
+end
+
+local function BuildFarm(page)
+    local D = TRM.Dungeon
+
+    -- 1. the target
+    page.tTitle = SectionTitle(page, "Target farm")
+    page.tTitle:SetPoint("TOPLEFT", 6, -4)
+    local tc = Box(page)
+    tc:SetPoint("TOPLEFT", 0, -30)
+    tc:SetSize(LEFT_W, 160)
+    tc.portrait = tc:CreateTexture(nil, "ARTWORK")
+    tc.portrait:SetSize(44, 44)
+    tc.portrait:SetPoint("TOPLEFT", 12, -12)
+    tc.name = Line(tc, 66, -14, INNER - 54, "GameFontNormalLarge")
+    tc.name:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
+    tc.sub = Line(tc, 66, -38, INNER - 54)
+    tc.sub:SetTextColor(Skin.BEIGE_DIM[1] + 0.15, Skin.BEIGE_DIM[2] + 0.15, Skin.BEIGE_DIM[3] + 0.12)
+    tc.dot = tc:CreateTexture(nil, "ARTWORK")
+    tc.dot:SetSize(12, 12)
+    tc.dot:SetPoint("TOPLEFT", 12, -67)
+    tc.grade = Line(tc, 30, -66, INNER - 18)
+    tc.miss = Line(tc, 12, -86, INNER)
+    tc.tips = Line(tc, 12, -104, INNER)
+    tc.open = Skin.Button(tc, "Boss page", 104, 20, function()
+        local boss, dungeon = D:Target()
+        if boss then TRM:ShowBoss(dungeon.key, boss.name) end
+    end)
+    tc.open:SetPoint("BOTTOMLEFT", 10, 10)
+    Tip(tc.open, "Open this boss in Dungeons: tips, all drops, your tries", "Abre este chefe em Masmorras: dicas, todos os drops, suas tentativas")
+    tc.pick = Skin.Button(tc, "Pick another", 108, 20, function() TRM:OpenBook("dungeons", true) end)
+    tc.pick:SetPoint("LEFT", tc.open, "RIGHT", 6, 0)
+    Tip(tc.pick, "Pick a boss in Dungeons and press Set as farm target", "Escolha um chefe em Masmorras e clique em Definir como alvo de farm")
+    tc.clear = Skin.Button(tc, "Clear", 64, 20, function() D:SetTarget(nil) Changed(page) end)
+    tc.clear:SetPoint("LEFT", tc.pick, "RIGHT", 6, 0)
+    Tip(tc.clear, "Clear the farm target", "Limpar o alvo de farm")
+    tc.read = Skin.Button(tc, "Read tips", 84, 20, function()
+        local boss, dungeon = D:Target()
+        if boss then TRM:ShowBoss(dungeon.key, boss.name) end
+    end)
+    tc.read:SetPoint("BOTTOMRIGHT", -10, 10)
+    Tip(tc.read, "The tips and videos for this boss, on its page in Dungeons", "As dicas e vídeos deste chefe, na página dele em Masmorras")
+    page.tc = tc
+
+    -- 2. the farmed item and its odds
+    page.iTitle = SectionTitle(page, "Farmed item")
+    page.iTitle:SetPoint("TOPLEFT", tc, "BOTTOMLEFT", 6, -16)
+    local ic = Box(page)
+    ic:SetPoint("TOPLEFT", page.iTitle, "BOTTOMLEFT", -6, -10)
+    ic:SetSize(LEFT_W, 146)
+    ic.btn = CreateFrame("Button", nil, ic)
+    ic.btn:SetSize(36, 36)
+    ic.btn:SetPoint("TOPLEFT", 12, -12)
+    ic.btn.edge = Skin.Fill(ic.btn, 0, 0, 0, 1, "BACKGROUND")
+    ic.btn.edge:SetPoint("TOPLEFT", -1, 1)
+    ic.btn.edge:SetPoint("BOTTOMRIGHT", 1, -1)
+    ic.btn.tex = ic.btn:CreateTexture(nil, "ARTWORK")
+    ic.btn.tex:SetAllPoints()
+    ic.btn.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    ic.btn:SetScript("OnEnter", function(self)
+        local fi = TRM.char and TRM.char.farmItem
+        if not fi then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetHyperlink("item:" .. fi)
+        GameTooltip:Show()
+    end)
+    ic.btn:SetScript("OnLeave", GameTooltip_Hide)
+    ic.btn:SetScript("OnClick", function()
+        local fi = TRM.char and TRM.char.farmItem
+        if not (fi and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink) then return end
+        local _, link = ItemInfo(fi)
+        if link then ChatEdit_InsertLink(link) end
+    end)
+    ic.name = Line(ic, 58, -14, INNER - 46, "GameFontNormal")
+    ic.from = Line(ic, 58, -34, INNER - 46)
+    ic.from:SetTextColor(Skin.BEIGE_DIM[1] + 0.15, Skin.BEIGE_DIM[2] + 0.15, Skin.BEIGE_DIM[3] + 0.12)
+    ic.lines = {}
+    for i = 1, 3 do ic.lines[i] = Line(ic, 12, -58 - (i - 1) * 18, INNER) end
+    ic.clear = Skin.Button(ic, "Clear item", 90, 20, function()
+        TRM.char.farmItem = nil
+        if TRM.RefreshHUD then TRM:RefreshHUD() end
+        Changed(page)
+    end)
+    ic.clear:SetPoint("BOTTOMLEFT", 10, 10)
+    Tip(ic.clear, "Stop farming this item (the target stays)", "Parar de farmar este item (o alvo continua)")
+    ic.wish = Skin.Button(ic, "Wishlist", 112, 20, function() TRM:OpenBook("wishlist", true) end)
+    ic.wish:SetPoint("LEFT", ic.clear, "RIGHT", 6, 0)
+    Tip(ic.wish, "Your wishlist: Farm on an item makes its boss the target", "Sua lista de desejos: Farmar num item torna o chefe dele o alvo")
+    page.ic = ic
+
+    -- 3. the session
+    page.sTitle = SectionTitle(page, "Session")
+    page.sTitle:SetPoint("TOPLEFT", ic, "BOTTOMLEFT", 6, -16)
+    local sc = Box(page)
+    sc:SetPoint("TOPLEFT", page.sTitle, "BOTTOMLEFT", -6, -10)
+    sc:SetSize(LEFT_W, 114)
+    sc.go = Skin.Button(sc, "Start", 110, 20, function()
+        local s = TRM.char.farmSession
+        if s and not s.stop then
+            s.stop = time()
+        else
+            local boss, dungeon = D:Target()
+            if not boss then return end
+            TRM.char.farmSession = { start = time(), key = D.BossKey(dungeon.key, boss.name),
+                boss = boss.name, dungeon = dungeon.key, solo = 0, died = 0 }
+        end
+        Changed(page)
+    end)
+    sc.go:SetPoint("TOPRIGHT", -10, -10)
+    Tip(sc.go, "Start: count the tries on your target from now (kept after /reload). Stop: freeze the count.",
+        "Iniciar: conta as tentativas no seu alvo a partir de agora (fica salvo após /reload). Parar: congela a contagem.")
+    sc.lines = {}
+    sc.lines[1] = Line(sc, 12, -14, INNER - 118)
+    for i = 2, 5 do sc.lines[i] = Line(sc, 12, -34 - (i - 2) * 18, INNER) end
+    page.sc = sc
+
+    -- 4. the boss loot (right column)
+    page.lTitle = SectionTitle(page, "Boss loot")
+    page.lTitle:SetPoint("TOPLEFT", X2, -4)
+    page.lHint = Skin.Text(page, "GameFontDisableSmall", nil, "RIGHT")
+    page.lHint:SetPoint("TOPLEFT", page, "TOPLEFT", X2 + 180, -9)
+    page.lHint:SetPoint("TOPRIGHT", page, "TOPRIGHT", -6, -9)
+    page.lHint:SetWordWrap(false)
+    Skin.HoverText(page.lHint)
+    page.lootList = Skin.List(page, ROW_H, LOOT_ROWS, function(parent)
+        local r = Skin.ItemRow(parent, ROW_H)
+        r:SetScript("OnEnter", function(self)
+            local l = self.entry
+            if not l then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetHyperlink("item:" .. l.id)
+            if l.gain then
+                GameTooltip:AddLine(string.format(L2("+%.0f score over what you wear", "+%.0f de pontuação sobre o que você usa"), l.gain), 0.5, 0.88, 0.6)
+            end
+            GameTooltip:AddLine(L2("Click: farm this item  -  Shift-click: link in chat  -  Right-click: wishlist",
+                "Clique: farmar este item  -  Shift + clique: link no chat  -  Botão direito: lista de desejos"), 0.8, 0.8, 0.8, true)
+            GameTooltip:Show()
+        end)
+        r:SetScript("OnLeave", GameTooltip_Hide)
+        r:SetScript("OnClick", function(self)
+            local l = self.entry
+            if not l then return end
+            if IsModifiedClick("CHATLINK") then
+                if l.link and ChatEdit_InsertLink then ChatEdit_InsertLink(l.link) end
+                return
+            end
+            TRM.char.farmItem = l.id
+            TRM:Print(L2("farming: ", "farmando: ") .. (l.link or l.name))
+            if TRM.RefreshHUD then TRM:RefreshHUD() end
+            Changed(page)
+        end)
+        return r
+    end, function(r, l)
+        r.entry = l
+        local farmed = TRM.char.farmItem == l.id
+        -- gold edge on the farmed item (the bar colour drives the row edge)
+        if farmed then
+            r.bar:SetStatusBarColor(1, 0.82, 0.2, 1)
+            r.bar:SetValue(1)
+        else
+            r.bar:SetStatusBarColor(Skin.ACCENT[1], Skin.ACCENT[2], Skin.ACCENT[3], 0.15)
+            r.bar:SetValue(0)
+        end
+        r.icon:SetTexture(l.icon)
+        r.icon:SetDesaturated(false)
+        r.iconBorder:SetVertexColor(l.qr or 0.3, l.qg or 0.3, l.qb or 0.3, 1)
+        r.left:SetText("|c" .. l.hex .. l.name .. "|r" .. (farmed and ("  |cffd8c9a3" .. L2("(farming)", "(farmando)") .. "|r") or ""))
+        local st = {}
+        if (l.spi or 0) > 0 then st[#st + 1] = l.spi .. L2(" Spi", " Esp") end
+        if (l.hp5 or 0) > 0 then st[#st + 1] = l.hp5 .. " HP5" end
+        if (l.sta or 0) > 0 then st[#st + 1] = l.sta .. L2(" Sta", " Vig") end
+        if (l.def or 0) > 0 then st[#st + 1] = l.def .. L2(" Def", " Def") end
+        local slot = l.slot or (l.recipe and L2("Recipe", "Receita")) or ""
+        r.sub:SetText(slot .. (#st > 0 and ((slot ~= "" and "  -  " or "") .. GREEN .. table.concat(st, "  ") .. "|r") or ""))
+        r.right:SetText(l.chance and Pct(l.chance) or "|cff9d9d9d?|r")
+        r.right2:SetText(l.gain and string.format(L2("|cff3fe08a+%.0f score|r", "|cff3fe08a+%.0f pontos|r"), l.gain) or "")
+        r:SetStar(l.id)
+    end)
+    page.lootList:SetPoint("TOPLEFT", page, "TOPLEFT", X2, -30)
+    page.lootList:SetPoint("TOPRIGHT", page, "TOPRIGHT", -4, -30)
+    page.lootList:SetHeight(LOOT_ROWS * (ROW_H + 4) - 4)
+    page.lootEmpty = Skin.Text(page.lootList, "GameFontHighlightSmall")
+    page.lootEmpty:SetPoint("TOPLEFT", page.lootList, "TOPLEFT", 8, -10)
+    page.lootEmpty:SetPoint("TOPRIGHT", page.lootList, "TOPRIGHT", -8, -10)
+    page.lootEmpty:SetWordWrap(true)
+    page.lootEmpty:SetTextColor(Skin.BEIGE_DIM[1] + 0.15, Skin.BEIGE_DIM[2] + 0.15, Skin.BEIGE_DIM[3] + 0.12)
+
+    -- 5. the queue (right column, 28 px under the loot: its "1-7 of 9" line sits in between)
+    local qy = -30 - (LOOT_ROWS * (ROW_H + 4) - 4) - 28
+    page.qTitle = SectionTitle(page, "Farm queue")
+    page.qTitle:SetPoint("TOPLEFT", X2, qy)
+    page.qNext = Skin.Button(page, "Next", 64, 20, function() QueueNext() Changed(page) end)
+    page.qNext:SetPoint("TOPRIGHT", page, "TOPRIGHT", -4, qy + 2)
+    Tip(page.qNext, "Farm the first boss in the queue; the current target goes to the end",
+        "Farmar o primeiro chefe da fila; o alvo atual vai para o fim")
+    page.qAdd = Skin.Button(page, "Add current", 116, 20, function() QueueAdd() Changed(page) end)
+    page.qAdd:SetPoint("RIGHT", page.qNext, "LEFT", -6, 0)
+    Tip(page.qAdd, "Put the current target (and its item) in the queue", "Coloca o alvo atual (e o item dele) na fila")
+    page.queue = Skin.List(page, ROW_H, QUEUE_ROWS, function(parent)
+        local r = Skin.ItemRow(parent, ROW_H)
+        r.del = Skin.Button(r.fg, "Remove", 66, 20, function()
+            local q = Queue()
+            for i, e in ipairs(q) do
+                if r.entry and e == r.entry.e then table.remove(q, i) break end
+            end
+            Changed(page)
+        end)
+        r.del:SetPoint("RIGHT", r, "RIGHT", -10, 0)
+        r.set = Skin.Button(r.fg, "Set", 50, 20, function()
+            if r.entry then SetFrom(r.entry.e) end
+            Changed(page)
+        end)
+        r.set:SetPoint("RIGHT", r.del, "LEFT", -6, 0)
+        Tip(r.set, "Make it the farm target", "Torna este o alvo de farm")
+        r.right:ClearAllPoints()
+        r.right:SetPoint("TOPRIGHT", r.set, "TOPLEFT", -10, 3)
+        r.right2:ClearAllPoints()
+        r.right2:SetPoint("BOTTOMRIGHT", r.set, "BOTTOMLEFT", -10, -4)
+        r:SetScript("OnEnter", function(self)
+            local item = self.entry and self.entry.e.item
+            if not item then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetHyperlink("item:" .. item)
+            GameTooltip:Show()
+        end)
+        r:SetScript("OnLeave", GameTooltip_Hide)
+        return r
+    end, function(r, q)
+        r.entry = q
+        local e, tb, td = q.e, D:Target()
+        local current = tb and Same(e, td.key, tb.name)
+        if current then
+            r.bar:SetStatusBarColor(1, 0.82, 0.2, 1)
+            r.bar:SetValue(1)
+        else
+            r.bar:SetStatusBarColor(Skin.ACCENT[1], Skin.ACCENT[2], Skin.ACCENT[3], 0.15)
+            r.bar:SetValue(0)
+        end
+        local iname, icon
+        if e.item then
+            local name, _, hex, ii = ItemInfo(e.item)
+            iname, icon = "|c" .. hex .. (name or ("item " .. e.item)) .. "|r", ii
+        end
+        local d = q.dungeon
+        icon = icon or (d and type(d.icon) == "string" and d.icon) or MAP_ICON
+        r.icon:SetTexture(icon)
+        r.icon:SetDesaturated(not q.boss)
+        r.iconBorder:SetVertexColor(0.3, 0.3, 0.3, 1)
+        r.left:SetText(e.boss .. (q.boss and "" or (DIM .. L2("  (not found)", "  (não encontrado)") .. "|r")))
+        r.sub:SetText((d and d.name or tostring(e.dungeon)) .. (iname and ("  -  " .. iname) or ""))
+        r.right:SetText(q.grade and ("|cff" .. D.COLOR[q.grade] .. L2(D.LABEL[q.grade], D.LABEL_PT[q.grade] or D.LABEL[q.grade]) .. "|r") or "")
+        r.right2:SetText(current and L2("current", "atual") or "")
+        r.set:SetText(L2("Set", "Usar"))
+        r.del:SetText(L2("Remove", "Remover"))
+        Able(r.set, q.boss ~= nil and not current)
+        r:SetStar(nil)
+    end)
+    page.queue:SetPoint("TOPLEFT", page, "TOPLEFT", X2, qy - 30)
+    page.queue:SetPoint("TOPRIGHT", page, "TOPRIGHT", -4, qy - 30)
+    page.queue:SetHeight(QUEUE_ROWS * (ROW_H + 4) - 4)
+    page.qEmpty = Skin.Text(page.queue, "GameFontHighlightSmall")
+    page.qEmpty:SetPoint("TOPLEFT", page.queue, "TOPLEFT", 8, -10)
+    page.qEmpty:SetPoint("TOPRIGHT", page.queue, "TOPRIGHT", -8, -10)
+    page.qEmpty:SetWordWrap(true)
+    page.qEmpty:SetTextColor(Skin.BEIGE_DIM[1] + 0.15, Skin.BEIGE_DIM[2] + 0.15, Skin.BEIGE_DIM[3] + 0.12)
+
+    page:SetScript("OnShow", function() TRM:RefreshFarmTab() end)
+end
+
+-------------------------------------------------------------------------------
+-- Refresh (4 times a second while shown): text from the caches; the heavy
+-- parts every 2 s (grade, queue) / 10 s (loot), or when the target, the item
+-- or the language changes.
+-------------------------------------------------------------------------------
+local function RefreshTarget(page, boss, dungeon, s)
+    local tc, D = page.tc, TRM.Dungeon
+    tc.open:SetText(L2("Boss page", "Página do chefe"))
+    tc.pick:SetText(L2("Pick another", "Escolher outro"))
+    tc.clear:SetText(L2("Clear", "Limpar"))
+    tc.read:SetText(L2("Read tips", "Ler dicas"))
+    if not boss then
+        tc.portrait:SetTexture(MAP_ICON)
+        tc.portrait:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        tc.name:SetText(L2("No target yet", "Nenhum alvo ainda"))
+        tc.sub:SetText(L2("The boss you farm over and over, for an item or for gold", "O chefe que você farma de novo e de novo, por um item ou por ouro"))
+        tc.dot:Hide()
+        tc.grade:SetText("")
+        tc.miss:SetText(L2("Press Pick another, choose a boss and press Set as farm target,", "Clique em Escolher outro, escolha um chefe e clique em Definir como alvo de farm,"))
+        tc.tips:SetText(L2("or press Farm on an item in your wishlist.", "ou clique em Farmar num item da sua lista de desejos."))
+        tc.open:Disable()
+        tc.clear:Disable()
+        tc.read:Disable()
+        return
+    end
+    tc.open:Enable()
+    tc.clear:Enable()
+    tc.name:SetText(boss.name)
+    tc.sub:SetText(string.format(L2("%s  -  level %s", "%s  -  nível %s"), dungeon.name or "?", boss.level and tostring(boss.level) or "?"))
+    if s.isList then
+        tc.dot:Hide()
+        tc.grade:SetText(L2("A drop list (trash, chest or recipes), not a boss: no solo grade", "Uma lista de drops (lixo, baú ou receitas), não um chefe: sem nota de solo"))
+        tc.miss:SetText("")
+    elseif s.grade then
+        tc.dot:SetTexture(D.DOT[s.grade])
+        tc.dot:Show()
+        tc.grade:SetText(GradeText(s.grade, s.measured))
+        local parts, info = {}, {}
+        for _, n in ipairs(s.needs or {}) do
+            if n.info then info[#info + 1] = n.text else parts[#parts + 1] = (n.text:gsub(" %(.-%)$", "")) end
+        end
+        local extra = #info > 0 and ("  " .. DIM .. "(" .. table.concat(info, ", ") .. ")|r") or ""
+        tc.miss:SetText((#parts > 0 and (L2("Missing: ", "Falta: ") .. "|cffe8a080" .. table.concat(parts, ", ") .. "|r")
+            or (GREEN .. L2("Nothing missing on your numbers", "Não falta nada nos seus números") .. "|r")) .. extra)
+    else
+        tc.dot:Hide()
+        tc.grade:SetText(DIM .. L2("No grade (boss level unknown)", "Sem nota (nível do chefe desconhecido)") .. "|r")
+        tc.miss:SetText("")
+    end
+    local tips, videos = s.tips or 0, s.videos or 0
+    tc.tips:SetText(L2("Tips: ", "Dicas: ") .. D.TipText(tips, videos))
+    Able(tc.read, tips + videos > 0)
+end
+
+local function RefreshItem(page, boss)
+    local ic, fi, f = page.ic, TRM.char.farmItem, page.farmOdds
+    ic.clear:SetText(L2("Clear item", "Limpar item"))
+    ic.wish:SetText(L2("Wishlist", "Lista de desejos"))
+    if not fi then
+        ic.btn.tex:SetTexture(QUESTION)
+        ic.name:SetText(L2("No item picked", "Nenhum item escolhido"))
+        ic.from:SetText(L2("Farming for gold? No item needed.", "Farmando ouro? Não precisa de item."))
+        ic.lines[1]:SetText(boss and L2("Click an item in the boss loot (right) to farm it,", "Clique num item do loot do chefe (à direita) para farmá-lo,")
+            or L2("Pick a target first: its loot shows on the right,", "Escolha um alvo primeiro: o loot dele aparece à direita,"))
+        ic.lines[2]:SetText(L2("or press Farm on an item in your wishlist.", "ou clique em Farmar num item da sua lista de desejos."))
+        ic.lines[3]:SetText(L2("You will see its drop chance and how many kills it takes.", "Você verá a chance de drop e quantas mortes são precisas."))
+        ic.clear:Disable()
+        return
+    end
+    ic.clear:Enable()
+    local name, link, hex, icon = ItemInfo(fi)
+    ic.btn.tex:SetTexture(icon)
+    ic.name:SetText(link or ("|c" .. hex .. (name or ("item " .. fi)) .. "|r"))
+    f = f or {}
+    if f.inTarget then
+        ic.from:SetText(L2("Drops from your target", "Dropa do seu alvo"))
+    elseif f.boss then
+        ic.from:SetText(string.format(L2("|cffe8a080Not from your target:|r %s (%s)", "|cffe8a080Não é do seu alvo:|r %s (%s)"), f.boss.name, f.dungeon.name or "?"))
+    else
+        ic.from:SetText(L2("No known boss drops it", "Nenhum chefe conhecido dropa este item"))
+    end
+    local p = f.chance and f.chance / 100
+    if not p or p <= 0 then
+        local has = type(_G.OneForAll) == "table"
+        ic.lines[1]:SetText(L2("Drop chance unknown", "Chance de drop desconhecida") .. "  " .. DIM
+            .. (has and L2("(OneForAll has no number for it)", "(o OneForAll não tem número para ele)")
+                or L2("(install OneForAll for drop chances)", "(instale o OneForAll para ver as chances)")) .. "|r")
+        ic.lines[2]:SetText(DIM .. L2("No kill estimate without a published chance.", "Sem estimativa de mortes sem uma chance publicada.") .. "|r")
+        ic.lines[3]:SetText("")
+        return
+    end
+    local src = f.src == "forever" and ((f.kills or 0) > 0
+            and string.format(L2("OneForAll, measured in WoW Forever over %d kills", "OneForAll, medido no WoW Forever em %d mortes"), f.kills)
+            or L2("OneForAll, measured in WoW Forever", "OneForAll, medido no WoW Forever"))
+        or f.src == "classic" and L2("OneForAll, Classic data", "OneForAll, dados do Classic")
+        or "OneForAll"
+    ic.lines[1]:SetText(L2("Drop chance: ", "Chance de drop: ") .. "|cffd8c9a3" .. Pct(f.chance) .. "|r  " .. DIM .. "(" .. src .. ")|r")
+    local avg = 1 / p
+    ic.lines[2]:SetText(string.format(L2("About %s kills per drop on average  -  50%%: %d kills  -  90%%: %d kills",
+        "Cerca de %s mortes por drop em média  -  50%%: %d mortes  -  90%%: %d mortes"),
+        avg < 10 and string.format("%.1f", avg) or string.format("%.0f", avg), KillsFor(p, 0.5), KillsFor(p, 0.9)))
+    local s = TRM.char.farmSession
+    if s and boss and s.boss == boss.name and f.inTarget then
+        local solo = SessionTries(s)
+        ic.lines[3]:SetText(string.format(L2("This session: %d kill(s)  -  chance it dropped by now: %.0f%%",
+            "Nesta sessão: %d morte(s)  -  chance de já ter caído: %.0f%%"), solo, (1 - (1 - p) ^ solo) * 100))
+    else
+        ic.lines[3]:SetText(DIM .. L2("Start a session to see your odds as you go.", "Inicie uma sessão para ver suas chances enquanto farma.") .. "|r")
+    end
+end
+
+local function RefreshSession(page, boss, dungeon)
+    local sc, s = page.sc, TRM.char.farmSession
+    local running = s and s.start and not s.stop
+    sc.go:SetText(running and L2("Stop session", "Parar sessão") or L2("Start session", "Iniciar sessão"))
+    sc.go:SetPrimary(not running and boss ~= nil)
+    Able(sc.go, running or boss ~= nil)
+    if s and s.start then
+        local elapsed = (s.stop or time()) - s.start
+        local solo, died, avgKill = SessionTries(s)
+        sc.lines[1]:SetText(string.format(running and L2("Running: %s on %s", "Rodando: %s em %s") or L2("Last session: %s on %s", "Última sessão: %s em %s"),
+            "|cffd8c9a3" .. TRM.FormatTime(elapsed) .. "|r", s.boss or "?"))
+        sc.lines[2]:SetText(string.format(L2("This session: %s%d solo|r, %s%d died|r", "Nesta sessão: %s%d solo|r, %s%d morte(s)|r"), GREEN, solo, RED, died))
+        if solo > 0 and elapsed >= 60 then
+            sc.lines[3]:SetText(string.format(L2("Kills per hour: |cffd8c9a3%.1f|r%s", "Mortes por hora: |cffd8c9a3%.1f|r%s"), solo * 3600 / elapsed,
+                avgKill and (L2("  -  average kill ", "  -  morte média em ") .. TRM.FormatTime(avgKill)) or ""))
+        else
+            sc.lines[3]:SetText(DIM .. L2("Kills per hour show after your first kill.", "As mortes por hora aparecem depois da primeira morte.") .. "|r")
+        end
+    else
+        sc.lines[1]:SetText(boss and L2("No session yet: press Start when you begin.", "Nenhuma sessão ainda: clique em Iniciar quando começar.")
+            or L2("Pick a target to start a session.", "Escolha um alvo para iniciar uma sessão."))
+        sc.lines[2]:SetText(DIM .. L2("Counts your solo kills and deaths, and kills per hour.", "Conta suas mortes de chefe solo, suas mortes e as mortes por hora.") .. "|r")
+        sc.lines[3]:SetText("")
+    end
+    -- all tries kept for the target (like Home)
+    local log = boss and TRM.char.dungeonLog and TRM.char.dungeonLog[TRM.Dungeon.BossKey(dungeon.key, boss.name)]
+    if log and #log > 0 then
+        local solos, deaths = 0, 0
+        for _, a in ipairs(log) do
+            if a.r == "solo" then solos = solos + 1 else deaths = deaths + 1 end
+        end
+        local a = log[1]
+        sc.lines[4]:SetText(string.format(L2("Tries kept (last 20): %s%d solo|r, %s%d died|r", "Tentativas salvas (últimas 20): %s%d solo|r, %s%d morte(s)|r"),
+            GREEN, solos, RED, deaths))
+        sc.lines[5]:SetText(string.format(L2("Last: %s in %s, %d Spirit, %s", "Última: %s em %s, %d de Espírito, %s"),
+            a.r == "solo" and (GREEN .. "solo|r") or (RED .. L2("died", "morreu") .. "|r"), TRM.FormatTime(a.d or 0), a.spi or 0, Ago(a.t)))
+    else
+        sc.lines[4]:SetText(boss and L2("No tries yet: fight it solo and it is logged by itself.", "Nenhuma tentativa ainda: lute solo com ele e fica salvo sozinho.") or "")
+        sc.lines[5]:SetText("")
+    end
+end
+
+local function RefreshFarm(page)
+    if not (page and page.tc and TRM.char and TRM.Dungeon) then return end
+    local D = TRM.Dungeon
+    local lang = (TRM.db and TRM.db.lang) or "en"
+    local now = GetTime()
+    local boss, dungeon = D:Target()
+    local key = boss and D.BossKey(dungeon.key, boss.name) or ""
+    local fi = TRM.char.farmItem
+    local newKey = page.cKey ~= key
+    local changed = newKey or page.cLang ~= lang or page.cItem ~= fi
+    page.cKey, page.cLang, page.cItem = key, lang, fi
+
+    if changed or not page.slowAt or now - page.slowAt > 2 then
+        page.slowAt = now
+        page.slow = Slow(boss, dungeon)
+    end
+    if changed or not page.lootAt or now - page.lootAt > (page.lootMissing and 2 or 10) then
+        page.lootAt = now
+        if boss then
+            page.loot, page.lootMissing = BuildLoot(boss, dungeon)
+        else
+            page.loot, page.lootMissing = {}, false
+        end
+        page.farmOdds = fi and FarmChance(fi, boss, dungeon, page.loot) or nil
+    end
+    if newKey or not page.portraitSet then
+        page.portraitSet = true
+        page.lootList.offset = 0
+        local ok, done = false, false
+        if boss and D.Portrait then ok, done = pcall(D.Portrait, D, page.tc.portrait, dungeon, boss) end
+        if not (ok and done) then
+            page.tc.portrait:SetTexture((boss and type(dungeon.icon) == "string" and dungeon.icon) or MAP_ICON)
+            page.tc.portrait:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        end
+    end
+
+    local s = page.slow or {}
+    page.tTitle:SetText(L2("Target farm", "Alvo de farm"))
+    page.iTitle:SetText(L2("Farmed item", "Item farmado"))
+    page.sTitle:SetText(L2("Session", "Sessão"))
+    page.lTitle:SetText(L2("Boss loot", "Loot do chefe"))
+    page.lHint:SetText(L2("Click: farm it  -  +score: beats what you wear", "Clique: farmar  -  +pontos: supera o seu"))
+    page.qTitle:SetText(L2("Farm queue", "Fila de farm"))
+    page.qAdd:SetText(L2("Add current", "Adicionar atual"))
+    page.qNext:SetText(L2("Next", "Próximo"))
+
+    RefreshTarget(page, boss, dungeon, s)
+    RefreshItem(page, boss)
+    RefreshSession(page, boss, dungeon)
+
+    -- loot
+    page.lootList.items = page.loot or {}
+    page.lootList:Refresh()
+    if not boss then
+        page.lootEmpty:SetText(L2("Pick a target: its loot shows here. Click an item to farm it.", "Escolha um alvo: o loot dele aparece aqui. Clique num item para farmá-lo."))
+    elseif #page.lootList.items == 0 then
+        page.lootEmpty:SetText(L2("No loot table known for this boss. Install DungeonJournal or OneForAll to see every drop.",
+            "Nenhuma tabela de loot conhecida para este chefe. Instale o DungeonJournal ou o OneForAll para ver todos os drops."))
+    end
+    page.lootEmpty:SetShown(#page.lootList.items == 0)
+
+    -- queue
+    local q = s.queue or {}
+    page.queue.items = q
+    page.queue:Refresh()
+    page.qEmpty:SetText(L2("Empty. Add current puts your target here; Next farms the first one and sends the current target to the end.",
+        "Vazia. Adicionar atual coloca seu alvo aqui; Próximo farma o primeiro e manda o alvo atual para o fim."))
+    page.qEmpty:SetShown(#q == 0)
+    local queued, other = false, false
+    for _, r in ipairs(q) do
+        if boss and Same(r.e, dungeon.key, boss.name) then queued = true elseif r.boss then other = true end
+    end
+    Able(page.qAdd, boss ~= nil and (queued or #q < QUEUE_MAX))
+    Able(page.qNext, other)
+end
+
+function TRM:RefreshFarmTab()
+    if BK.book and BK.book:IsShown() and BK.book.current == "farm" then
+        self:Safe("farm tab", RefreshFarm, BK.pages.farm)
+    end
+end
+
+-- what the window and the other tabs call
+BK.BuildFarm = BuildFarm
+BK.RefreshFarm = RefreshFarm

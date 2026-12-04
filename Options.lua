@@ -15,6 +15,7 @@ local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en e
 
 local function Changed()
     TRM.gearIndex = nil
+    if TRM.TankBis then TRM.TankBis:Reset() end     -- (2.1.0) mail / leather caps, level estimate
     if TRM.RefreshBook then TRM:RefreshBook() end
 end
 
@@ -252,7 +253,7 @@ local function BuildGeneral()
 end
 
 local function BuildGearList()
-    local p = NewPage("gearlist", L2("Gear list", "Lista de equipamento"), L2("How the Spirit + Tank and BiS Set tabs choose items.", "Como as abas Espírito + Tanque e Melhor conjunto escolhem os itens."), true)
+    local p = NewPage("gearlist", L2("Gear list", "Lista de equipamento"), L2("How the Gear finder and BiS Set tabs choose items.", "Como as abas Achar equipamento e Melhor conjunto escolhem os itens."), true)
     Check(p, L2("Estimate the level of quest rewards", "Estimar o nível das recompensas de missão"),
         L2("Rewards with no required level are listed about 6 levels under their item level (close to the quest's level), ", "Recompensas sem nível exigido aparecem cerca de 6 níveis abaixo do nível do item (perto do nível da missão), ") ..
         L2("so a reward like Amberglow Talisman (item level 44) shows at ~38. Off: they list at their item level.", "então uma recompensa como Amberglow Talisman (nível de item 44) aparece em ~38. Desligado: aparecem no nível do item."),

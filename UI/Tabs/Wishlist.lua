@@ -28,6 +28,11 @@ function BK.WaitItem(id)
     if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
 end
 
+-- (2.1.0) true once the game said it has no such item (stop counting it as loading)
+function BK.ItemFailed(id)
+    return waitItems[id] == "failed"
+end
+
 local redrawSoon = false
 function TRM:OnBookItemInfo(id, success)
     if not (id and waitItems[id]) or waitItems[id] == "failed" then return end
