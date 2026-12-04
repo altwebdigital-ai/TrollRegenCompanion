@@ -6726,9 +6726,9 @@ DB.items = {
     [288931] = { "w", 0, "World Drop" },
     [290333] = { "q", 89013, "Gettin' Buzzed", 16, 1, "q", 91608, "Gettin' Buzzed", 16, 2 },
 }
--- instances[i] = { zone = zoneId, name, raid = true for a raid, bosses = { npcId, notableItemId, ... },
---   trash = { npcId, ... } }: the dungeons and raids of the Dungeons tab (list: tools/gen_itemdb.py).
--- Dungeon boss: drops 2+ items there (a 1-drop NPC is trash); raid: every NPC there. notableItemId 0 = no drop known.
+-- instances[i] = { zone = zoneId, name, bosses = { npcId, notableItemId, ... }, trash = { npcId, ... } }:
+--   the dungeons of the Dungeons tab (list: tools/gen_itemdb.py). No raids: their drops are not revealed yet.
+-- Dungeon boss: drops 2+ items there (a 1-drop NPC is trash). notableItemId 0 = no drop known.
 -- wing / area: one wing of a zone db.json files as one dungeon (area = the zone's name; split: WINGS).
 DB.instances = {
     { zone = 2437, name = "Ragefire Chasm", bosses = { 11517, 272996, 11518, 14147, 11519, 273003, 11520, 14145 }, trash = {  } },
@@ -6765,13 +6765,6 @@ DB.instances = {
     { zone = 16620, name = "Alcaz Prison", bosses = { 255391, 276732, 255702, 276744, 255997, 276735, 256236, 276741, 257016, 276738 }, trash = {  } },
     { zone = 16554, name = "Blackmaw Hold", bosses = { 247195, 280062, 247198, 280059, 247206, 280056, 247207, 280065, 247209, 280068, 247231, 280071, 247234, 280074 }, trash = {  } },
     { zone = 16667, name = "The Shaper's Terrace", bosses = { 253201, 280009, 261809, 280023, 261812, 280018, 261813, 280015, 261974, 280028, 261993, 280026, 262081, 280031, 262127, 280021, 262297, 280026, 272561, 280026 }, trash = {  } },
-    { zone = 1977, name = "Zul'Gurub", raid = true, bosses = { 11357, 0, 11380, 19884, 11382, 0, 14507, 0, 14509, 0, 14510, 0, 14515, 0, 14517, 0, 14834, 0, 15082, 0, 15083, 0, 15084, 0, 15085, 0, 15114, 0 }, trash = {  } },
-    { zone = 2717, name = "Molten Core", raid = true, bosses = { 11502, 18814, 11982, 17073, 11988, 18820, 12018, 18646, 12056, 18820, 12057, 18820, 12098, 18879, 12118, 18879, 12259, 18879, 12264, 18879 }, trash = {  } },
-    { zone = 2159, name = "Onyxia's Lair", raid = true, bosses = { 10184, 0 }, trash = {  } },
-    { zone = 2677, name = "Blackwing Lair", raid = true, bosses = { 11583, 19376, 11981, 19395, 11983, 19343, 12017, 19341, 12435, 19336, 13020, 19339, 14020, 19392, 14601, 19345 }, trash = {  } },
-    { zone = 3429, name = "Ruins of Ahn'Qiraj", raid = true, bosses = { 15339, 0, 15340, 21473, 15341, 21809, 15348, 0, 15369, 21483, 15370, 21488 }, trash = {  } },
-    { zone = 3428, name = "Ahn'Qiraj", raid = true, bosses = { 15263, 21700, 15275, 21597, 15299, 21622, 15509, 21616, 15510, 21639, 15516, 21648, 15517, 21610, 15543, 21681, 15727, 21126 }, trash = {  } },
-    { zone = 3456, name = "Naxxramas", raid = true, bosses = { 15928, 23001, 15931, 22967, 15932, 22981, 15936, 23019, 15952, 22947, 15953, 22940, 15954, 23005, 15956, 22935, 15989, 23040, 15990, 23053, 16011, 23037, 16028, 22961, 16060, 23020, 16061, 23004, 16064, 23025 }, trash = {  } },
 }
 TRM.loadedFiles = TRM.loadedFiles or {}
 TRM.loadedFiles["Data/ItemDB.lua"] = true

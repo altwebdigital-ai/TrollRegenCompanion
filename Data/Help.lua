@@ -64,6 +64,11 @@ TRM.WorksWith = {
 }
 
 TRM.Changelog = {
+    { version = "2.2.1", date = "2026-12-04", by = "Azr", itemsPt = {
+        "A aba Masmorras não tem mais as raides (Zul'Gurub, Molten Core, Onyxia, Blackwing Lair, Ruínas de Ahn'Qiraj, Ahn'Qiraj, Naxxramas): os drops delas ainda não foram revelados no WoW Forever. Só as masmorras aparecem. A opção Incluir raides continua valendo para as listas de equipamento. NÃO TESTADO NO JOGO.",
+    }, items = {
+        "The Dungeons tab no longer lists the raids (Zul'Gurub, Molten Core, Onyxia, Blackwing Lair, Ruins of Ahn'Qiraj, Ahn'Qiraj, Naxxramas): their drops are not revealed on WoW Forever yet. Only the dungeons show. The Include raids setting still applies to the gear lists. NOT TESTED IN GAME.",
+    } },
     { version = "2.2.0", date = "2026-12-04", by = "Azr", itemsPt = {
         "O TRC funciona sozinho: não lê mais nada do OneForAll, Questie, Naowh, DungeonJournal nem Auctionator. De onde vem cada item (missão, craft, reputação, drop, vendedor) vem do banco de itens do próprio TRC, feito com os dados do wowsims (licença MIT, crédito em THIRD_PARTY_LICENSES.txt).",
         "As chances de drop agora são medidas por você: o TRC conta os corpos que você saqueia e o que cada um deu, e mostra por exemplo 15% (3/20). Antes de qualquer abate aparece \"nenhuma morte registrada ainda\". Cadeias de missão, coordenadas e retratos dos chefes saíram, porque o banco não tem esses dados.",

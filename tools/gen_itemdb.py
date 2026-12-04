@@ -23,8 +23,8 @@ def lua_str(s):
 
 # Instances listed in the Dungeons tab, by the zone id db.json gives them (each
 # name is checked against db.json below, so a renamed zone stops the script).
-# Classic dungeons in the order players meet them, then the WoW Forever ones,
-# then the raids (flagged: hidden unless the gear settings include raids).
+# Classic dungeons in the order players meet them, then the WoW Forever ones.
+# (2.2.1) No raids: their drops are not revealed on WoW Forever yet.
 DUNGEONS = [
     (2437, "Ragefire Chasm"), (1581, "The Deadmines"), (718, "Wailing Caverns"),
     (209, "Shadowfang Keep"), (719, "Blackfathom Deeps"), (717, "The Stockade"),
@@ -36,10 +36,6 @@ DUNGEONS = [
     (16919, "The Hall of Thanes"), (16611, "Ruins of Lordaeron"), (16732, "Excavation Site: Wetlands"),
     (16544, "City of Dalaran"), (16550, "The Drowned City"), (16842, "Krol'dok Stronghold"),
     (16620, "Alcaz Prison"), (16554, "Blackmaw Hold"), (16667, "The Shaper's Terrace"),
-]
-RAIDS = [
-    (1977, "Zul'Gurub"), (2717, "Molten Core"), (2159, "Onyxia's Lair"), (2677, "Blackwing Lair"),
-    (3429, "Ruins of Ahn'Qiraj"), (3428, "Ahn'Qiraj"), (3456, "Naxxramas"),
 ]
 
 # Wings: db.json files these as one zone, players run them as separate
@@ -102,12 +98,10 @@ def wing_of(zid, npc_name):
 
 
 def instances(db):
-    """[(zoneId, name, (wingId, zoneName) or None, isRaid, [(npcId, notableItemId)], [trash npcIds])] in list order.
+    """[(zoneId, name, (wingId, zoneName) or None, [(npcId, notableItemId)], [trash npcIds])] in list order.
 
     In a dungeon a boss is an NPC that drops 2+ different items in that zone; an
     NPC with one drop (mostly trash or a rare) goes to the zone's trash list.
-    In a raid every NPC that drops something there, or that db.json places in
-    the zone, is a boss (raid drops are mostly not listed by NPC).
     The notable drop (the boss icon) is its best-quality item, lowest id first.
     """
     zones = {z["id"]: z["name"] for z in db["zones"]}
@@ -122,25 +116,19 @@ def instances(db):
                 if all(i != it["id"] for _, i in lst):
                     lst.append((it.get("quality", 0), it["id"]))
     out = []
-    for zid, name, raid in [(z, n, False) for z, n in DUNGEONS] + [(z, n, True) for z, n in RAIDS]:
+    for zid, name in DUNGEONS:
         if zones.get(zid) != name:
             raise SystemExit("zone %d is %r in db.json, expected %r" % (zid, zones.get(zid), name))
         bosses, trash = [], []
         zdrops = drops.get(zid, {})
         for npc, items in sorted(zdrops.items()):
-            if len(items) >= 2 or raid:
+            if len(items) >= 2:
                 best = sorted(items, key=lambda qi: (-qi[0], qi[1]))[0][1]
                 bosses.append((npc, best))
             else:
                 trash.append(npc)
-        # raids: every NPC db.json places there is a boss (most drops are not listed by NPC)
-        if raid:
-            for n in sorted(npcs):
-                if npcs[n].get("zoneId") == zid and n not in zdrops:
-                    bosses.append((n, 0))
-            bosses.sort()
         if zid not in WINGS:
-            out.append((zid, name, None, raid, bosses, trash))
+            out.append((zid, name, None, bosses, trash))
             continue
         # split into wings; NPCs of no wing go to every wing's trash list
         shared = [n for n, _ in bosses if wing_of(zid, npcs[n]["name"]) is None]
@@ -148,7 +136,7 @@ def instances(db):
         for wid, wname, _ in WINGS[zid]:
             wb = [(n, i) for n, i in bosses if wing_of(zid, npcs[n]["name"]) == wid]
             wt = sorted([n for n in trash if wing_of(zid, npcs[n]["name"]) == wid] + shared)
-            out.append((zid, wname, (wid, name), raid, wb, wt))
+            out.append((zid, wname, (wid, name), wb, wt))
         print("%s: no wing for %s" % (name, ", ".join(npcs[n]["name"] for n in sorted(shared)) or "-"))
     return out
 
@@ -218,17 +206,17 @@ def main(path):
             w("    [%d] = { %s }," % (it["id"], ", ".join(parts)))
             count += 1
     w("}")
-    w("-- instances[i] = { zone = zoneId, name, raid = true for a raid, bosses = { npcId, notableItemId, ... },")
-    w("--   trash = { npcId, ... } }: the dungeons and raids of the Dungeons tab (list: tools/gen_itemdb.py).")
-    w("-- Dungeon boss: drops 2+ items there (a 1-drop NPC is trash); raid: every NPC there. notableItemId 0 = no drop known.")
+    w("-- instances[i] = { zone = zoneId, name, bosses = { npcId, notableItemId, ... }, trash = { npcId, ... } }:")
+    w("--   the dungeons of the Dungeons tab (list: tools/gen_itemdb.py). No raids: their drops are not revealed yet.")
+    w("-- Dungeon boss: drops 2+ items there (a 1-drop NPC is trash). notableItemId 0 = no drop known.")
     w("-- wing / area: one wing of a zone db.json files as one dungeon (area = the zone's name; split: WINGS).")
     w("DB.instances = {")
     insts = instances(db)
-    for zid, name, wing, raid, bosses, trash in insts:
+    for zid, name, wing, bosses, trash in insts:
         b = ", ".join("%d, %d" % (n, i) for n, i in bosses)
         t = ", ".join(str(n) for n in trash)
         wg = " wing = %s, area = %s," % (lua_str(wing[0]), lua_str(wing[1])) if wing else ""
-        w("    { zone = %d, name = %s,%s%s bosses = { %s }, trash = { %s } }," % (zid, lua_str(name), wg, " raid = true," if raid else "", b, t))
+        w("    { zone = %d, name = %s,%s bosses = { %s }, trash = { %s } }," % (zid, lua_str(name), wg, b, t))
     w("}")
     w("TRM.loadedFiles = TRM.loadedFiles or {}")
     w('TRM.loadedFiles["Data/ItemDB.lua"] = true')

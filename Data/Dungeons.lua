@@ -115,7 +115,7 @@ DD.dungeons = {
     } },
 }
 
--- (2.2.0) Every other dungeon and raid comes from TRC's item database
+-- (2.2.0) Every other dungeon comes from TRC's item database
 -- (Data/ItemDB.lua DB.instances, wowsims): its bosses are the NPCs that drop
 -- items there. Entries above win over it (levels, boss names and order).
 

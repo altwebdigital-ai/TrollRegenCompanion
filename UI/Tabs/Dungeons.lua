@@ -865,7 +865,6 @@ local function RowTooltip(self)
         GameTooltip:AddLine(string.format(L2("%d bosses", "%d chefes"), BossCount(d)), 1, 1, 1)
         local tips, videos = D:TipCount(d)
         if tips + videos > 0 then GameTooltip:AddLine(D.TipText(tips, videos), 1, 1, 1) end
-        if d.raid then GameTooltip:AddLine(L2("Raid", "Raide"), 1, 0.82, 0.3) end
         GameTooltip:AddLine(L2("Click: open / close", "Clique: abrir / fechar"), 0.6, 0.6, 0.6)
     else
         local b, d = e.b, e.d
@@ -984,7 +983,6 @@ local function BuildDungeons(page)
             if lv then parts[#parts + 1] = L2("Lvl ", "Nív ") .. lv end
             local n = BossCount(d)
             parts[#parts + 1] = n > 0 and string.format(L2("%d bosses", "%d chefes"), n) or L2("no bosses known", "sem chefes conhecidos")
-            if d.raid then parts[#parts + 1] = "|cffffd27a" .. L2("Raid", "Raide") .. "|r" end
             r.sub:SetText(table.concat(parts, "  ·  "))
             r.chev:SetText(open and "-" or "+")
             r.chev:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])

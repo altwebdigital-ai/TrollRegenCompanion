@@ -33,8 +33,8 @@ end
 -- (2.2.0) Only TRC's own data: no other add-on's list is read any more.
 -- (2.2.0) The list is Data/Dungeons.lua (hand-made: levels, tips, Forever
 -- dungeons) merged with TRC's item database (DB.instances, generated from
--- wowsims by tools/gen_itemdb.py): every classic dungeon and raid with the
--- NPCs that drop items there. Hand-made entries win; generated ones fill the
+-- wowsims by tools/gen_itemdb.py): every classic and WoW Forever dungeon
+-- with the NPCs that drop items there. Hand-made entries win; generated ones fill the
 -- gaps. Each one gets, once, a "Trash drops" list when the item database
 -- knows drops from its trash mobs.
 D.TRASH_NAME = "Trash drops"
@@ -100,7 +100,6 @@ local function Build()
         if d then
             -- hand-made: keep its bosses, learn each one's NPC (drops, icon)
             d.zone = d.zone or inst.zone
-            if inst.raid then d.raid = true end
             for _, hb in ipairs(d.bosses) do
                 if not hb.npc and not hb.trash then
                     local k = Norm(hb.name)
@@ -116,7 +115,7 @@ local function Build()
             -- a wing of a zone the data files as one dungeon (LBRS / UBRS, the
             -- Scarlet Monastery and Dire Maul wings): its own entry, key "z796_gy"
             d = { key = "z" .. inst.zone .. (inst.wing and ("_" .. inst.wing) or ""), name = inst.name,
-                zone = inst.zone, area = inst.area, raid = inst.raid and true or nil, generated = true, bosses = {} }
+                zone = inst.zone, area = inst.area, generated = true, bosses = {} }
             for _, g in ipairs(gen) do
                 -- a chest the data files as an NPC ("Chest of The Seven", "Dark Coffer", "Tribute")
                 local chest = g.name:find("^Chest ") or g.name:find(" Coffer$") or g.name == "Tribute"
@@ -284,25 +283,22 @@ function D:Top(d)
     return math.max(d.max or 0, top or 0)
 end
 
--- Raids show only when the gear settings include raids.
+-- The gear settings' "Include raids" (gear lists only: the Dungeons tab has no raids).
 local function RaidsOn()
     local ok, g = pcall(TRM.GearSettings, TRM)
     return ok and type(g) == "table" and g.raids and true or false
 end
 D.RaidsOn = RaidsOn
 
--- Every dungeon (raids too when the gear settings include them): known
--- levels first, lowest first, then by name; raids after the dungeons.
--- withRaids = true: raids whatever the setting.
-function D:List(withRaids)
+-- Every dungeon: known levels first, lowest first, then by name.
+-- (2.2.1) No raids here: their drops are not revealed on WoW Forever yet.
+function D:List()
     ApplyLFG()
-    local raids = withRaids or RaidsOn()
     local list = {}
     for _, d in ipairs(All()) do
-        if raids or not d.raid then list[#list + 1] = d end
+        list[#list + 1] = d
     end
     table.sort(list, function(a, b)
-        if (a.raid and 1 or 0) ~= (b.raid and 1 or 0) then return not a.raid end
         if (a.noLevel and 1 or 0) ~= (b.noLevel and 1 or 0) then return not a.noLevel end
         if a.min ~= b.min then return a.min < b.min end
         if a.max ~= b.max then return a.max < b.max end
