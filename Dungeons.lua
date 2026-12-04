@@ -290,10 +290,9 @@ function D:Top(d)
     return math.max(d.max or 0, top or 0)
 end
 
--- The gear settings' "Include raids" (gear lists only: the Dungeons tab has no raids).
+-- (2.3.2) Raids are never included (the "Include raids" setting is gone).
 local function RaidsOn()
-    local ok, g = pcall(TRM.GearSettings, TRM)
-    return ok and type(g) == "table" and g.raids and true or false
+    return false
 end
 D.RaidsOn = RaidsOn
 

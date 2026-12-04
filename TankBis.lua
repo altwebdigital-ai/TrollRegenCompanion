@@ -26,7 +26,7 @@ TRM.TankBis = T
 -- head, neck, shoulder, back, chest, wrist, hands, waist, legs, feet,
 -- ring, ring, trinket, trinket, main hand, off hand, ranged (wowsims' order)
 T.WOWSIMS = {
-    { key = "p1", label = "wowsims P1", raid = true, ids = { 12620, 18404, 12625, 10148, 11604, 16735, 16737, 13077, 12619, 13070, 18879, 15855, 10659, 10779, 12774, 16998, 16996 } },
+    -- (2.3.2) the "P1" (phase 1 raid gear) list is gone: raid drops are not revealed yet
     { key = "preraid", label = "wowsims Pre-raid", ids = { 12620, 22150, 12625, 10148, 11604, 16735, 16737, 13077, 12619, 13070, 272409, 15855, 10659, 10779, 12774, 16998, 16996 } },
     { key = "prebis", label = "wowsims Pre-BiS", ids = { 12640, 275736, 226867, 272415, 226862, 226865, 226870, 272403, 13498, 287033, 272408, 19325, 272437, 18466, 11684, 19321, 18323 } },
     { key = "prebisOff", label = "wowsims Pre-BiS (offensive)", ids = { 12640, 15411, 287022, 272414, 226862, 12936, 226861, 276742, 13498, 287033, 272408, 19325, 272437, 22321, 11684, 19321, 18323 } },
@@ -41,10 +41,8 @@ T.WOWSIMS = {
 T.KALLTORAK = { 16731, 20521, 9641, 9476, 18382, 280073, 226863, 16724, 226864, 276742,
     10633, 13075, 277242, 18760, 17909, 15806, 17705, 13505, 13173 }
 
--- id -> { "wowsims P1", "KallTorak", ... }: built once
--- raidOnly[id]: listed only by a raid-phase list (wowsims "P1" is phase 1
--- raid gear), so it hides with the "Include raids" switch off like raid loot
-local labels, raidOnly
+-- id -> { "wowsims Pre-raid", "KallTorak", ... }: built once
+local labels
 
 local function Add(map, id, label)
     if type(id) ~= "number" or id <= 0 then return end
@@ -57,19 +55,11 @@ end
 
 function T:Labels()
     if labels then return labels end
-    local map, notRaid = {}, {}
+    local map = {}
     for _, set in ipairs(T.WOWSIMS) do
-        for _, id in ipairs(set.ids) do
-            Add(map, id, set.label)
-            if not set.raid then notRaid[id] = true end
-        end
+        for _, id in ipairs(set.ids) do Add(map, id, set.label) end
     end
-    for _, id in ipairs(T.KALLTORAK) do notRaid[id] = true end
     for _, id in ipairs(T.KALLTORAK) do Add(map, id, "KallTorak") end
-    raidOnly = {}
-    for id in pairs(map) do
-        if not notRaid[id] then raidOnly[id] = true end
-    end
     labels = map
     return map
 end
@@ -113,11 +103,10 @@ end
 function T:ForPool(pool)
     local out, pending = {}, 0
     local BK = TRM.BookUI
-    local raids = TRM:GearSettings().raids
     for id in pairs(self:Labels()) do
         local it, why
-        if raidOnly[id] and not raids then
-            it = nil                      -- raid gear, "Include raids" off
+        if TRM:RaidHidden({ source = TRM.SourceFor and TRM.SourceFor(id) or nil }) then
+            it = nil                      -- (2.3.2) raid loot is never listed
         elseif BK and BK.ItemFailed and BK.ItemFailed(id) then
             it = nil                      -- the game doesn't know this ID: stop waiting for it
         else

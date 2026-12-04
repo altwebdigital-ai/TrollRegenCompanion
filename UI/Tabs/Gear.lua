@@ -121,9 +121,6 @@ local function BuildGear(page)
         page.sortBtns[#page.sortBtns + 1] = b
         prev = b
     end
-    page.raidBtn = GearToggle(page, "Raids", 54, "raids", L2("Show raid loot (MC, Onyxia, ZG, BWL, AQ, Naxx, world bosses)",
-        "Mostrar o loot de raid (MC, Onyxia, ZG, BWL, AQ, Naxx, chefes mundiais)"))
-    page.raidBtn:SetPoint("LEFT", prev, "RIGHT", 10, 0)
     -- filter toggles
     page.toggles = {
         GearToggle(page, "Hide above level", 112, "hideAbove", L2("Only list items you can use now", "Listar só os itens que você já pode usar")),
@@ -392,7 +389,6 @@ function TRM:RefreshGearTabUnsafe()
     for _, b in ipairs(page.fromBtns) do b:SetSelected(b.key == (g.from or "all")) end
     page.tankBtn:SetSelected(self:ScoreTank())
     for _, b in ipairs(page.toggles) do b:SetSelected(g[b.key] and true or false) end
-    page.raidBtn:SetSelected(g.raids and true or false)
 
     for i, slot in ipairs(TRM.Slots) do
         local r = page.slots[i]

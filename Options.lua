@@ -267,8 +267,6 @@ local function BuildGearList()
         function() return Gear().hp5 end, function(v) Gear().hp5 = v end)
     Check(p, L2("Hide items above my level", "Esconder itens acima do meu nível"), L2("The gear list only shows what you can wear now.", "A lista de equipamento mostra só o que você pode usar agora."),
         function() return Gear().hideAbove end, function(v) Gear().hideAbove = v end)
-    Check(p, L2("Show raid loot", "Mostrar loot de raide"), L2("Molten Core, Onyxia, Zul'Gurub, Blackwing Lair, AQ, Naxxramas and world bosses.", "Molten Core, Onyxia, Zul'Gurub, Blackwing Lair, AQ, Naxxramas e chefes de mundo."),
-        function() return Gear().raids end, function(v) Gear().raids = v or nil end)
     Check(p, L2("Show items I hid", "Mostrar itens que eu escondi"), L2("Items you right-clicked away in the gear list.", "Itens que você escondeu com o botão direito na lista de equipamento."),
         function() return Gear().showHidden end, function(v) Gear().showHidden = v end)
     p.y = p.y - 6

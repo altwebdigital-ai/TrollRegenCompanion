@@ -64,6 +64,15 @@ TRM.WorksWith = {
 }
 
 TRM.Changelog = {
+    { version = "2.3.2", date = "2026-12-04", by = "Azr", itemsPt = {
+        "Sem raides em lugar nenhum: a opção \"Incluir raides\" saiu do Melhor conjunto, do Gear Finder e das Opções, e o loot de raide nunca aparece nas listas (os drops ainda não foram revelados no WoW Forever).",
+        "Os conjuntos de tanque não usam mais a lista \"wowsims P1\" (equipamento de raide da fase 1); ficam a Pre-raid, as duas Pre-BiS e o guia do KallTorak.",
+        "NÃO TESTADO NO JOGO.",
+    }, items = {
+        "No raids anywhere: the \"Include raids\" setting is gone from BiS Set, Gear finder and Options, and raid loot never shows in the lists (the drops are not revealed on WoW Forever yet).",
+        "The tank sets no longer use the \"wowsims P1\" list (phase 1 raid gear); Pre-raid, both Pre-BiS lists and KallTorak's guide stay.",
+        "NOT TESTED IN GAME.",
+    } },
     { version = "2.3.1", date = "2026-12-04", by = "Azr", itemsPt = {
         "Revisão de UI/UX em todas as abas: textos que cortavam ou se sobrepunham agora cabem numa linha e mostram o texto inteiro ao passar o mouse; botões largos o bastante para o texto em português.",
         "Ctrl+clique abre o provador nos itens de Gear, Upgrades, Lista de desejos, BiS, Masmorras e Farm; Upgrades também aceita shift+clique para colar o link no chat.",

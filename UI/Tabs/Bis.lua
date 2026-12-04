@@ -552,13 +552,7 @@ local function BuildBis(page)
         b.key = d[1]
         page.weaponBtns[i] = b
     end
-    page.raidBtn = Skin.Button(page, "Include raids", 100, 20, function()
-        local g = TRM:BisSettings()
-        g.raids = not g.raids or nil
-        TRM:RefreshBisTab()
-    end, L2("Raid loot (MC, Onyxia, ZG, BWL, AQ, Naxx, world bosses) is left out unless this is on",
-        "O loot de raid (MC, Onyxia, ZG, BWL, AQ, Naxx, chefes mundiais) fica de fora, a menos que isto esteja ligado"))
-    page.raidBtn:SetPoint("TOPLEFT", x + 208, -74)
+    -- (2.3.2) no "Include raids": raid loot is never listed (drops not revealed on WoW Forever)
 
     page.lvlBtn = Skin.Button(page, "Level 60", 100, 20, function()
         local g = TRM:BisSettings()
@@ -568,7 +562,7 @@ local function BuildBis(page)
         TRM:RefreshBisTab()
     end, L2("Plan the level 60 set: items up to level 60 instead of your level. Off: items up to your level",
         "Planejar o conjunto do nível 60: itens até o nível 60 em vez do seu nível. Desligado: itens até o seu nível"))
-    page.lvlBtn:SetPoint("TOPLEFT", x + 312, -74)
+    page.lvlBtn:SetPoint("TOPLEFT", x + 208, -74)
 
     page.resetBtn = Skin.Button(page, "Reset swaps", 100, 20, function()
         -- (1.9.4) can't be undone: ask first
@@ -714,7 +708,6 @@ local function RefreshBis(page)
     local g = TRM:BisSettings()
     for _, b in ipairs(page.modeBtns) do b:SetSelected(b.key == g.bisPreset) end
     for _, b in ipairs(page.weaponBtns) do b:SetSelected(b.key == g.bisWeapon) end
-    page.raidBtn:SetSelected(g.raids and true or false)
     local plan60 = g.bisLevel60 and g.bisPreset ~= "current"
     page.lvlBtn:SetSelected(plan60 and true or false)
 

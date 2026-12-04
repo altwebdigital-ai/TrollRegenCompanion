@@ -1,6 +1,6 @@
 # Troll Regen Companion — handoff
 
-Made by **Azr** (inspired by KallTorak). Current version: **2.3.1** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
+Made by **Azr** (inspired by KallTorak). Current version: **2.3.2** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
 Nothing below has been tested in-game by the assistant: every change was checked with the tools in `tools/` only.
 The work board (what's next, what's waiting for an in-game test) is `docs/ROADMAP.md`; the audit is `docs/TRC-study.md`.
 
@@ -13,6 +13,9 @@ The work board (what's next, what's waiting for an in-game test) is `docs/ROADMA
 - Changelog entries can carry `itemsPt`; `BK.ShowWhatsNew` shows the newest entry once per version (`db.newsSeen`, `/trc news`).
 - Dungeons: Spirit / HP5 loot of your types first, the rest folded ("allloot"); `D:SolosFor` + `DD.solos` / `DD.dungeonSolos` (only numbers the source states) for "Regen to solo it".
 - Pulls headline cards; talent icons masked round (TempPortraitAlphaMask); build list `use` / `usePt` lines.
+
+## (2.3.2) What changed in the code
+- Raid loot is never listed: `TRM:RaidHidden` ignores the setting, `D.RaidsOn()` returns false, the "Include raids" buttons (Bis, Gear) and the Options check are gone. TankBis lost the wowsims "P1" list and the `raidOnly` table; `ForPool` skips items whose `SourceFor` is a raid.
 
 ## (2.3.1) What changed in the code
 - UI/UX pass, no new files. One-line labels + `Skin.HoverText` instead of wrapping text that overflowed; wider buttons for PT text.

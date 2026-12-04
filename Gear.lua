@@ -137,7 +137,8 @@ end
 TRM.RAID_SOURCES = { MC = true, Ony = true, ZG = true, BWL = true, AQ20 = true, AQ40 = true,
     Naxx = true, ["World Boss"] = true, Hyjal = true }
 function TRM:RaidHidden(it)
-    return not self:GearSettings().raids and it.source and TRM.RAID_SOURCES[it.source] or false
+    -- (2.3.2) always hidden: raid drops are not revealed on WoW Forever yet
+    return it.source and TRM.RAID_SOURCES[it.source] or false
 end
 
 TRM.MAIL_MAX_LEVEL = 50     -- warriors wear plate past this
