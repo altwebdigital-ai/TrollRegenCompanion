@@ -388,14 +388,14 @@ local function BuildPulls(page)
     local labels = { L2("Healed by regen (estimated)", "Curado pela regen (estimado)"), L2("Combat hp/s", "Hp/s em combate"), L2("Combat time", "Tempo de combate") }
     for i = 1, 3 do
         local col = CreateFrame("Frame", nil, d)
-        col:SetSize(110, 40)
-        col:SetPoint("TOPLEFT", 12 + (i - 1) * 118, -54)
+        col:SetSize(100, 40)
+        col:SetPoint("TOPLEFT", 12 + (i - 1) * 106, -54)     -- (2.3.1) 3 columns fit the panel (was 118 apart)
         col.v = Skin.Text(col, "GameFontHighlightLarge")
         col.v:SetFont("Fonts\\ARIALN.TTF", 22, "")
         col.v:SetPoint("TOPLEFT", 0, 0)
         col.l = Skin.Text(col, "GameFontDisableSmall")
         col.l:SetPoint("TOPLEFT", 0, -24)
-        col.l:SetWidth(112)   -- (1.9.3) the longer label wraps inside its column
+        col.l:SetWidth(100)   -- (1.9.3) the longer label wraps inside its column
         col.l:SetJustifyH("LEFT")
         col.l:SetText(labels[i])
         d.big[i] = col
@@ -469,7 +469,7 @@ local function BuildPulls(page)
         end)
     end)
     d.delete:SetPoint("BOTTOMRIGHT", -10, 10)
-    d.same = Skin.Button(d, L2("All fights vs this enemy", "Todas as lutas contra este inimigo"), 170, 20, function()
+    d.same = Skin.Button(d, L2("All fights vs this enemy", "Lutas contra este inimigo"), 180, 20, function()
         if not selectedPull then return end
         pullView = "fights"
         page.filter:SetText(selectedPull.name or "")
@@ -596,7 +596,11 @@ local function RefreshPulls(page)
     d.delete:Show()
     d.same:Show()
     d.title:SetText((p.died and L2("|cffdb867aDied:|r ", "|cffdb867aMorreu:|r ") or "") .. (p.name or "?"))
-    d.sub:SetText(string.format(L2("#%d  -  %s  -  %s  -  level %d", "#%d  -  %s  -  %s  -  nível %d"), p.id or 0, date(L2("%b %d %H:%M", "%d/%m %H:%M"), p.date or 0), p.zone or "", p.level or 0))
+    -- (2.3.1) only the parts there are (no "-  -" when the zone is unknown)
+    local subParts = { "#" .. (p.id or 0), date(L2("%b %d %H:%M", "%d/%m %H:%M"), p.date or 0) }
+    if p.zone and p.zone ~= "" then subParts[#subParts + 1] = p.zone end
+    if (p.level or 0) > 0 then subParts[#subParts + 1] = L2("level ", "nível ") .. p.level end
+    d.sub:SetText(table.concat(subParts, "  -  "))
     for i = 1, 3 do d.big[i]:Show() end   -- (1.9.3)
     -- (1.9.3) a saved pull's healing is the model's estimate (the calibration
     -- at the time of that fight isn't kept, so it never claims "calibrated")

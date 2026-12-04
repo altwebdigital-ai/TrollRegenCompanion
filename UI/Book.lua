@@ -78,6 +78,7 @@ function BK.ArmorToggles(parent, onChange)
     return bar
 end
 local searchResults
+local TAB_PT              -- (2.3.1) filled below; the search uses it for Portuguese tab names
 
 -- Tip strip in the footer: one short, sourced tip for the open tab, a new one
 -- every 20 s. Hover for the full tip, its author and link.
@@ -104,6 +105,7 @@ local function ShowTab(key)
         return
     end
     if BK.picker and key ~= "bis" then BK.picker:Hide() end
+    if searchResults then searchResults:Hide() end      -- (2.3.1) the results stayed over the new page
     for k, p in pairs(pages) do p:SetShown(k == key) end
     for k, t in pairs(tabs) do t:SetSelected(k == key) end
     BK.book.current = key
@@ -180,8 +182,10 @@ function TRM:SearchAll(q)
     for _, d in ipairs(TAB_DEFS) do
         local sc = Score(d[2], q) or Score(TRM.Translate(d[2]), q)
         if sc then
-            AddResult(out, seen, { kind = "Tab", label = d[2], icon = d[3], score = sc - 1,
-                go = function() TRM:OpenBook(d[1]) end })
+            -- (2.3.1) the tab's own name in Portuguese; keepOpen: an open tab no longer closes the window
+            local label = (TRM.db and TRM.db.lang == "pt" and TAB_PT and TAB_PT[d[1]]) or d[2]
+            AddResult(out, seen, { kind = "Tab", label = label, icon = d[3], score = sc - 1,
+                go = function() TRM:OpenBook(d[1], true) end })
         end
     end
 
@@ -195,9 +199,10 @@ function TRM:SearchAll(q)
                     go = function() TRM:ShowBoss(d.key, nil) end })
             end
             for _, b in ipairs(d.bosses or {}) do
-                local bs = Score(b.name, q)
+                local shown = (D.DisplayName and D.DisplayName(b)) or b.name
+                local bs = Score(shown, q) or Score(b.name, q)
                 if bs then
-                    AddResult(out, seen, { kind = "Boss", label = b.name, sub = d.name, score = bs,
+                    AddResult(out, seen, { kind = "Boss", label = shown, sub = d.name, score = bs,
                         icon = "Interface\\Icons\\Ability_Warrior_BattleShout",
                         go = function() TRM:ShowBoss(d.key, b.name) end })
                 end
@@ -208,7 +213,7 @@ function TRM:SearchAll(q)
                     if not D.IsVideo(t) and body:lower():find(q, 1, true) then
                         local i = body:lower():find(q, 1, true)
                         local snip = body:sub(math.max(1, i - 18), i + #q + 26)
-                        AddResult(out, seen, { kind = "Tip", label = b.name .. ": ..." .. snip .. "...", score = 3,
+                        AddResult(out, seen, { kind = "Tip", label = ((D.DisplayName and D.DisplayName(b)) or b.name) .. ": ..." .. snip .. "...", score = 3,
                             icon = "Interface\\Icons\\INV_Misc_Note_01", go = function() TRM:ShowBoss(d.key, b.name) end })
                         break
                     end
@@ -233,7 +238,7 @@ function TRM:SearchAll(q)
         local label = cat.label or cat.key or ""
         if label:lower():find(q, 1, true) then
             AddResult(out, seen, { kind = "Buff", label = label, icon = cat.icon, score = 2,
-                go = function() TRM:OpenBook("buffs") end })
+                go = function() TRM:OpenBook("buffs", true) end })
         end
     end
 
@@ -244,16 +249,26 @@ function TRM:SearchAll(q)
             local sc = Score(name, q)
             if sc then
                 AddResult(out, seen, { kind = "Talent", label = name, sub = t.rank .. "/" .. t.max, icon = t.icon, score = sc + 1,
-                    go = function() TRM:OpenBook("talents") end })
+                    go = function() TRM:OpenBook("talents", true) end })
             end
         end
     end
 
     -- Spirit items the gear database knows (names the client has cached)
-    local n = 0
+    -- (2.3.1) every match first, then the best 25 (the cap used to cut a random 25)
+    local found = {}
     for id in pairs(TRM.db.items or {}) do
+        local name = TRM.API.GetItemInfo(id)
+        if name and name:lower():find(q, 1, true) then found[#found + 1] = { id = id, name = name, sc = Score(name, q) } end
+    end
+    table.sort(found, function(a, b)
+        if a.sc ~= b.sc then return a.sc < b.sc end
+        return a.name < b.name
+    end)
+    for i = 1, math.min(#found, 25) do
+        local id = found[i].id
         local name, link, quality, _, _, _, _, _, _, icon = TRM.API.GetItemInfo(id)
-        if name and name:lower():find(q, 1, true) then
+        if name then
             local hex = "ffffffff"
             if quality and TRM.API.GetItemQualityColor then
                 local _, _, _, h = TRM.API.GetItemQualityColor(quality)
@@ -263,8 +278,6 @@ function TRM:SearchAll(q)
                 icon = icon, score = Score(name, q) + 2,
                 sub = (TRM.Wish and TRM.Wish:Has(id)) and L2("on wishlist", "na lista de desejos") or L2("click: wishlist", "clique: lista de desejos"),
                 go = function() if TRM.Wish then TRM.Wish:Toggle(id) end end })
-            n = n + 1
-            if n >= 25 then break end
         end
     end
 
@@ -505,6 +518,15 @@ local function CreateBook()
     BK.book.search:HookScript("OnEditFocusGained", function(self)
         if (self.query or "") ~= "" then TRM:UpdateSearch(self.query) end
     end)
+    -- (2.3.1) clicking elsewhere closes the results (a short wait lets a click on a result land first)
+    BK.book.search:HookScript("OnEditFocusLost", function()
+        if not (C_Timer and C_Timer.After) then return end
+        C_Timer.After(0.25, function()
+            if searchResults and searchResults:IsShown() and not searchResults:IsMouseOver() then
+                searchResults:Hide()
+            end
+        end)
+    end)
 
     local rule = Skin.Hairline(BK.book, Skin.LINE, 1)
     rule:SetPoint("TOPLEFT", 5, -HEADER_H)
@@ -700,6 +722,12 @@ end
 -- Text size of the Companion (80% to 150%), saved account-wide.
 function TRM:SetBookScale(v)
     v = math.max(0.8, math.min(1.5, math.floor(v * 10 + 0.5) / 10))
+    -- (2.3.1) never bigger than the screen holds (the resize corner went off screen)
+    if BK.book and UIParent then
+        local fit = math.min((UIParent:GetWidth() or 0) / math.max(1, BK.book:GetWidth() or 1),
+            (UIParent:GetHeight() or 0) / math.max(1, BK.book:GetHeight() or 1))
+        if fit > 0 and v > fit then v = math.max(0.8, math.floor(fit * 10) / 10) end
+    end
     self.db.bookScale = v
     if BK.book then
         BK.book:SetScale(v)
@@ -738,7 +766,7 @@ function TRM:RefreshBook()
 end
 
 -- Tab names and the header follow the EN/PT switch.
-local TAB_PT = {
+TAB_PT = {
     home = "Início", pulls = "Lutas", buffs = "Buffs e comida", gear = "Achar equipamento", bis = "Melhor conjunto", tiers = "Tier 0 / 0.5",
     dungeons = "Masmorras", farm = "Alvo de farm", upgrades = "Melhorias fáceis", talents = "Talentos", wishlist = "Lista de desejos", calc = "Calculadora",
     commands = "Comandos", changelog = "Novidades",

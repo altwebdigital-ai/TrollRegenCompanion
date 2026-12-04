@@ -369,21 +369,22 @@ local function BuildFarm(page)
     tc.grade = Line(tc, 100, -58, INNER - 88)
     tc.miss = Line(tc, 12, -82, INNER)
     tc.tips = Line(tc, 12, -100, INNER)
-    tc.open = Skin.Button(tc, "Boss page", 104, 20, function()
+    tc.open = Skin.Button(tc, "Boss page", 120, 20, function()      -- (2.3.1) wider for "Página do chefe"
         local boss, dungeon = D:Target()
-        if boss then TRM:ShowBoss(dungeon.key, boss.name) end
+        if boss then BK.dgDetails = false TRM:ShowBoss(dungeon.key, boss.name) end
     end)
     tc.open:SetPoint("BOTTOMLEFT", 10, 10)
     Tip(tc.open, "Open this boss in Dungeons: tips, all drops, your tries", "Abre este chefe em Masmorras: dicas, todos os drops, suas tentativas")
     tc.pick = Skin.Button(tc, "Pick another", 108, 20, function() TRM:OpenBook("dungeons", true) end)
     tc.pick:SetPoint("LEFT", tc.open, "RIGHT", 6, 0)
     Tip(tc.pick, "Pick a boss in Dungeons and press Set as farm target", "Escolha um chefe em Masmorras e clique em Definir como alvo de farm")
-    tc.clear = Skin.Button(tc, "Clear", 64, 20, function() D:SetTarget(nil) Changed(page) end)
+    tc.clear = Skin.Button(tc, "Clear", 60, 20, function() D:SetTarget(nil) Changed(page) end)
     tc.clear:SetPoint("LEFT", tc.pick, "RIGHT", 6, 0)
     Tip(tc.clear, "Clear the farm target", "Limpar o alvo de farm")
-    tc.read = Skin.Button(tc, "Read tips", 84, 20, function()
+    tc.read = Skin.Button(tc, "Read tips", 76, 20, function()
         local boss, dungeon = D:Target()
-        if boss then TRM:ShowBoss(dungeon.key, boss.name) end
+        -- (2.3.1) opens the boss on its Details view (tips, videos), not the loot view "Boss page" shows
+        if boss then BK.dgDetails = true TRM:ShowBoss(dungeon.key, boss.name) end
     end)
     tc.read:SetPoint("BOTTOMRIGHT", -10, 10)
     Tip(tc.read, "The tips and videos for this boss, on its page in Dungeons", "As dicas e vídeos deste chefe, na página dele em Masmorras")
@@ -431,7 +432,7 @@ local function BuildFarm(page)
     end)
     ic.clear:SetPoint("BOTTOMLEFT", 10, 10)
     Tip(ic.clear, "Stop farming this item (the target stays)", "Parar de farmar este item (o alvo continua)")
-    ic.wish = Skin.Button(ic, "Wishlist", 112, 20, function() TRM:OpenBook("wishlist", true) end)
+    ic.wish = Skin.Button(ic, "Wishlist", 136, 20, function() TRM:OpenBook("wishlist", true) end)
     ic.wish:SetPoint("LEFT", ic.clear, "RIGHT", 6, 0)
     Tip(ic.wish, "Your wishlist: Farm on an item makes its boss the target", "Sua lista de desejos: Farmar num item torna o chefe dele o alvo")
     page.ic = ic
@@ -453,8 +454,20 @@ local function BuildFarm(page)
         else
             local boss, dungeon = D:Target()
             if not boss then return end
-            TRM.char.farmSession = { start = time(), key = D.BossKey(dungeon.key, boss.name),
-                boss = boss.name, dungeon = dungeon.key, solo = 0, died = 0 }
+            local function Begin()
+                TRM.char.farmSession = { start = time(), key = D.BossKey(dungeon.key, boss.name),
+                    boss = boss.name, dungeon = dungeon.key, solo = 0, died = 0 }
+                Changed(page)
+            end
+            -- (2.3.1) a new session replaces the last one: ask first when it has counts worth keeping
+            local solo0, died0 = 0, 0
+            if s and s.start then solo0, died0 = SessionTries(s) end
+            if (solo0 or 0) + (died0 or 0) > 0 then
+                TRM:Confirm(L2("Start a new session? The last session's count is replaced.", "Iniciar uma nova sessão? A contagem da última sessão será trocada."), Begin)
+            else
+                Begin()
+            end
+            return
         end
         Changed(page)
     end)
@@ -471,6 +484,7 @@ local function BuildFarm(page)
     page.lTitle = SectionTitle(page, "Boss loot", SECTION_ICON.loot)
     page.lTitle:SetPoint("TOPLEFT", X2 + TITLE_X, -4)
     page.lHint = Skin.Text(page, "GameFontDisableSmall", nil, "RIGHT")
+    page.lHint:SetTextColor(Skin.BEIGE_DIM[1] + 0.15, Skin.BEIGE_DIM[2] + 0.15, Skin.BEIGE_DIM[3] + 0.15)      -- (2.3.1)
     page.lHint:SetPoint("TOPLEFT", page, "TOPLEFT", X2 + 180, -9)
     page.lHint:SetPoint("TOPRIGHT", page, "TOPRIGHT", -6, -9)
     page.lHint:SetWordWrap(false)
@@ -485,8 +499,8 @@ local function BuildFarm(page)
             if l.gain then
                 GameTooltip:AddLine(string.format(L2("+%.0f score over what you wear", "+%.0f de pontuação sobre o que você usa"), l.gain), 0.5, 0.88, 0.6)
             end
-            GameTooltip:AddLine(L2("Click: farm this item  -  Shift-click: link in chat  -  Right-click: wishlist",
-                "Clique: farmar este item  -  Shift + clique: link no chat  -  Botão direito: lista de desejos"), 0.8, 0.8, 0.8, true)
+            GameTooltip:AddLine(L2("Click: farm this item  -  Shift-click: link in chat  -  Ctrl-click: try on  -  Right-click: wishlist",
+                "Clique: farmar este item  -  Shift + clique: link no chat  -  Ctrl + clique: provar  -  Botão direito: lista de desejos"), 0.8, 0.8, 0.8, true)
             GameTooltip:Show()
         end)
         r:SetScript("OnLeave", GameTooltip_Hide)
@@ -495,6 +509,9 @@ local function BuildFarm(page)
             if not l then return end
             if IsModifiedClick("CHATLINK") then
                 if l.link and ChatEdit_InsertLink then ChatEdit_InsertLink(l.link) end
+                return
+            elseif IsModifiedClick("DRESSUP") and DressUpItemLink then      -- (2.3.1) Ctrl-click: try it on
+                if l.link then DressUpItemLink(l.link) end
                 return
             end
             TRM.char.farmItem = l.id
@@ -607,7 +624,7 @@ local function BuildFarm(page)
         r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         r.icon:SetDesaturated(not q.boss)
         r.iconBorder:SetVertexColor(0, 0, 0, 0)
-        r.left:SetText(e.boss .. (q.boss and "" or (DIM .. L2("  (not found)", "  (não encontrado)") .. "|r")))
+        r.left:SetText(D.DisplayName(q.boss or { name = e.boss }) .. (q.boss and "" or (DIM .. L2("  (not found)", "  (não encontrado)") .. "|r")))
         r.sub:SetText((d and d.name or tostring(e.dungeon)) .. (iname and ("  -  " .. iname) or ""))
         r.right:SetText(q.grade and ("|cff" .. D.COLOR[q.grade] .. L2(D.LABEL[q.grade], D.LABEL_PT[q.grade] or D.LABEL[q.grade]) .. "|r") or "")
         r.right2:SetText(current and L2("current", "atual") or "")
@@ -642,10 +659,10 @@ local function RefreshTarget(page, boss, dungeon, s)
     if not boss then
         tc.portrait:SetTexture(SECTION_ICON.target)
         tc.name:SetText(L2("No target yet", "Nenhum alvo ainda"))
-        tc.sub:SetText(L2("The boss you farm over and over, for an item or for gold", "O chefe que você farma de novo e de novo, por um item ou por ouro"))
+        tc.sub:SetText(L2("The boss you farm over and over, for an item or for gold", "O chefe que você farma, por um item ou por ouro"))
         tc.dot:Hide()
         tc.grade:SetText("")
-        tc.miss:SetText(L2("Press Pick another, choose a boss and press Set as farm target,", "Clique em Escolher outro, escolha um chefe e clique em Definir como alvo de farm,"))
+        tc.miss:SetText(L2("Press Pick another, choose a boss and press Set as farm target,", "Clique em Escolher outro e em Definir como alvo de farm,"))
         tc.tips:SetText(L2("or press Farm on an item in your wishlist.", "ou clique em Farmar num item da sua lista de desejos."))
         tc.open:Disable()
         tc.clear:Disable()
@@ -654,11 +671,11 @@ local function RefreshTarget(page, boss, dungeon, s)
     end
     tc.open:Enable()
     tc.clear:Enable()
-    tc.name:SetText(boss.name)
+    tc.name:SetText(D.DisplayName(boss))      -- (2.3.1)
     tc.sub:SetText(string.format(L2("%s  -  level %s", "%s  -  nível %s"), dungeon.name or "?", boss.level and tostring(boss.level) or "?"))
     if s.isList then
         tc.dot:Hide()
-        tc.grade:SetText(L2("A drop list (trash, chest or recipes), not a boss: no solo grade", "Uma lista de drops (lixo, baú ou receitas), não um chefe: sem nota de solo"))
+        tc.grade:SetText(L2("A drop list, not a boss: no solo grade", "Lista de drops, não um chefe: sem nota de solo"))
         tc.miss:SetText("")
     elseif s.grade then
         tc.dot:SetTexture(D.DOT[s.grade])
@@ -711,7 +728,7 @@ local function RefreshItem(page, boss)
     if f.inTarget then
         ic.from:SetText(L2("Drops from your target", "Dropa do seu alvo"))
     elseif f.boss then
-        ic.from:SetText(string.format(L2("|cffe8a080Not from your target:|r %s (%s)", "|cffe8a080Não é do seu alvo:|r %s (%s)"), f.boss.name, f.dungeon.name or "?"))
+        ic.from:SetText(string.format(L2("|cffe8a080Not from your target:|r %s (%s)", "|cffe8a080Não é do seu alvo:|r %s (%s)"), TRM.Dungeon.DisplayName(f.boss), f.dungeon.name or "?"))
     else
         ic.from:SetText(L2("No known boss drops it", "Nenhum chefe conhecido dropa este item"))
     end
@@ -721,8 +738,8 @@ local function RefreshItem(page, boss)
         ic.lines[1]:SetText(L2("Drop chance unknown", "Chance de drop desconhecida") .. "  " .. DIM .. "("
             .. ((f.kills or 0) > 0 and string.format(L2("not seen in %d looted kills yet", "não visto em %d mortes saqueadas ainda"), f.kills)
                 or L2("no kills logged yet", "nenhuma morte registrada ainda")) .. ")|r")
-        ic.lines[2]:SetText(DIM .. L2("Loot the boss: TRC counts each kill and each drop, then shows the chance.",
-            "Saqueie o chefe: o TRC conta cada morte e cada drop, e então mostra a chance.") .. "|r")
+        ic.lines[2]:SetText(DIM .. L2("Loot it: TRC counts kills and drops, then shows the chance.",
+            "Saqueie: o TRC conta mortes e drops e mostra a chance.") .. "|r")
         ic.lines[3]:SetText("")
         return
     end
@@ -730,8 +747,8 @@ local function RefreshItem(page, boss)
         or string.format(L2("measured: %d of %d kills", "medido: %d de %d mortes"), f.seen or 0, f.kills or 0)
     ic.lines[1]:SetText(L2("Drop chance: ", "Chance de drop: ") .. "|cffd8c9a3" .. Pct(f.chance) .. "|r  " .. DIM .. "(" .. src .. ")|r")
     local avg = 1 / p
-    ic.lines[2]:SetText(string.format(L2("About %s kills per drop on average  -  50%%: %d kills  -  90%%: %d kills",
-        "Cerca de %s mortes por drop em média  -  50%%: %d mortes  -  90%%: %d mortes"),
+    ic.lines[2]:SetText(string.format(L2("About %s kills per drop  -  50%%: %d  -  90%%: %d kills",
+        "Em média %s mortes por drop  -  50%%: %d  -  90%%: %d mortes"),
         avg < 10 and string.format("%.1f", avg) or string.format("%.0f", avg), KillsFor(p, 0.5), KillsFor(p, 0.9)))
     local s = TRM.char.farmSession
     if s and boss and s.boss == boss.name and f.inTarget then
@@ -755,7 +772,7 @@ local function RefreshSession(page, boss, dungeon)
         local elapsed = (s.stop or time()) - s.start
         local solo, died, avgKill = SessionTries(s)
         sc.lines[1]:SetText(string.format(running and L2("Running: %s on %s", "Rodando: %s em %s") or L2("Last session: %s on %s", "Última sessão: %s em %s"),
-            "|cffd8c9a3" .. TRM.FormatTime(elapsed) .. "|r", s.boss or "?"))
+            "|cffd8c9a3" .. TRM.FormatTime(elapsed) .. "|r", s.boss and TRM.Dungeon.DisplayName({ name = s.boss }) or "?"))
         sc.lines[2]:SetText(string.format(L2("This session: %s%d solo|r, %s%d died|r", "Nesta sessão: %s%d solo|r, %s%d morte(s)|r"), GREEN, solo, RED, died))
         if solo > 0 and elapsed >= 60 then
             sc.lines[3]:SetText(string.format(L2("Kills per hour: |cffd8c9a3%.1f|r%s", "Mortes por hora: |cffd8c9a3%.1f|r%s"), solo * 3600 / elapsed,
@@ -764,9 +781,9 @@ local function RefreshSession(page, boss, dungeon)
             sc.lines[3]:SetText(DIM .. L2("Kills per hour show after your first kill.", "As mortes por hora aparecem depois da primeira morte.") .. "|r")
         end
     else
-        sc.lines[1]:SetText(boss and L2("No session yet: press Start when you begin.", "Nenhuma sessão ainda: clique em Iniciar quando começar.")
-            or L2("Pick a target to start a session.", "Escolha um alvo para iniciar uma sessão."))
-        sc.lines[2]:SetText(DIM .. L2("Counts your solo kills and deaths, and kills per hour.", "Conta suas mortes de chefe solo, suas mortes e as mortes por hora.") .. "|r")
+        sc.lines[1]:SetText(boss and L2("No session: use Start session", "Sem sessão: use Iniciar sessão")
+            or L2("Pick a target to start a session.", "Escolha um alvo para iniciar."))
+        sc.lines[2]:SetText(DIM .. L2("Counts your solo kills and deaths, and kills per hour.", "Conta mortes do chefe, as suas e as por hora.") .. "|r")
         sc.lines[3]:SetText("")
     end
     -- all tries kept for the target (like Home)
@@ -782,7 +799,7 @@ local function RefreshSession(page, boss, dungeon)
         sc.lines[5]:SetText(string.format(L2("Last: %s in %s, %d Spirit, %s", "Última: %s em %s, %d de Espírito, %s"),
             a.r == "solo" and (GREEN .. "solo|r") or (RED .. L2("died", "morreu") .. "|r"), TRM.FormatTime(a.d or 0), a.spi or 0, Ago(a.t)))
     else
-        sc.lines[4]:SetText(boss and L2("No tries yet: fight it solo and it is logged by itself.", "Nenhuma tentativa ainda: lute solo com ele e fica salvo sozinho.") or "")
+        sc.lines[4]:SetText(boss and L2("No tries yet: fight it solo and it is logged by itself.", "Nenhuma tentativa ainda: lute solo e fica salvo sozinho.") or "")
         sc.lines[5]:SetText("")
     end
 end

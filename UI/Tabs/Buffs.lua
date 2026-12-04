@@ -9,10 +9,19 @@ local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en e
 -- Buffs page
 -------------------------------------------------------------------------------
 local function BuildBuffs(page)
-    page.summary = Skin.Text(page, "GameFontHighlightSmall")
-    page.summary:SetPoint("TOPLEFT", 8, -6)
-    page.summary:SetPoint("RIGHT", -8, 0)
-    page.toggle = Skin.Button(page, "Show optional", 100, 16, function()
+    -- (2.3.1) two lines: the numbers that matter (Spirit, HP5, what buffs add) big,
+    -- the breakdown small under them (one long small line wrapped in PT)
+    page.summary = Skin.Text(page, "GameFontHighlight")
+    page.summary:SetPoint("TOPLEFT", 8, -4)
+    page.summary:SetPoint("RIGHT", -120, 0)
+    page.summary:SetWordWrap(false)
+    page.detail = Skin.Text(page, "GameFontHighlightSmall")
+    page.detail:SetPoint("TOPLEFT", 8, -22)
+    page.detail:SetPoint("RIGHT", -120, 0)
+    page.detail:SetWordWrap(false)
+    page.detail:SetTextColor(Skin.BEIGE_DIM[1] + 0.12, Skin.BEIGE_DIM[2] + 0.12, Skin.BEIGE_DIM[3] + 0.1)
+    Skin.HoverText(page.detail)
+    page.toggle = Skin.Button(page, "Show optional", 108, 18, function()
         TRM.db.showOptional = not TRM.db.showOptional
         TRM:MarkBuffsDirty()
         TRM:ScanBuffs()
@@ -88,9 +97,12 @@ local function RefreshBuffs(page)
     local spirit, base, pos = TRM:GetSpirit()
     local hp5, gear5, buff5 = TRM:GetHP5()
     local m = TRM:Current()
-    page.summary:SetText(string.format(L2("Spirit %d  (base %d, gear/enchants %d, buffs +%d)    HP5 %d  (gear %d, buffs %d)    +%d buff Spirit = +%.1f combat hp/s",
-            "Espírito %d  (base %d, equipamento/encantamentos %d, buffs +%d)    HP5 %d  (equipamento %d, buffs %d)    +%d de Espírito dos buffs = +%.1f hp/s em combate"),
-        spirit, base - 0, math.max(0, spirit - base - pos), pos, hp5, gear5, buff5, pos, pos * m.hpsPerSpiritCombat))
+    page.summary:SetText(string.format(L2("Spirit %d   HP5 %d   |cff3fe08a+%.1f combat hp/s from buffs|r",
+            "Espírito %d   HP5 %d   |cff3fe08a+%.1f hp/s em combate dos buffs|r"),
+        spirit, hp5, pos * m.hpsPerSpiritCombat))
+    page.detail:SetText(string.format(L2("Spirit: base %d, gear/enchants %d, buffs +%d   -   HP5: gear %d, buffs %d",
+            "Espírito: base %d, equipamento/encantamentos %d, buffs +%d   -   HP5: equipamento %d, buffs %d"),
+        base, math.max(0, spirit - base - pos), pos, gear5, buff5))
     page.toggle:SetText(TRM.db.showOptional and L2("Hide optional", "Esconder opcionais") or L2("Show optional", "Mostrar opcionais"))
     for i, r in ipairs(page.rows) do
         local cat = cats[i]
@@ -111,7 +123,7 @@ local function RefreshBuffs(page)
                 r.bg:SetVertexColor(0.2, 0.9, 0.4, 0.07)
             else
                 local best = TRM:BestOption(cat)
-                r.status:SetText(L2("|cffff6e62Missing|r", "|cffff6e62Faltando|r") .. (best and ("  ->  " .. best[1] .. " |cff9c9c9c(" .. best[3] .. ")|r") or ""))
+                r.status:SetText(L2("|cffff6e62Missing|r", "|cffff6e62Faltando|r") .. (best and ("  ->  " .. best[1] .. " |cff9c9c9c(" .. TRM.Translate(best[3]) .. ")|r") or ""))
                 r.bg:SetVertexColor(1, 0.3, 0.3, 0.06)
             end
             r:Show()

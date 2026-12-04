@@ -25,6 +25,13 @@ local function LevelTag(d)
     return lv and (" (" .. L("lvl ", "nível ") .. lv .. ")") or ""
 end
 
+-- (2.3.1) each group shows at most 20 rows: the header says so
+local GROUP_CAP = 20
+local function Shown(n) return math.min(n, GROUP_CAP) end
+local function More(n)
+    return n > GROUP_CAP and string.format(L("  -  +%d more not shown", "  -  +%d a mais não mostrados"), n - GROUP_CAP) or ""
+end
+
 local function BuildUpgrades(page)
     page.title = Skin.Text(page, "GameFontNormal")
     Skin.TitleFont(page.title, 17)
@@ -59,7 +66,10 @@ local function BuildUpgrades(page)
     page.note = Skin.Text(page, "GameFontDisableSmall")
     page.note:SetPoint("TOPLEFT", page.title, "BOTTOMLEFT", 0, -34)    -- (1.9.0) under the mode buttons
     page.note:SetPoint("RIGHT", page, "RIGHT", -6, 0)
-    page.note:SetWordWrap(false)
+    page.note:SetWordWrap(true)       -- (2.3.1) two lines: the PT text was cut
+    page.note:SetHeight(26)
+    page.note:SetJustifyV("TOP")
+    Skin.HoverText(page.note)
 
     page.list = Skin.List(page, 40, 12, function(parent)
         local r = Skin.ItemRow(parent, 40)
@@ -89,6 +99,14 @@ local function BuildUpgrades(page)
             GameTooltip:Show()
         end)
         r:SetScript("OnLeave", GameTooltip_Hide)
+        -- (2.3.1) shift-click links the item, ctrl-click tries it on
+        r:SetScript("OnClick", function(self)
+            if self.link and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
+                ChatEdit_InsertLink(self.link)
+            elseif self.link and IsModifiedClick("DRESSUP") and DressUpItemLink then
+                DressUpItemLink(self.link)
+            end
+        end)
         return r
     end, function(r, e)
         local header = e.header ~= nil
@@ -170,7 +188,7 @@ local function BuildUpgrades(page)
             r.sub:SetText(Skin.HEX.accent .. (e.boss.trash
                 and string.format(L("Drops from the trash mobs of %s%s", "Cai dos mobs comuns de %s%s"), e.dungeon.name, LevelTag(e.dungeon))
                 or string.format(L("Drops from %s, %s%s", "Cai de %s, %s%s"), e.boss.name, e.dungeon.name, LevelTag(e.dungeon))) .. "|r")
-            r.go:SetText("Farm")
+            r.go:SetText(L("Farm", "Farmar"))   -- (2.3.1)
             r.go.quest, r.go.boss, r.go.dungeon = nil, e.boss, e.dungeon
             Place(true)
         end
@@ -188,7 +206,7 @@ local function BuildUpgrades(page)
             end
         end
     end)
-    page.list:SetPoint("TOPLEFT", 4, -76)
+    page.list:SetPoint("TOPLEFT", 4, -90)     -- (2.3.1) room for the two-line note
     page.list:SetPoint("BOTTOMRIGHT", -4, 20)
     page.empty = Skin.Text(page, "GameFontHighlight", nil, "CENTER")
     page.empty:SetPoint("CENTER", 0, 20)
@@ -254,26 +272,26 @@ local function RefreshUpgrades(page)
         if #quests > 0 then
             rows[#rows + 1] = { header = L("Guaranteed: quest rewards", "Garantidos: recompensas de missão"),
                 icon = "Interface\\Icons\\INV_Misc_Note_02",
-                sub = string.format(L("%d for your level", "%d para o seu nível"), #quests) }
-            for i = 1, math.min(#quests, 20) do rows[#rows + 1] = quests[i] end
+                sub = string.format(L("%d for your level", "%d para o seu nível"), Shown(#quests)) .. More(#quests) }
+            for i = 1, Shown(#quests) do rows[#rows + 1] = quests[i] end
         end
         -- (1.8.9) bought from a faction's quartermaster ((2.2.0) TRC's item database)
         if #reps > 0 then
             rows[#rows + 1] = { header = L("Reputation rewards", "Recompensas de reputação"),
                 icon = "Interface\\Icons\\INV_Misc_Token_ArgentDawn",
-                sub = string.format(L("%d from quartermasters", "%d de vendedores de facção"), #reps) }
-            for i = 1, math.min(#reps, 20) do rows[#rows + 1] = reps[i] end
+                sub = string.format(L("%d from quartermasters", "%d de vendedores de facção"), Shown(#reps)) .. More(#reps) }
+            for i = 1, Shown(#reps) do rows[#rows + 1] = reps[i] end
         end
         if #bosses > 0 then
             rows[#rows + 1] = { header = L("Boss drops near your level", "Loot de chefes perto do seu nível"),
                 icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
-                sub = string.format(L("%d bosses in the Dungeons tab", "%d chefes na aba Masmorras"), #bosses) }
-            for i = 1, math.min(#bosses, 20) do rows[#rows + 1] = bosses[i] end
+                sub = string.format(L("%d bosses in the Dungeons tab", "%d chefes na aba Masmorras"), Shown(#bosses)) .. More(#bosses) }
+            for i = 1, Shown(#bosses) do rows[#rows + 1] = bosses[i] end
         end
         if #crafts > 0 then
             rows[#rows + 1] = { header = L("Crafted", "Craft"), icon = TRM.Craft.HEADER_ICON,
-                sub = string.format(L("%d you or a crafter can make", "%d que você ou um artesão pode fazer"), #crafts) }
-            for i = 1, math.min(#crafts, 20) do rows[#rows + 1] = crafts[i] end
+                sub = string.format(L("%d you or a crafter can make", "%d que você ou um artesão pode fazer"), Shown(#crafts)) .. More(#crafts) }
+            for i = 1, Shown(#crafts) do rows[#rows + 1] = crafts[i] end
         end
         -- (1.9.4) honest states: a quiet line, not an error. (2.2.0) Only
         -- when TRC's own item database failed to load (no add-on to ask).

@@ -196,6 +196,11 @@ local function BuildGear(page)
                 ChatEdit_InsertLink(it.link)
                 return
             end
+            -- (2.3.1) ctrl-click tries the item on
+            if IsModifiedClick("DRESSUP") and DressUpItemLink then
+                DressUpItemLink(it.link or ("item:" .. it.id))
+                return
+            end
             local g = TRM:GearSettings()
             local slot = TRM.Slots[selectedSlot]
             if mouse == "RightButton" then
@@ -267,6 +272,16 @@ local function BuildGear(page)
     page.notes:SetJustifyV("TOP")
     page.notes:SetHeight(80)
     page.notes:SetSpacing(4)
+    -- (2.3.1) one line each, never wrapped (the last one was lost); the mouse-over has the full text
+    page.notes:SetWordWrap(false)
+    Skin.HoverText(page.notes)
+
+    -- (2.3.1) the list is empty (strict filters): say so and what to do
+    page.empty = Skin.Text(page, "GameFontHighlight", nil, "CENTER")
+    page.empty:SetPoint("CENTER", page.items, "CENTER", 0, 0)
+    page.empty:SetWidth(380)
+    page.empty:SetTextColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3])
+    page.empty:Hide()
 end
 
 -- (1.8.6) The score formula from the weights really in use, so a change in
@@ -358,7 +373,9 @@ function TRM:RefreshGearTabUnsafe()
     local equipped, total = self:EquippedSpirit()
     local spirit = self:GetSpirit()
     local m = self:Current()
-    page.summary:SetText(string.format("Spirit from gear: |cff3fe08a%d|r    Total Spirit: |cffffffff%d|r    Combat regen: |cffffffff%s|r per minute",
+    -- (2.3.1) built with L2: it was English only
+    page.summary:SetText(string.format(L2("Spirit from gear: |cff3fe08a%d|r    Total Spirit: |cffffffff%d|r    Combat regen: |cffffffff%s|r per minute",
+        "Espírito do equipamento: |cff3fe08a%d|r    Espírito total: |cffffffff%d|r    Regen em combate: |cffffffff%s|r por minuto"),
         total, spirit, TRM.FormatNumber(m.combatPerMin)))
     local status = ""
     if TRM.Scanner then
@@ -416,6 +433,10 @@ function TRM:RefreshGearTabUnsafe()
     page.maxScore = maxScore
     page.items.items = list
     page.items:Refresh()
+    -- (2.3.1)
+    page.empty:SetText(L2("Nothing in this slot with the current filters.\nLoosen them: turn off \"Hide above level\", pick From: All, or add armor types.",
+        "Nada neste espaço com os filtros atuais.\nAfrouxe-os: desligue \"Esconder acima do nível\", escolha Fonte: Todos ou inclua tipos de armadura."))
+    page.empty:SetShown(#list == 0)
     page.autoBtn:SetSelected(not manual)
 
     local notes = {}
@@ -424,7 +445,7 @@ function TRM:RefreshGearTabUnsafe()
                 "|cff3fe08aAlvo agora%s:|r %s (pontuação %.0f, %d de Espírito%s, nível %s%d)%s"),
             manual and L2(" (your pick)", " (sua escolha)") or "", best.name, best.score or 0, best.spi,
             best.hp5 > 0 and (", " .. best.hp5 .. " hp5") or "", best.estimated and "~" or "", best.level,
-            best.source and ("  |cffaaaaaa" .. best.source .. "|r") or "")
+            best.source and ("  |cffb4ab98" .. best.source .. "|r") or "")
     end
     if nextUp then
         notes[#notes + 1] = string.format(L2("|cffffd100Next upgrade:|r %s (score %.0f, lvl %s%d)",
@@ -441,7 +462,7 @@ function TRM:RefreshGearTabUnsafe()
     if ench then
         local parts = {}
         for _, e in ipairs(ench) do parts[#parts + 1] = string.format("%s +%d", e[1], e[2]) end
-        notes[#notes + 1] = L2("|cffaaaaaaEnchants:|r ", "|cffaaaaaaEncantamentos:|r ") .. table.concat(parts, ", ")
+        notes[#notes + 1] = L2("|cffb4ab98Enchants:|r ", "|cffb4ab98Encantamentos:|r ") .. table.concat(parts, ", ")
     end
     page.notes:SetText(table.concat(notes, "\n"))
 end

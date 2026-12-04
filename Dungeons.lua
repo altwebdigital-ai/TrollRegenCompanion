@@ -38,6 +38,13 @@ end
 -- gaps. Each one gets, once, a "Trash drops" list when the item database
 -- knows drops from its trash mobs.
 D.TRASH_NAME = "Trash drops"
+-- (2.3.1) The name to show for a boss entry: the trash entry reads "Drop de trash" in PT.
+-- Data and keys keep the English name (D.TRASH_NAME); only display uses this.
+function D.DisplayName(b)
+    if not b then return "" end
+    if b.trash or b.name == D.TRASH_NAME then return L2("Trash drops", "Drop de trash") end
+    return b.name
+end
 local all
 local zonesOf = {}           -- dungeon key -> { [zoneId] = true }
 

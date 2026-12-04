@@ -127,11 +127,13 @@ local function BuildHome(page)
     fc.icon:SetPoint("TOPLEFT", 12, -12)
     fc.name = Skin.Text(fc, "GameFontNormal")
     fc.name:SetPoint("LEFT", fc.icon, "RIGHT", 6, 0)
-    fc.name:SetPoint("RIGHT", -90, 0)
     fc.name:SetWordWrap(false)
     fc.name:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
     fc.grade = Skin.Text(fc, "GameFontNormalSmall", nil, "RIGHT")
     fc.grade:SetPoint("TOPRIGHT", -12, -13)
+    -- (2.3.1) the name stops where the grade starts (they overlapped in PT)
+    fc.name:SetPoint("RIGHT", fc.grade, "LEFT", -6, 0)
+    Skin.HoverText(fc.name)
     fc.lines = {}
     for i = 1, 3 do
         local t = Skin.Text(fc, "GameFontHighlightSmall")
@@ -218,7 +220,7 @@ local function BuildHome(page)
     local opt = Box(page)
     opt:SetPoint("TOPLEFT", page.optTitle, "BOTTOMLEFT", 0, -10)
     opt:SetPoint("RIGHT", page, "RIGHT", -4, 0)
-    opt:SetHeight(118)          -- room under the emblem for the buttons (1.6.0)
+    opt:SetHeight(140)          -- room under the emblem for the buttons (1.6.0); (2.3.1) 118 -> 140: PT text runs 4 lines
     page.opt = opt
     local emblem = opt:CreateTexture(nil, "ARTWORK")
     emblem:SetTexture(Skin.LOGO)
@@ -232,6 +234,9 @@ local function BuildHome(page)
     opt.text:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
     opt.mem = Skin.Text(opt, "GameFontDisableSmall")
     opt.mem:SetPoint("TOPLEFT", opt.text, "BOTTOMLEFT", 0, -6)
+    opt.mem:SetPoint("RIGHT", -16, 0)
+    opt.mem:SetWordWrap(false)
+    Skin.HoverText(opt.mem)
     opt.go = Skin.Button(opt, HL("optBtn"), 150, 24, function()
         local r = TRM:Optimize()
         page.optResult = r
@@ -249,10 +254,12 @@ local function BuildHome(page)
     opt.result:SetPoint("BOTTOMLEFT", opt.light, "RIGHT", 14, 1)
     opt.result:SetPoint("RIGHT", -16, 0)
     opt.result:SetWordWrap(false)
+    Skin.HoverText(opt.result)       -- (2.3.1) a cut result reads in full on mouse over
     opt.result2 = Skin.Text(opt, "GameFontHighlightSmall")
     opt.result2:SetPoint("TOPLEFT", opt.light, "RIGHT", 14, -2)
     opt.result2:SetPoint("RIGHT", -16, 0)
     opt.result2:SetWordWrap(false)
+    Skin.HoverText(opt.result2)
     opt.result2:SetTextColor(Skin.BEIGE_DIM[1] + 0.1, Skin.BEIGE_DIM[2] + 0.1, Skin.BEIGE_DIM[3] + 0.08)
 
     -- right, middle: what your fights say
@@ -384,6 +391,7 @@ local function BuildHome(page)
     -- Folding: a [-] / [+] after each title hides that box and lets what is
     -- below move up. Saved per character.
     local liveH, scH, optH = live:GetHeight(), sc:GetHeight(), opt:GetHeight()
+    page.scH, page.optH = scH, optH     -- (2.3.1) full heights, for the room left under them
     -- (1.8.6) the right column ran past the page: the Krol'dok card starts
     -- folded while you wear none of it (your own [-] / [+] choice wins)
     function page.Folded(key)
@@ -690,19 +698,31 @@ local function RefreshHome(page)
 
     -- once every step is done, Getting started gives its room to the insights
     local finished = n >= total
-    page.startTitle:SetShown(not finished)
-    page.progress:SetShown(not finished)
-    page.progress.text:SetShown(not finished)
-    page.steps:SetShown(not finished)
+    -- (2.3.1) the right column ran past the page with the Krol'dok card open:
+    -- the insights take 2 rows then, and Getting started shows only when at
+    -- least one step row fits under them (fold the card to get it back)
+    local F = page.Folded
+    local insRows = F("set") and 3 or 2
+    local insH = F("ins") and 1 or (insRows * 56 - 4)
+    local H = page:GetHeight() or 0
+    if H < 200 then H = 584 end
+    local top = 30 + (F("set") and 1 or page.scH) + 16 + 20 + 10
+        + (F("opt") and 1 or page.optH) + 16 + 20 + 10
+    local room = H - 20 - (top + insH + 22 + 20 + 10)
+    local showSteps = not finished and room >= 44
+    page.startTitle:SetShown(showSteps)
+    page.progress:SetShown(showSteps)
+    page.progress.text:SetShown(showSteps)
+    page.steps:SetShown(showSteps)
     page.insights:ClearAllPoints()
     page.insights:SetPoint("TOPLEFT", page.insTitle, "BOTTOMLEFT", 0, -10)
     page.insights:SetPoint("RIGHT", page, "RIGHT", -4, 0)
-    if page.Folded("ins") then
+    if F("ins") then
         page.insights:SetHeight(1)
-    elseif finished then
+    elseif not showSteps then
         page.insights:SetPoint("BOTTOM", page, "BOTTOM", 0, 20)
     else
-        page.insights:SetHeight(3 * 54 - 2)
+        page.insights:SetHeight(insH)
     end
     page.Relayout()
 end

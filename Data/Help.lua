@@ -64,6 +64,25 @@ TRM.WorksWith = {
 }
 
 TRM.Changelog = {
+    { version = "2.3.1", date = "2026-12-04", by = "Azr", itemsPt = {
+        "Revisão de UI/UX em todas as abas: textos que cortavam ou se sobrepunham agora cabem numa linha e mostram o texto inteiro ao passar o mouse; botões largos o bastante para o texto em português.",
+        "Ctrl+clique abre o provador nos itens de Gear, Upgrades, Lista de desejos, BiS, Masmorras e Farm; Upgrades também aceita shift+clique para colar o link no chat.",
+        "Busca: os resultados ficam abaixo da caixa até você sair dela, mostram o nome da aba em português, a lista de itens vem ordenada (até 25) e o chefe de trash aparece como \"Drop de trash\".",
+        "Início: \"Primeiros passos\" se esconde quando não cabe, em vez de passar por cima dos destaques. Buffs: resumo dividido em uma linha principal e uma de detalhes.",
+        "Masmorras: \"Ler dicas\" abre direto nas dicas; Talentos: o painel \"Fúria ou Proteção?\" não cobre mais as árvores e elas se ajustam ao mudar o tamanho da janela.",
+        "Farm: iniciar uma sessão nova pede confirmação se a anterior tinha contagem. Calculadora: o histórico mostra a hora. Gear: aviso quando os filtros não deixam nenhum item.",
+        "Escala da janela limitada ao tamanho da tela; textos apagados um pouco mais legíveis.",
+        "NADA DISSO FOI TESTADO NO JOGO.",
+    }, items = {
+        "UI/UX pass on every tab: text that was cut off or overlapping now fits on one line and shows in full on hover; buttons are wide enough for the Portuguese text.",
+        "Ctrl-click opens the dressing room on items in Gear, Upgrades, Wishlist, BiS, Dungeons and Farm; Upgrades also takes shift-click to link the item in chat.",
+        "Search: results stay under the box until you leave it, show the tab name in your language, item results are sorted (up to 25) and the trash boss shows as \"Trash drops\".",
+        "Home: \"Getting started\" hides when it does not fit, instead of covering the insights. Buffs: summary split into a main line and a detail line.",
+        "Dungeons: \"Read tips\" opens straight on the tips; Talents: the \"Fury or Protection?\" panel no longer covers the trees, and the trees follow window resizes.",
+        "Farm: starting a new session asks first if the last one had counts. Calculator: history shows the time. Gear: a note when the filters leave no item.",
+        "Window scale is capped to the screen size; dim text is a little easier to read.",
+        "NONE OF THIS IS TESTED IN GAME.",
+    } },
     { version = "2.3.0", date = "2026-12-04", by = "Azr", itemsPt = {
         "Nova aba Tier 0 / 0.5 (grupo Equipamento): o Tier 0 (Valor) e as duas versões do Tier 0.5 que o WoW Forever dá ao guerreiro (Heroism Tanque e Dano), peça por peça. Cada peça mostra se você tem (usando, bolsas ou banco), de onde sai (chefe do Tier 0, etapa do Tier 0.5) e quanto muda o seu Tanque contra o que você usa. Clique marca na lista de desejos, clique direito numa peça Tier 0 torna o chefe seu alvo de farm, Ctrl + clique prova. Embaixo, as 4 etapas da corrente do Tier 0.5, com o que cada uma pede e quais você já fez. Fontes: guias de Tier 0.5 do WoW Forever (warcrafttavern.com, guided.news) e o banco de itens do TRC. Arquivo novo: feche o jogo e abra de novo.",
         "Barra de XP: passar o mouse lista cada missão pronta para entregar, com o nível e o XP que ela dá, as que dão mais XP primeiro (até 15, depois \"+N outras\").",

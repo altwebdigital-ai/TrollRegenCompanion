@@ -370,6 +370,7 @@ local function TreePanel(parent)
     f.title:SetPoint("TOP", 0, -10)
     f.title:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
     f.sub = Skin.Text(f, "GameFontDisableSmall", nil, "CENTER")
+    f.sub:SetTextColor(Skin.BEIGE_DIM[1] + 0.15, Skin.BEIGE_DIM[2] + 0.15, Skin.BEIGE_DIM[3] + 0.15)      -- (2.3.1)
     f.sub:SetPoint("TOP", f.title, "BOTTOM", 0, -3)
     f.buttons = {}
     f.lines = {}
@@ -561,7 +562,7 @@ local function BuildTalents(page)
     page.menu = menu
 
     -- "Fury or Prot?": what each source says about when to level what
-    page.adviceBtn = Skin.Button(page, TT("Fury or Prot?", "Fúria ou Proteção?"), 110, 22, function()
+    page.adviceBtn = Skin.Button(page, TT("Fury or Prot?", "Fúria ou Proteção?"), 140, 22, function()
         page.advice:SetShown(not page.advice:IsShown())
         page.menu:Hide()
     end, TT("When to level Fury, Arms or Protection - from KallTorak, Ahlaundoh and MetaGoblin",
@@ -569,7 +570,7 @@ local function BuildTalents(page)
     page.adviceBtn:SetPoint("LEFT", page.pickBtn, "RIGHT", 8, 0)
     local adv = Skin.Panel(nil, page, 460, 20, 0.98)
     adv:SetFrameStrata("DIALOG")
-    adv:SetPoint("TOPLEFT", page.adviceBtn, "BOTTOMLEFT", 0, -4)
+    adv:SetPoint("TOPRIGHT", page, "TOPRIGHT", -2, -30)      -- (2.3.1) inside the page, whatever the language
     adv:EnableMouse(true)
     adv:Hide()
     adv.title = Skin.Text(adv, "GameFontNormal")
@@ -587,12 +588,25 @@ local function BuildTalents(page)
         text:SetWidth(430)
         text:SetJustifyV("TOP")
         text:SetSpacing(2)
-        adv.lines[i] = { text = text, data = a }
+        adv.lines[i] = { text = text, who = who, data = a }
         text:SetText(a.en)
-        y = y - 22 - math.max(14, text:GetStringHeight()) - 10
     end
-    adv:SetHeight(-y + 6)
+    -- (2.3.1) heights are measured on the text shown, so PT is measured in PT
+    function adv:Relayout()
+        local yy = -34
+        for _, l in ipairs(self.lines) do
+            l.who:ClearAllPoints()
+            l.who:SetPoint("TOPLEFT", 14, yy)
+            yy = yy - 22 - math.max(14, l.text:GetStringHeight()) - 10
+        end
+        self:SetHeight(-yy + 6)
+    end
+    adv:Relayout()
     page.advice = adv
+    page:SetScript("OnHide", function()      -- (2.3.1) popups do not stay open behind the tab
+        menu:Hide()
+        adv:Hide()
+    end)
 
     page.status = Skin.Text(page, "GameFontHighlightSmall", nil, "RIGHT")
     page.status:SetPoint("TOPRIGHT", -6, -8)
@@ -600,7 +614,8 @@ local function BuildTalents(page)
     page.about:SetPoint("TOPLEFT", 6, -32)
     page.about:SetPoint("RIGHT", page, "RIGHT", -ORDER_W - 20, 0)
     page.about:SetJustifyV("TOP")
-    page.about:SetHeight(40)      -- three lines: the longer builds wrap to 3 (more in PT)
+    page.about:SetHeight(44)      -- (2.3.1) fixed so it never reaches the trees; the full text is on hover
+    Skin.HoverText(page.about)
     page.about:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
 
     -- the three trees
@@ -621,13 +636,24 @@ local function BuildTalents(page)
             f:SetWidth(tw)
         end
     end
-    page:SetScript("OnSizeChanged", function() PlaceTrees() if page:IsShown() then TRM:RefreshBook() end end)
+    -- (2.3.1) the trees follow at once, the full refresh waits for the resizing to calm down
+    local refreshPending
+    page:SetScript("OnSizeChanged", function()
+        PlaceTrees()
+        if page:IsShown() and not refreshPending then
+            refreshPending = true
+            C_Timer.After(0.2, function()
+                refreshPending = false
+                if page:IsShown() then TRM:RefreshBook() end
+            end)
+        end
+    end)
     PlaceTrees()
 
     -- right: the next point and the order
     local nx = CreateFrame("Frame", nil, page, Skin.TEMPLATE)
     nx:SetPoint("TOPRIGHT", -2, -30)
-    nx:SetSize(ORDER_W, 66)
+    nx:SetSize(ORDER_W, 80)      -- (2.3.1) room for a second line of the sub text
     if nx.SetBackdrop then
         Skin.Rounded(nx, 6)
         nx:SetBackdropColor(Skin.BEIGE_DEEP[1], Skin.BEIGE_DEEP[2], Skin.BEIGE_DEEP[3], 1)
@@ -655,7 +681,8 @@ local function BuildTalents(page)
     nx.sub:SetPoint("TOPLEFT", nx.name, "BOTTOMLEFT", 0, -3)
     nx.sub:SetPoint("RIGHT", nx, "RIGHT", -10, 0)
     nx.sub:SetJustifyH("LEFT")
-    nx.sub:SetWordWrap(false)
+    nx.sub:SetJustifyV("TOP")
+    nx.sub:SetHeight(28)      -- (2.3.1) two lines
     nx.sub:SetTextColor(Skin.INK_DIM[1], Skin.INK_DIM[2], Skin.INK_DIM[3])
     nx.sub:SetShadowOffset(0, 0)
     page.next = nx
@@ -669,10 +696,14 @@ local function BuildTalents(page)
         { "mine", TT("Mine", "Os meus"), TT("Start from the talents you have now", "Começar dos talentos que você tem agora") },
         { "empty", TT("Clear", "Limpar"), TT("Empty plan", "Plano vazio") },
     }
-    local bw = math.floor((ORDER_W - 3 * 4) / 4)
+    -- (2.3.1) widths follow the label ("Proteção" did not fit in 59 px)
+    local widths = { 52, 74, 60, 0 }
+    widths[4] = ORDER_W - 3 * 4 - widths[1] - widths[2] - widths[3]
+    local bx = 0
     for i, d in ipairs(starts) do
-        local b = Skin.Button(bar, d[2], bw, 22, function() TRM:PlanFrom(d[1]) end, d[3])
-        b:SetPoint("LEFT", (i - 1) * (bw + 4), 0)
+        local b = Skin.Button(bar, d[2], widths[i], 22, function() TRM:PlanFrom(d[1]) end, d[3])
+        b:SetPoint("LEFT", bx, 0)
+        bx = bx + widths[i] + 4
     end
     page.planBar = bar
 
@@ -686,6 +717,7 @@ local function BuildTalents(page)
         r.bg:SetAllPoints()
         r.lvl = Skin.Text(r, "GameFontDisableSmall", nil, "RIGHT")
         r.lvl:SetPoint("LEFT", 4, 0)
+        r.lvl:SetTextColor(Skin.BEIGE_DIM[1] + 0.15, Skin.BEIGE_DIM[2] + 0.15, Skin.BEIGE_DIM[3] + 0.15)      -- (2.3.1)
         r.lvl:SetWidth(26)
         r.icon = r:CreateTexture(nil, "ARTWORK")
         r.icon:SetSize(16, 16)
@@ -766,6 +798,7 @@ local function RefreshTalents(page)
         .. ((src and src.author) and ("  |cffa09c92- " .. TT("from ", "de ") .. src.author .. "|r") or ""))
     page.advice.title:SetText(TT("Fury or Prot? What the sources say", "Fúria ou Proteção? O que as fontes dizem"))
     for _, l in ipairs(page.advice.lines) do l.text:SetText(TT(l.data.en, l.data.pt)) end
+    page.advice:Relayout()      -- (2.3.1)
     page.adviceBtn:SetText(TT("Fury or Prot?", "Fúria ou Proteção?"))
     page.noOrder = src and src.noOrder
     local unspent = unspentPts or 0

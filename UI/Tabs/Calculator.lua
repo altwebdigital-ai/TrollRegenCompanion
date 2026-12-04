@@ -65,14 +65,17 @@ local function BuildCalculator(page)
         r.mark = Skin.Fill(r, 1, 1, 1, 1, "ARTWORK")
         r.mark:SetSize(8, 8)
         r.mark:SetPoint("LEFT", 12, 0)
+        -- (2.3.1) the time of the comparison, at the row's right edge
+        r.when = Skin.Text(r, "GameFontDisableSmall", nil, "RIGHT")
+        r.when:SetPoint("RIGHT", -14, 0)
+        r.when:SetWidth(36)
         r.verdict = Skin.Text(r, "GameFontNormal", nil, "RIGHT")
-        r.verdict:SetPoint("RIGHT", -14, 0)
+        r.verdict:SetPoint("RIGHT", r.when, "LEFT", -10, 0)
         r.verdict:SetWidth(240)
         r.text = Skin.Text(r, "GameFontHighlight")
         r.text:SetPoint("LEFT", r.mark, "RIGHT", 10, 0)
         r.text:SetPoint("RIGHT", r.verdict, "LEFT", -10, 0)
         r.text:SetWordWrap(false)
-        r.when = Skin.Text(r, "GameFontDisableSmall", nil, "RIGHT")
         r:SetScript("OnClick", function(self)
             if self.e and self.e.newLink then TRM:OpenCalculator(self.e.newLink) end
         end)
@@ -86,6 +89,7 @@ local function BuildCalculator(page)
         r.e = e
         local up, even = e.total > 0.005, math.abs(e.total) <= 0.005
         r.mark:SetVertexColor(even and 0.6 or (up and 0.45 or 0.85), even and 0.6 or (up and 0.88 or 0.35), even and 0.6 or (up and 0.55 or 0.3), 1)
+        r.when:SetText(e.t and date("%H:%M", e.t) or "")
         r.text:SetText(string.format("%s  |cffa09d97%s|r  %s", e.new, L("vs", "contra"), e.old))
         r.verdict:SetText(string.format("%s  %+.2f hp/s%s",
             even and L("|cffbbbbbbEVEN|r", "|cffbbbbbbEMPATE|r") or (up and L("|cff7fd99aGAIN|r", "|cff7fd99aGANHA|r") or L("|cffdb867aLOSE|r", "|cffdb867aPERDE|r")),

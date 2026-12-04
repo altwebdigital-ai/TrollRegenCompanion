@@ -1,6 +1,6 @@
 # Troll Regen Companion — handoff
 
-Made by **Azr** (inspired by KallTorak). Current version: **2.3.0** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
+Made by **Azr** (inspired by KallTorak). Current version: **2.3.1** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
 Nothing below has been tested in-game by the assistant: every change was checked with the tools in `tools/` only.
 The work board (what's next, what's waiting for an in-game test) is `docs/ROADMAP.md`; the audit is `docs/TRC-study.md`.
 
@@ -13,6 +13,13 @@ The work board (what's next, what's waiting for an in-game test) is `docs/ROADMA
 - Changelog entries can carry `itemsPt`; `BK.ShowWhatsNew` shows the newest entry once per version (`db.newsSeen`, `/trc news`).
 - Dungeons: Spirit / HP5 loot of your types first, the rest folded ("allloot"); `D:SolosFor` + `DD.solos` / `DD.dungeonSolos` (only numbers the source states) for "Regen to solo it".
 - Pulls headline cards; talent icons masked round (TempPortraitAlphaMask); build list `use` / `usePt` lines.
+
+## (2.3.1) What changed in the code
+- UI/UX pass, no new files. One-line labels + `Skin.HoverText` instead of wrapping text that overflowed; wider buttons for PT text.
+- `TRM.Dungeon.DisplayName(b)` (Dungeons.lua, dot call) gives the shown boss name ("Trash drops" / "Drop de trash"); used in Dungeons, Farm and the Book.lua search (search still matches the English `b.name`).
+- Ctrl-click = `DressUpItemLink` on item rows (Gear, Upgrades, Wishlist, Bis, Dungeons, Farm). `BK.dgDetails` set by "Read tips" / "Boss page".
+- Home hides "Getting started" when it does not fit (`room >= 44`). Book: search results hide on focus lost (0.25 s, not while hovered), item results sorted then capped at 25, `SetBookScale` clamps to the screen. Talents advice panel anchored TOPRIGHT, `adv:Relayout()`, trees re-laid on `OnSizeChanged`.
+- Farm: new session asks `TRM:Confirm` when the stopped one had solo + deaths > 0. Calculator history shows `date("%H:%M")`. `ChatEdit_GetActiveWindow` added to the globals baseline.
 
 ## (2.3.0) What changed in the code
 - `UI/Tabs/Tiers.lua` (new file, tab key `tiers`, Gear group): Tier 0 (Valor 16730-16737) and the two WoW Forever Tier 0.5 warrior sets (Heroism, Tank 226865-226872 / Damage 226857-226864, ids from db.json) per slot; `STAGE_OF` maps each slot to the 4 exchange quests in `STAGES` (text from the warcrafttavern.com and guided.news Forever guides). Owned = worn or `GetItemCount(id, true)`; Tank % from `TRM.SpecCompare:Compare`. Book.lua builds it only when the file loaded.

@@ -589,12 +589,36 @@ local function BuildBis(page)
     page.stats:SetPoint("RIGHT", -10, 0)
     page.stats:SetJustifyV("TOP")
     page.stats:SetSpacing(3)
+    -- (2.3.1) four lines at most, never wrapped (a wrapped line pushed the block into the list); the full text on mouse-over
+    page.stats:SetHeight(68)
+    page.stats:SetWordWrap(false)
+    Skin.HoverText(page.stats)
+    -- (2.3.1) the regen lines: a label column and a value column, so the numbers line up
+    page.regenHead = Skin.Text(page, "GameFontHighlight")
+    page.regenHead:SetPoint("TOPLEFT", x, -176)
+    page.regenHead:SetPoint("RIGHT", -10, 0)
+    page.regenHead:SetWordWrap(false)
+    page.regenLbl, page.regenVal = {}, {}
+    for i = 1, 2 do
+        local lbl = Skin.Text(page, "GameFontHighlight")
+        lbl:SetPoint("TOPLEFT", x + 10, -176 - i * 16)
+        lbl:SetWidth(120)
+        lbl:SetWordWrap(false)
+        local val = Skin.Text(page, "GameFontHighlight")
+        val:SetPoint("TOPLEFT", x + 134, -176 - i * 16)
+        val:SetPoint("RIGHT", -10, 0)
+        val:SetWordWrap(false)
+        Skin.HoverText(val)
+        page.regenLbl[i], page.regenVal[i] = lbl, val
+    end
 
     page.picks = Skin.Text(page, "GameFontHighlightSmall")
     page.picks:SetPoint("BOTTOMLEFT", page.resetBtn, "TOPLEFT", 0, 10)
     page.picks:SetPoint("RIGHT", -10, 0)
     page.picks:SetJustifyV("BOTTOM")
     page.picks:SetSpacing(3)
+    page.picks:SetWordWrap(false)      -- (2.3.1) one line per note, so it never grows into the list; mouse-over has the full text
+    Skin.HoverText(page.picks)
 
     -- the set as a list: slot, item, where it drops, Spirit / HP5
     local listTitle = Skin.Text(page, "GameFontNormal")
@@ -614,6 +638,11 @@ local function BuildBis(page)
             if not e then return end
             if IsModifiedClick("CHATLINK") and e.it.link and ChatEdit_InsertLink then
                 ChatEdit_InsertLink(e.it.link)
+                return
+            end
+            -- (2.3.1) ctrl-click tries the item on
+            if IsModifiedClick("DRESSUP") and DressUpItemLink then
+                DressUpItemLink(e.it.link or ("item:" .. e.it.id))
                 return
             end
             if TRM:BisSettings().bisPreset == "current" then return end
@@ -746,34 +775,38 @@ local function RefreshBis(page)
     local hitText
     if g.bisHitCap then
         local okCap = hit + 0.001 >= g.bisHitCap
-        hitText = string.format(L2("%s%.1f%% hit|r (target %d%%%s)", "%s%.1f%% de acerto|r (meta %d%%%s)"), okCap and "|cff3fe08a" or "|cffff6d6d",
-            hit, g.bisHitCap, okCap and "" or L2(", out of reach", ", fora de alcance"))
+        hitText = string.format(L2("%s%.1f%% hit|r (target %d%%%s)", "%s%.1f%% acerto|r (meta %d%%%s)"), okCap and "|cff3fe08a" or "|cffff6d6d",
+            hit, g.bisHitCap, okCap and "" or L2(", out of reach", ", fora do alcance"))
     else
-        hitText = string.format(L2("|cffffffff%.1f%% hit|r", "|cffffffff%.1f%% de acerto|r"), hit)
+        hitText = string.format(L2("|cffffffff%.1f%% hit|r", "|cffffffff%.1f%% acerto|r"), hit)
     end
-    -- (2.1.0) the tank sets: what the set gives a tank, in place of the empty line
-    local tankLine = "\n"
+    -- (2.1.0) the tank sets: what the set gives a tank
+    -- (2.3.1) built line by line, each short enough for one row; the regen part has its own columns
+    local lines = {}
+    if plan60 then
+        lines[#lines + 1] = string.format(L2("|cffffd100Level %d plan|r (you are level %d)",
+            "|cffffd100Plano do nível %d|r (você está no nível %d)"), TRM.BIS_PLAN_LEVEL, UnitLevel("player") or 1)
+    end
+    lines[#lines + 1] = string.format((g.bisPreset == "current" and L2("Your gear gives", "O seu equipamento dá") or L2("Set gives", "O conjunto dá")) ..
+        L2(" |cffffffff%d Spirit|r, |cffffffff%d HP5|r, ", " |cffffffff%d Espírito|r, |cffffffff%d HP5|r, ") .. "%s", spi, hp5, hitText)
+    lines[#lines + 1] = string.format(L2("Total with your buffs: |cffffffff%d Spirit|r, |cffffffff%d HP5|r",
+        "Total com seus buffs: |cffffffff%d Espírito|r, |cffffffff%d HP5|r"), nonGear + spi, (buffHP5 or 0) + hp5)
     if TANK_MODES[g.bisMode] then
         local sta, def, armor, bv = 0, 0, 0, 0
         for _, it in pairs(set) do
             sta, def, armor, bv = sta + (it.sta or 0), def + (it.def or 0), armor + (it.armor or 0), bv + (it.blockValue or 0)
         end
-        tankLine = string.format(L2("Tank: |cffffffff%d Stamina|r, |cffffffff%d Defense|r, |cffffffff%d armor|r, |cffffffff%d block value|r\n",
-            "Tanque: |cffffffff%d de Vigor|r, |cffffffff%d de Defesa|r, |cffffffff%d de armadura|r, |cffffffff%d de valor de bloqueio|r\n"), sta, def, armor, bv)
+        lines[#lines + 1] = string.format(L2("Tank: |cffffffff%d Stamina|r, |cffffffff%d Defense|r, |cffffffff%d armor|r, |cffffffff%d block value|r",
+            "Tanque: |cffffffff%d Vigor|r, |cffffffff%d Defesa|r, |cffffffff%d armadura|r, |cffffffff%d bloqueio|r"), sta, def, armor, bv)
     end
-    page.stats:SetText((plan60 and string.format(L2("|cffffd100Level %d plan|r (you are level %d)\n",
-        "|cffffd100Plano do nível %d|r (você está no nível %d)\n"),
-        TRM.BIS_PLAN_LEVEL, UnitLevel("player") or 1) or "") .. string.format(
-        (g.bisPreset == "current" and L2("Your gear gives", "O seu equipamento dá") or L2("Set gives", "O conjunto dá")) ..
-        L2(" |cffffffff%d Spirit|r, |cffffffff%d HP5|r, ", " |cffffffff%d de Espírito|r, |cffffffff%d de HP5|r, ") .. hitText:gsub("%%", "%%%%") .. "\n" ..
-        L2("Total with your buffs: |cffffffff%d Spirit|r, |cffffffff%d HP5|r\n",
-            "Total com os seus buffs: |cffffffff%d de Espírito|r, |cffffffff%d de HP5|r\n") .. tankLine:gsub("%%", "%%%%") ..
-        (g.bisPreset == "current" and L2("Your regen now:\n", "A sua regen agora:\n")
-            or L2("Projected regen with this set:\n", "Regen prevista com este conjunto:\n")) ..
-        L2("  In combat:          |cffffffff%.1f HP/s|r  (%s vs now)\n", "  Em combate:          |cffffffff%.1f HP/s|r  (%s em relação a agora)\n") ..
-        L2("  Out of combat:   |cffffffff%.1f HP/s|r  (%s vs now)", "  Fora de combate:  |cffffffff%.1f HP/s|r  (%s em relação a agora)"),
-        spi, hp5, nonGear + spi, (buffHP5 or 0) + hp5,
-        m.combatHPS, diff(m.combatHPS, cur.combatHPS), m.oocHPS, diff(m.oocHPS, cur.oocHPS)))
+    page.stats:SetText(table.concat(lines, "\n"))
+    page.regenHead:SetText(g.bisPreset == "current" and L2("Your regen now:", "A sua regen agora:")
+        or L2("Projected regen with this set:", "Regen prevista com este conjunto:"))
+    page.regenLbl[1]:SetText(L2("In combat:", "Em combate:"))
+    page.regenLbl[2]:SetText(L2("Out of combat:", "Fora de combate:"))
+    local vsNow = L2("|cffffffff%.1f HP/s|r  (%s vs now)", "|cffffffff%.1f HP/s|r  (%s vs agora)")
+    page.regenVal[1]:SetText(string.format(vsNow, m.combatHPS, diff(m.combatHPS, cur.combatHPS)))
+    page.regenVal[2]:SetText(string.format(vsNow, m.oocHPS, diff(m.oocHPS, cur.oocHPS)))
 
     local swapped, missing = 0, 0
     for key in pairs(page.paper) do
@@ -781,21 +814,21 @@ local function RefreshBis(page)
         if not set[key] and not (key == "OffHand" and g.bisWeapon == "2h") then missing = missing + 1 end
     end
     local notes = {
-        string.format(L2("|cffaaaaaaYour swaps: %d   Empty slots: %d   -   uses your current buffs and base Spirit.|r",
-            "|cffaaaaaaSuas trocas: %d   Espaços vazios: %d   -   usa os seus buffs atuais e o seu Espírito base.|r"), swapped, missing),
-        L2("|cffaaaaaaClick a slot (or a line) to try other items there.|r",
-            "|cffaaaaaaClique num espaço (ou numa linha) para experimentar outros itens ali.|r"),
+        string.format(L2("|cffb4ab98Your swaps: %d   Empty slots: %d   -   uses your current buffs and base Spirit.|r",
+            "|cffb4ab98Trocas: %d   Espaços vazios: %d   -   usa seus buffs e Espírito base atuais.|r"), swapped, missing),
+        L2("|cffb4ab98Click a slot (or a line) to try other items there.|r",
+            "|cffb4ab98Clique num espaço (ou numa linha) para experimentar outros itens ali.|r"),
         -- (1.9.4) one fixed line: two different rulers
         -- (2.1.0) one line each: a second line ran into the list above
-        g.bisMode == "goldfarm" and L2("|cffaaaaaaGold farm: Tank weights, Spirit / HP5 / Defense x2.|r",
-            "|cffaaaaaaFarm de ouro: pesos de tanque, Espírito / HP5 / Defesa x2.|r")
-        or g.bisMode == "raid" and L2("|cffaaaaaaRaid / Dungeon: Tank weights, Spirit / HP5 x0.25.|r",
-            "|cffaaaaaaRaid / Masmorra: pesos de tanque, Espírito / HP5 x0,25.|r")
-        or L2("|cffaaaaaaOrdered by regen (hp/s). Gear finder uses the score.|r",
-            "|cffaaaaaaOrdenado por regen (hp/s). Achar equipamento usa a pontuação.|r"),
+        g.bisMode == "goldfarm" and L2("|cffb4ab98Gold farm: Tank weights, Spirit / HP5 / Defense x2.|r",
+            "|cffb4ab98Farm de ouro: pesos de tanque, Espírito / HP5 / Defesa x2.|r")
+        or g.bisMode == "raid" and L2("|cffb4ab98Raid / Dungeon: Tank weights, Spirit / HP5 x0.25.|r",
+            "|cffb4ab98Raide / Masmorra: pesos de tanque, Espírito / HP5 x0,25.|r")
+        or L2("|cffb4ab98Ordered by regen (hp/s). Gear finder uses the score.|r",
+            "|cffb4ab98Ordenado por regen (hp/s). Achar equipamento usa a pontuação.|r"),
     }
     if TANK_MODES[g.bisMode] and (TRM.tankBisPending or 0) > 0 then
-        notes[#notes + 1] = string.format(L2("|cffaaaaaaLoading %d tank items from the game...|r", "|cffaaaaaaCarregando %d itens de tanque do jogo...|r"), TRM.tankBisPending)
+        notes[#notes + 1] = string.format(L2("|cffb4ab98Loading %d tank items from the game...|r", "|cffb4ab98Carregando %d itens de tanque do jogo...|r"), TRM.tankBisPending)
     end
     page.picks:SetText(table.concat(notes, "\n"))
 

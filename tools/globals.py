@@ -119,7 +119,8 @@ def analyse(path):
             if val in ('else', 'elseif'):
                 if len(scopes) > 1:
                     scopes.pop()
-                scopes.append(set())
+                if val == 'else':  # elseif: its own 'then' opens the new scope
+                    scopes.append(set())
                 i += 1
                 continue
             if val in ('end', 'until'):

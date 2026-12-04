@@ -152,3 +152,4 @@ IsInInstance
 DressUpItemLink
 ITEM_QUALITY_COLORS
 IsEquippedItem
+ChatEdit_GetActiveWindow

@@ -109,15 +109,23 @@ local function BuildWishlist(page)
         r:SetScript("OnClick", function(self, button)
             if self.link and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
                 ChatEdit_InsertLink(self.link)
+            elseif self.link and IsModifiedClick("DRESSUP") and DressUpItemLink then
+                DressUpItemLink(self.link)      -- (2.3.1) ctrl-click tries it on
             elseif button ~= "RightButton" and self.deal then
                 -- (1.8.8) for sale now: the deal opens in Spirit Watch
                 TRM:SWOpen(self.deal)
             end
         end)
         r:SetScript("OnEnter", function(self)
-            if not self.link then return end
+            if not self.itemId then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetHyperlink(self.link)
+            if self.link then
+                GameTooltip:SetHyperlink(self.link)
+            else
+                -- (2.3.1) not loaded yet: its name, or a loading line
+                GameTooltip:AddLine(self.itemName or L2("Loading the item...", "Carregando o item..."), 1, 1, 1)
+                if self.itemName then GameTooltip:AddLine(L2("Loading the item...", "Carregando o item..."), 0.6, 0.6, 0.6) end
+            end
             if self.deal then
                 GameTooltip:AddLine(L2("Click: open the deal in Spirit Watch", "Clique: abrir o negócio no Spirit Watch"), 0.5, 0.88, 0.6)
             end
@@ -135,6 +143,7 @@ local function BuildWishlist(page)
                 GameTooltip:AddLine(" ")
                 GameTooltip:AddLine(L2("Quest data: TRC's item database (wowsims)", "Dados de missões: banco de itens do TRC (wowsims)"), 0.5, 0.5, 0.5)
             end
+            GameTooltip:AddLine(L2("Right-click: remove", "Clique direito: remover"), 0.7, 0.7, 0.7)   -- (2.3.1)
             GameTooltip:Show()
         end)
         r:SetScript("OnLeave", GameTooltip_Hide)
@@ -168,7 +177,7 @@ local function BuildWishlist(page)
             end
         end
         if isHeader then
-            r.link, r.quest, r.deal, r.gotId = nil, nil, nil, nil
+            r.link, r.quest, r.deal, r.gotId, r.itemId, r.itemName = nil, nil, nil, nil, nil, nil
             r:SetStar(nil)
             r.go:Hide()
             r.web:Hide()
@@ -200,6 +209,7 @@ local function BuildWishlist(page)
             name = ok and n or nil
         end
         r.link = link
+        r.itemId, r.itemName = e.id, name     -- (2.3.1) for the tooltip of an item not loaded yet
         r.gotId = e.got and e.id or nil     -- (1.9.4) for "still need it"
         r:SetStar(e.id)
         r.bar:SetValue(0)
@@ -278,7 +288,7 @@ local function BuildWishlist(page)
     page.empty:SetTextColor(0.85, 0.79, 0.65)
     page.empty:SetText(L2("Your wishlist is empty.\nClick the star on any item to add it.",
         "Sua lista de desejos está vazia.\nClique na estrela de qualquer item para adicioná-lo."))
-    page.emptyBtn = Skin.Button(page, L2("Find Spirit gear", "Achar equipamento de Espírito"), 150, 24, function() TRM:OpenBook("gear") end)
+    page.emptyBtn = Skin.Button(page, L2("Find Spirit gear", "Achar equipamento de Espírito"), 210, 24, function() TRM:OpenBook("gear") end)
     page.emptyBtn:SetPoint("TOP", page.empty, "BOTTOM", 0, -14)
 end
 

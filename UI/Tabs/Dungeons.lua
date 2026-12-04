@@ -98,6 +98,9 @@ local function NewFlow(content)
                 if IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
                     local _, link = TRM.API.GetItemInfo(btn.itemID)
                     if link then ChatEdit_InsertLink(link) end
+                elseif IsModifiedClick("DRESSUP") and DressUpItemLink then      -- (2.3.1) Ctrl-click: try it on
+                    local _, link = TRM.API.GetItemInfo(btn.itemID)
+                    if link then DressUpItemLink(link) end
                 end
             end)
             self.hovers[self.nhover] = h
@@ -446,7 +449,7 @@ local function RefreshDetails(page)
                 end
             end
             flow:Text(L2("A reference, not a promise: level, gear, consumables and play count too.",
-                "Uma referência, não uma promessa: nível, equipamento, consumíveis e jogo também contam."), "GameFontDisableSmall", nil, 6)
+                "Uma referência, não uma promessa: nível, equipamento, consumíveis e jogo também contam."), "GameFontDisableSmall", { Skin.BEIGE_DIM[1] + 0.15, Skin.BEIGE_DIM[2] + 0.15, Skin.BEIGE_DIM[3] + 0.15 }, 6)      -- (2.3.1)
         end
 
         -- the boss itself (mechanics, with their source)
@@ -596,7 +599,7 @@ local function RefreshDetails(page)
             or L2("Levels: not known (no source has them yet).", "Níveis: desconhecidos (nenhuma fonte tem ainda).")), "GameFontHighlightSmall", nil, 3)
         if boss then flow:Text(D:LootSourceText(dungeon, boss), "GameFontHighlightSmall", nil, 3) end
         flow:Text(L2("Bosses of the classic dungeons: the NPCs that drop items there in TRC's item database (wowsims).",
-            "Chefes das masmorras clássicas: os NPCs que dropam itens ali no banco de itens do TRC (wowsims)."), "GameFontDisableSmall", nil, 4)
+            "Chefes das masmorras clássicas: os NPCs que dropam itens ali no banco de itens do TRC (wowsims)."), "GameFontDisableSmall", { Skin.BEIGE_DIM[1] + 0.15, Skin.BEIGE_DIM[2] + 0.15, Skin.BEIGE_DIM[3] + 0.15 }, 4)      -- (2.3.1)
     end
     flow:Finish()
 end
@@ -669,6 +672,7 @@ local function RefreshCard(page)
         card.loot:Refresh()
         card.lootCount:SetText("")
         card.empty:SetText("")
+        card.targetBtn:SetText(L2("Set as farm target", "Definir como alvo de farm"))      -- (2.3.1)
         card.targetBtn:Disable()
         card.detailsBtn:Disable()
         card.scroll:Hide()
@@ -691,12 +695,13 @@ local function RefreshCard(page)
         card.loot:Refresh()
         card.lootCount:SetText("")
         card.empty:SetText("")
+        card.targetBtn:SetText(L2("Set as farm target", "Definir como alvo de farm"))      -- (2.3.1) text in both branches
         card.targetBtn:Disable()
     else
         local icon, waitId = D:BossIcon(dungeon, boss)
         if waitId and BK.WaitItem then BK.WaitItem(waitId) end
         card.portrait:SetTexture(icon)
-        card.title:SetText(boss.name)
+        card.title:SetText(D.DisplayName(boss))      -- (2.3.1)
         local isList = D:IsList(dungeon, boss)
         local where = dungeon.name
         if isList then
@@ -801,6 +806,9 @@ local function LootWindow()
             if self.itemID and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
                 local _, link = TRM.API.GetItemInfo(self.itemID)
                 if link then ChatEdit_InsertLink(link) end
+            elseif self.itemID and IsModifiedClick("DRESSUP") and DressUpItemLink then      -- (2.3.1)
+                local _, link = TRM.API.GetItemInfo(self.itemID)
+                if link then DressUpItemLink(link) end
             end
         end)
         return r
@@ -832,7 +840,7 @@ function BK.ShowLootWindow(dungeon, boss)
     local D = TRM.Dungeon
     local w = LootWindow()
     local list = D:LootTable(dungeon, boss)
-    w.title:SetText(boss.name)
+    w.title:SetText(TRM.Dungeon.DisplayName(boss))      -- (2.3.1)
     w.sub:SetText(string.format(L2("%s  -  %d drops", "%s  -  %d drops"), dungeon.name, #list))
     w.foot:SetText(D:LootSourceText(dungeon, boss))
     w.list.items = list
@@ -868,7 +876,7 @@ local function RowTooltip(self)
         GameTooltip:AddLine(L2("Click: open / close", "Clique: abrir / fechar"), 0.6, 0.6, 0.6)
     else
         local b, d = e.b, e.d
-        GameTooltip:AddLine(b.name, Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
+        GameTooltip:AddLine(D.DisplayName(b), Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])      -- (2.3.1)
         if D:IsList(d, b) then
             GameTooltip:AddLine(b.lootChest and L2("Loot chest", "Baú de loot") or L2("Drops from trash and rare mobs", "Drops de mobs comuns e raros"), 1, 1, 1)
         else
@@ -1001,7 +1009,7 @@ local function BuildDungeons(page)
         r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         local t = TRM.char.farmTarget
         local isTarget = t and t.dungeon == d.key and t.boss == b.name
-        r.left:SetText((isTarget and "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:13|t " or "") .. b.name)
+        r.left:SetText((isTarget and "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:13|t " or "") .. D.DisplayName(b))      -- (2.3.1)
         local sel = d.key == BK.dgSelected and b.name == BK.bossSelected
         local c = sel and Skin.GOLD or Skin.TEXT
         r.left:SetTextColor(c[1], c[2], c[3])
@@ -1105,7 +1113,7 @@ local function BuildDungeons(page)
             if l.chance then
                 GameTooltip:AddLine((TRM.DropLog and TRM.DropLog.Text(l.kills, l.seen)) or ChanceText(l), 0.85, 0.79, 0.64)
             end
-            GameTooltip:AddLine(L2("Shift-click: link in chat  -  Right-click: wishlist", "Shift + clique: link no chat  -  Botão direito: lista de desejos"), 0.7, 0.7, 0.7, true)
+            GameTooltip:AddLine(L2("Shift-click: link in chat  -  Ctrl-click: try on  -  Right-click: wishlist", "Shift + clique: link no chat  -  Ctrl + clique: provar  -  Botão direito: lista de desejos"), 0.7, 0.7, 0.7, true)
             GameTooltip:Show()
         end)
         r:SetScript("OnLeave", GameTooltip_Hide)
@@ -1114,6 +1122,9 @@ local function BuildDungeons(page)
             if l and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
                 local _, link = TRM.API.GetItemInfo(l.id)
                 if link then ChatEdit_InsertLink(link) end
+            elseif l and IsModifiedClick("DRESSUP") and DressUpItemLink then      -- (2.3.1) Ctrl-click: try it on
+                local _, link = TRM.API.GetItemInfo(l.id)
+                if link then DressUpItemLink(link) end
             end
         end)
         return r
@@ -1179,7 +1190,7 @@ local function BuildDungeons(page)
     end
 
     -- two buttons at the foot
-    card.targetBtn = Skin.Button(card, "Set as farm target", 168, 24, function()
+    card.targetBtn = Skin.Button(card, "Set as farm target", 200, 24, function()
         local t = TRM.char.farmTarget
         if t and t.dungeon == BK.dgSelected and t.boss == BK.bossSelected then
             TRM.Dungeon:SetTarget(nil)
@@ -1244,7 +1255,7 @@ local function RefreshDungeons(page)
         local bossHits = {}
         if q ~= "" then
             for _, b in ipairs(d.bosses or {}) do
-                if Matches(b.name, q) then bossHits[#bossHits + 1] = b end
+                if Matches(b.name, q) or Matches(D.DisplayName(b), q) then bossHits[#bossHits + 1] = b end
             end
             if not nameHit and #bossHits == 0 then show = false end
         end

@@ -269,7 +269,7 @@ local function MakeSlot(parent, i)
 end
 
 local function Create()
-    win = Skin.Panel("TrollRegenCompanionCalc", UIParent, 440, 292, 0.97)
+    win = Skin.Panel("TrollRegenCompanionCalc", UIParent, 440, 316, 0.97)   -- (2.3.1) 24 px taller: the verdict has two-line notes
     win:SetPoint("CENTER", UIParent, "CENTER", 260, 60)
     win:SetFrameStrata("DIALOG")
     win:SetClampedToScreen(true)
@@ -365,7 +365,7 @@ local function Create()
     local v = Skin.Card(win)
     v:SetPoint("BOTTOMLEFT", 12, 12)
     v:SetPoint("BOTTOMRIGHT", -12, 12)
-    v:SetHeight(86)
+    v:SetHeight(110)
     v.big = v:CreateFontString(nil, "OVERLAY")
     Skin.TitleFont(v.big, 20)
     v.big:SetPoint("TOP", 0, -12)
@@ -373,15 +373,19 @@ local function Create()
     v.why = v:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     Skin.Restyle(v.why, "GameFontHighlightSmall")
     v.why:SetPoint("TOP", v.big, "BOTTOM", 0, -6)
-    v.why:SetWidth(400)
-    v.why:SetWordWrap(false)
+    v.why:SetWidth(408)
+    v.why:SetHeight(24)          -- (2.3.1) two lines (the PT text was cut)
+    v.why:SetJustifyV("TOP")
+    v.why:SetWordWrap(true)
     v.why:SetTextColor(Skin.INK[1], Skin.INK[2], Skin.INK[3])
     v.why:SetShadowOffset(0, 0)
     v.foot = v:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     Skin.Restyle(v.foot, "GameFontHighlightSmall")
     v.foot:SetPoint("TOP", v.why, "BOTTOM", 0, -4)
-    v.foot:SetWidth(400)
-    v.foot:SetWordWrap(false)
+    v.foot:SetWidth(408)
+    v.foot:SetHeight(24)         -- (2.3.1) two lines: the armor warning was hidden
+    v.foot:SetJustifyV("TOP")
+    v.foot:SetWordWrap(true)
     v.foot:SetTextColor(0.32, 0.22, 0.11)   -- (1.9.3) INK_DIM, darker
     v.foot:SetShadowOffset(0, 0)
     win.verdict = v
@@ -390,7 +394,10 @@ end
 
 -- shift-click while hovering a slot (or with the window open: into "new item")
 hooksecurefunc("ChatEdit_InsertLink", function(link)
-    if win and win:IsShown() and type(link) == "string" and link:find("item:") then
+    -- (2.3.1) not when a chat edit box is active: that shift-click is for the chat
+    local chat = ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()
+    if chat and chat.IsShown and not chat:IsShown() then chat = nil end
+    if win and win:IsShown() and not chat and type(link) == "string" and link:find("item:") then
         Put(win.hover or 2, link)
     end
 end)
