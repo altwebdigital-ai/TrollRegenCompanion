@@ -189,7 +189,7 @@ function TRM:SearchAll(q)
         for _, d in ipairs(D:List()) do
             local sc = Score(d.name, q)
             if sc then
-                AddResult(out, seen, { kind = "Dungeon", label = d.name, sub = L2("lvl ", "nível ") .. d.min .. "-" .. d.max,
+                AddResult(out, seen, { kind = "Dungeon", label = d.name, sub = D:LevelText(d) and (L2("lvl ", "nível ") .. D:LevelText(d)) or nil,
                     icon = d.icon or "Interface\\Icons\\INV_Misc_Map_01", score = sc,
                     go = function() TRM:ShowBoss(d.key, nil) end })
             end

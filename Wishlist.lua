@@ -49,12 +49,18 @@ function W:Toggle(id)
 end
 
 -- The boss that drops an item, from the Dungeons data and loot tables.
-local dropCache = {}
+-- (2.2.0) The list hides raids unless the gear settings include them: the
+-- cache is kept for one setting and starts over when "Include raids" changes.
+local dropCache, cacheRaids = {}, nil
 function W:DropFor(id)
+    local D = TRM.Dungeon
+    local raids = D and D.RaidsOn and D.RaidsOn() or false
+    if raids ~= cacheRaids then
+        dropCache, cacheRaids = {}, raids
+    end
     local hit = dropCache[id]
     if hit == nil then
         hit = false
-        local D = TRM.Dungeon
         if D then
             for _, d in ipairs(D:List()) do
                 for _, b in ipairs(d.bosses) do

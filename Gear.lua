@@ -126,7 +126,7 @@ TRM.gearIndex = nil
 function TRM.SourceFor(id, bind)
     local s = TRM.Sources and TRM.Sources[id]
     if s then return s end
-    -- (1.8.9) a reputation reward (OneForAll): "Darkspear Raiders, Honored"
+    -- (1.8.9) a reputation reward ((2.2.0) TRC's item database): "Darkspear Raiders, Honored"
     local r = TRM.Rep and TRM.Rep:ForItem(id)
     if r then return (r.faction or "?") .. ", " .. TRM.Rep.StandingName(r.rank) end
     if bind == 2 then return "BoE" end
@@ -237,65 +237,40 @@ end
 
 -- (1.9.9) Where an item comes from, for the Gear finder tab's "From:" filter:
 -- quest, craft, drop, pvp, rep, boe (world drop / auction house) or other.
--- Our source list first, then OneForAll's recipes, Questie's quest rewards,
--- OneForAll's reputation vendors, DungeonJournal's boss loot, then the bind
--- type. Kept on the item only once every source add-on could be asked (an
--- add-on still loading must not leave it as "other" until the next rebuild).
+-- Our source list first, then (2.2.0) TRC's own item database
+-- (TRM.ItemSource: quest, craft, rep, drop, vendor, pvp), then the bind
+-- type. No other add-on is asked, so the answer is final the first time.
 local KIND_OF_SOURCE = { Quest = "quest", Crafted = "craft", PvP = "pvp" }
-local journalDrops
-local function JournalDrop(id)
-    if not journalDrops then
-        local fdj = _G.ForeverDungeonJournal_NS
-        if not (fdj and type(fdj.DB) == "table") then return false end
-        journalDrops = {}
-        for _, d in pairs(fdj.DB) do
-            for _, b in ipairs(type(d) == "table" and type(d.bosses) == "table" and d.bosses or {}) do
-                for _, l in ipairs(type(b) == "table" and type(b.loot) == "table" and b.loot or {}) do
-                    if type(l) == "table" and type(l[1]) == "number" then journalDrops[l[1]] = true end
-                end
-            end
-        end
-    end
-    return journalDrops[id] or false
-end
 function TRM.SourceKind(it)
     if it.kind then return it.kind end
     local id = it.id
     local kn = TRM.KnownItems and id and TRM.KnownItems[id]
     local src = (TRM.Sources and TRM.Sources[id]) or (it.known and it.known.source) or (kn and kn.source)
     local k = type(src) == "string" and (KIND_OF_SOURCE[src] or "drop") or nil
-    local sure = true
-    if not k and id then
-        local craftOK = TRM.Craft and TRM.Craft:Available()
-        local questOK = TRM.Quest and TRM.Quest:Available()
-        local repOK = TRM.Rep and TRM.Rep:Available()
-        if craftOK and TRM.Craft:ForItem(id) then
-            k = "craft"
-        elseif questOK then
-            local ok, q = pcall(TRM.Quest.ForItem, TRM.Quest, id)
-            if ok and type(q) == "table" and #q > 0 then k = "quest" end
-        end
-        if not k and repOK and TRM.Rep:ForItem(id) then k = "rep" end
-        if not k and JournalDrop(id) then k = "drop" end
-        -- bind on pickup with no quest, recipe or vendor behind it: a drop
-        -- (only said when Questie could be asked, else it may be a quest reward)
-        if not k and it.bind == 1 and questOK then k = "drop" end
-        if not k then sure = craftOK and questOK and repOK and _G.ForeverDungeonJournal_NS ~= nil end
+    local IS = TRM.ItemSource
+    if not k and id and IS then
+        k = IS:Kind(id)
+        -- a world drop that binds on equip: found anywhere, bought on the AH
+        if k == "drop" and it.bind == 2 and IS:WorldDropOnly(id) then k = "boe" end
+        -- a plain vendor item: "Other" (the filter has no vendor button)
+        if k == "vendor" then k = "other" end
     end
+    -- bind on pickup with no quest, recipe or vendor behind it: a drop
+    if not k and it.bind == 1 then k = "drop" end
     if not k and it.bind == 2 then k = "boe" end
     k = k or "other"
-    if sure then it.kind = k end
+    it.kind = k
     return k
 end
 
 -- The "From:" buttons: key, English, Portuguese, tooltip
 TRM.GEAR_FROM = {
     { "all", "All", "Todos", "Every source", "Todas as fontes" },
-    { "quest", "Quest", "Missão", "Quest rewards (our list and Questie)", "Recompensas de missão (nossa lista e o Questie)" },
-    { "craft", "Craft", "Craft", "Crafted (our list and OneForAll's recipes)", "Feitos por profissão (nossa lista e as receitas do OneForAll)" },
+    { "quest", "Quest", "Missão", "Quest rewards (TRC's item database)", "Recompensas de missão (banco de itens do TRC)" },
+    { "craft", "Craft", "Craft", "Crafted by a profession (TRC's item database)", "Feitos por profissão (banco de itens do TRC)" },
     { "drop", "Drop", "Drop", "Dungeon, raid and boss drops", "Drops de masmorra, raide e chefe" },
     { "boe", "BoE / AH", "BoE / AH", "Bind on equip with no known source: world drops, buy them on the auction house", "Vincula ao equipar sem fonte conhecida: drops do mundo, compre na casa de leilões" },
-    { "other", "Other", "Outros", "PvP, reputation vendors and unknown sources", "PvP, vendedores de reputação e fontes desconhecidas" },
+    { "other", "Other", "Outros", "PvP, reputation, vendors and unknown sources", "PvP, reputação, vendedores e fontes desconhecidas" },
 }
 function TRM:FromOK(it)
     local f = self:GearSettings().from

@@ -119,20 +119,17 @@ local function OnItemTooltip(tooltip)
         TRM.Smart:AddLines(tooltip, link, Head)
     end
 
-    -- quest reward: which quest, who starts it and where (from Questie's database)
+    -- quest reward: which quest and its zone ((2.2.0) TRC's item database;
+    -- it has no quest levels, givers or chains, so those lines are gone)
     if TRM.db.tipQuest ~= false and TRM.Quest and TRM.Quest:Available() then
         local id = tonumber(link:match("item:(%d+)"))
         local quests = id and TRM.Quest:ForItem(id) or {}
         local e = quests[1]
         if e then
             Head()
-            tooltip:AddLine(string.format(L2("Quest reward: %s%s", "Recompensa da missão: %s%s"), e.name, e.level and (L2(" (lvl ", " (nível ") .. e.level .. ")") or ""), 1, 0.82, 0)
-            if e.starter then
-                tooltip:AddLine(L2("Starts: ", "Começa com: ") .. e.starter .. (TRM.Quest.Where(e) and (", " .. TRM.Quest.Where(e)) or ""), 0.8, 0.8, 0.8, true)
-            end
-            -- (1.8.9) the quests before it
-            local chain = TRM.Quest.ChainLine and TRM.Quest.ChainLine(e)
-            if chain then tooltip:AddLine(chain, 0.85, 0.75, 0.45, true) end
+            tooltip:AddLine(string.format(L2("Quest reward: %s", "Recompensa da missão: %s"), e.name), 1, 0.82, 0)
+            local where = TRM.Quest.Where(e)
+            if where then tooltip:AddLine(L2("Zone: ", "Zona: ") .. where, 0.8, 0.8, 0.8, true) end
             if #quests > 1 then
                 tooltip:AddLine((#quests > 2 and string.format(L2("+%d more quests reward it", "+%d outras missões dão o item"), #quests - 1)
                     or L2("+1 more quest rewards it", "+1 outra missão dá o item")), 0.6, 0.6, 0.6)

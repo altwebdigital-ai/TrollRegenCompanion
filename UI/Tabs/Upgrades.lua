@@ -6,16 +6,24 @@ local BK = TRM.BookUI
 -------------------------------------------------------------------------------
 -- Upgrades tab ("Easy upgrades"): items that beat what you wear by your Regen
 -- weights, up to 2 levels above you, that are easy to get:
---   guaranteed  quest rewards (Questie's database), with Map to find the giver
+--   guaranteed  quest rewards, with Map to open the quest's zone
 --   boss drops  from the Dungeons tab's bosses near your level, with Farm
---   craft       (1.7.0) crafted items, from OneForAll's recipes, with where
---               the recipe comes from and Map to its vendor
+--   craft       (1.7.0) crafted items and their profession
+-- (2.2.0) Quests, reputation and recipes come from TRC's own item database
+-- (TRM.ItemSource), no other add-on.
 -- (1.7.0) a level range button (up to +0 / +2 / +5 / +10 levels above you),
 -- and an icon on every group header.
 -- Cloth / Leather / Mail / Plate switches choose the armor types listed.
 -------------------------------------------------------------------------------
 local function PT() return TRM.db and TRM.db.lang == "pt" end
 local function L(en, pt) return PT() and pt or en end
+
+-- " (lvl 13-18)", or nothing when the dungeon's level is not known (2.2.0)
+local function LevelTag(d)
+    local D = TRM.Dungeon
+    local lv = D and D.LevelText and D:LevelText(d)
+    return lv and (" (" .. L("lvl ", "nível ") .. lv .. ")") or ""
+end
 
 local function BuildUpgrades(page)
     page.title = Skin.Text(page, "GameFontNormal")
@@ -64,8 +72,8 @@ local function BuildUpgrades(page)
         r.go:SetPoint("RIGHT", r, "RIGHT", -10, 0)
         r.go:HookScript("OnEnter", function(btn)
             GameTooltip:SetOwner(btn, "ANCHOR_TOP")
-            GameTooltip:SetText(btn.quest and L("Mark the quest giver on your map", "Marcar no mapa quem dá a missão")
-                or btn.rep and L("Mark the quartermaster on your map", "Marcar no mapa o vendedor da facção")
+            GameTooltip:SetText(btn.quest and L("Open the quest's zone on your map", "Abrir no mapa a zona da missão")
+                or btn.rep and L("Open the quartermaster's zone on your map", "Abrir no mapa a zona do vendedor da facção")
                 or btn.craft and L("Mark the recipe vendor on your map", "Marcar no mapa o vendedor da receita")
                 or L("Make this boss your farm target", "Fazer deste chefe o seu alvo de farm"), 1, 1, 1)
             GameTooltip:Show()
@@ -134,10 +142,10 @@ local function BuildUpgrades(page)
             r.sub:SetText(Skin.HEX.accent .. TRM.Quest.Line(e.quest) .. "|r")
             r.go:SetText(L("Map", "Mapa"))
             r.go.quest, r.go.boss, r.go.dungeon = e.quest, nil, nil
-            r.go:SetShown(e.quest.starterId ~= nil)
-            Place(e.quest.starterId ~= nil)
+            r.go:SetShown(e.quest.zoneId ~= nil)
+            Place(e.quest.zoneId ~= nil)
         elseif e.rep then
-            -- (1.8.9) "Honored with Darkspear Raiders (you: Friendly) - Creeg Bothunk, The Barrens (65.0, 34.4)"
+            -- (1.8.9) "Honored with Darkspear Raiders (you: Friendly) - Creeg Bothunk, The Barrens"
             local need, at = TRM.Rep.Lines(e.rep)
             r.sub:SetText(Skin.HEX.accent .. need .. (at and (" - " .. at) or "") .. "|r")
             r.go:SetText(L("Map", "Mapa"))
@@ -145,7 +153,7 @@ local function BuildUpgrades(page)
             r.go:SetShown(e.rep.vendors[1] ~= nil)
             Place(e.rep.vendors[1] ~= nil)
         elseif e.guide then
-            -- (1.9.0) crafting guide row: profession, skill, you, recipe source
+            -- (1.9.0) crafting guide row: profession, your skill
             r.sub:SetText(Skin.HEX.accent .. TRM.Craft.Line(e.guide) .. "|r")
             r.go:SetText(L("Map", "Mapa"))
             r.go.quest, r.go.boss, r.go.dungeon, r.go.craft = nil, nil, nil, e.guide
@@ -158,8 +166,10 @@ local function BuildUpgrades(page)
             r.go:SetShown(TRM.Craft.Vendor(e.craft.e) ~= nil)
             Place(TRM.Craft.Vendor(e.craft.e) ~= nil)
         else
-            r.sub:SetText(Skin.HEX.accent .. string.format(L("Drops from %s, %s (lvl %d-%d)", "Cai de %s, %s (nível %d-%d)"),
-                e.boss.name, e.dungeon.name, e.dungeon.min, e.dungeon.max) .. "|r")
+            -- (2.2.0) a "Trash drops" list reads as the dungeon's trash
+            r.sub:SetText(Skin.HEX.accent .. (e.boss.trash
+                and string.format(L("Drops from the trash mobs of %s%s", "Cai dos mobs comuns de %s%s"), e.dungeon.name, LevelTag(e.dungeon))
+                or string.format(L("Drops from %s, %s%s", "Cai de %s, %s%s"), e.boss.name, e.dungeon.name, LevelTag(e.dungeon))) .. "|r")
             r.go:SetText("Farm")
             r.go.quest, r.go.boss, r.go.dungeon = nil, e.boss, e.dungeon
             Place(true)
@@ -193,12 +203,12 @@ local function RefreshUpgrades(page)
     page.range:SetText(string.format(L("Up to +%d levels", "Até +%d níveis"), ahead))
     -- (1.9.9) the score in use: Spirit + Tank (default) or Regen
     local by = TRM:ScoreTank() and L("the Spirit + Tank score", "a pontuação Espírito + Tanque") or L("your Regen weights", "os seus pesos de Regen")
-    page.note:SetText((ahead == 0 and string.format(L("Better than what you wear by %s, at your level.  +N = score gained.  Quests from Questie",
-        "Melhor do que o que você usa por %s, no seu nível.  +N = pontuação ganha.  Missões do Questie"), by)
-        or string.format(L("Better than what you wear by %s, up to %d levels above you.  +N = score gained.  Quests from Questie",
-        "Melhor do que o que você usa por %s, até %d níveis acima.  +N = pontuação ganha.  Missões do Questie"), by, ahead))
-        .. (TRM.Quest:Available() and "" or L(" (not loaded: no quest list)", " (não carregado: sem lista de missões)"))
-        .. (TRM.Craft and TRM.Craft:Available() and L(", recipes and reputation from OneForAll", ", receitas e reputação do OneForAll") or ""))
+    -- (2.2.0) quests, reputation and recipes: TRC's own item database
+    page.note:SetText((ahead == 0 and string.format(L("Better than what you wear by %s, at your level.  +N = score gained.  Sources: TRC's item database",
+        "Melhor do que o que você usa por %s, no seu nível.  +N = pontuação ganha.  Fontes: banco de itens do TRC"), by)
+        or string.format(L("Better than what you wear by %s, up to %d levels above you.  +N = score gained.  Sources: TRC's item database",
+        "Melhor do que o que você usa por %s, até %d níveis acima.  +N = pontuação ganha.  Fontes: banco de itens do TRC"), by, ahead))
+        .. (TRM.Quest:Available() and "" or L(" (not loaded)", " (não carregado)")))
     page.types:Update()
     local key = table.concat({ tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[1])), tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[2])),
         tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[3])), tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[4])) }, ",")
@@ -206,8 +216,8 @@ local function RefreshUpgrades(page)
     page.mode:Select(mode)
     page.range:SetShown(mode == "now")
     if mode == "craft" then
-        page.note:SetText(L("Crafted Spirit / HP5 gear of your types by level, vs the best item that isn't crafted up to that level.  * = 20%+ above it (or the only one).  Recipes from OneForAll.",
-            "Equipamento de Espírito / HP5 fabricável dos seus tipos por nível, contra o melhor item não fabricado até aquele nível.  * = 20%+ acima dele (ou o único).  Receitas do OneForAll."))
+        page.note:SetText(L("Crafted Spirit / HP5 gear of your types by level, vs the best item that isn't crafted up to that level.  * = 20%+ above it (or the only one).  Recipes: TRC's item database.",
+            "Equipamento de Espírito / HP5 fabricável dos seus tipos por nível, contra o melhor item não fabricado até aquele nível.  * = 20%+ acima dele (ou o único).  Receitas: banco de itens do TRC."))
     end
     if mode == "craft" and (not page.at or GetTime() - page.at > 5 or page.key ~= key .. "craft") then
         page.at, page.key = GetTime(), key .. "craft"
@@ -247,7 +257,7 @@ local function RefreshUpgrades(page)
                 sub = string.format(L("%d for your level", "%d para o seu nível"), #quests) }
             for i = 1, math.min(#quests, 20) do rows[#rows + 1] = quests[i] end
         end
-        -- (1.8.9) bought from a faction's quartermaster (OneForAll's data)
+        -- (1.8.9) bought from a faction's quartermaster ((2.2.0) TRC's item database)
         if #reps > 0 then
             rows[#rows + 1] = { header = L("Reputation rewards", "Recompensas de reputação"),
                 icon = "Interface\\Icons\\INV_Misc_Token_ArgentDawn",
@@ -265,16 +275,12 @@ local function RefreshUpgrades(page)
                 sub = string.format(L("%d you or a crafter can make", "%d que você ou um artesão pode fazer"), #crafts) }
             for i = 1, math.min(#crafts, 20) do rows[#rows + 1] = crafts[i] end
         end
-        -- (1.9.4) honest dependency states: a quiet line, not an error
+        -- (1.9.4) honest states: a quiet line, not an error. (2.2.0) Only
+        -- when TRC's own item database failed to load (no add-on to ask).
         if not TRM.Quest:Available() then
-            rows[#rows + 1] = { header = L("Quests", "Missões"),
-                sub = L("Questie is off - turn it on to see quest rewards", "Questie desligado - ative para ver recompensas de missão"),
+            rows[#rows + 1] = { header = L("Quests, crafted, reputation", "Missões, craft, reputação"),
+                sub = L("TRC's item database didn't load (Data/ItemDB.lua)", "O banco de itens do TRC não carregou (Data/ItemDB.lua)"),
                 icon = "Interface\\Icons\\INV_Misc_Note_02" }
-        end
-        if not (TRM.Craft and TRM.Craft:Available()) then
-            rows[#rows + 1] = { header = L("Crafted / reputation", "Fabricado / reputação"),
-                sub = L("OneForAll is off", "OneForAll desligado"),
-                icon = TRM.Craft and TRM.Craft.HEADER_ICON or "Interface\\Icons\\INV_Misc_Note_02" }
         end
         page.rows = rows
         page.list.offset = 0
@@ -283,8 +289,8 @@ local function RefreshUpgrades(page)
     page.list:Refresh()
     if mode == "craft" then
         page.empty:SetText(#(page.rows or {}) > 0 and ""
-            or not (TRM.Craft and TRM.Craft:Available()) and L("The crafting guide needs OneForAll (Smoergi): it reads every recipe from it.",
-                "O guia de craft precisa do OneForAll (Smoergi): ele lê todas as receitas dele.")
+            or not (TRM.Craft and TRM.Craft:Available()) and L("The crafting guide needs TRC's item database (Data/ItemDB.lua), which didn't load.",
+                "O guia de craft precisa do banco de itens do TRC (Data/ItemDB.lua), que não carregou.")
             or (page.pending or 0) > 0 and L("Loading item data... look again in a moment.", "Carregando os dados dos itens... veja de novo daqui a pouco.")
             or L("No crafted Spirit / HP5 piece of the types you use.", "Nenhuma peça de Espírito / HP5 fabricável dos tipos que você usa."))
         return

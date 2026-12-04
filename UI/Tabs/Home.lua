@@ -27,7 +27,7 @@ local STEPS = {
     { icon = "Interface\\Icons\\INV_Misc_Map_01", title = "Pick a solo target", tab = "farm",
       text = "Pick a boss: the regen window shows what's missing to solo it.",
       titlePt = "Escolha um alvo de solo", textPt = "Escolha um chefe: a janela de regen mostra o que falta para solar.",
-      done = function() return TRM.char.farmTarget ~= nil end },
+      done = function() return TRM.Dungeon ~= nil and TRM.Dungeon:Target() ~= nil end },
     { icon = "Interface\\Icons\\INV_Misc_Note_01", title = "Start a wishlist", tab = "wishlist",
       text = "Star any item, then Farm it from the Wishlist.",
       titlePt = "Comece uma lista de desejos", textPt = "Marque qualquer item com a estrela e depois clique em Farmar na Lista de desejos.",

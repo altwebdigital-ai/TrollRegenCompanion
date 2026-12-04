@@ -20,13 +20,61 @@ local DIM = "|cffa09c92"
 local GREEN, RED = "|cff7fd99a", "|cffdb867a"
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 local MAP_ICON = "Interface\\Icons\\INV_Misc_Map_01"
+local COIN_ICON = "Interface\\Icons\\INV_Misc_Coin_02"
+local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+-- (2.2.0) section icons (the game's own)
+local SECTION_ICON = {
+    target = "Interface\\Icons\\INV_Misc_Spyglass_02",
+    item = "Interface\\Icons\\INV_Misc_Bag_10",
+    session = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+    loot = "Interface\\Icons\\INV_Box_01",
+    queue = "Interface\\Icons\\INV_Misc_Note_01",
+}
+local TITLE_X = 24                 -- a title's text starts after its icon
 
-local function SectionTitle(parent, text)
+-- A texture cut to a circle (the talent buttons' mask); false on a client
+-- without mask textures (the ring still hides the corners).
+local function Round(owner, tex)
+    if not (owner.CreateMaskTexture and tex.AddMaskTexture) then return false end
+    local m = owner:CreateMaskTexture()
+    m:SetTexture(MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    m:SetAllPoints(tex)
+    tex:AddMaskTexture(m)
+    return true
+end
+
+-- An icon in a round gold ring (same look as the Dungeons tab).
+local function RingedIcon(parent, size)
+    local tex = parent:CreateTexture(nil, "ARTWORK")
+    tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    local round = Round(parent, tex)
+    tex.ring = Skin.RingIcon(parent, tex, size, round and math.floor(size * 0.8) or math.floor(size * 0.64))
+    return tex
+end
+
+-- A section title with its icon on the left; the text is the anchor (place
+-- it TITLE_X to the right of where the icon should start).
+local function SectionTitle(parent, text, icon)
     local fs = Skin.Text(parent, "GameFontNormal")
     Skin.TitleFont(fs, 17)
     fs:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
     fs:SetText(text)
+    if icon then
+        local t = parent:CreateTexture(nil, "ARTWORK")
+        t:SetSize(18, 18)
+        t:SetTexture(icon)
+        t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        Round(parent, t)
+        t:SetPoint("RIGHT", fs, "LEFT", -6, 0)
+        fs.icon = t
+    end
     return fs
+end
+
+-- The icon of an item: the client's own (even before the item is cached).
+local function IconOf(id)
+    local D = TRM.Dungeon
+    return (D and D.ItemIcon and D.ItemIcon(id)) or (BK.ItemIconFor and BK.ItemIconFor(id)) or nil
 end
 
 -- A rounded iron box for a group on a page (same as Home).
@@ -107,7 +155,7 @@ local function ItemInfo(id)
         if cr then r, g, b = cr, cg, cb end
         hex = h or hex
     end
-    local icon = tex or (BK.ItemIconFor and BK.ItemIconFor(id)) or QUESTION
+    local icon = tex or IconOf(id) or QUESTION
     return name, link, hex, icon, r, g, b
 end
 
@@ -244,7 +292,7 @@ local function BuildLoot(boss, dungeon)
         local name, link, hex, icon, r, g, b = ItemInfo(l.id)
         if not name then missing = true end
         local e = { id = l.id, name = name or l.name or ("item " .. l.id), link = link, hex = hex, icon = icon,
-            qr = r, qg = g, qb = b, slot = l.slot, chance = l.chance, recipe = l.recipe }
+            qr = r, qg = g, qb = b, slot = l.slot, chance = l.chance, seen = l.seen, kills = l.kills, recipe = l.recipe }
         if link and not l.recipe then
             local okS, st = pcall(TRM.LinkStats, TRM, link)
             if okS and type(st) == "table" then e.spi, e.hp5, e.sta, e.def = st.spi, st.hp5, st.sta, st.def end
@@ -260,43 +308,30 @@ local function BuildLoot(boss, dungeon)
     return out, missing
 end
 
--- Drop chance of the farmed item: OneForAll's GetDropChance (percent, and
--- the Wowhead Forever kill count when it was measured there), else its
--- table read loosely by D:ChanceTable. Never a guessed number.
+-- Drop chance of the farmed item. (2.2.0) Measured by TRC's own drop log
+-- (TRM.DropLog: looted kills of the boss, times the item was seen), never
+-- read from another add-on and never guessed. kills = 0: nothing logged yet.
 local function FarmChance(fi, boss, dungeon, loot)
-    local D = TRM.Dungeon
-    local tableChance, inTarget
+    local inTarget
     for _, e in ipairs(loot or {}) do
-        if e.id == fi then inTarget, tableChance = true, e.chance break end
+        if e.id == fi then inTarget = true break end
     end
     local b, d = boss, dungeon
     if not inTarget then
         b, d = nil, nil
         if TRM.Wish and TRM.Wish.DropFor then
             local ok, b2, d2 = pcall(TRM.Wish.DropFor, TRM.Wish, fi)
-            if ok and b2 and d2 then
-                b, d = b2, d2
-                local okC, t = pcall(D.ChanceTable, D, d, b)
-                if okC and type(t) == "table" and type(t[fi]) == "number" then tableChance = t[fi] end
-            end
+            if ok and b2 and d2 then b, d = b2, d2 end
         end
     end
-    local res = { inTarget = inTarget, boss = b, dungeon = d }
-    local ofa = _G.OneForAll
-    if b and type(ofa) == "table" and type(ofa.GetDropChance) == "function" then
-        local names = {}
-        if type(d.fdj) == "string" then names[#names + 1] = d.fdj end
-        if type(d.name) == "string" then names[#names + 1] = d.name end
-        for _, dn in ipairs(names) do
-            local ok, c, kills = pcall(ofa.GetDropChance, dn, b.name, fi)
-            if ok and type(c) == "number" and c > 0 then
-                res.chance, res.src = c, (type(kills) == "number") and "forever" or "classic"
-                res.kills = type(kills) == "number" and kills or nil
-                return res
-            end
+    local res = { inTarget = inTarget, boss = b, dungeon = d, kills = 0, seen = 0 }
+    local DL = TRM.DropLog
+    if b and not b.trash and DL then
+        local ok, pct, kills, seen = pcall(DL.ChanceByName, DL, b.name, fi)
+        if ok and type(pct) == "number" then
+            res.chance, res.kills, res.seen = pct, kills, seen
         end
     end
-    if type(tableChance) == "number" and tableChance > 0 then res.chance, res.src = tableChance, "table" end
     return res
 end
 
@@ -316,24 +351,24 @@ local function BuildFarm(page)
     local D = TRM.Dungeon
 
     -- 1. the target
-    page.tTitle = SectionTitle(page, "Target farm")
-    page.tTitle:SetPoint("TOPLEFT", 6, -4)
+    page.tTitle = SectionTitle(page, "Target farm", SECTION_ICON.target)
+    page.tTitle:SetPoint("TOPLEFT", 6 + TITLE_X, -4)
     local tc = Box(page)
     tc:SetPoint("TOPLEFT", 0, -30)
     tc:SetSize(LEFT_W, 160)
-    tc.portrait = tc:CreateTexture(nil, "ARTWORK")
-    tc.portrait:SetSize(44, 44)
-    tc.portrait:SetPoint("TOPLEFT", 12, -12)
-    tc.name = Line(tc, 66, -14, INNER - 54, "GameFontNormalLarge")
+    -- (2.2.0) the boss's icon (its most notable drop) in a round gold ring
+    tc.portrait = RingedIcon(tc, 58)
+    tc.portrait:SetPoint("CENTER", tc, "TOPLEFT", 42, -40)
+    tc.name = Line(tc, 82, -16, INNER - 70, "GameFontNormalLarge")
     tc.name:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
-    tc.sub = Line(tc, 66, -38, INNER - 54)
+    tc.sub = Line(tc, 82, -40, INNER - 70)
     tc.sub:SetTextColor(Skin.BEIGE_DIM[1] + 0.15, Skin.BEIGE_DIM[2] + 0.15, Skin.BEIGE_DIM[3] + 0.12)
     tc.dot = tc:CreateTexture(nil, "ARTWORK")
     tc.dot:SetSize(12, 12)
-    tc.dot:SetPoint("TOPLEFT", 12, -67)
-    tc.grade = Line(tc, 30, -66, INNER - 18)
-    tc.miss = Line(tc, 12, -86, INNER)
-    tc.tips = Line(tc, 12, -104, INNER)
+    tc.dot:SetPoint("TOPLEFT", 82, -59)
+    tc.grade = Line(tc, 100, -58, INNER - 88)
+    tc.miss = Line(tc, 12, -82, INNER)
+    tc.tips = Line(tc, 12, -100, INNER)
     tc.open = Skin.Button(tc, "Boss page", 104, 20, function()
         local boss, dungeon = D:Target()
         if boss then TRM:ShowBoss(dungeon.key, boss.name) end
@@ -355,14 +390,15 @@ local function BuildFarm(page)
     page.tc = tc
 
     -- 2. the farmed item and its odds
-    page.iTitle = SectionTitle(page, "Farmed item")
-    page.iTitle:SetPoint("TOPLEFT", tc, "BOTTOMLEFT", 6, -16)
+    page.iTitle = SectionTitle(page, "Farmed item", SECTION_ICON.item)
+    page.iTitle:SetPoint("TOPLEFT", tc, "BOTTOMLEFT", 6 + TITLE_X, -16)
     local ic = Box(page)
-    ic:SetPoint("TOPLEFT", page.iTitle, "BOTTOMLEFT", -6, -10)
+    ic:SetPoint("TOPLEFT", page.iTitle, "BOTTOMLEFT", -6 - TITLE_X, -10)
     ic:SetSize(LEFT_W, 146)
     ic.btn = CreateFrame("Button", nil, ic)
     ic.btn:SetSize(36, 36)
     ic.btn:SetPoint("TOPLEFT", 12, -12)
+    -- (2.2.0) the edge takes the item's quality colour
     ic.btn.edge = Skin.Fill(ic.btn, 0, 0, 0, 1, "BACKGROUND")
     ic.btn.edge:SetPoint("TOPLEFT", -1, 1)
     ic.btn.edge:SetPoint("BOTTOMRIGHT", 1, -1)
@@ -401,11 +437,15 @@ local function BuildFarm(page)
     page.ic = ic
 
     -- 3. the session
-    page.sTitle = SectionTitle(page, "Session")
-    page.sTitle:SetPoint("TOPLEFT", ic, "BOTTOMLEFT", 6, -16)
+    page.sTitle = SectionTitle(page, "Session", SECTION_ICON.session)
+    page.sTitle:SetPoint("TOPLEFT", ic, "BOTTOMLEFT", 6 + TITLE_X, -16)
     local sc = Box(page)
-    sc:SetPoint("TOPLEFT", page.sTitle, "BOTTOMLEFT", -6, -10)
+    sc:SetPoint("TOPLEFT", page.sTitle, "BOTTOMLEFT", -6 - TITLE_X, -10)
     sc:SetSize(LEFT_W, 114)
+    -- (2.2.0) a watch: bright while a session runs
+    sc.icon = RingedIcon(sc, 34)
+    sc.icon:SetTexture(SECTION_ICON.session)
+    sc.icon:SetPoint("CENTER", sc, "TOPLEFT", 27, -27)
     sc.go = Skin.Button(sc, "Start", 110, 20, function()
         local s = TRM.char.farmSession
         if s and not s.stop then
@@ -422,13 +462,14 @@ local function BuildFarm(page)
     Tip(sc.go, "Start: count the tries on your target from now (kept after /reload). Stop: freeze the count.",
         "Iniciar: conta as tentativas no seu alvo a partir de agora (fica salvo após /reload). Parar: congela a contagem.")
     sc.lines = {}
-    sc.lines[1] = Line(sc, 12, -14, INNER - 118)
-    for i = 2, 5 do sc.lines[i] = Line(sc, 12, -34 - (i - 2) * 18, INNER) end
+    sc.lines[1] = Line(sc, 52, -14, INNER - 158)
+    sc.lines[2] = Line(sc, 52, -32, INNER - 40)
+    for i = 3, 5 do sc.lines[i] = Line(sc, 12, -54 - (i - 3) * 18, INNER) end
     page.sc = sc
 
     -- 4. the boss loot (right column)
-    page.lTitle = SectionTitle(page, "Boss loot")
-    page.lTitle:SetPoint("TOPLEFT", X2, -4)
+    page.lTitle = SectionTitle(page, "Boss loot", SECTION_ICON.loot)
+    page.lTitle:SetPoint("TOPLEFT", X2 + TITLE_X, -4)
     page.lHint = Skin.Text(page, "GameFontDisableSmall", nil, "RIGHT")
     page.lHint:SetPoint("TOPLEFT", page, "TOPLEFT", X2 + 180, -9)
     page.lHint:SetPoint("TOPRIGHT", page, "TOPRIGHT", -6, -9)
@@ -484,7 +525,8 @@ local function BuildFarm(page)
         if (l.def or 0) > 0 then st[#st + 1] = l.def .. L2(" Def", " Def") end
         local slot = l.slot or (l.recipe and L2("Recipe", "Receita")) or ""
         r.sub:SetText(slot .. (#st > 0 and ((slot ~= "" and "  -  " or "") .. GREEN .. table.concat(st, "  ") .. "|r") or ""))
-        r.right:SetText(l.chance and Pct(l.chance) or "|cff9d9d9d?|r")
+        -- (2.2.0) TRC's drop log: the chance and its sample ("15% 3/20")
+        r.right:SetText(l.chance and (Pct(l.chance) .. string.format(" |cff9d9d9d%d/%d|r", l.seen or 0, l.kills or 0)) or "|cff9d9d9d?|r")
         r.right2:SetText(l.gain and string.format(L2("|cff3fe08a+%.0f score|r", "|cff3fe08a+%.0f pontos|r"), l.gain) or "")
         r:SetStar(l.id)
     end)
@@ -499,8 +541,8 @@ local function BuildFarm(page)
 
     -- 5. the queue (right column, 28 px under the loot: its "1-7 of 9" line sits in between)
     local qy = -30 - (LOOT_ROWS * (ROW_H + 4) - 4) - 28
-    page.qTitle = SectionTitle(page, "Farm queue")
-    page.qTitle:SetPoint("TOPLEFT", X2, qy)
+    page.qTitle = SectionTitle(page, "Farm queue", SECTION_ICON.queue)
+    page.qTitle:SetPoint("TOPLEFT", X2 + TITLE_X, qy)
     page.qNext = Skin.Button(page, "Next", 64, 20, function() QueueNext() Changed(page) end)
     page.qNext:SetPoint("TOPRIGHT", page, "TOPRIGHT", -4, qy + 2)
     Tip(page.qNext, "Farm the first boss in the queue; the current target goes to the end",
@@ -510,6 +552,9 @@ local function BuildFarm(page)
     Tip(page.qAdd, "Put the current target (and its item) in the queue", "Coloca o alvo atual (e o item dele) na fila")
     page.queue = Skin.List(page, ROW_H, QUEUE_ROWS, function(parent)
         local r = Skin.ItemRow(parent, ROW_H)
+        -- (2.2.0) the boss's icon, round in a gold ring (as in Dungeons)
+        local round = Round(r.fg, r.icon)
+        r.ring = Skin.RingIcon(r.fg, r.icon, 32, round and 25 or 20)
         r.del = Skin.Button(r.fg, "Remove", 66, 20, function()
             local q = Queue()
             for i, e in ipairs(q) do
@@ -548,16 +593,20 @@ local function BuildFarm(page)
             r.bar:SetStatusBarColor(Skin.ACCENT[1], Skin.ACCENT[2], Skin.ACCENT[3], 0.15)
             r.bar:SetValue(0)
         end
-        local iname, icon
+        local iname
         if e.item then
             local name, _, hex, ii = ItemInfo(e.item)
-            iname, icon = "|c" .. hex .. (name or ("item " .. e.item)) .. "|r", ii
+            iname = "|T" .. ii .. ":14:14:0:0:64:64:5:59:5:59|t |c" .. hex .. (name or ("item " .. e.item)) .. "|r"
         end
         local d = q.dungeon
-        icon = icon or (d and type(d.icon) == "string" and d.icon) or MAP_ICON
+        local icon, waitId
+        if q.boss and D.BossIcon then icon, waitId = D:BossIcon(d, q.boss) end
+        if waitId and BK.WaitItem then BK.WaitItem(waitId) end
+        icon = icon or (d and D.Icon and D:Icon(d)) or MAP_ICON
         r.icon:SetTexture(icon)
+        r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         r.icon:SetDesaturated(not q.boss)
-        r.iconBorder:SetVertexColor(0.3, 0.3, 0.3, 1)
+        r.iconBorder:SetVertexColor(0, 0, 0, 0)
         r.left:SetText(e.boss .. (q.boss and "" or (DIM .. L2("  (not found)", "  (não encontrado)") .. "|r")))
         r.sub:SetText((d and d.name or tostring(e.dungeon)) .. (iname and ("  -  " .. iname) or ""))
         r.right:SetText(q.grade and ("|cff" .. D.COLOR[q.grade] .. L2(D.LABEL[q.grade], D.LABEL_PT[q.grade] or D.LABEL[q.grade]) .. "|r") or "")
@@ -591,8 +640,7 @@ local function RefreshTarget(page, boss, dungeon, s)
     tc.clear:SetText(L2("Clear", "Limpar"))
     tc.read:SetText(L2("Read tips", "Ler dicas"))
     if not boss then
-        tc.portrait:SetTexture(MAP_ICON)
-        tc.portrait:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        tc.portrait:SetTexture(SECTION_ICON.target)
         tc.name:SetText(L2("No target yet", "Nenhum alvo ainda"))
         tc.sub:SetText(L2("The boss you farm over and over, for an item or for gold", "O chefe que você farma de novo e de novo, por um item ou por ouro"))
         tc.dot:Hide()
@@ -638,7 +686,9 @@ local function RefreshItem(page, boss)
     ic.clear:SetText(L2("Clear item", "Limpar item"))
     ic.wish:SetText(L2("Wishlist", "Lista de desejos"))
     if not fi then
-        ic.btn.tex:SetTexture(QUESTION)
+        -- farming for gold: a coin, not an empty square
+        ic.btn.tex:SetTexture(COIN_ICON)
+        ic.btn.edge:SetVertexColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3], 1)
         ic.name:SetText(L2("No item picked", "Nenhum item escolhido"))
         ic.from:SetText(L2("Farming for gold? No item needed.", "Farmando ouro? Não precisa de item."))
         ic.lines[1]:SetText(boss and L2("Click an item in the boss loot (right) to farm it,", "Clique num item do loot do chefe (à direita) para farmá-lo,")
@@ -649,8 +699,13 @@ local function RefreshItem(page, boss)
         return
     end
     ic.clear:Enable()
-    local name, link, hex, icon = ItemInfo(fi)
+    local name, link, hex, icon, qr, qg, qb = ItemInfo(fi)
     ic.btn.tex:SetTexture(icon)
+    if name then
+        ic.btn.edge:SetVertexColor(qr, qg, qb, 1)
+    else
+        ic.btn.edge:SetVertexColor(0, 0, 0, 1)
+    end
     ic.name:SetText(link or ("|c" .. hex .. (name or ("item " .. fi)) .. "|r"))
     f = f or {}
     if f.inTarget then
@@ -662,19 +717,17 @@ local function RefreshItem(page, boss)
     end
     local p = f.chance and f.chance / 100
     if not p or p <= 0 then
-        local has = type(_G.OneForAll) == "table"
-        ic.lines[1]:SetText(L2("Drop chance unknown", "Chance de drop desconhecida") .. "  " .. DIM
-            .. (has and L2("(OneForAll has no number for it)", "(o OneForAll não tem número para ele)")
-                or L2("(install OneForAll for drop chances)", "(instale o OneForAll para ver as chances)")) .. "|r")
-        ic.lines[2]:SetText(DIM .. L2("No kill estimate without a published chance.", "Sem estimativa de mortes sem uma chance publicada.") .. "|r")
+        -- (2.2.0) no number until the drop log has seen it drop
+        ic.lines[1]:SetText(L2("Drop chance unknown", "Chance de drop desconhecida") .. "  " .. DIM .. "("
+            .. ((f.kills or 0) > 0 and string.format(L2("not seen in %d looted kills yet", "não visto em %d mortes saqueadas ainda"), f.kills)
+                or L2("no kills logged yet", "nenhuma morte registrada ainda")) .. ")|r")
+        ic.lines[2]:SetText(DIM .. L2("Loot the boss: TRC counts each kill and each drop, then shows the chance.",
+            "Saqueie o chefe: o TRC conta cada morte e cada drop, e então mostra a chance.") .. "|r")
         ic.lines[3]:SetText("")
         return
     end
-    local src = f.src == "forever" and ((f.kills or 0) > 0
-            and string.format(L2("OneForAll, measured in WoW Forever over %d kills", "OneForAll, medido no WoW Forever em %d mortes"), f.kills)
-            or L2("OneForAll, measured in WoW Forever", "OneForAll, medido no WoW Forever"))
-        or f.src == "classic" and L2("OneForAll, Classic data", "OneForAll, dados do Classic")
-        or "OneForAll"
+    local src = TRM.DropLog and TRM.DropLog.Text(f.kills, f.seen)
+        or string.format(L2("measured: %d of %d kills", "medido: %d de %d mortes"), f.seen or 0, f.kills or 0)
     ic.lines[1]:SetText(L2("Drop chance: ", "Chance de drop: ") .. "|cffd8c9a3" .. Pct(f.chance) .. "|r  " .. DIM .. "(" .. src .. ")|r")
     local avg = 1 / p
     ic.lines[2]:SetText(string.format(L2("About %s kills per drop on average  -  50%%: %d kills  -  90%%: %d kills",
@@ -694,6 +747,8 @@ local function RefreshSession(page, boss, dungeon)
     local sc, s = page.sc, TRM.char.farmSession
     local running = s and s.start and not s.stop
     sc.go:SetText(running and L2("Stop session", "Parar sessão") or L2("Start session", "Iniciar sessão"))
+    sc.icon:SetDesaturated(not running)
+    sc.icon:SetAlpha(running and 1 or 0.75)
     sc.go:SetPrimary(not running and boss ~= nil)
     Able(sc.go, running or boss ~= nil)
     if s and s.start then
@@ -757,14 +812,19 @@ local function RefreshFarm(page)
         end
         page.farmOdds = fi and FarmChance(fi, boss, dungeon, page.loot) or nil
     end
+    if newKey then page.lootList.offset = 0 end
     if newKey or not page.portraitSet then
+        -- (2.2.0) the boss's icon (its most notable drop); a drop the client
+        -- hasn't sent yet: asked for, and tried again on the next refresh
         page.portraitSet = true
-        page.lootList.offset = 0
-        local ok, done = false, false
-        if boss and D.Portrait then ok, done = pcall(D.Portrait, D, page.tc.portrait, dungeon, boss) end
-        if not (ok and done) then
-            page.tc.portrait:SetTexture((boss and type(dungeon.icon) == "string" and dungeon.icon) or MAP_ICON)
-            page.tc.portrait:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        if boss then
+            local ok, icon, waitId = false, nil, nil
+            if D.BossIcon then ok, icon, waitId = pcall(D.BossIcon, D, dungeon, boss) end
+            if waitId then
+                page.portraitSet = false
+                if BK.WaitItem then BK.WaitItem(waitId) end
+            end
+            page.tc.portrait:SetTexture((ok and icon) or (D.Icon and D:Icon(dungeon)) or MAP_ICON)
         end
     end
 
@@ -788,8 +848,8 @@ local function RefreshFarm(page)
     if not boss then
         page.lootEmpty:SetText(L2("Pick a target: its loot shows here. Click an item to farm it.", "Escolha um alvo: o loot dele aparece aqui. Clique num item para farmá-lo."))
     elseif #page.lootList.items == 0 then
-        page.lootEmpty:SetText(L2("No loot table known for this boss. Install DungeonJournal or OneForAll to see every drop.",
-            "Nenhuma tabela de loot conhecida para este chefe. Instale o DungeonJournal ou o OneForAll para ver todos os drops."))
+        page.lootEmpty:SetText(L2("No drops known for this boss yet. Loot it: TRC's drop log adds what it sees.",
+            "Nenhum drop conhecido deste chefe ainda. Saqueie-o: o registro de drops do TRC acrescenta o que vir."))
     end
     page.lootEmpty:SetShown(#page.lootList.items == 0)
 

@@ -71,12 +71,12 @@ local function BuildWishlist(page)
     page.hint:SetJustifyH("LEFT")
     page.hint:SetWordWrap(true)
     page.hint:SetTextColor(0.75, 0.70, 0.58)
-    page.hint:SetText(L2("Star items anywhere (click the star or right-click the row). Farm: the boss becomes your target. Map: the quest giver goes on your map.",
-        "Marque itens em qualquer lugar (clique na estrela ou com o botão direito na linha). Farmar: o chefe vira seu alvo. Mapa: quem dá a missão aparece no seu mapa."))
+    page.hint:SetText(L2("Star items anywhere (click the star or right-click the row). Farm: the boss becomes your target. Map: opens the quest's zone.",
+        "Marque itens em qualquer lugar (clique na estrela ou com o botão direito na linha). Farmar: o chefe vira seu alvo. Mapa: abre a zona da missão."))
 
     page.list = Skin.List(page, 44, 10, function(parent)
         local r = Skin.ItemRow(parent, 44)
-        -- Farm (boss drop) or Map (quest reward, through Questie)
+        -- Farm (boss drop) or Map (quest reward: (2.2.0) opens its zone)
         r.go = Skin.Button(r.fg, L2("Farm", "Farmar"), 64, 22, function(btn)
             if btn.quest then
                 TRM.Quest:ShowOnMap(btn.quest)
@@ -87,7 +87,7 @@ local function BuildWishlist(page)
         r.go:SetPoint("RIGHT", r, "RIGHT", -10, 0)
         r.go:HookScript("OnEnter", function(btn)
             GameTooltip:SetOwner(btn, "ANCHOR_TOP")
-            GameTooltip:SetText(btn.quest and L2("Put the quest giver on your world map (Questie)", "Coloca quem dá a missão no seu mapa-múndi (Questie)")
+            GameTooltip:SetText(btn.quest and L2("Open the quest's zone on your world map", "Abre a zona da missão no seu mapa-múndi")
                 or L2("Make the boss that drops it your farm target", "Torna o chefe que dropa o item o seu alvo de farm"), 1, 1, 1, 1, true)
             GameTooltip:Show()
         end)
@@ -124,25 +124,16 @@ local function BuildWishlist(page)
             if self.gotId then
                 GameTooltip:AddLine(L2("Shift+right-click: still need it", "Shift + clique direito: ainda preciso"), 0.5, 0.88, 0.6)
             end
-            -- the quest behind it: what to do and where
+            -- the quest behind it and its zone ((2.2.0) TRC's item database:
+            -- no giver, level or objectives there)
             local q = self.quest
             if q then
                 GameTooltip:AddLine(" ")
-                GameTooltip:AddLine(string.format(L2("Quest: %s%s", "Missão: %s%s"), q.name, q.level and (L2(" (lvl ", " (nível ") .. q.level .. ")") or ""), 1, 0.82, 0)
-                if q.req then GameTooltip:AddLine(L2("Available from level ", "Disponível a partir do nível ") .. q.req, 0.7, 0.7, 0.7) end
-                if q.starter then
-                    GameTooltip:AddLine(L2("Starts: ", "Começa com: ") .. q.starter .. (TRM.Quest.Where(q) and (", " .. TRM.Quest.Where(q)) or ""), 1, 1, 1, true)
-                end
-                if q.ender then
-                    GameTooltip:AddLine(L2("Turn in: ", "Entregar para: ") .. q.ender .. (q.enderZone and (", " .. q.enderZone) or ""), 1, 1, 1, true)
-                end
-                if type(q.objectives) == "table" and #q.objectives > 0 then
-                    GameTooltip:AddLine(" ")
-                    GameTooltip:AddLine(L2("Objective", "Objetivo"), 1, 0.82, 0)
-                    for _, line in ipairs(q.objectives) do GameTooltip:AddLine(line, 0.85, 0.85, 0.85, true) end
-                end
+                GameTooltip:AddLine(string.format(L2("Quest: %s", "Missão: %s"), q.name), 1, 0.82, 0)
+                local where = TRM.Quest.Where(q)
+                if where then GameTooltip:AddLine(L2("Zone: ", "Zona: ") .. where, 1, 1, 1, true) end
                 GameTooltip:AddLine(" ")
-                GameTooltip:AddLine(L2("Quest data: Questie", "Dados de missões: Questie"), 0.5, 0.5, 0.5)
+                GameTooltip:AddLine(L2("Quest data: TRC's item database (wowsims)", "Dados de missões: banco de itens do TRC (wowsims)"), 0.5, 0.5, 0.5)
             end
             GameTooltip:Show()
         end)
@@ -223,7 +214,7 @@ local function BuildWishlist(page)
         r.iconBorder:SetVertexColor(qr, qg, qb, 1)
         r.left:SetText(string.format("|c%s%s|r", hex, name or ("item " .. e.id)))
         local boss, dungeon, source = TRM.Wish:DropFor(e.id)
-        -- a quest reward (Questie's database): the quest and where it starts
+        -- a quest reward ((2.2.0) TRC's item database): the quest and its zone
         local quest = not boss and TRM.Quest and TRM.Quest:ForItem(e.id)[1] or nil
         r.quest = quest
         -- (1.8.9) a quartermaster's reward: the standing it needs and the vendor
@@ -234,7 +225,9 @@ local function BuildWishlist(page)
             repLine = need .. (at and (" - " .. at) or "")
         end
         local where = boss and string.format("%s, %s", boss.name, dungeon.name)
-            or (quest and TRM.Quest.Line(quest)) or repLine or source or L2("drop not known yet", "drop ainda desconhecido")
+            or (quest and TRM.Quest.Line(quest)) or repLine or source
+            or (TRM.ItemSource and TRM.ItemSource:Text(e.id))           -- (2.2.0) crafted, a vendor, a drop elsewhere...
+            or L2("drop not known yet", "drop ainda desconhecido")
         local lvl = (iLevel or reqLevel) and TRM.EstimateLevel(iLevel, reqLevel)
         r.sub:SetText((lvl and (L2("lvl ", "nível ") .. lvl .. "  -  ") or "") .. Skin.HEX.accent .. where .. "|r")
         -- (1.8.8) Spirit Watch's deal (a real seller now) wins over the scan price
@@ -257,7 +250,7 @@ local function BuildWishlist(page)
         r.go.id = e.id
         r.go.quest = quest
         r.go:SetText(quest and L2("Map", "Mapa") or L2("Farm", "Farmar"))
-        r.go:SetShown(boss ~= nil or (quest ~= nil and quest.starterId ~= nil))
+        r.go:SetShown(boss ~= nil or (quest ~= nil and quest.zoneId ~= nil))
         r.web.quest = quest
         r.web:SetShown(quest ~= nil)
         -- price and status sit right beside the last visible button (no gap

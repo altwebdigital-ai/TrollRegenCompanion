@@ -240,7 +240,7 @@ local function BuildGear(page)
         if item.source then
             parts[#parts + 1] = "|cffc8a060" .. item.source .. "|r"
         else
-            -- (1.9.9) no source in our list: what Questie / OneForAll say
+            -- (1.9.9) no source in our list: (2.2.0) what TRC's item database says
             local kind = TRM.SourceKind(item)
             for _, d in ipairs(TRM.GEAR_FROM) do
                 if d[1] == kind and kind ~= "other" then parts[#parts + 1] = "|cffc8a060" .. L2(d[2], d[3]) .. "|r" end

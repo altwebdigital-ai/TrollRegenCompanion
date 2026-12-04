@@ -406,7 +406,7 @@ local function BuildDisplay()
             TRM.db.calcWindow = v
             if TRM.hud and TRM.hud.calcBtn then TRM.hud.calcBtn:SetShown(v) end
         end)
-    Check(p, L2("Item tooltips: quest that rewards it", "Dicas de item: missão que dá o item"), L2("Which quest gives the item, who starts it and where (map coordinates). Needs Questie.", "Qual missão dá o item, quem a inicia e onde (coordenadas no mapa). Precisa do Questie."),
+    Check(p, L2("Item tooltips: quest that rewards it", "Dicas de item: missão que dá o item"), L2("Which quest gives the item and its zone, and the reputation it needs (TRC's own item database).", "Qual missão dá o item e a zona dela, e a reputação que ele pede (banco de itens do próprio TRC)."),
         function() return TRM.db.tipQuest ~= false end,
         function(v) TRM.db.tipQuest = v end)
     -- (1.8.8)
@@ -425,6 +425,18 @@ local function BuildDisplay()
     Check(p, L2("Minimap icon", "Ícone no minimapa"), L2("Left-click: regen window. Right-click: the Companion. Also: /trm minimap", "Clique esquerdo: janela de regeneração. Clique direito: o Companion. Também: /trm minimap"),
         function() return not TRM.db.minimapHidden end,
         function(v) TRM:SetMinimapShown(v) end)
+    -- (2.2.0) quest XP on the XP bar
+    local function QX()
+        TRM.db.questXP = TRM.db.questXP or { on = true, all = false }
+        return TRM.db.questXP
+    end
+    Check(p, L2("Quest XP on the XP bar", "XP de missões na barra de XP"), L2("A gold part on the XP bar: the XP of the quests ready to turn in. Mouse over the bar for the total and the level you reach. Also: /trc questxp", "Uma parte dourada na barra de XP: a XP das missões prontas para entregar. Passe o mouse na barra para ver o total e o nível que você alcança. Também: /trc questxp"),
+        function() return QX().on end,
+        function(v) if TRM.QuestXP then TRM.QuestXP:SetOn(v) else QX().on = v end end)
+    Check(p, L2("Quest XP: unfinished quests too (dimmer)", "XP de missões: as não concluídas também (mais fraca)"), L2("Adds the XP of the quests you haven't finished yet, in a dimmer colour after the gold part.", "Soma a XP das missões que você ainda não terminou, numa cor mais fraca depois da parte dourada."),
+        function() return QX().all end,
+        function(v) if TRM.QuestXP then TRM.QuestXP:SetAll(v) else QX().all = v end end, nil, nil,
+        function() return QX().on end)
 end
 
 -------------------------------------------------------------------------------

@@ -30,93 +30,297 @@ local function Data()
     return TRM.DungeonData or { dungeons = {}, sources = {}, tips = {}, mechanics = {}, general = {} }
 end
 
--- Names compared loosely: case, punctuation and a leading "The" don't matter
--- ("Mekgineer Thermaplugg" = "mekgineer thermaplugg", "The Stockade" = "Stockade").
+-- (2.2.0) Only TRC's own data: no other add-on's list is read any more.
+-- (2.2.0) The list is Data/Dungeons.lua (hand-made: levels, tips, Forever
+-- dungeons) merged with TRC's item database (DB.instances, generated from
+-- wowsims by tools/gen_itemdb.py): every classic dungeon and raid with the
+-- NPCs that drop items there. Hand-made entries win; generated ones fill the
+-- gaps. Each one gets, once, a "Trash drops" list when the item database
+-- knows drops from its trash mobs.
+D.TRASH_NAME = "Trash drops"
+local all
+local zonesOf = {}           -- dungeon key -> { [zoneId] = true }
+
+-- names compared loosely: case, punctuation and a leading "The" don't matter
 local function Norm(s)
-    s = tostring(s or ""):lower():gsub("^the ", ""):gsub("[^%w]", "")
-    return s
+    return (tostring(s or ""):lower():gsub("^the ", ""):gsub("[^%w]", ""))
+end
+D.Norm = Norm
+
+-- the item database's zone ids for a dungeon (its zone, its name loosely)
+local function Zones(d)
+    local z = zonesOf[d.key]
+    if z then return z end
+    z = {}
+    if d.zone then z[d.zone] = true end
+    local IS = TRM.ItemSource
+    if IS then
+        for _, n in ipairs({ d.name, d.fdj }) do
+            for _, id in ipairs(IS:ZoneIdsByName(n)) do z[id] = true end
+        end
+    end
+    zonesOf[d.key] = z
+    return z
+end
+D.Zones = Zones
+
+local function Instances()
+    local db = TRM.ItemDB
+    return type(db) == "table" and type(db.instances) == "table" and db.instances or {}
 end
 
--- Our dungeons plus every other one DungeonJournal (Exehn) knows, read live
--- (nothing copied): its name, level range and bosses. Those bosses have no
--- level there, so they get no solo estimate until a level is known; their
--- loot table and drop chances work like ours. Built once.
-local all
+local function NpcName(id)
+    local IS = TRM.ItemSource
+    local n = IS and IS.NpcName(id)
+    -- db.json writes a few names with a stray space or escaped quotes
+    return type(n) == "string" and strtrim((n:gsub("\\", ""))) or nil
+end
+
+-- the same boss under a short or a long name: "Lyn" = "Lyn the Ignored"
+local function SameBoss(a, b)
+    if a == b then return true end
+    if #a < 3 or #b < 3 then return false end
+    return a:sub(1, #b) == b or b:sub(1, #a) == a
+end
+
+local function Build()
+    local list, byName = {}, {}
+    for _, d in ipairs(Data().dungeons or {}) do
+        d.bosses = d.bosses or {}
+        list[#list + 1] = d
+        byName[Norm(d.name)] = d
+    end
+    for _, inst in ipairs(Instances()) do
+        local gen, raw = {}, inst.bosses or {}
+        for i = 1, #raw - 1, 2 do
+            local name = NpcName(raw[i])
+            if name then gen[#gen + 1] = { npc = raw[i], item = raw[i + 1] ~= 0 and raw[i + 1] or nil, name = name } end
+        end
+        local d = byName[Norm(inst.name)]
+        if d then
+            -- hand-made: keep its bosses, learn each one's NPC (drops, icon)
+            d.zone = d.zone or inst.zone
+            if inst.raid then d.raid = true end
+            for _, hb in ipairs(d.bosses) do
+                if not hb.npc and not hb.trash then
+                    local k = Norm(hb.name)
+                    for _, g in ipairs(gen) do
+                        if SameBoss(k, Norm(g.name)) then
+                            hb.npc, hb.item = g.npc, g.item
+                            break
+                        end
+                    end
+                end
+            end
+        else
+            -- a wing of a zone the data files as one dungeon (LBRS / UBRS, the
+            -- Scarlet Monastery and Dire Maul wings): its own entry, key "z796_gy"
+            d = { key = "z" .. inst.zone .. (inst.wing and ("_" .. inst.wing) or ""), name = inst.name,
+                zone = inst.zone, area = inst.area, raid = inst.raid and true or nil, generated = true, bosses = {} }
+            for _, g in ipairs(gen) do
+                -- a chest the data files as an NPC ("Chest of The Seven", "Dark Coffer", "Tribute")
+                local chest = g.name:find("^Chest ") or g.name:find(" Coffer$") or g.name == "Tribute"
+                d.bosses[#d.bosses + 1] = { name = g.name, npc = g.npc, item = g.item, lootChest = chest and true or nil }
+            end
+            list[#list + 1] = d
+            byName[Norm(d.name)] = d
+        end
+        d.trashNpcs = inst.trash
+    end
+    local IS = TRM.ItemSource
+    for _, d in ipairs(list) do
+        -- levels: only what the data says (else the game's group finder, see
+        -- D:List); min/max stay numbers for older callers, 0 = not known
+        if type(d.min) == "number" and type(d.max) == "number" and d.min > 0 then
+            d.levelFrom = "data"
+        else
+            d.min, d.max, d.noLevel = 0, 0, true
+        end
+        local hasTrash = false
+        for _, b in ipairs(d.bosses) do
+            if b.trash then hasTrash = true end
+        end
+        if not hasTrash and IS then
+            local any = d.trashNpcs and #d.trashNpcs > 0
+            if not any then
+                for zid in pairs(Zones(d)) do
+                    if #IS:ItemsForZone(zid) > 0 then any = true break end
+                end
+            end
+            if any then d.bosses[#d.bosses + 1] = { name = D.TRASH_NAME, trash = true } end
+        end
+        -- older callers (search, farm queue) read d.icon
+        d.icon = d.icon or D:Icon(d)
+    end
+    return list
+end
+
 local function All()
-    if all then return all end
-    local fdj = _G.ForeverDungeonJournal_NS
-    local own = Data().dungeons
-    if not (fdj and type(fdj.DB) == "table") then return own end
-    all = {}
-    local have = {}
-    -- (1.8.3) boss levels from DungeonJournal's own table ("34", or "52-53":
-    -- the higher one, so the estimate never flatters you)
-    local levels = type(fdj.BOSS_LEVELS) == "table" and fdj.BOSS_LEVELS or {}
-    local function JLevel(dname, bname)
-        local t = levels[dname]
-        local s = type(t) == "table" and t[bname]
-        if s == nil then return nil end
-        local hi
-        for n in tostring(s):gmatch("%d+") do
-            n = tonumber(n)
-            if n and (not hi or n > hi) then hi = n end
-        end
-        return hi
-    end
-    for _, d in ipairs(own) do
-        all[#all + 1] = d
-        have[d.fdj or d.name] = true
-        for _, b in ipairs(d.bosses or {}) do
-            if not b.level and type(b.name) == "string" then b.level = JLevel(d.fdj or d.name, b.name) end
-        end
-        -- each dungeon's own icon from DungeonJournal (1.5.7)
-        local j = fdj.DB[d.fdj or d.name]
-        if not d.icon and type(j) == "table" and type(j.icon) == "string" then d.icon = j.icon end
-        -- (1.9.6) our dungeons get DungeonJournal's lists too: trash drops
-        -- (Krol'dok's bind-on-equip set pieces...), the recipe tab, loot chests
-        if type(j) == "table" and type(j.bosses) == "table" then
-            local named = {}
-            for _, b in ipairs(d.bosses or {}) do named[Norm(b.name)] = true end
-            for _, b in ipairs(j.bosses) do
-                if type(b.name) == "string" and (b.trash or b.recipeTab or b.lootChest) and not named[Norm(b.name)] then
-                    d.bosses = d.bosses or {}
-                    d.bosses[#d.bosses + 1] = { name = b.name, trash = b.trash and true or nil,
-                        recipeTab = b.recipeTab and true or nil, lootChest = b.lootChest and true or nil }
-                end
-            end
-        end
-    end
-    for name, j in pairs(fdj.DB) do
-        if not have[name] and type(j) == "table" and type(j.bosses) == "table" then
-            local lo, hi = tostring(j.level or ""):match("(%d+)%D+(%d+)")
-            local bosses = {}
-            for _, b in ipairs(j.bosses) do
-                if type(b.name) == "string" then
-                    -- trash, the recipe tab and loot chests are lists, not bosses
-                    bosses[#bosses + 1] = { name = b.name, level = JLevel(name, b.name),
-                        trash = b.trash and true or nil, recipeTab = b.recipeTab and true or nil,
-                        lootChest = b.lootChest and true or nil }
-                end
-            end
-            if #bosses > 0 then
-                all[#all + 1] = { key = "fdj:" .. name, name = name, fdj = name, journal = true,
-                    icon = type(j.icon) == "string" and j.icon or nil,
-                    min = tonumber(lo) or 0, max = tonumber(hi) or tonumber(lo) or 0, bosses = bosses }
-            end
-        end
-    end
+    if not all then all = Build() end
     return all
 end
 
--- Every dungeon, lowest level first.
-function D:List()
+-------------------------------------------------------------------------------
+-- (2.2.0) Levels for dungeons the data has none for: the game's own group
+-- finder (C_LFGList activities: minLevelSuggestion / maxLevelSuggestion),
+-- matched by name. Nothing found: no range is shown (never a guess).
+-------------------------------------------------------------------------------
+local lfg = { tries = 0 }
+
+local function ScanLFG()
+    local C = _G.C_LFGList
+    if not (C and C.GetAvailableCategories and C.GetAvailableActivities and C.GetActivityInfoTable) then return nil end
+    local ok, cats = pcall(C.GetAvailableCategories)
+    if not ok or type(cats) ~= "table" then return nil end
+    local out = {}
+    for _, cat in ipairs(cats) do
+        local ok2, acts = pcall(C.GetAvailableActivities, cat)
+        for _, id in ipairs(ok2 and type(acts) == "table" and acts or {}) do
+            local ok3, info = pcall(C.GetActivityInfoTable, id)
+            if ok3 and type(info) == "table" then
+                local lo = tonumber(info.minLevelSuggestion) or 0
+                if lo <= 0 then lo = tonumber(info.minLevel) or 0 end
+                local hi = tonumber(info.maxLevelSuggestion) or 0
+                if lo > 0 then
+                    local names = {}
+                    for _, n in ipairs({ info.fullName, info.shortName }) do
+                        if type(n) == "string" and n ~= "" then names[#names + 1] = Norm(n) end
+                    end
+                    local gid = info.groupFinderActivityGroupID
+                    if C.GetActivityGroupInfo and type(gid) == "number" and gid > 0 then
+                        local okG, gname = pcall(C.GetActivityGroupInfo, gid)
+                        if okG and type(gname) == "string" and gname ~= "" then names[#names + 1] = Norm(gname) end
+                    end
+                    out[#out + 1] = { names = names, lo = lo, hi = hi }
+                end
+            end
+        end
+    end
+    return out
+end
+
+-- The activities that are this dungeon: an exact name first (its own name or
+-- an alias from Data/Dungeons.lua), else a name containing it ("Dire Maul -
+-- East" for "Dire Maul: East"). onlyName: just that name, exactly (a wing's
+-- whole dungeon, when the finder lists no wings).
+local function LFGRange(d, acts, onlyName)
+    local wants = { Norm(onlyName or d.name) }
+    local aliases = Data().lfgNames or {}
+    if not onlyName then
+        -- a wing shares its zone id: only its own key's aliases
+        for _, a in ipairs(aliases[d.key] or (not d.area and aliases[d.zone or 0]) or {}) do wants[#wants + 1] = Norm(a) end
+    end
+    local function Range(test)
+        local lo, hi, open
+        for _, a in ipairs(acts) do
+            local hit = false
+            for _, n in ipairs(a.names) do
+                for _, w in ipairs(wants) do
+                    if test(n, w) then hit = true end
+                end
+            end
+            if hit then
+                lo = math.min(lo or a.lo, a.lo)
+                if a.hi > 0 then hi = math.max(hi or a.hi, a.hi) else open = true end
+            end
+        end
+        return lo, hi, open
+    end
+    local lo, hi, open = Range(function(n, w) return n == w end)
+    if not lo and not onlyName then
+        lo, hi, open = Range(function(n, w) return #w >= 6 and n:find(w, 1, true) ~= nil end)
+    end
+    return lo, hi, open
+end
+
+local function ApplyLFG()
+    local need = false
+    for _, d in ipairs(All()) do
+        if d.noLevel then need = true break end
+    end
+    if not need or lfg.done or lfg.tries >= 8 then return end
+    if lfg.at and GetTime() - lfg.at < 10 then return end
+    lfg.at, lfg.tries = GetTime(), lfg.tries + 1
+    local acts = ScanLFG()
+    if not acts or #acts == 0 then return end
+    lfg.done = true
+    for _, d in ipairs(All()) do
+        if d.noLevel then
+            local lo, hi, open = LFGRange(d, acts)
+            local from = "game"
+            if not lo and d.area then
+                -- a wing the finder doesn't list alone: the whole dungeon's range
+                lo, hi, open = LFGRange(d, acts, d.area)
+                from = "gameArea"
+            end
+            if lo then
+                d.min, d.max = lo, hi or lo
+                d.maxOpen = (not hi and open) or nil
+                d.noLevel, d.levelFrom = nil, from
+            end
+        end
+    end
+end
+
+-- "13-18", "55+" or nil when no level is known
+function D:LevelText(d)
+    if not d or d.noLevel then return nil end
+    if d.maxOpen then return d.min .. "+" end
+    if d.min == d.max then return tostring(d.min) end
+    return d.min .. "-" .. d.max
+end
+
+-- (2.2.0) The highest level a dungeon is for: an open range ("55+") has
+-- max = min, so it runs to the game's max player level.
+function D:Top(d)
+    if not d then return 0 end
+    if not d.maxOpen then return d.max or 0 end
+    local top
+    if GetMaxPlayerLevel then
+        local ok, lvl = pcall(GetMaxPlayerLevel)
+        if ok and TRM.IsNumber(lvl) and lvl > 0 then top = lvl end
+    end
+    if not top and TRM.IsNumber(MAX_PLAYER_LEVEL) and MAX_PLAYER_LEVEL > 0 then top = MAX_PLAYER_LEVEL end
+    return math.max(d.max or 0, top or 0)
+end
+
+-- Raids show only when the gear settings include raids.
+local function RaidsOn()
+    local ok, g = pcall(TRM.GearSettings, TRM)
+    return ok and type(g) == "table" and g.raids and true or false
+end
+D.RaidsOn = RaidsOn
+
+-- Every dungeon (raids too when the gear settings include them): known
+-- levels first, lowest first, then by name; raids after the dungeons.
+-- withRaids = true: raids whatever the setting.
+function D:List(withRaids)
+    ApplyLFG()
+    local raids = withRaids or RaidsOn()
     local list = {}
-    for _, d in ipairs(All()) do list[#list + 1] = d end
+    for _, d in ipairs(All()) do
+        if raids or not d.raid then list[#list + 1] = d end
+    end
     table.sort(list, function(a, b)
+        if (a.raid and 1 or 0) ~= (b.raid and 1 or 0) then return not a.raid end
+        if (a.noLevel and 1 or 0) ~= (b.noLevel and 1 or 0) then return not a.noLevel end
         if a.min ~= b.min then return a.min < b.min end
+        if a.max ~= b.max then return a.max < b.max end
         return a.name < b.name
     end)
     return list
+end
+
+-- (2.2.0) Icons: a hand-picked game icon per dungeon (Data/Dungeons.lua
+-- DD.icons: an art choice, not data), else a map.
+D.MAP_ICON = "Interface\\Icons\\INV_Misc_Map_01"
+D.BAG_ICON = "Interface\\Icons\\INV_Misc_Bag_08"
+D.SKULL_ICON = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01"
+function D:Icon(d)
+    if not d then return D.MAP_ICON end
+    local icons = Data().icons or {}
+    local name = icons[d.key] or (d.zone and icons[d.zone])
+    return name and ("Interface\\Icons\\" .. name) or D.MAP_ICON
 end
 
 function D:Find(dungeonKey)
@@ -464,25 +668,49 @@ function D:BossIndex()
     return idx
 end
 
+-- (2.2.0) Is this pull's zone (Norm'd) this dungeon? Its name, its whole
+-- dungeon (a wing's area) or the old journal name, loosely, either way round.
+local function InZone(d, zone)
+    if zone == "" then return false end
+    for _, n in ipairs({ d.name, d.area, d.fdj }) do
+        local dn = Norm(n)
+        if dn ~= "" and (zone:find(dn, 1, true) or dn:find(zone, 1, true)) then return true end
+    end
+    return false
+end
+
+-- A boss of this dungeon may count for this pull: in its own zone. With no
+-- zone known, a hand-made boss counts; a generated dungeon's "bosses" (any
+-- NPC with 2+ drops there: trash too, and outdoor mobs can share the name)
+-- only inside an instance.
+local function Counts(d, zone, inInstance)
+    if zone ~= "" then return InZone(d, zone) end
+    return not d.generated or inInstance
+end
+
 -- The boss fought in a pull, if any: the farm target first, then any known
--- boss among the enemies (the one in this zone when two share a name).
+-- boss among the enemies, only where it can be that boss (Counts).
 function D:BossInPull(p)
     if not (p and p.enemyNames) then return nil end
     local idx = self:BossIndex()
     local tBoss, tDungeon = self:Target()
-    local zone = (p.zone or ""):lower()
+    local zone = Norm(p.zone)
+    local inInstance = false
+    if IsInInstance then
+        local ok, inside = pcall(IsInInstance)
+        inInstance = ok and inside == true
+    end
     for _, n in ipairs(p.enemyNames) do
         local k = n:lower()
-        if tBoss and k == tBoss.name:lower() then return tBoss, tDungeon end
+        if tBoss and k == tBoss.name:lower() and Counts(tDungeon, zone, inInstance) then return tBoss, tDungeon end
     end
     for _, n in ipairs(p.enemyNames) do
         local hits = idx[n:lower()]
         if hits then
+            -- no fallback to another zone's boss
             for _, h in ipairs(hits) do
-                local dn = (h.dungeon.name or ""):lower()
-                if zone ~= "" and (zone:find(dn, 1, true) or dn:find(zone, 1, true)) then return h.boss, h.dungeon end
+                if Counts(h.dungeon, zone, inInstance) then return h.boss, h.dungeon end
             end
-            return hits[1].boss, hits[1].dungeon
         end
     end
 end
@@ -515,10 +743,80 @@ function D:OnPullEnd(p)
 end
 
 -------------------------------------------------------------------------------
--- Loot worth having: Spirit / HP5 items this boss drops that the gear
--- database knows. Uses the item sources ("Boss, Dungeon") and, when the
--- DungeonJournal addon is loaded, its boss loot tables.
+-- (2.2.0) A boss's drops, from TRC's own item database: the items whose
+-- dropping NPC has the boss's name (loosely) inside the dungeon's zone; a
+-- "Trash drops" list is the zone's trash / several-mobs drops. Built once
+-- per boss; items only the drop log saw are added by D:LootTable.
 -------------------------------------------------------------------------------
+local bossItems = {}
+
+local function BossItemIds(dungeon, boss)
+    local key = D.BossKey(dungeon.key, boss.name)
+    local hit = bossItems[key]
+    if hit then return hit end
+    local IS = TRM.ItemSource
+    local out, seen = {}, {}
+    local function add(id)
+        if type(id) == "number" and not seen[id] then
+            seen[id] = true
+            out[#out + 1] = id
+        end
+    end
+    if IS then
+        local zones = Zones(dungeon)
+        -- the drops of these NPCs placed in this dungeon's zone
+        local function npcDrops(npcs)
+            for _, npc in ipairs(npcs) do
+                for _, id in ipairs(IS:ItemsForNpc(npc)) do
+                    for _, e in ipairs(IS:Get(id)) do
+                        if e.kind == "drop" and e.npcId == npc and zones[e.zoneId] then add(id) break end
+                    end
+                end
+            end
+        end
+        if boss.trash then
+            for zid in pairs(zones) do
+                for _, id in ipairs(IS:ItemsForZone(zid)) do add(id) end
+            end
+            -- (2.2.0) NPCs with a single drop there (trash, rares)
+            npcDrops(dungeon.trashNpcs or {})
+        else
+            -- (2.2.0) the boss's own NPC when the data names it, else its name
+            local npcs = boss.npc and { boss.npc } or IS:NpcIdsByName(boss.name)
+            -- first the drops placed in this dungeon's zone...
+            npcDrops(npcs)
+            -- ...else the name alone (a zone named differently in the data)
+            if #out == 0 then
+                for _, npc in ipairs(npcs) do
+                    for _, id in ipairs(IS:ItemsForNpc(npc)) do add(id) end
+                end
+            end
+        end
+    end
+    bossItems[key] = out
+    return out
+end
+
+-- (2.2.0) TRM.Sources ("Boss, Dungeon") by lowercase boss name, built once:
+-- the Wishlist asks every boss of every dungeon, so no full scan per boss.
+local sourcesByBoss
+local function SourceIdsFor(name)
+    if not sourcesByBoss then
+        sourcesByBoss = {}
+        for id, src in pairs(TRM.Sources or {}) do
+            local b = type(src) == "string" and src:match("^(.-),")
+            if b then
+                local k = b:lower()
+                sourcesByBoss[k] = sourcesByBoss[k] or {}
+                table.insert(sourcesByBoss[k], id)
+            end
+        end
+    end
+    return sourcesByBoss[(name or ""):lower()] or {}
+end
+
+-- Loot worth having: Spirit / HP5 items this boss drops that the gear
+-- database knows (our source list "Boss, Dungeon" and the item database).
 function D:Loot(dungeon, boss)
     local found, seen = {}, {}
     local items = TRM.db.items or {}
@@ -528,143 +826,121 @@ function D:Loot(dungeon, boss)
         local s = items[id]
         found[#found + 1] = { id = id, spi = s[1] or 0, hp5 = s[6] or 0 }
     end
-    local want = boss.name:lower()
-    for id, src in pairs(TRM.Sources or {}) do
-        local b = type(src) == "string" and src:match("^(.-),")
-        if b and b:lower() == want then add(id) end
-    end
-    local fdj = _G.ForeverDungeonJournal_NS
-    local db = fdj and fdj.DB and fdj.DB[dungeon.fdj or dungeon.name]
-    if db and db.bosses then
-        for _, b in ipairs(db.bosses) do
-            if b.name and b.name:lower() == want then
-                for _, l in ipairs(b.loot or {}) do
-                    if type(l[1]) == "number" then add(l[1]) end
-                end
-            end
-        end
-    end
+    for _, id in ipairs(SourceIdsFor(boss.name)) do add(id) end
+    for _, id in ipairs(BossItemIds(dungeon, boss)) do add(id) end
     table.sort(found, function(a, b) return a.spi + a.hp5 * 2 > b.spi + b.hp5 * 2 end)
     return found
 end
 
--- OneForAll's drop chances for a boss: { [itemID] = percent } or nil. Indexed
--- once by loose names; a boss whose dungeon is named differently there is
--- still found by its own name.
-local chanceIndex, chanceByBoss
+-- (2.2.0) Drop chances measured by TRC's own drop log (TRM.DropLog):
+-- { [itemID] = percent }, looted kills; nil when no kill is logged yet.
 function D:ChanceTable(dungeon, boss)
-    local ofa = _G.OneForAll
-    local t = ofa and ofa.DUNGEON_DROP_CHANCE
-    if type(t) ~= "table" then return nil end
-    if not chanceIndex then
-        chanceIndex, chanceByBoss = {}, {}
-        for dn, bosses in pairs(t) do
-            if type(bosses) == "table" then
-                local nd = Norm(dn)
-                chanceIndex[nd] = chanceIndex[nd] or {}
-                for bn, items in pairs(bosses) do
-                    if type(items) == "table" then
-                        local nb = Norm(bn)
-                        chanceIndex[nd][nb] = items
-                        chanceByBoss[nb] = chanceByBoss[nb] or items
-                    end
-                end
-            end
-        end
-    end
-    local nb = Norm(boss.name)
-    for _, dn in ipairs({ dungeon.fdj, dungeon.name, dungeon.key }) do
-        local d = dn and chanceIndex[Norm(dn)]
-        if d and d[nb] then return d[nb] end
-    end
-    return chanceByBoss[nb]
+    local DL = TRM.DropLog
+    if not (DL and boss and not boss.trash) then return nil end
+    local kills, items = DL:ForName(boss.name)
+    if kills == 0 then return nil end
+    local t = {}
+    for id, c in pairs(items) do t[id] = c / kills * 100 end
+    return t, kills, items
 end
 
--- DungeonJournal's record of a boss (npcID, displayID, loot), by name.
-function D:JournalBoss(dungeon, boss)
-    local fdj = _G.ForeverDungeonJournal_NS
-    local db = fdj and fdj.DB and fdj.DB[dungeon.fdj or dungeon.name]
-    local want = Norm(boss.name)
-    for _, b in ipairs(db and db.bosses or {}) do
-        if b.name and Norm(b.name) == want then return b end
-        for _, a in ipairs(b.aliases or {}) do
-            if Norm(a) == want then return b end
-        end
-    end
+-- (2.2.0) No other add-on's journal is read: kept for callers, always nil.
+function D:JournalBoss()
+    return nil
 end
 
 -- (1.8.3) Trash drops, the recipe tab, a loot chest: a list, not a boss to beat.
-function D:IsList(dungeon, boss)
+function D:IsList(_, boss)
     if not boss then return false end
-    if boss.trash or boss.recipeTab or boss.lootChest then return true end
-    local b = dungeon and self:JournalBoss(dungeon, boss)
-    return b and (b.trash or b.recipeTab or b.lootChest) and true or false
+    return (boss.trash or boss.recipeTab or boss.lootChest) and true or false
 end
 
--- Put the boss's portrait on a texture: DungeonJournal's baked picture when it
--- has one, else the game draws it from the creature's look. False when no look
--- is known (the caller keeps its own icon).
-function D:Portrait(texture, dungeon, boss)
-    local fdj = _G.ForeverDungeonJournal_NS
-    local b = fdj and self:JournalBoss(dungeon, boss)
-    if not b then return false end
-    -- (1.8.3) the lists that aren't a boss: DungeonJournal's own icons
-    local special = b.recipeTab and "Interface\\Icons\\INV_Scroll_05"
-        or b.lootChest and "Interface\\Icons\\INV_Box_01"
-        or b.trash and "Interface\\AddOns\\ForeverDungeonJournal\\Media\\TrashDropsIcon"
-    if special then
-        texture:SetTexture(special)
-        texture:SetTexCoord(0, 1, 0, 1)
-        return true
-    end
-    local display = b.displayID
-    if type(display) ~= "number" and fdj.STATIC_DISPLAY_IDS and b.npcID then
-        display = fdj.STATIC_DISPLAY_IDS[b.npcID]
-    end
-    if type(display) ~= "number" then return false end
-    texture:SetTexCoord(0, 1, 0, 1)
-    if fdj.SetBakedPortrait then
-        local ok, done = pcall(fdj.SetBakedPortrait, texture, display)
-        if ok and done then return true end
-    end
-    if SetPortraitTextureFromCreatureDisplayID then
-        local ok = pcall(SetPortraitTextureFromCreatureDisplayID, texture, display)
-        if ok then return true end
-    end
-    return false
+-- (2.2.0) Portraits: TRC's own icons only. A list gets the game's bag icon;
+-- a boss returns false and the caller keeps its own icon.
+function D:Portrait(texture, _, boss)
+    if not (texture and boss) then return false end
+    local special = boss.recipeTab and "Interface\\Icons\\INV_Scroll_05"
+        or boss.lootChest and "Interface\\Icons\\INV_Box_01"
+        or boss.trash and "Interface\\Icons\\INV_Misc_Bag_08"
+    if not special then return false end
+    texture:SetTexture(special)
+    texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    return true
 end
 
--- The boss's whole loot table, read live from the add-ons that keep one
--- (nothing copied): the drops from DungeonJournal (Exehn), the drop chances
--- from OneForAll (Smoergi). Either alone is enough.
--- Returns { { id, name, slot, chance, recipe }, ... }, gear first by chance.
+-- (2.2.0) A boss's icon without a portrait: the icon of its most notable drop
+-- (best quality in TRC's item database, else its first known drop); a list
+-- gets a bag, scroll or box; nothing known, a skull. Returns the icon and,
+-- when the client has not sent that item yet, its id (ask for it and redraw).
+local bossIcons = {}
+local QUESTION_FILE = 134400        -- INV_Misc_QuestionMark: an item not loaded yet
+local function ItemIcon(id)
+    local get = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+    if not (get and type(id) == "number") then return nil end
+    local ok, icon = pcall(get, id)
+    if not ok or not icon or icon == QUESTION_FILE or icon == "Interface\\Icons\\INV_Misc_QuestionMark" then return nil end
+    return icon
+end
+D.ItemIcon = ItemIcon
+
+function D:BossIcon(dungeon, boss)
+    if not boss then return D:Icon(dungeon) end
+    if boss.recipeTab then return "Interface\\Icons\\INV_Scroll_05" end
+    if boss.lootChest then return "Interface\\Icons\\INV_Box_01" end
+    if boss.trash then return D.BAG_ICON end
+    local key = dungeon and D.BossKey(dungeon.key, boss.name) or boss.name
+    local hit = bossIcons[key]
+    if hit then return hit end
+    local want = boss.item
+    if not want and dungeon then
+        local best, bestQ
+        for _, id in ipairs(BossItemIds(dungeon, boss)) do
+            local _, _, q = TRM.API.GetItemInfo(id)
+            if not best or (q and q > (bestQ or -1)) then best, bestQ = id, q end
+        end
+        want = best
+    end
+    local icon = ItemIcon(want)
+    if icon then
+        bossIcons[key] = icon
+        return icon
+    end
+    return D.SKULL_ICON, want
+end
+
+-- The boss's whole loot table: TRC's item database, plus what the drop log
+-- saw on its corpse; the chance is the drop log's own measure.
+-- Returns { { id, name, slot, chance, seen, kills, recipe }, ... }, gear first by chance.
 function D:LootTable(dungeon, boss)
     local list, seen = {}, {}
-    local chances = self:ChanceTable(dungeon, boss)
-    local function Chance(id)
-        local c = chances and chances[id]
-        if type(c) == "number" then return c end
-    end
-    local function add(id, name, slot)
+    local chances, kills, counts = self:ChanceTable(dungeon, boss)
+    local info = GetItemInfoInstant or (C_Item and C_Item.GetItemInfoInstant)
+    local function add(id)
         if type(id) ~= "number" or seen[id] then return end
         seen[id] = true
-        slot = type(slot) == "string" and slot or nil
-        -- (1.8.3) "Recipe, ..." and also Blueprint / Plans / Pattern / Formula...
-        local recipe = slot and (slot:find("^Recipe") or slot:find("^Blueprint")) ~= nil
+        local name = TRM.API.GetItemInfo(id)
+        local slot, recipe
+        if info then
+            local ok, _, _, subType, equipLoc, _, classID = pcall(info, id)
+            if ok then
+                -- (2.2.0) class 9 = Recipe (Pattern, Plans, Formula, Schematic...)
+                recipe = classID == 9
+                slot = (equipLoc and equipLoc ~= "" and _G[equipLoc]) or subType
+            end
+        end
         if not recipe and type(name) == "string" then
             for _, w in ipairs({ "Recipe", "Pattern", "Plans", "Formula", "Schematic", "Manual", "Blueprint", "Design" }) do
                 if name:find("^" .. w .. ":") then recipe = true break end
             end
         end
-        -- (1.8.1) drops only OneForAll knows have no slot text: ask its recipe list
-        if not recipe and TRM.Craft and TRM.Craft:ForRecipe(id) then recipe = true end
-        recipe = recipe and true or false
-        list[#list + 1] = { id = id, name = name, slot = slot, chance = Chance(id), recipe = recipe }
+        list[#list + 1] = { id = id, name = name, slot = type(slot) == "string" and slot or nil,
+            chance = chances and (chances[id] or 0) or nil, seen = counts and counts[id] or 0, kills = kills,
+            recipe = recipe and true or false }
     end
-    local jb = self:JournalBoss(dungeon, boss)
-    for _, l in ipairs(jb and jb.loot or {}) do add(l[1], l[2], l[3]) end
-    -- drops OneForAll knows that DungeonJournal doesn't (or OneForAll alone)
-    for id in pairs(chances or {}) do add(id) end
+    for _, id in ipairs(BossItemIds(dungeon, boss)) do add(id) end
+    for _, id in ipairs(SourceIdsFor(boss.name)) do add(id) end
+    -- drops the log saw that the database doesn't list
+    for id in pairs(counts or {}) do add(id) end
     table.sort(list, function(a, b)
         if a.recipe ~= b.recipe then return not a.recipe end
         if (a.chance or -1) ~= (b.chance or -1) then return (a.chance or -1) > (b.chance or -1) end
@@ -673,7 +949,109 @@ function D:LootTable(dungeon, boss)
     return list
 end
 
+-- "Drops: TRC's item database (wowsims). Chances: measured by you over 12 looted kills."
+function D:LootSourceText(dungeon, boss)
+    local _, kills = self:ChanceTable(dungeon, boss)
+    local s = L2("Drops: TRC's item database (wowsims)", "Drops: banco de itens do TRC (wowsims)")
+    if boss and boss.trash then return s end
+    if kills then
+        return s .. string.format(L2(". Chances: measured by you over %d looted kills.", ". Chances: medidas por você em %d mortes saqueadas."), kills)
+    end
+    return s .. L2(". Chances: no kills logged yet (loot the boss and TRC counts it).", ". Chances: nenhuma morte registrada ainda (saqueie o chefe e o TRC conta).")
+end
+
+-------------------------------------------------------------------------------
+-- (2.2.0) Saves from 2.1.0 keyed the journal's dungeons "fdj:<Name>"; those
+-- dungeons are now "z<zone>[_wing]" entries. Once per character: the farm
+-- target, the farm queue, the farm session and the boss tries move to the new
+-- keys, matched by D.Norm of the dungeon (or its whole dungeon, for a wing)
+-- and of the boss; what has no match is dropped. Hand-made keys never changed.
+-------------------------------------------------------------------------------
+local MIGRATE_VERSION = 1
+
+local function NewKey(oldKey, bossName)
+    if type(oldKey) ~= "string" or oldKey:sub(1, 4) ~= "fdj:" then return oldKey, bossName end
+    if type(bossName) ~= "string" then return nil end
+    local dn, bn = Norm(oldKey:sub(5)), Norm(bossName)
+    if dn == "" or bn == "" then return nil end
+    for _, d in ipairs(All()) do
+        if Norm(d.name) == dn or Norm(d.area) == dn or Norm(d.fdj) == dn then
+            for _, b in ipairs(d.bosses or {}) do
+                if not b.trash and SameBoss(bn, Norm(b.name)) then return d.key, b.name end
+            end
+        end
+    end
+    return nil
+end
+
+local function MigrateKeys()
+    local c = TRM.char
+    if type(c) ~= "table" or (c.dungeonKeysV or 0) >= MIGRATE_VERSION then return end
+    -- without the item database the new keys aren't known: try next login
+    if type(TRM.ItemDB) ~= "table" or not TRM.ItemSource then return end
+    -- farm target
+    local t = c.farmTarget
+    if type(t) == "table" then
+        local k, b = NewKey(t.dungeon, t.boss)
+        if k then t.dungeon, t.boss = k, b else c.farmTarget, c.farmItem = nil, nil end
+    end
+    -- farm queue (no duplicates after the move)
+    if type(c.farmQueue) == "table" then
+        local q, seen = {}, {}
+        for _, e in ipairs(c.farmQueue) do
+            local k, b
+            if type(e) == "table" then k, b = NewKey(e.dungeon, e.boss) end
+            if k and b and not seen[D.BossKey(k, b)] then
+                seen[D.BossKey(k, b)] = true
+                e.dungeon, e.boss = k, b
+                q[#q + 1] = e
+            end
+        end
+        c.farmQueue = q
+    end
+    -- farm session
+    local s = c.farmSession
+    if type(s) == "table" and s.dungeon then
+        local k, b = NewKey(s.dungeon, s.boss)
+        if k and b then
+            s.dungeon, s.boss, s.key = k, b, D.BossKey(k, b)
+        else
+            c.farmSession = nil
+        end
+    end
+    -- boss tries: "fdj:<Name>/<Boss>" -> "<key>/<Boss>", newest first, 20 kept
+    if type(c.dungeonLog) == "table" then
+        local moved = {}
+        for key in pairs(c.dungeonLog) do
+            if type(key) == "string" and key:sub(1, 4) == "fdj:" then moved[#moved + 1] = key end
+        end
+        table.sort(moved)
+        for _, key in ipairs(moved) do
+            local log = c.dungeonLog[key]
+            c.dungeonLog[key] = nil
+            local slash = key:find("/", 5, true)
+            local k, b
+            if slash and type(log) == "table" then k, b = NewKey(key:sub(1, slash - 1), key:sub(slash + 1)) end
+            if k and b then
+                local nk = D.BossKey(k, b)
+                local dest = c.dungeonLog[nk]
+                if type(dest) ~= "table" then
+                    c.dungeonLog[nk] = log
+                else
+                    for _, a in ipairs(log) do dest[#dest + 1] = a end
+                    table.sort(dest, function(x, y) return (x.t or 0) > (y.t or 0) end)
+                    while #dest > 20 do table.remove(dest) end
+                end
+            end
+        end
+    end
+    c.dungeonKeysV = MIGRATE_VERSION
+end
+
 function TRM:InitDungeons()
+    TRM:Safe("dungeon keys", MigrateKeys)
+    -- (2.2.0) the drop log measures drop chances from your own loot
+    if TRM.DropLog then TRM:Safe("drop log", TRM.DropLog.Init, TRM.DropLog) end
     if self.OnPullEnd and hooksecurefunc then
         hooksecurefunc(self, "OnPullEnd", function(_, p) TRM:Safe("dungeon attempt", D.OnPullEnd, D, p) end)
     end

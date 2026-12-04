@@ -507,6 +507,7 @@ end
 S.KNOWN = {
     ["Krol'dok Battlegear"] = {
         name = "Krol'dok Battlegear", total = 5,
+        zone = "Krol'dok Stronghold",      -- (2.2.0) where its pieces drop (TRC's item database)
         pieces = { "Krol'dok Warplate Helmet", "Krol'dok Warplate Pauldrons", "Krol'dok Warplate Chest",
             "Krol'dok Warplate Legplates", "Krol'dok Warplate Gauntlets" },
         bonuses = {
@@ -530,23 +531,25 @@ end
 -------------------------------------------------------------------------------
 -- A whole set against what you wear in its slots ("Krol'dok or more Spirit?")
 -------------------------------------------------------------------------------
--- Item IDs of a set's pieces: from the add-on's item sources and, when
--- Questie's database is installed, by name.
+-- Item IDs of a set's pieces, by name: the add-on's item sources and
+-- (2.2.0) the drops of the set's zone in TRC's item database (no other
+-- add-on is asked).
 local function PieceIDs(si)
     local ids, seen = {}, {}
     local want = {}
     for _, n in ipairs(si.pieces) do want[n:lower()] = true end
-    local IDB = rawget(_G, "ItemDB")
-    if type(IDB) == "table" and type(IDB.IdsByName) == "function" then
-        for _, n in ipairs(si.pieces) do
-            local ok, list = pcall(IDB.IdsByName, n)
-            if ok and type(list) == "table" then
-                for _, id in ipairs(list) do
-                    if not seen[id] then seen[id] = true ids[#ids + 1] = id end
+    local IS = TRM.ItemSource
+    local zone = si.zone or (S.KNOWN[si.name or ""] and S.KNOWN[si.name].zone)
+    if IS and zone then
+        for _, zid in ipairs(IS:ZoneIdsByName(zone)) do
+            for _, id in ipairs(IS:ItemsDroppedInZone(zid)) do
+                local name = not seen[id] and TRM.API.GetItemInfo(id)
+                if name and want[name:lower()] then
+                    seen[id] = true
+                    ids[#ids + 1] = id
+                elseif not name and not seen[id] and C_Item and C_Item.RequestLoadItemDataByID then
+                    C_Item.RequestLoadItemDataByID(id)   -- named next time
                 end
-            elseif ok and type(list) == "number" and not seen[list] then
-                seen[list] = true
-                ids[#ids + 1] = list
             end
         end
     end

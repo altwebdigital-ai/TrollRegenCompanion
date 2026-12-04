@@ -1,0 +1,46 @@
+<!-- Troll Regen Companion - Copyright (c) 2026 Azr. All rights reserved. Inspired by KallTorak. See LICENSE.txt.
+
+     Key bindings for the mark ring and the marker bar (Markers.lua). NOT listed
+     in the .toc: the client loads Bindings.xml from the addon's root by itself.
+
+     * The two ring keys come first (the ring is the main way to mark):
+       "Marker wheel (hold)": press = the ring at the cursor, release over an
+       icon = that mark (both on secure buttons, so it works in combat);
+       "Ground marker wheel": press = the ground marker ring, press again = close.
+
+     * category: Blizzard's Keybindings page titles the section with
+       _G[category] (Keybindings.lua, GetBindingCategoryName), so every row
+       sits under BINDING_HEADER_TROLLREGEN, set in Markers.lua.
+     * "CLICK <Button>:LeftButton": the key clicks the secure button of that
+       name, so it works in combat. The buttons are made in Markers.lua and the
+       row labels are the BINDING_NAME_CLICK ... globals set there.
+     * The names are saved with the player's keys: renaming one unbinds it.
+     * No default keys: nothing can clash with the player's own. -->
+<Bindings>
+	<Binding name="CLICK TrollRegenMarkWheel:LeftButton" category="BINDING_HEADER_TROLLREGEN">
+	</Binding>
+	<Binding name="CLICK TrollRegenGroundWheel:LeftButton" category="BINDING_HEADER_TROLLREGEN">
+	</Binding>
+	<Binding name="CLICK TrollRegenMarksToggle:LeftButton" category="BINDING_HEADER_TROLLREGEN">
+	</Binding>
+	<Binding name="CLICK TrollRegenMarkSkull:LeftButton" category="BINDING_HEADER_TROLLREGEN">
+	</Binding>
+	<Binding name="CLICK TrollRegenMarkCross:LeftButton" category="BINDING_HEADER_TROLLREGEN">
+	</Binding>
+	<Binding name="CLICK TrollRegenMarkMoon:LeftButton" category="BINDING_HEADER_TROLLREGEN">
+	</Binding>
+	<Binding name="CLICK TrollRegenMarkSquare:LeftButton" category="BINDING_HEADER_TROLLREGEN">
+	</Binding>
+	<Binding name="CLICK TrollRegenMarkClear:LeftButton" category="BINDING_HEADER_TROLLREGEN">
+	</Binding>
+	<Binding name="CLICK TrollRegenWorldMark1:LeftButton" category="BINDING_HEADER_TROLLREGEN">
+	</Binding>
+	<Binding name="CLICK TrollRegenWorldMark2:LeftButton" category="BINDING_HEADER_TROLLREGEN">
+	</Binding>
+	<Binding name="CLICK TrollRegenWorldMark3:LeftButton" category="BINDING_HEADER_TROLLREGEN">
+	</Binding>
+	<Binding name="CLICK TrollRegenWorldMark4:LeftButton" category="BINDING_HEADER_TROLLREGEN">
+	</Binding>
+	<Binding name="CLICK TrollRegenWorldMarkClear:LeftButton" category="BINDING_HEADER_TROLLREGEN">
+	</Binding>
+</Bindings>

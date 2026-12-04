@@ -3,7 +3,7 @@ local ADDON_NAME, TRM = ...
 _G.TrollRegenCompanion = TRM
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
-TRM.version = "2.1.0"
+TRM.version = "2.2.0"
 TRM.color = "|cff3fe08a"
 TRM.MAX_PULLS = 100     -- pull history keeps only the most recent 100
 
@@ -440,9 +440,232 @@ local function NewPull()
     }
 end
 
+-------------------------------------------------------------------------------
+-- (2.2.0) Getting hit. What this client really gives an addon:
+--   UNIT_COMBAT (unit, action, flagText, amount, schoolMask): the action
+--     ("WOUND", "DODGE", "PARRY", "MISS", "BLOCK"...), the flag ("CRITICAL",
+--     "CRUSHING", "BLOCK_REDUCED"...) and the school are plain; only the
+--     amount is secret. So hits and avoids are counted, not summed.
+--   UnitHealth: secret in combat, plain out of it -> health right before the
+--     pull and right after it.
+--   C_DamageMeter: the game's own damage meter, secret in combat, readable
+--     after it -> damage taken for the whole fight (when the meter has it).
+-------------------------------------------------------------------------------
+local HIT_ZERO = { "n", "phys", "dodge", "parry", "miss", "block", "blockPart", "other", "crit", "crush" }
+local function NewHits()
+    local h = {}
+    for _, k in ipairs(HIT_ZERO) do h[k] = 0 end
+    return h
+end
+
+local function PlainString(v)
+    if type(v) ~= "string" then return nil end
+    if issecretvalue and issecretvalue(v) then return nil end
+    return v
+end
+
+-- Health readable out of combat, kept until the next pull starts.
+function TRM:NoteHealth()
+    if self.pull then return end
+    local hp, maxHP = TRM.Health()
+    if hp then
+        self.hpPre, self.hpPreMax, self.hpPreAt = hp, maxHP, GetTime()
+    end
+end
+
+-- One UNIT_COMBAT event on you. Hits that land a moment before combat starts
+-- (the hit that starts it) are held for a second and folded into the pull.
+function TRM:OnUnitCombat(unit, action, flag, _, school)
+    if unit ~= "player" then return end
+    action = PlainString(action)
+    if not action or action == "HEAL" or action == "ENERGIZE" then return end
+    flag = PlainString(flag) or ""
+    local h
+    if self.pull then
+        h = self.pull.hit
+    else
+        local now = GetTime()
+        if not self.hitPre or now - (self.hitPreAt or 0) > 1.5 then
+            self.hitPre = NewHits()
+        end
+        self.hitPreAt = now
+        h = self.hitPre
+    end
+    if not h then return end
+    if action == "WOUND" then
+        -- a WOUND flagged BLOCK / ABSORB / RESIST did no damage (the game's
+        -- own feedback text treats it that way)
+        if flag == "BLOCK" then
+            h.block = h.block + 1
+        elseif flag == "ABSORB" or flag == "RESIST" then
+            h.other = h.other + 1
+        else
+            h.n = h.n + 1
+            if type(school) == "number" and not (issecretvalue and issecretvalue(school)) and school == 1 then
+                h.phys = h.phys + 1
+            end
+            if flag == "BLOCK_REDUCED" then h.blockPart = h.blockPart + 1 end
+            if flag == "CRITICAL" then h.crit = h.crit + 1 end
+            if flag == "CRUSHING" then h.crush = h.crush + 1 end
+        end
+    elseif action == "DODGE" then
+        h.dodge = h.dodge + 1
+    elseif action == "PARRY" then
+        h.parry = h.parry + 1
+    elseif action == "MISS" then
+        h.miss = h.miss + 1
+    elseif action == "BLOCK" then
+        h.block = h.block + 1
+    elseif action == "RESIST" or action == "IMMUNE" or action == "EVADE" or action == "DEFLECT"
+        or action == "REFLECT" or action == "ABSORB" then
+        h.other = h.other + 1
+    end
+end
+
+-- Damage you took in the fight that just ended, from the game's damage
+-- meter. Only a session whose length matches the pull is used. Returns
+-- amount (or nil) and whether trying again later may help.
+local DM_TAKEN = (Enum and Enum.DamageMeterType and Enum.DamageMeterType.DamageTaken) or 7
+local DM_CURRENT = (Enum and Enum.DamageMeterSessionType and Enum.DamageMeterSessionType.Current) or 1
+local function PlayerTaken(session, duration, listedDuration)
+    if type(session) ~= "table" then return nil, true end
+    local d = session.durationSeconds
+    if not TRM.IsNumber(d) then d = listedDuration end
+    if not TRM.IsNumber(d) then return nil, true end
+    if math.abs(d - duration) > math.max(2, duration * 0.2) then return nil, false end
+    local sources = session.combatSources
+    if type(sources) ~= "table" then return nil, true end
+    for _, src in ipairs(sources) do
+        if type(src) == "table" and src.isLocalPlayer == true then
+            local amt = src.totalAmount
+            if TRM.IsNumber(amt) and amt >= 0 then return amt, false end
+            return nil, true      -- still secret
+        end
+    end
+    return nil, false
+end
+
+-- (2.2.0) Meter sessions already read for a pull: an older session never
+-- stands in for a newer pull of about the same length. Filled at login with
+-- the sessions that already exist (SeedMeter), then with each one read.
+local meterUsed = {}
+
+local function MeterList(DM)
+    if not (DM.GetAvailableCombatSessions and DM.GetCombatSessionFromID) then return nil end
+    local ok, list = pcall(DM.GetAvailableCombatSessions)
+    if ok and type(list) == "table" then return list end
+end
+
+local function SessionId(e)
+    local id = type(e) == "table" and e.sessionID
+    if TRM.IsNumber(id) then return id end
+end
+
+function TRM:SeedMeter()
+    local DM = C_DamageMeter
+    local list = DM and MeterList(DM)
+    for _, e in ipairs(list or {}) do
+        local id = SessionId(e)
+        if id then meterUsed[id] = true end
+    end
+end
+
+local function ReadMeter(p)
+    local DM = C_DamageMeter
+    if not (DM and DM.GetCombatSessionFromType) or not p.duration or p.duration <= 0 then return nil, false end
+    if DM.IsDamageMeterAvailable then
+        local ok, avail = pcall(DM.IsDamageMeterAvailable)
+        if ok and avail == false then return nil, false end
+    end
+    local list = MeterList(DM)
+    local retry = false
+    local ok, s = pcall(DM.GetCombatSessionFromType, DM_CURRENT, DM_TAKEN)
+    if ok then
+        local okR, amt, again = pcall(PlayerTaken, s, p.duration)
+        if okR and amt then
+            -- the current session is the newest one: never read it again
+            local id = list and SessionId(list[#list])
+            if id then meterUsed[id] = true end
+            return amt, false
+        end
+        retry = retry or (not okR) or again
+    else
+        retry = true
+    end
+    if list then
+        -- only the newest session not read before; an older one could be
+        -- another pull of the same length (unsure: no number, health is used)
+        for i = #list, 1, -1 do
+            local e = list[i]
+            local id = SessionId(e)
+            if id and not meterUsed[id] then
+                local okS, ss = pcall(DM.GetCombatSessionFromID, id, DM_TAKEN)
+                if okS then
+                    local okR, amt, again = pcall(PlayerTaken, ss, p.duration, e.durationSeconds)
+                    if okR and amt then
+                        meterUsed[id] = true
+                        return amt, false
+                    end
+                    retry = retry or (not okR) or again
+                else
+                    retry = true
+                end
+                break
+            end
+        end
+    end
+    return nil, retry
+end
+
+local METER_RETRY = { 0.5, 1.5, 3, 6 }
+function TRM:ReadPullDamage(p, try)
+    try = try or 0
+    local changed, again = false, false
+    if not p.dmgTaken then
+        local amt
+        amt, again = ReadMeter(p)
+        if amt then
+            p.dmgTaken = math.floor(amt + 0.5)
+            changed = true
+        end
+    end
+    -- the end-of-pull health, if the game still hid it when combat ended
+    -- (only soon after: out-of-combat regen would hide part of the loss)
+    local needHP = not p.hpEnd and not p.died and try < 2
+    if needHP and try > 0 and not self.pull then
+        local hp = TRM.Health()
+        if hp then
+            p.hpEnd, needHP, changed = hp, false, true
+        end
+    end
+    if changed and try > 0 and self.RefreshBook then self:Safe("pull refresh", self.RefreshBook, self) end
+    if (again or needHP) and METER_RETRY[try + 1] and C_Timer and C_Timer.After then
+        C_Timer.After(METER_RETRY[try + 1], function()
+            TRM:Safe("damage taken", TRM.ReadPullDamage, TRM, p, try + 1)
+        end)
+    end
+end
+
 function TRM:StartPull()
     self.pull = NewPull()
     if self:BloodrageActive() then self.pull.bloodrages = 1 end   -- opened with Bloodrage
+    -- (2.2.0) getting hit: hits counted from here, health at the start
+    local now = GetTime()
+    local h = NewHits()
+    if self.hitPre and now - (self.hitPreAt or 0) <= 1.5 then
+        h = self.hitPre               -- the hit that started the fight
+    end
+    self.hitPre = nil
+    self.pull.hit = h
+    -- the last health read out of combat (before the first hit), when it is
+    -- newer than the last pull; else what the game shows now (if it does)
+    if self.hpPre and (self.hpPreAt or 0) >= (self.lastPullEndAt or 0) then
+        self.pull.hpStart, self.pull.maxHP = self.hpPre, self.hpPreMax
+    else
+        local hp, maxHP = TRM.Health()
+        if hp then self.pull.hpStart, self.pull.maxHP = hp, maxHP end
+    end
+    self.hpPre = nil
     self.lastSample = GetTime()
     self:TrackTarget(self.pull)
     if self.OnPullStart then
@@ -464,6 +687,25 @@ function TRM:EndPull()
     p.tickCount = p.ticks or 0
     p.ticks = nil
     p.lastTick = nil
+
+    -- (2.2.0) getting hit: health right after, zero counts left out of the save
+    self.lastPullEndAt = GetTime()
+    if p.died then
+        p.hpEnd = 0
+    else
+        local hp = TRM.Health()
+        if hp then p.hpEnd = hp end
+    end
+    if p.hpEnd then
+        self.hpPre, self.hpPreMax, self.hpPreAt = p.hpEnd, p.maxHP, self.lastPullEndAt
+    end
+    if p.hit and not self.unitCombatOK then
+        p.hit = nil                   -- the event couldn't be registered: nothing was counted
+    elseif p.hit then
+        for k, v in pairs(p.hit) do
+            if k ~= "n" and v == 0 then p.hit[k] = nil end
+        end
+    end
 
     -- Name the pull after the enemy targeted longest; keep the others too.
     local bestName, bestAmt = nil, -1
@@ -495,6 +737,7 @@ function TRM:EndPull()
         s.effective = s.effective + p.effective
         s.potential = s.potential + p.potential
     end
+    self:Safe("damage taken", self.ReadPullDamage, self, p, 0)
     if self.OnPullEnd then
         self:OnPullEnd(p)
     end
@@ -688,6 +931,15 @@ ev:SetScript("OnEvent", function(_, event, arg1, ...)
         if not pcall(ev.RegisterUnitEvent, ev, "UNIT_SPELLCAST_SUCCEEDED", "player") then
             pcall(ev.RegisterEvent, ev, "UNIT_SPELLCAST_SUCCEEDED")
         end
+        -- (2.2.0) getting hit: hits and avoids on you, health out of combat
+        TRM.unitCombatOK = pcall(ev.RegisterUnitEvent, ev, "UNIT_COMBAT", "player") or pcall(ev.RegisterEvent, ev, "UNIT_COMBAT")
+        if not pcall(ev.RegisterUnitEvent, ev, "UNIT_HEALTH", "player") then
+            pcall(ev.RegisterEvent, ev, "UNIT_HEALTH")
+        end
+        if not pcall(ev.RegisterUnitEvent, ev, "UNIT_MAXHEALTH", "player") then
+            pcall(ev.RegisterEvent, ev, "UNIT_MAXHEALTH")
+        end
+        TRM:NoteHealth()
         TRM.ready = true
         if TRM.InitHUD then TRM:Safe("window setup", TRM.InitHUD, TRM) end
         if TRM.InitCharacterPanel then TRM:Safe("character panel", TRM.InitCharacterPanel, TRM) end
@@ -695,6 +947,7 @@ ev:SetScript("OnEvent", function(_, event, arg1, ...)
         if TRM.InitMinimap then TRM:Safe("minimap button", TRM.InitMinimap, TRM) end
         if TRM.InitTooltip then TRM:Safe("item tooltips", TRM.InitTooltip, TRM) end
         if TRM.InitOptions then TRM:Safe("options", TRM.InitOptions, TRM) end
+        TRM:Safe("damage meter", TRM.SeedMeter, TRM)
         if TRM.InitDungeons then TRM:Safe("dungeons", TRM.InitDungeons, TRM) end
         if TRM.InitWishlist then TRM:Safe("wishlist", TRM.InitWishlist, TRM) end
         -- a file with a Lua error never finishes loading: say which, once
@@ -725,6 +978,10 @@ ev:SetScript("OnEvent", function(_, event, arg1, ...)
         if TRM.MarkGearDirty then TRM:MarkGearDirty() end
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         TRM:Safe("bloodrage", TRM.OnSpellCast, TRM, arg1, ...)
+    elseif event == "UNIT_COMBAT" then
+        if arg1 == "player" then TRM:Safe("getting hit", TRM.OnUnitCombat, TRM, arg1, ...) end
+    elseif event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
+        if arg1 == "player" and not TRM.pull then TRM:Safe("health", TRM.NoteHealth, TRM) end
     elseif event == "GET_ITEM_INFO_RECEIVED" then
         if TRM.OnItemInfo then TRM:OnItemInfo() end
         if TRM.OnBookItemInfo then TRM:OnBookItemInfo(arg1, ...) end
@@ -736,7 +993,7 @@ ev:SetScript("OnEvent", function(_, event, arg1, ...)
 end)
 
 -- Files that mark themselves loaded on their last line (TRM.loadedFiles).
-local CHECKED_FILES = { "AH.lua", "Tooltip.lua", "Dungeons.lua", "Data/Dungeons.lua", "Wishlist.lua", "Craft.lua", "Optimize.lua", "Insights.lua", "UI/Book.lua", "Options.lua" }
+local CHECKED_FILES = { "AH.lua", "Tooltip.lua", "Dungeons.lua", "Data/Dungeons.lua", "Wishlist.lua", "Craft.lua", "Optimize.lua", "Insights.lua", "UI/Book.lua", "Options.lua", "Markers.lua", "QuestXP.lua", "Data/ItemDB.lua", "ItemSource.lua", "DropLog.lua" }
 function TRM:MissingFiles()
     local out = {}
     for _, f in ipairs(CHECKED_FILES) do
@@ -815,6 +1072,33 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
         if TRM.CharTabCheck then TRM:CharTabCheck() end
     elseif cmd == "optimize" or cmd == "otimizar" then
         TRM:Optimize()
+    elseif cmd == "marks" or cmd == "mark" or cmd == "marcas" then
+        -- (2.2.0) the marker bar: mobs, ground, pings (keys: Blizzard's Key Bindings page)
+        if TRM.Markers then
+            if msg:find("dclick") or msg:find("double") then TRM.Markers:DoubleClick()
+            elseif msg:find("ring") or msg:find("anel") then TRM.Markers:Wheel()
+            elseif msg:find("reset") then TRM.Markers:Reset() else TRM.Markers:Toggle() end
+        else
+            TRM:Print(L2("Markers.lua isn't loaded: close the game and open it again.", "Markers.lua não carregou: feche o jogo e abra de novo."))
+        end
+    elseif cmd == "questxp" or cmd == "xp" then
+        -- (2.2.0) XP of quests ready to turn in, drawn on the XP bar
+        local Q = TRM.QuestXP
+        if not Q then
+            TRM:Print(L2("QuestXP.lua isn't loaded: close the game and open it again.", "QuestXP.lua não carregou: feche o jogo e abra de novo."))
+        else
+            TRM.db.questXP = TRM.db.questXP or { on = true, all = false }
+            local q = TRM.db.questXP
+            if msg:find("all") or msg:find("todas") then
+                Q:SetAll(not q.all)
+                TRM:Print(q.all and L2("Quest XP: unfinished quests shown too (dimmer).", "XP de missões: as não concluídas também aparecem (mais fracas).")
+                    or L2("Quest XP: only quests ready to turn in.", "XP de missões: só as prontas para entregar."))
+            else
+                Q:SetOn(not q.on)
+                TRM:Print(q.on and L2("Quest XP on the XP bar: on.", "XP de missões na barra de XP: ligado.")
+                    or L2("Quest XP on the XP bar: off.", "XP de missões na barra de XP: desligado."))
+            end
+        end
     elseif cmd == "light" then
         TRM:SetLightMode(not TRM.db.lightMode)
     elseif cmd == "search" or cmd == "find" or cmd == "buscar" then

@@ -48,31 +48,39 @@ TRM.Commands = {
     { group = "Add-on", groupPt = "Addon" },
     { "/trc optimize", "Trim old saved data and free memory", "Limpa dados antigos e libera memória" },
     { "/trc light", "Light mode: slower refresh out of combat", "Modo leve: atualiza mais devagar fora de combate" },
+    { "/trc questxp", "Quest XP on the XP bar: on / off (questxp all = also unfinished quests, dimmer)", "XP de missões na barra de XP: liga / desliga (questxp all = também as não concluídas, mais fraca)" },
+    { "/trc marks", "Marks: double-click a mob for the mark ring (Ctrl = pings); in combat hold the Marker wheel key (Key Bindings > Troll Regen Companion): in combat it marks your TARGET, and letting go in the middle only closes the ring (clear with the Clear the mark key, or click the centre of a ring opened by double-click). marks = the bar, marks ring = open the ring now, marks dclick = double-click on/off, marks reset = bar back to the middle", "Marcas: dois cliques num mob abrem o anel de marcas (Ctrl = pings); em combate segure a tecla Roda de marcas (Teclas de atalho > Troll Regen Companion): em combate ela marca o seu ALVO, e soltar no meio só fecha o anel (tire a marca com a tecla Tirar a marca, ou clique no centro do anel aberto com dois cliques). marks = a barra, marks ring = abre o anel agora, marks dclick = liga/desliga os dois cliques, marks reset = barra volta ao meio" },
     { "/trm status", "Which parts of the add-on loaded (for bug reports)", "Quais partes do addon carregaram (para relatar erro)" },
     { "/trc news", "What's new in this version, again", "As novidades desta versão, de novo" },
     { "/trc lang en|pt", "Switch the language", "Trocar o idioma" },
 }
 
--- (2.1.0) Add-ons that work together with this one, for the Commands tab:
--- { folder (to check it is on), name, what we use it for EN, PT }
+-- (2.2.0) TRC works alone: it reads no other add-on. Its one companion is
+-- Spirit Watch (same author), shown on the Commands tab with on / off.
+-- { folder (to check it is on), name, what it adds EN, PT }
 TRM.WorksWith = {
-    { "SpiritWatch", "Spirit Watch", "Auction house: Spirit and tank upgrades for sale, sellers, prices. Our AH buttons and the tooltip price line open it.",
-        "Casa de leilões: melhorias de Espírito e de tanque à venda, vendedores, preços. Nossos botões de leilão e a linha de preço da descrição abrem ele." },
-    { "Auctionator", "Auctionator", "Does the full auction house scan that Spirit Watch reads.",
-        "Faz a varredura completa da casa de leilões que o Spirit Watch lê." },
-    { "Questie", "Questie", "Quest rewards: the \"From: quest\" filter, Easy upgrades' quests and their map waypoint.",
-        "Recompensas de missão: o filtro \"Origem: missão\", as missões de Melhorias fáceis e o ponto no mapa." },
-    { "OneForAll", "OneForAll", "Crafted upgrades and recipes, reputation rewards, and the drop chances on Target farm.",
-        "Melhorias fabricadas e receitas, recompensas de reputação e as chances de drop no Alvo de farm." },
-    { "ForeverDungeonJournal", "Forever Dungeon Journal", "Every dungeon, its bosses and loot in the Dungeons tab; boss drops for the \"From: drop\" filter.",
-        "Todas as masmorras, chefes e loot na aba Masmorras; drops de chefes para o filtro \"Origem: drop\"." },
-    { "NaowhForever_BiS", "NaowhForever BiS", "Its Protection Warrior pre-raid list joins BiS Set's Gold farm and Raid / Dungeon sets.",
-        "A lista pré-raid de Guerreiro Proteção dele entra nos conjuntos Farm de ouro e Raid / Masmorra do Melhor conjunto." },
-    { "!BugGrabber", "BugGrabber + BugSack", "Catches Lua errors so you can send them when something breaks.",
-        "Guarda os erros de Lua para você enviar quando algo quebrar." },
+    { "SpiritWatch", "Spirit Watch", "Same author. Auction house: Spirit and tank upgrades for sale, sellers, prices. Our AH buttons and the tooltip price line open it.",
+        "Mesmo autor. Casa de leilões: melhorias de Espírito e de tanque à venda, vendedores, preços. Nossos botões de leilão e a linha de preço da descrição abrem ele." },
 }
 
 TRM.Changelog = {
+    { version = "2.2.0", date = "2026-12-04", by = "Azr", itemsPt = {
+        "O TRC funciona sozinho: não lê mais nada do OneForAll, Questie, Naowh, DungeonJournal nem Auctionator. De onde vem cada item (missão, craft, reputação, drop, vendedor) vem do banco de itens do próprio TRC, feito com os dados do wowsims (licença MIT, crédito em THIRD_PARTY_LICENSES.txt).",
+        "As chances de drop agora são medidas por você: o TRC conta os corpos que você saqueia e o que cada um deu, e mostra por exemplo 15% (3/20). Antes de qualquer abate aparece \"nenhuma morte registrada ainda\". Cadeias de missão, coordenadas e retratos dos chefes saíram, porque o banco não tem esses dados.",
+        "Anel de marcas: dois cliques num mob abrem um anel com os 8 ícones no cursor; clique num para marcar. Ctrl + dois cliques abre os pings e uma aba traz as marcas no chão. Em combate, segure a tecla Roda de marcas (Teclas de atalho > Troll Regen Companion), aponte e solte: em combate ela marca o seu ALVO. Soltar no meio só fecha o anel; para tirar uma marca use a tecla Tirar a marca ou clique no centro do anel aberto com dois cliques. A barra de antes continua em /trc marks, e /trc marks ring abre o anel.",
+        "Lutas: novo bloco Levando golpes, com golpes levados, % evitada, dano levado (medidor do jogo ou vida antes e depois) e o Espírito ou HP5 que a sua regen precisava naquela luta. Uma linha de média sobre a lista faz o mesmo para todas as lutas, por inimigo ou por zona.",
+        "A aba Masmorras tem duas colunas: uma lista com todas as masmorras clássicas e do Forever (Shaper's Terrace, Blackmaw Hold e Alcaz Prison inclusive; LBRS e UBRS, as alas de Scarlet Monastery e Dire Maul separadas), com busca e Meu nível, e um card do chefe com nota, o que falta e o seu loot de Espírito primeiro. O resto fica em Detalhes. Os níveis vêm dos dados do TRC ou do localizador de grupos do jogo, nunca chutados.",
+        "A aba Alvo de farm ganhou ícones em tudo: chefe, item, sessão, loot e fila.",
+        "XP das missões na barra de XP: uma parte dourada mostra a XP das missões prontas para entregar, e o mouse na barra mostra o total e o nível que você alcança. Liga e desliga em Opções ou com /trc questxp.",
+    }, items = {
+        "TRC works alone: it no longer reads anything from OneForAll, Questie, Naowh, DungeonJournal or Auctionator. Where each item comes from (quest, craft, reputation, drop, vendor) comes from TRC's own item database, built from wowsims' data (MIT license, credit in THIRD_PARTY_LICENSES.txt).",
+        "Drop chances are now measured by you: TRC counts the corpses you loot and what each one gave, and shows e.g. 15% (3/20). Before any kill it says \"no kills logged yet\". Quest chains, coordinates and boss portraits are gone, as the database doesn't have them.",
+        "Mark ring: double-click a mob to open a ring of the 8 raid icons at the cursor; click one to mark it. Ctrl + double-click opens the pings and a tab holds the ground markers. In combat, hold the Marker wheel key (Key Bindings > Troll Regen Companion), aim and release: in combat it marks your TARGET. Letting go in the middle only closes the ring; to clear a mark use the Clear the mark key or click the centre of a ring opened by double-click. The old bar is still at /trc marks, and /trc marks ring opens the ring.",
+        "Pulls: new Getting hit block with hits taken, avoided %, damage taken (the game's damage meter or health before and after) and the Spirit or HP5 your regen needed for that fight. An average line over the list does the same for all fights, by enemy or by zone.",
+        "The Dungeons tab is two columns: a list of every classic and Forever dungeon (Shaper's Terrace, Blackmaw Hold and Alcaz Prison included; LBRS and UBRS, the Scarlet Monastery and Dire Maul wings apart), with search and My level, and a boss card with grade, what's missing and your Spirit loot first. The rest is under Details. Levels come from TRC's data or the game's group finder, never guessed.",
+        "The Target farm tab has icons everywhere: boss, item, session, loot and queue.",
+        "Quest XP on the XP bar: a gold part shows the XP of the quests ready to turn in, and the mouse over the bar shows the total and the level you reach. On and off in Options or with /trc questxp.",
+    } },
     { version = "2.1.0", date = "2026-12-04", by = "Azr", itemsPt = {
         "Nova aba Alvo de farm: o chefe que você está farmando, o que falta para solar, o item que você quer com a chance de drop (quando o OneForAll informa) e quantas mortes isso dá, um contador de sessão, o loot do chefe e uma fila de próximos alvos. O botão Abrir do card da Início e /trc farm levam até ela.",
         "Melhor conjunto tem dois conjuntos de tanque: Farm de ouro (Espírito, HP5 e Defesa valem em dobro, para puxar sala após sala sozinho) e Raid / Masmorra (seus pesos de tanque, Espírito e HP5 valem um quarto). Eles incluem as peças de tanque das listas do wowsims e do guia do KallTorak, mesmo sem Espírito, e mostram Vigor, Defesa, armadura e bloqueio do conjunto.",

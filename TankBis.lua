@@ -17,9 +17,8 @@ local _, TRM = ...
 --    his level 60 picks and the level 44-45 ones. Items whose ID could not be
 --    confirmed are left out (Garrett Family Crest, Ankh of Life, Vanguard
 --    Legplates, Toy Soldier, Bloodsport Band).
---  * Live, only when those add-ons are on and share their data:
---    NaowhForever's Protection Warrior pre-raid list, OneForAll's pre-raid
---    list. Read at runtime, never copied here.
+--  (2.2.0) No other add-on is read any more: the live NaowhForever and
+--  OneForAll lists are gone, TRC works alone on the two lists above.
 -------------------------------------------------------------------------------
 local T = {}
 TRM.TankBis = T
@@ -42,15 +41,13 @@ T.WOWSIMS = {
 T.KALLTORAK = { 16731, 20521, 9641, 9476, 18382, 280073, 226863, 16724, 226864, 276742,
     10633, 13075, 277242, 18760, 17909, 15806, 17705, 13505, 13173 }
 
--- id -> { "wowsims P1", "KallTorak", ... }: built once, again when a live list shows up
+-- id -> { "wowsims P1", "KallTorak", ... }: built once
 -- raidOnly[id]: listed only by a raid-phase list (wowsims "P1" is phase 1
 -- raid gear), so it hides with the "Include raids" switch off like raid loot
-local labels, liveSig, raidOnly
+local labels, raidOnly
 
 local function Add(map, id, label)
-    if type(id) ~= "number" then return end
-    id = math.abs(id)              -- OneForAll marks the slot's own pick with a minus
-    if id == 0 then return end
+    if type(id) ~= "number" or id <= 0 then return end
     map[id] = map[id] or {}
     for _, l in ipairs(map[id]) do
         if l == label then return end
@@ -58,30 +55,8 @@ local function Add(map, id, label)
     table.insert(map[id], label)
 end
 
--- NaowhForever: _G.NaowhForever.BiSData.specs[i] = { key = "protection-warrior", preRaid = { [invSlot] = { ids } } }
-local function NaowhList()
-    local nf = _G.NaowhForever
-    local specs = type(nf) == "table" and type(nf.BiSData) == "table" and nf.BiSData.specs
-    if type(specs) ~= "table" then return nil end
-    for _, s in ipairs(specs) do
-        if type(s) == "table" and s.key == "protection-warrior" and type(s.preRaid) == "table" then
-            return s.preRaid
-        end
-    end
-end
-
--- OneForAll, only if it shares its lists: BIS_LISTS.WARRIOR.Protection.preraid[slot] = { ids }
-local function OneForAllList()
-    local o = _G.OneForAll
-    local b = type(o) == "table" and type(o.BIS_LISTS) == "table" and o.BIS_LISTS.WARRIOR
-    local p = type(b) == "table" and type(b.Protection) == "table" and b.Protection.preraid
-    return type(p) == "table" and p or nil
-end
-
 function T:Labels()
-    local naowh, ofa = NaowhList(), OneForAllList()
-    local sig = (naowh and "n" or "") .. (ofa and "o" or "")
-    if labels and sig == liveSig then return labels end
+    if labels then return labels end
     local map, notRaid = {}, {}
     for _, set in ipairs(T.WOWSIMS) do
         for _, id in ipairs(set.ids) do
@@ -91,32 +66,11 @@ function T:Labels()
     end
     for _, id in ipairs(T.KALLTORAK) do notRaid[id] = true end
     for _, id in ipairs(T.KALLTORAK) do Add(map, id, "KallTorak") end
-    -- live lists: the slot's own pick and the next two alternatives
-    if naowh then
-        for _, list in pairs(naowh) do
-            if type(list) == "table" then
-                for i = 1, math.min(3, #list) do
-                    Add(map, list[i], "Naowh")
-                    if type(list[i]) == "number" then notRaid[math.abs(list[i])] = true end
-                end
-            end
-        end
-    end
-    if ofa then
-        for _, list in pairs(ofa) do
-            if type(list) == "table" then
-                for i = 1, math.min(3, #list) do
-                    Add(map, list[i], "OneForAll")
-                    if type(list[i]) == "number" then notRaid[math.abs(list[i])] = true end
-                end
-            end
-        end
-    end
     raidOnly = {}
     for id in pairs(map) do
         if not notRaid[id] then raidOnly[id] = true end
     end
-    labels, liveSig = map, sig
+    labels = map
     return map
 end
 

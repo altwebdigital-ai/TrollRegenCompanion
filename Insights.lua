@@ -39,6 +39,147 @@ local function Num(n)
 end
 
 -------------------------------------------------------------------------------
+-- (2.2.0) Getting hit: what a pull asked of your regen.
+--
+-- Measured (Core.lua, per pull): p.hit = hits and avoids counted from
+-- UNIT_COMBAT (amounts stay secret), p.hpStart / p.hpEnd = health right
+-- before and after (out of combat), p.dmgTaken = the game's damage meter.
+-- Derived here, never guessed:
+--   damage basis  need = damage taken / time   (regen alone covers it)
+--   health basis  need = (regen of the fight + health lost) / time
+--                 (regen that ends the fight at the health it started with,
+--                 with the same other heals - a healer, a potion)
+--   Spirit needed = smallest Spirit whose in-combat regen (TRM:Model, with
+--   the HP5) reaches that need; HP5 needed = the same with Spirit held.
+-------------------------------------------------------------------------------
+
+-- Smallest Spirit at which the in-combat model regen reaches `hps`, with
+-- this HP5. 0 when HP5 alone covers it; nil when Spirit can't get there
+-- (not a Troll: no Spirit regen in combat; or far out of reach).
+function TRM:SpiritForHPS(hps, hp5)
+    if not hps then return nil end
+    hp5 = hp5 or 0
+    local function rate(s) return self:Model(s, hp5).combatHPS or 0 end
+    if rate(0) >= hps then return 0 end
+    local hi = 64
+    while rate(hi) < hps do
+        hi = hi * 2
+        if hi > 16384 then return nil end
+    end
+    local lo = 0
+    for _ = 1, 30 do
+        local mid = (lo + hi) / 2
+        if rate(mid) >= hps then hi = mid else lo = mid end
+    end
+    return math.ceil(hi)
+end
+
+-- HP5 at which the in-combat model regen reaches `hps`, with this Spirit.
+function TRM:HP5ForHPS(hps, spirit)
+    if not hps then return nil end
+    local fromSpirit = self:Model(spirit or 0, 0).combatHPS or 0
+    return math.max(0, math.ceil((hps - fromSpirit) * 5))
+end
+
+-- One pull: { hits, attacks, avoided, hitsPerMin, dmg, dtps, lost, basis,
+-- needHPS, covered, needSpirit, needHP5, hadSpirit, hadHP5, ... }; nil for a
+-- pull without the time. noSolve: skip the Spirit / HP5 search (averages).
+function TRM:HitSummary(p, noSolve)
+    local dur = p and p.duration or 0
+    if dur <= 0 then return nil end
+    local s = { dur = dur, regen = p.effective or 0, potential = p.potential or 0,
+        hadSpirit = p.spirit, hadHP5 = p.hp5, hpStart = p.hpStart, hpEnd = p.hpEnd, maxHP = p.maxHP }
+    local h = p.hit
+    if h then
+        local avoided = (h.dodge or 0) + (h.parry or 0) + (h.miss or 0)
+        s.hits = h.n or 0
+        s.avoided = avoided
+        s.attacks = s.hits + avoided + (h.block or 0) + (h.other or 0)
+        s.h = h
+    end
+    if TRM.IsNumber(p.dmgTaken) then
+        s.dmg = p.dmgTaken
+        s.dtps = p.dmgTaken / dur
+    end
+    if TRM.IsNumber(p.hpStart) and TRM.IsNumber(p.hpEnd) then
+        s.lost = p.hpStart - p.hpEnd
+    end
+    -- damage taken is at least the health lost: a smaller meter number (0
+    -- hits and 0 damage, health lost) is not this fight's, so the health
+    -- figures are used instead
+    if s.dmg and s.lost and s.dmg < s.lost then
+        s.dmg, s.dtps = nil, nil
+    end
+    -- hits counted 0 while health or the meter show damage: counting didn't
+    -- work in that fight, so no hit numbers
+    if s.hits == 0 and ((s.dmg or 0) > 0 or (s.lost or 0) > 0) then
+        s.hits, s.avoided, s.attacks, s.h = nil, nil, nil, nil
+    end
+    if s.hits then s.hitsPerMin = s.hits / dur * 60 end
+    if s.dmg then
+        s.basis, s.needHPS = "damage", s.dtps
+    elseif s.lost then
+        s.basis = "health"
+        if s.lost > 0 then
+            s.needHPS = (s.potential + s.lost) / dur
+        else
+            s.covered = true
+        end
+    end
+    if s.needHPS and not noSolve then
+        s.needSpirit = self:SpiritForHPS(s.needHPS, p.hp5 or 0)
+        s.needHP5 = self:HP5ForHPS(s.needHPS, p.spirit or 0)
+    end
+    return s
+end
+
+-- Pulls together, weighted by time; pulls without data are skipped. The
+-- Spirit / HP5 needed are solved with your Spirit and HP5 now.
+function TRM:HitAverage(list)
+    local a = { fights = 0, hitTime = 0, hits = 0, attacks = 0, avoided = 0,
+        dmg = 0, dmgTime = 0, dmgRegen = 0, hpNeed = 0, hpTime = 0, dmgFights = 0, hpFights = 0 }
+    for _, p in ipairs(list or {}) do
+        local s = self:HitSummary(p, true)
+        if s then
+            local used = false
+            if s.hits then
+                a.hits, a.attacks, a.avoided = a.hits + s.hits, a.attacks + s.attacks, a.avoided + s.avoided
+                a.hitTime = a.hitTime + s.dur
+                used = true
+            end
+            if s.dmg then
+                a.dmg, a.dmgTime, a.dmgRegen = a.dmg + s.dmg, a.dmgTime + s.dur, a.dmgRegen + s.regen
+                a.dmgFights = a.dmgFights + 1
+                used = true
+            elseif s.lost then
+                -- a fight that ended higher than it started needed at most the regen it had
+                a.hpNeed = a.hpNeed + s.potential + math.max(0, s.lost)
+                a.hpTime = a.hpTime + s.dur
+                a.hpFights = a.hpFights + 1
+                used = true
+            end
+            if used then a.fights = a.fights + 1 end
+        end
+    end
+    if a.fights == 0 then return nil end
+    if a.hitTime > 0 then a.hitsPerMin = a.hits / a.hitTime * 60 end
+    if a.attacks > 0 then a.avoidPct = a.avoided / a.attacks end
+    if a.dmgTime > 0 then
+        a.basis, a.needHPS, a.dtps, a.needFights = "damage", a.dmg / a.dmgTime, a.dmg / a.dmgTime, a.dmgFights
+        if a.dmg > 0 then a.regenShare = a.dmgRegen / a.dmg end
+    elseif a.hpTime > 0 then
+        a.basis, a.needHPS, a.needFights = "health", a.hpNeed / a.hpTime, a.hpFights
+    end
+    a.haveSpirit = self:GetSpirit() or 0
+    a.haveHP5 = self:GetHP5() or 0
+    if a.needHPS then
+        a.needSpirit = self:SpiritForHPS(a.needHPS, a.haveHP5)
+        a.needHP5 = self:HP5ForHPS(a.needHPS, a.haveSpirit)
+    end
+    return a
+end
+
+-------------------------------------------------------------------------------
 -- Rules
 -------------------------------------------------------------------------------
 local RULES = {}
@@ -290,6 +431,42 @@ RULES[#RULES + 1] = function(_, out)
                     r.armorInSpirit, r.arm100, r.spi10, r.phys, r.fights),
                 string.format("Para você, 100 de armadura valem uns %.0f de Espírito (%.2f contra %.2f hp/s a cada 10 de Espírito), com %.1f de dano físico/s em %d lutas.",
                     r.armorInSpirit, r.arm100, r.spi10, r.phys, r.fights)),
+            weight = 0.5 }
+    end
+end
+
+-- 8. (2.2.0) Getting hit: the Spirit your fights asked for, vs yours.
+RULES[#RULES + 1] = function(pulls, out)
+    local a = TRM:HitAverage(pulls)
+    if not a or not a.needHPS or (a.needFights or 0) < MIN_PULLS then return end
+    local hpm = a.hitsPerMin and string.format(T("%.1f hits a minute, ", "%.1f golpes por minuto, "), a.hitsPerMin) or ""
+    if not a.needSpirit then
+        if TRM.isTroll then return end
+        out[#out + 1] = { key = "hit", tone = "tip", icon = "Interface\\Icons\\Ability_Warrior_DefensiveStance",
+            title = T("Getting hit", "Levando golpes"),
+            text = T(string.format("Your fights (%s%.1f hp/s needed) can only be covered by HP5 here: Spirit doesn't heal in combat unless you are a Troll. About %d HP5.", hpm, a.needHPS, a.needHP5 or 0),
+                string.format("Suas lutas (%s%.1f hp/s necessários) só podem ser cobertas por HP5 aqui: o Espírito não cura em combate se você não for Troll. Uns %d de HP5.", hpm, a.needHPS, a.needHP5 or 0)),
+            weight = 1 }
+        return
+    end
+    local short = a.needSpirit - a.haveSpirit
+    local how = a.basis == "damage" and T("to cover the damage you take", "para cobrir o dano que você leva")
+        or T("to end your fights at the health you started", "para terminar as lutas com a vida do começo")
+    if short > 0 then
+        out[#out + 1] = { key = "hit", tone = "tip", icon = "Interface\\Icons\\Ability_Warrior_DefensiveStance",
+            title = T("Getting hit: more Spirit", "Levando golpes: mais Espírito"),
+            text = T(string.format("Over %d fights (%s%.1f hp/s), regen needs about %d Spirit %s; you have %d. Or about %d HP5 (you have %d).",
+                    a.needFights, hpm, a.needHPS, a.needSpirit, how, a.haveSpirit, a.needHP5 or 0, a.haveHP5),
+                string.format("Em %d lutas (%s%.1f hp/s), a regen precisa de uns %d de Espírito %s; você tem %d. Ou uns %d de HP5 (você tem %d).",
+                    a.needFights, hpm, a.needHPS, a.needSpirit, how, a.haveSpirit, a.needHP5 or 0, a.haveHP5)),
+            weight = 1.5 }
+    else
+        out[#out + 1] = { key = "hit", tone = "good", icon = "Interface\\Icons\\Ability_Warrior_DefensiveStance",
+            title = T("Getting hit: covered", "Levando golpes: coberto"),
+            text = T(string.format("Over %d fights (%s%.1f hp/s), about %d Spirit was enough %s; you have %d.",
+                    a.needFights, hpm, a.needHPS, a.needSpirit, how, a.haveSpirit),
+                string.format("Em %d lutas (%s%.1f hp/s), uns %d de Espírito bastavam %s; você tem %d.",
+                    a.needFights, hpm, a.needHPS, a.needSpirit, how, a.haveSpirit)),
             weight = 0.5 }
     end
 end

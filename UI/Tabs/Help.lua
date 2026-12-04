@@ -95,7 +95,7 @@ local function RefreshCommands(page)
     if TRM.WorksWith then
         local C = _G.C_AddOns
         local isLoaded = (C and C.IsAddOnLoaded) or _G.IsAddOnLoaded
-        items[#items + 1] = { group = "Works together with", groupPt = "Funciona junto com" }
+        items[#items + 1] = { group = "Companion add-on", groupPt = "Addon companheiro" }
         for _, a in ipairs(TRM.WorksWith) do
             local ok, on = false, false
             if isLoaded then ok, on = pcall(isLoaded, a[1]) end

@@ -2,9 +2,8 @@
 ## Title: Troll Regen Companion
 ## Notes: Spirit-stacking Troll warrior companion: in and out of combat regen, pull log, Spirit buffs, Spirit gear, best-in-slot set, crafting and dungeons (the auction house is in Spirit Watch).
 ## Author: Azr (inspired by KallTorak)
-## Version: 2.1.0
+## Version: 2.2.0
 ## IconTexture: Interface\AddOns\TrollRegenCompanion\Art\Logo
-## OptionalDeps: QuestieDB, Questie
 ## SavedVariables: TrollRegenCompanionDB
 ## SavedVariablesPerCharacter: TrollRegenCompanionCharDB
 ## X-Credits: Made by Azr. Inspired by KallTorak and his Regen Troll Warrior guide. Fonts: Cinzel and Alegreya Sans (SIL OFL). Look after GuildOS's Salao.
@@ -18,6 +17,9 @@ Data\Dungeons.lua
 Data\Talents.lua
 Data\Help.lua
 Data\Locale.lua
+Data\ItemDB.lua
+ItemSource.lua
+DropLog.lua
 Core.lua
 Buffs.lua
 Gear.lua
@@ -37,6 +39,8 @@ Minimap.lua
 Optimize.lua
 Insights.lua
 UI\Skin.lua
+Markers.lua
+QuestXP.lua
 UI\HUD.lua
 UI\Book.lua
 UI\Tabs\Pulls.lua

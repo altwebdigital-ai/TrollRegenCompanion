@@ -115,6 +115,81 @@ DD.dungeons = {
     } },
 }
 
+-- (2.2.0) Every other dungeon and raid comes from TRC's item database
+-- (Data/ItemDB.lua DB.instances, wowsims): its bosses are the NPCs that drop
+-- items there. Entries above win over it (levels, boss names and order).
+
+-- (2.2.0) The icon of each dungeon in the list, by the item database's zone
+-- id: a game icon picked to fit the place (an art choice, not data). Others
+-- get a map.
+DD.icons = {
+    [2437] = "Spell_Fire_FlameShock",            -- Ragefire Chasm
+    [1581] = "Trade_Mining",                     -- The Deadmines
+    [718] = "Spell_Nature_Sleep",                -- Wailing Caverns
+    [209] = "Ability_Mount_BlackDireWolf",       -- Shadowfang Keep
+    [719] = "Ability_Hunter_Pet_Turtle",         -- Blackfathom Deeps
+    [717] = "INV_Misc_Key_03",                   -- The Stockade
+    [721] = "Trade_Engineering",                 -- Gnomeregan
+    [491] = "Ability_Hunter_Pet_Boar",           -- Razorfen Kraul
+    [796] = "Spell_Holy_HolySmite",              -- Scarlet Monastery
+    [722] = "Spell_Frost_FrostNova",             -- Razorfen Downs
+    [1337] = "Spell_Nature_Earthquake",          -- Uldaman
+    [1176] = "Spell_Nature_InsectSwarm",         -- Zul'Farrak
+    [2100] = "INV_Misc_Gem_Amethyst_02",         -- Maraudon
+    [1477] = "INV_Misc_Head_Dragon_Green",       -- The Temple of Atal'Hakkar
+    [1584] = "Spell_Fire_LavaSpawn",             -- Blackrock Depths
+    [1583] = "INV_Misc_Head_Dragon_Black",       -- Blackrock Spire
+    [2557] = "Ability_Druid_Maul",               -- Dire Maul
+    [2017] = "Spell_Shadow_AnimateDead",         -- Stratholme
+    [2057] = "Spell_Shadow_RaiseDead",           -- Scholomance
+    [16919] = "INV_Hammer_09",                   -- Hall of Thanes
+    [16611] = "Spell_Shadow_DeathCoil",          -- Ruins of Lordaeron
+    [16732] = "INV_Pick_02",                     -- Excavation Site: Wetlands
+    [16544] = "Spell_Arcane_PortalDalaran",      -- City of Dalaran
+    [16550] = "Spell_Frost_SummonWaterElemental", -- The Drowned City
+    [16842] = "Ability_Warrior_WarCry",          -- Krol'dok Stronghold
+    [16620] = "Spell_Frost_ChainsOfIce",         -- Alcaz Prison
+    [16554] = "Ability_Racial_BearForm",         -- Blackmaw Hold
+    [16667] = "Ability_Hunter_Pet_Raptor",       -- The Shaper's Terrace
+    [1977] = "Ability_Mount_JungleTiger",        -- Zul'Gurub
+    [2717] = "Spell_Fire_Volcano",               -- Molten Core
+    [2159] = "INV_Misc_Head_Dragon_01",          -- Onyxia's Lair
+    [2677] = "Spell_Shadow_ShadowWordDominate",  -- Blackwing Lair
+    [3429] = "INV_Misc_AhnQirajTrinket_01",      -- Ruins of Ahn'Qiraj
+    [3428] = "INV_Misc_AhnQirajTrinket_03",      -- Ahn'Qiraj
+    [3456] = "Spell_Shadow_AbominationExplosion", -- Naxxramas
+    -- wings (key "z" .. zone .. "_" .. wing, see tools/gen_itemdb.py WINGS)
+    ["z1583_lbrs"] = "INV_Misc_MonsterSpiderCarapace_01", -- Lower Blackrock Spire
+    ["z1583_ubrs"] = "INV_Misc_Head_Dragon_Black",        -- Upper Blackrock Spire
+    ["z796_gy"] = "INV_Misc_Bone_HumanSkull_01",          -- SM Graveyard
+    ["z796_lib"] = "INV_Misc_Book_09",                    -- SM Library
+    ["z796_arm"] = "INV_Shield_06",                       -- SM Armory
+    ["z796_cath"] = "Spell_Holy_HolySmite",               -- SM Cathedral
+    ["z2557_east"] = "Spell_Nature_Thorns",               -- Dire Maul East
+    ["z2557_west"] = "Spell_Arcane_StarFire",             -- Dire Maul West
+    ["z2557_north"] = "INV_Crown_01",                     -- Dire Maul North
+}
+
+-- (2.2.0) Other names the game's group finder may use for a dungeon (its
+-- levels are read from there when the data has none), by zone id, or by key
+-- for a wing (a wing the finder doesn't list alone gets its whole dungeon's
+-- range, and says so).
+DD.lfgNames = {
+    ["z1583_lbrs"] = { "Blackrock Spire Lower", "LBRS" },
+    ["z1583_ubrs"] = { "Blackrock Spire Upper", "UBRS" },
+    ["z796_gy"] = { "Scarlet Monastery Graveyard" },
+    ["z796_lib"] = { "Scarlet Monastery Library" },
+    ["z796_arm"] = { "Scarlet Monastery Armory", "Scarlet Monastery Armoury" },
+    ["z796_cath"] = { "Scarlet Monastery Cathedral" },
+    ["z2557_east"] = { "Dire Maul East", "Warpwood Quarter" },
+    ["z2557_west"] = { "Dire Maul West", "Capital Gardens" },
+    ["z2557_north"] = { "Dire Maul North", "Gordok Commons" },
+    [1477] = { "Sunken Temple" },
+    [3428] = { "Temple of Ahn'Qiraj" },
+    [1581] = { "Deadmines" },
+    [717] = { "Stormwind Stockade" },
+}
+
 -------------------------------------------------------------------------------
 -- Tips by boss. kind: route | consumes | gear | tip
 -------------------------------------------------------------------------------
