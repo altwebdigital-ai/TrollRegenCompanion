@@ -149,3 +149,6 @@ SpellIsTargeting
 UnitExists
 UnitIsUnit
 IsInInstance
+DressUpItemLink
+ITEM_QUALITY_COLORS
+IsEquippedItem

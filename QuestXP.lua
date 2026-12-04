@@ -44,7 +44,8 @@ local overlays = {}      -- [statusBar] = { frame, done, other, edge }
 local hooked = {}        -- [frame] = true, hooks set once per frame
 local requested = {}     -- [questID] = true, data load asked once a session
 local pending = false
-local last = { done = 0, count = 0, other = 0, otherCount = 0 }
+local last = { done = 0, count = 0, other = 0, otherCount = 0, list = {} }
+local LIST_MAX = 15       -- quests listed one by one in the tooltip
 
 -------------------------------------------------------------------------------
 -- settings
@@ -126,12 +127,14 @@ end
 -- quest totals
 -------------------------------------------------------------------------------
 
--- completeXP, count, otherXP (+ otherCount as a 4th value)
+-- completeXP, count, otherXP, otherCount, and (2.3.0) the quests ready to turn
+-- in, one by one: { title, level, xp }, most XP first
 local function Scan()
     local done, count, other, otherCount = 0, 0, 0, 0
+    local list = {}
     local QL = C_QuestLog
     if not (QL and QL.GetNumQuestLogEntries and QL.GetInfo and QL.IsComplete) then
-        return done, count, other, otherCount
+        return done, count, other, otherCount, list
     end
     local n = Num(QL.GetNumQuestLogEntries()) or 0
     for i = 1, n do
@@ -150,6 +153,11 @@ local function Scan()
                 if QL.IsComplete(questID) then
                     done = done + xp
                     count = count + 1
+                    local title = info.title
+                    if type(title) ~= "string" or (issecretvalue and issecretvalue(title)) or title == "" then
+                        title = L2("Quest ", "Missão ") .. questID
+                    end
+                    list[#list + 1] = { title = title, level = Num(info.level), xp = xp }
                 else
                     other = other + xp
                     otherCount = otherCount + 1
@@ -157,12 +165,16 @@ local function Scan()
             end
         end
     end
-    return done, count, other, otherCount
+    table.sort(list, function(a, b)
+        if a.xp ~= b.xp then return a.xp > b.xp end
+        return a.title < b.title
+    end)
+    return done, count, other, otherCount, list
 end
 
 function QuestXP:Total()
-    local done, count, other, otherCount = Scan()
-    last.done, last.count, last.other, last.otherCount = done, count, other, otherCount
+    local done, count, other, otherCount, list = Scan()
+    last.done, last.count, last.other, last.otherCount, last.list = done, count, other, otherCount, list
     return done, count, other
 end
 
@@ -294,6 +306,17 @@ local function AddTooltipLines(owner)
         tt:AddLine(string.format(L2("Quests ready to turn in: %d, %s+%s XP|r (%d%% of the level)",
             "Missões prontas para entregar: %d, %s+%s XP|r (%d%% do nível)"),
             count, gold, Fmt(done), math.floor(done / need * 100 + 0.5)), 1, 0.82, 0)
+        -- (2.3.0) each quest and its XP, most XP first
+        local list = last.list or {}
+        for i = 1, math.min(#list, LIST_MAX) do
+            local q = list[i]
+            local name = (q.level and q.level > 0) and string.format("[%d] %s", q.level, q.title) or q.title
+            tt:AddDoubleLine("   " .. name, q.xp > 0 and ("+" .. Fmt(q.xp) .. " XP") or L2("XP not loaded yet", "XP ainda não carregado"),
+                0.9, 0.9, 0.9, 1, 0.72, 0.12)
+        end
+        if #list > LIST_MAX then
+            tt:AddLine(string.format(L2("   +%d more", "   +%d outras"), #list - LIST_MAX), 0.6, 0.6, 0.6)
+        end
         if cur + done >= need then
             local level = (Num(UnitLevel("player")) or 0) + 1
             local into = cur + done - need

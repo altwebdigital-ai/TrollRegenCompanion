@@ -1,6 +1,6 @@
 # Troll Regen Companion — handoff
 
-Made by **Azr** (inspired by KallTorak). Current version: **2.2.1** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
+Made by **Azr** (inspired by KallTorak). Current version: **2.3.0** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
 Nothing below has been tested in-game by the assistant: every change was checked with the tools in `tools/` only.
 The work board (what's next, what's waiting for an in-game test) is `docs/ROADMAP.md`; the audit is `docs/TRC-study.md`.
 
@@ -13,6 +13,11 @@ The work board (what's next, what's waiting for an in-game test) is `docs/ROADMA
 - Changelog entries can carry `itemsPt`; `BK.ShowWhatsNew` shows the newest entry once per version (`db.newsSeen`, `/trc news`).
 - Dungeons: Spirit / HP5 loot of your types first, the rest folded ("allloot"); `D:SolosFor` + `DD.solos` / `DD.dungeonSolos` (only numbers the source states) for "Regen to solo it".
 - Pulls headline cards; talent icons masked round (TempPortraitAlphaMask); build list `use` / `usePt` lines.
+
+## (2.3.0) What changed in the code
+- `UI/Tabs/Tiers.lua` (new file, tab key `tiers`, Gear group): Tier 0 (Valor 16730-16737) and the two WoW Forever Tier 0.5 warrior sets (Heroism, Tank 226865-226872 / Damage 226857-226864, ids from db.json) per slot; `STAGE_OF` maps each slot to the 4 exchange quests in `STAGES` (text from the warcrafttavern.com and guided.news Forever guides). Owned = worn or `GetItemCount(id, true)`; Tank % from `TRM.SpecCompare:Compare`. Book.lua builds it only when the file loaded.
+- `QuestXP.lua`: `Scan()` also returns the ready quests `{ title, level, xp }`, most XP first; the XP bar tooltip lists up to `LIST_MAX` (15).
+- Book sidebar `TAB_H, TAB_STEP = 30, 33` (was 32, 35) so 14 tabs + Settings fit the 680 px minimum height.
 
 ## (2.2.0) What changed in the code
 - TRC reads no other add-on (no OneForAll, Questie, NaowhForever, DungeonJournal, Auctionator). Check: `grep -rnE "_G\.(OneForAll|ForeverDungeonJournal_NS|NaowhForever|Auctionator)|Questie|OneForAllCharDB" --include=*.lua .` must only hit Data/Help.lua.

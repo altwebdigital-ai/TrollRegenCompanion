@@ -120,6 +120,7 @@ local TAB_DEFS = {
     { "buffs", "Buffs & Food", "Interface\\Icons\\Spell_Nature_Regeneration", "regen" },
     { "gear", "Gear finder", "Interface\\Icons\\INV_Chest_Plate06", "gear" },     -- (2.1.0) was Spirit + Tank (Spirit Gear before 2.0.0)
     { "bis", "BiS Set", "Interface\\Icons\\INV_Misc_Book_09", "gear" },
+    { "tiers", "Tier 0 / 0.5", "Interface\\Icons\\INV_Helmet_03", "gear" },        -- (2.3.0) warrior dungeon sets
     { "upgrades", "Easy upgrades", "Interface\\Icons\\INV_Misc_Bag_10", "gear" },
     { "wishlist", "Wishlist", "Interface\\Icons\\INV_Misc_Note_01", "gear" },
     { "calc", "Calculator", "Interface\\Icons\\INV_Misc_Gear_01", "gear" },
@@ -536,7 +537,7 @@ local function CreateBook()
     -- tabs in groups: a small gold label over each group, a little air between
     local y, group = 0, nil
     local pt = TRM.db and TRM.db.lang == "pt"
-    local TAB_H, TAB_STEP = 32, 35
+    local TAB_H, TAB_STEP = 30, 33          -- (2.3.0) a little tighter: 14 tabs fit the smallest window
     for _, d in ipairs(TAB_DEFS) do
         if d[4] ~= group then
             group = d[4]
@@ -679,6 +680,8 @@ local function CreateBook()
     BK.BuildWishlist(pages.wishlist)
     BK.BuildCalculator(pages.calc)
     BK.BuildCommands(pages.commands)
+    -- (2.3.0) a new file: only if it loaded (needs a full game restart)
+    if BK.BuildTiers then TRM:Safe("tiers tab", BK.BuildTiers, pages.tiers) end
     BK.BuildChangelog(pages.changelog)
     -- (2.1.0) last, and only if its file loaded: a new file needs a full game
     -- restart (a /reload doesn't read it), and a missing tab must not stop
@@ -736,7 +739,7 @@ end
 
 -- Tab names and the header follow the EN/PT switch.
 local TAB_PT = {
-    home = "Início", pulls = "Lutas", buffs = "Buffs e comida", gear = "Achar equipamento", bis = "Melhor conjunto",
+    home = "Início", pulls = "Lutas", buffs = "Buffs e comida", gear = "Achar equipamento", bis = "Melhor conjunto", tiers = "Tier 0 / 0.5",
     dungeons = "Masmorras", farm = "Alvo de farm", upgrades = "Melhorias fáceis", talents = "Talentos", wishlist = "Lista de desejos", calc = "Calculadora",
     commands = "Comandos", changelog = "Novidades",
 }
@@ -765,6 +768,8 @@ function TRM:RefreshBookUnsafe()
         BK.RefreshBis(pages.bis)
     elseif BK.book.current == "dungeons" then
         BK.RefreshDungeons(pages.dungeons)
+    elseif BK.book.current == "tiers" then
+        if BK.RefreshTiers then BK.RefreshTiers(pages.tiers) end
     elseif BK.book.current == "farm" then
         if BK.RefreshFarm then BK.RefreshFarm(pages.farm) end
     elseif BK.book.current == "upgrades" then

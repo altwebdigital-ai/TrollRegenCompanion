@@ -64,6 +64,17 @@ TRM.WorksWith = {
 }
 
 TRM.Changelog = {
+    { version = "2.3.0", date = "2026-12-04", by = "Azr", itemsPt = {
+        "Nova aba Tier 0 / 0.5 (grupo Equipamento): o Tier 0 (Valor) e as duas versões do Tier 0.5 que o WoW Forever dá ao guerreiro (Heroism Tanque e Dano), peça por peça. Cada peça mostra se você tem (usando, bolsas ou banco), de onde sai (chefe do Tier 0, etapa do Tier 0.5) e quanto muda o seu Tanque contra o que você usa. Clique marca na lista de desejos, clique direito numa peça Tier 0 torna o chefe seu alvo de farm, Ctrl + clique prova. Embaixo, as 4 etapas da corrente do Tier 0.5, com o que cada uma pede e quais você já fez. Fontes: guias de Tier 0.5 do WoW Forever (warcrafttavern.com, guided.news) e o banco de itens do TRC. Arquivo novo: feche o jogo e abra de novo.",
+        "Barra de XP: passar o mouse lista cada missão pronta para entregar, com o nível e o XP que ela dá, as que dão mais XP primeiro (até 15, depois \"+N outras\").",
+        "Barra lateral um pouco mais justa, para caber a aba nova na janela no tamanho mínimo.",
+        "NADA DISSO FOI TESTADO NO JOGO.",
+    }, items = {
+        "New Tier 0 / 0.5 tab (Gear group): Tier 0 (Valor) and both Tier 0.5 versions WoW Forever gives a warrior (Heroism Tank and Damage), piece by piece. Each piece shows whether you have it (worn, bags or bank), where it comes from (Tier 0 boss, Tier 0.5 stage) and how it changes your Tank score against what you wear. Click stars it on the wishlist, right-click a Tier 0 piece to make its boss your farm target, Ctrl-click tries it on. Below: the 4 stages of the Tier 0.5 chain, what each asks and which you have done. Sources: the WoW Forever Tier 0.5 guides (warcrafttavern.com, guided.news) and TRC's item database. New file: close the game and open it again.",
+        "XP bar: hovering lists each quest ready to turn in, with its level and the XP it gives, most XP first (up to 15, then \"+N more\").",
+        "Sidebar a little tighter so the new tab fits the window at its smallest size.",
+        "NONE OF THIS IS TESTED IN GAME.",
+    } },
     { version = "2.2.1", date = "2026-12-04", by = "Azr", itemsPt = {
         "A aba Masmorras não tem mais as raides (Zul'Gurub, Molten Core, Onyxia, Blackwing Lair, Ruínas de Ahn'Qiraj, Ahn'Qiraj, Naxxramas): os drops delas ainda não foram revelados no WoW Forever. Só as masmorras aparecem. A opção Incluir raides continua valendo para as listas de equipamento. NÃO TESTADO NO JOGO.",
     }, items = {
