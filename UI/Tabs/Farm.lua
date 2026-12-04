@@ -442,7 +442,7 @@ local function BuildFarm(page)
     page.sTitle:SetPoint("TOPLEFT", ic, "BOTTOMLEFT", 6 + TITLE_X, -16)
     local sc = Box(page)
     sc:SetPoint("TOPLEFT", page.sTitle, "BOTTOMLEFT", -6 - TITLE_X, -10)
-    sc:SetSize(LEFT_W, 114)
+    sc:SetSize(LEFT_W, 132)      -- (QoL) one more line: money, XP/h, loot, bags
     -- (2.2.0) a watch: bright while a session runs
     sc.icon = RingedIcon(sc, 34)
     sc.icon:SetTexture(SECTION_ICON.session)
@@ -478,6 +478,35 @@ local function BuildFarm(page)
     sc.lines[1] = Line(sc, 52, -14, INNER - 158)
     sc.lines[2] = Line(sc, 52, -32, INNER - 40)
     for i = 3, 5 do sc.lines[i] = Line(sc, 12, -54 - (i - 3) * 18, INNER) end
+    -- (QoL) money, XP per hour, items looted, free bag slots; the mouse over
+    -- it shows the whole line and the session's loot feed
+    local gl = Skin.Text(sc, "GameFontHighlightSmall")
+    gl:SetPoint("TOPLEFT", 12, -108)
+    gl:SetWidth(INNER)
+    gl:SetWordWrap(false)
+    gl:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
+    local hover = CreateFrame("Frame", nil, sc)
+    hover:SetAllPoints(gl)
+    hover:EnableMouse(true)
+    hover:SetScript("OnEnter", function(self)
+        local t = gl:GetText()
+        if not t or t == "" then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(t, 1, 1, 1, 1, true)
+        local s = TRM.char and TRM.char.farmSession
+        local feed = (TRM.QoL and s and s.start) and TRM.QoL:LootFeed(s) or {}
+        if #feed > 0 then
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(L2("Looted this session (newest first):", "Saqueado nesta sessão (mais novo primeiro):"), 1, 0.82, 0)
+            for _, e in ipairs(feed) do
+                GameTooltip:AddLine("   " .. e.link .. ((e.n or 1) > 1 and (" x" .. e.n) or ""), 1, 1, 1)
+            end
+        end
+        GameTooltip:AddLine(L2("Money leaves out what you sell to or spend at a vendor.", "O dinheiro deixa de fora o que você vende ou gasta no vendedor."), 0.6, 0.6, 0.6, true)
+        GameTooltip:Show()
+    end)
+    hover:SetScript("OnLeave", GameTooltip_Hide)
+    sc.lines[6] = gl
     page.sc = sc
 
     -- 4. the boss loot (right column)
@@ -801,6 +830,21 @@ local function RefreshSession(page, boss, dungeon)
     else
         sc.lines[4]:SetText(boss and L2("No tries yet: fight it solo and it is logged by itself.", "Nenhuma tentativa ainda: lute solo e fica salvo sozinho.") or "")
         sc.lines[5]:SetText("")
+    end
+    -- (QoL) money, XP per hour, items looted, free bag slots
+    local Q = TRM.QoL
+    local bags = Q and string.format(L2("Bags %d free", "Bolsas %d livres"), Q:FreeSlots()) or ""
+    if Q and s and s.start then
+        local money, xp, loot, elapsed = Q:SessionStats(s)
+        local m = (money < 0 and "-" or "+") .. TRM.Money(math.abs(money))
+        if elapsed >= 60 then
+            m = m .. " (" .. (money < 0 and "-" or "") .. TRM.Money(math.abs(money) * 3600 / elapsed) .. "/h)"
+        end
+        local x = elapsed >= 60 and (TRM.FormatNumber(xp * 3600 / elapsed) .. " XP/h") or (TRM.FormatNumber(xp) .. " XP")
+        sc.lines[6]:SetText(string.format(L2("Money %s - %s - Loot %d - %s", "Dinheiro %s - %s - Saque %d - %s"),
+            m, x, loot, bags))
+    else
+        sc.lines[6]:SetText(bags)
     end
 end
 

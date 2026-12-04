@@ -288,12 +288,29 @@ end
 -- tooltip
 -------------------------------------------------------------------------------
 
+-- (QoL) rested XP, XP per hour (Farm session while it runs, else since
+-- login) and the time to level at that rate
+local function AddRateLines(tt, cur, need)
+    local rested = GetXPExhaustion and Num(GetXPExhaustion())
+    if rested and rested > 0 then
+        tt:AddLine(string.format(L2("Rested: %s XP (%d%% of the level)", "Descansado: %s XP (%d%% do nível)"),
+            Fmt(rested), math.floor(rested / need * 100 + 0.5)), 0.45, 0.65, 1)
+    end
+    local rate, from
+    if TRM.QoL and TRM.QoL.XPRate then rate, from = TRM.QoL:XPRate() end
+    if rate and rate > 0 then
+        tt:AddLine(string.format(L2("XP per hour: %s (%s)", "XP por hora: %s (%s)"), Fmt(rate), from or ""), 0.8, 0.8, 0.8)
+        tt:AddLine(string.format(L2("Level up in about %s at that rate", "Sobe de nível em cerca de %s nesse ritmo"),
+            TRM.FormatTime((need - cur) / rate * 3600)), 0.8, 0.8, 0.8)
+    else
+        tt:AddLine(L2("XP per hour: shows after a minute of gaining XP", "XP por hora: aparece depois de um minuto ganhando XP"), 0.62, 0.62, 0.62)
+    end
+end
+
 local function AddTooltipLines(owner)
-    if not IsOn() or AtMaxLevel() then return end
+    if AtMaxLevel() then return end
     local cur, need = LevelXP()
     if not cur then return end
-    QuestXP:Total()      -- fresh numbers on hover (cheap: one pass over the log)
-    local done, count, other, otherCount = last.done, last.count, last.other, last.otherCount
     local tt = (GetAppropriateTooltip and GetAppropriateTooltip()) or GameTooltip
     if not tt then return end
     if not tt:IsShown() then
@@ -301,6 +318,14 @@ local function AddTooltipLines(owner)
     else
         tt:AddLine(" ")
     end
+    AddRateLines(tt, cur, need)
+    if not IsOn() then
+        tt:Show()
+        return
+    end
+    tt:AddLine(" ")
+    QuestXP:Total()      -- fresh numbers on hover (cheap: one pass over the log)
+    local done, count, other, otherCount = last.done, last.count, last.other, last.otherCount
     local gold = "|cffffb81f"
     if count > 0 then
         tt:AddLine(string.format(L2("Quests ready to turn in: %d, %s+%s XP|r (%d%% of the level)",

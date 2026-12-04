@@ -665,8 +665,10 @@ local function RefreshHome(page)
         end
         local perSpi = TRM.Smart:SpiritHPS(1, 0)
         if sum.dSpi then
-            sc.rows[4]:SetText(string.format(L2("Spirit %+d  ->  %+.1f hp/s regen in combat, and slower rest between pulls", "Espírito %+d  ->  %+.1f hp/s de regen em combate, e descanso mais lento entre lutas"),
-                sum.dSpi, sum.regen or 0))
+            -- (2.4.1) the HP5 change is in the regen too: "Spirit +0 -> -2.4 hp/s" read as wrong
+            local regen = sum.regen or 0
+            sc.rows[4]:SetText(string.format(L2("Spirit %+d, HP5 %+d  ->  %+.1f hp/s regen in combat%s", "Espírito %+d, HP5 %+d  ->  %+.1f hp/s de regen em combate%s"),
+                sum.dSpi, sum.dHp5 or 0, regen, regen < 0 and L2(", slower rest between pulls", ", descanso mais lento entre lutas") or ""))
         else
             sc.rows[4]:SetText(string.format(L2("Each Spirit you give up: -%.2f hp/s in combat, and slower rest between pulls", "Cada ponto de Espírito que você perde: -%.2f hp/s em combate, e descanso mais lento entre lutas"),
                 perSpi))

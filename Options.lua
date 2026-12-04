@@ -8,7 +8,7 @@ local _, TRM = ...
 local Options = {}
 TRM.Options = Options
 local pages = {}
-local ORDER = { "general", "appearance", "gearlist", "weapons", "weights", "specweights", "display" }
+local ORDER = { "general", "appearance", "gearlist", "weapons", "weights", "specweights", "display", "qol" }
 local category
 
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
@@ -438,6 +438,82 @@ local function BuildDisplay()
 end
 
 -------------------------------------------------------------------------------
+-- Quality of life (QoL.lua, TRM.db.qol): vendor, loot, bags, quests, tooltips,
+-- screen. Two checks per row.
+-------------------------------------------------------------------------------
+local function QGet(key)
+    if TRM.QoL then return TRM.QoL.Get(key) end
+    local q = TRM.db and TRM.db.qol
+    return q and q[key]
+end
+
+local function QSet(key, v)
+    if TRM.QoL then
+        TRM.QoL.Set(key, v)
+    else
+        TRM.db.qol = TRM.db.qol or {}
+        TRM.db.qol[key] = v
+    end
+end
+
+local function BuildQoL()
+    local p = NewPage("qol", L2("Quality of life", "Qualidade de vida"),
+        L2("Small helpers for vendors, loot, bags, quests and the screen. Hold Shift to skip the vendor and quest ones once.",
+            "Pequenas ajudas para vendedores, saque, bolsas, missões e a tela. Segure Shift para pular as de vendedor e de missão uma vez."), true)
+    local function Section(title, defs)
+        Header(p, title)
+        Grid(p, defs, 2, 300, function(d, x, y)
+            Check(p, d[2], d[3], function() return QGet(d[1]) end, function(v) QSet(d[1], v) end, x, y)
+        end)
+    end
+    Section(L2("Vendor, loot and bags", "Vendedor, saque e bolsas"), {
+        { "repair", L2("Auto repair at a vendor", "Reparar sozinho no vendedor"),
+            L2("Repairs everything when you open a vendor that repairs, with the cost in chat. Shift skips it.",
+                "Repara tudo quando você abre um vendedor que repara, com o custo no chat. Shift pula.") },
+        { "sellJunk", L2("Sell grey items at a vendor", "Vender itens cinza no vendedor"),
+            L2("Sells every grey (junk) item when you open a vendor, with the count and the total in chat. Shift skips it.",
+                "Vende todos os itens cinza (lixo) quando você abre um vendedor, com a quantidade e o total no chat. Shift pula.") },
+        { "quickLoot", L2("Quick autoloot", "Saque automático rápido"),
+            L2("When autoloot is on, takes every slot at once. Stops taking items when your bags are full.",
+                "Com o saque automático ligado, pega tudo de uma vez. Para de pegar itens quando as bolsas enchem.") },
+        { "bagWarn", L2("Bags full: warn and offer", "Bolsas cheias: avisar e oferecer"),
+            L2("A chat line when your bags reach 0 free slots, and a Yes / No question to delete your cheapest grey item. Never deletes on its own.",
+                "Uma linha no chat quando as bolsas chegam a 0 espaços livres, e uma pergunta Sim / Não para apagar o seu item cinza mais barato. Nunca apaga sozinho.") },
+    })
+    Section(L2("Quests", "Missões"), {
+        { "autoQuest", L2("Auto accept and turn in", "Aceitar e entregar sozinho"),
+            L2("Accepts quests, turns in finished ones and takes the reward when there is 0 or 1 to choose. With more choices you pick. Shift skips it.",
+                "Aceita missões, entrega as concluídas e pega a recompensa quando há 0 ou 1 para escolher. Com mais opções você escolhe. Shift pula.") },
+        { "questSellMark", L2("Mark the best reward to sell", "Marcar a melhor recompensa para vender"),
+            L2("A gold coin on the reward choice with the highest vendor price.",
+                "Uma moeda de ouro na recompensa com o maior preço de venda no vendedor.") },
+    })
+    Section(L2("Item tooltips", "Dicas de item"), {
+        { "vendorPrice", L2("Vendor sell price", "Preço de venda no vendedor"),
+            L2("The vendor price of one item, and of the whole stack when there is more than one.",
+                "O preço de venda de um item, e da pilha inteira quando há mais de um.") },
+        { "itemLevel", L2("Item level", "Nível do item"),
+            L2("The item level of gear.", "O nível de item dos equipamentos.") },
+    })
+    Section(L2("Screen", "Tela"), {
+        { "durability", L2("Durability warning", "Aviso de durabilidade"),
+            L2("A chat line and a red message on screen when your most worn item drops to the threshold below. Once until you repair.",
+                "Uma linha no chat e uma mensagem vermelha na tela quando o seu item mais gasto chega ao limite abaixo. Uma vez até você reparar.") },
+        { "coords", L2("Coordinates under the minimap", "Coordenadas abaixo do minimapa"),
+            L2("Your position on the zone map, under the minimap.", "Sua posição no mapa da zona, abaixo do minimapa.") },
+        { "hideErrors", L2("Hide red error messages in combat", "Esconder mensagens de erro vermelhas em combate"),
+            L2("\"Not enough rage\", \"Out of range\" and the like stay off the screen while you fight. Back when combat ends.",
+                "\"Not enough rage\", \"Out of range\" e afins ficam fora da tela enquanto você luta. Voltam quando o combate acaba.") },
+    })
+    p.y = p.y - 4
+    Number(p, L2("Durability warning at (%)", "Aviso de durabilidade em (%)"),
+        L2("The warning shows when your most worn item is at this percentage or lower.",
+            "O aviso aparece quando o seu item mais gasto está nesta porcentagem ou menos."),
+        function() return QGet("durabilityPct") end,
+        function(v) QSet("durabilityPct", Clamp(math.floor(v + 0.5), 0, 100)) end)
+end
+
+-------------------------------------------------------------------------------
 -- Appearance: colour themes. Only colours change; every window keeps its
 -- layout. A theme is applied as the add-on loads, so picking one reloads
 -- the interface (a few seconds).
@@ -577,6 +653,7 @@ function TRM:InitOptions()
     BuildWeights()
     BuildSpecWeights()
     BuildDisplay()
+    BuildQoL()
     Options.sub = {}
     if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
         category = Settings.RegisterCanvasLayoutCategory(pages.general, "Troll Regen Companion")

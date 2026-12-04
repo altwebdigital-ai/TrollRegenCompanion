@@ -17,8 +17,9 @@ local function BuildBuffs(page)
     head:SetHeight(62)
     page.head = head
     page.big = {}
-    local bigDefs = { { 12, 90, "Spirit", "Espírito" }, { 108, 90, "HP5", "HP5" },
-        { 204, 260, "Combat hp/s from buffs", "hp/s em combate dos buffs" } }
+    -- (2.4.1) wider: the label carries the goal ("Espírito  meta 312")
+    local bigDefs = { { 12, 132, "Spirit", "Espírito" }, { 152, 120, "HP5", "HP5" },
+        { 280, 220, "Combat hp/s from buffs", "hp/s em combate dos buffs" } }
     for i, def in ipairs(bigDefs) do
         local col = CreateFrame("Frame", nil, head)
         col:SetSize(def[2], 38)
@@ -31,7 +32,48 @@ local function BuildBuffs(page)
         col.l:SetWidth(def[2])
         col.l:SetWordWrap(false)
         col.l:SetText(L2(def[3], def[4]))
+        col.base = L2(def[3], def[4])
         page.big[i] = col
+    end
+    -- (2.4.1) Spirit / HP5: the good zone from our references, on hover
+    for i = 1, 2 do
+        local col = page.big[i]
+        col:EnableMouse(true)
+        col:SetScript("OnEnter", function(self)
+            local z = page.zone
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+            GameTooltip:AddLine(i == 1 and L2("Spirit: the good zone", "Espírito: a zona boa") or L2("HP5: the good zone", "HP5: a zona boa"), 1, 0.82, 0)
+            if z and z.needSpi then
+                GameTooltip:AddLine(string.format(L2("KallTorak's guide goal: regen %d%% of your max HP per minute in combat (%d HP: %.1f hp/s).",
+                    "Meta do guia do KallTorak: regenerar %d%% da sua vida máxima por minuto em combate (%d de vida: %.1f hp/s)."),
+                    z.pct, z.maxHP, z.goalHPS), 0.9, 0.9, 0.9, true)
+                GameTooltip:AddLine(" ")
+                if i == 1 then
+                    GameTooltip:AddDoubleLine(L2("Spirit for the goal (with your HP5)", "Espírito para a meta (com o seu HP5)"),
+                        string.format("%d", z.needSpi), 0.8, 0.8, 0.8, 1, 1, 1)
+                    GameTooltip:AddDoubleLine(L2("You have", "Você tem"), string.format("%d", z.spirit), 0.8, 0.8, 0.8,
+                        z.spirit >= z.needSpi and 0.3 or 1, z.spirit >= z.needSpi and 1 or 0.6, 0.3)
+                else
+                    GameTooltip:AddDoubleLine(L2("HP5 for the goal (with your Spirit)", "HP5 para a meta (com o seu Espírito)"),
+                        string.format("%d", z.needHP5 or 0), 0.8, 0.8, 0.8, 1, 1, 1)
+                    GameTooltip:AddDoubleLine(L2("You have", "Você tem"), string.format("%d", z.hp5), 0.8, 0.8, 0.8,
+                        z.hp5 >= (z.needHP5 or 0) and 0.3 or 1, z.hp5 >= (z.needHP5 or 0) and 1 or 0.6, 0.3)
+                end
+            else
+                GameTooltip:AddLine(L2("Needs your max HP (shown out of combat) and Troll in-combat regen.",
+                    "Precisa da sua vida máxima (aparece fora de combate) e da regen em combate de Troll."), 0.8, 0.8, 0.8, true)
+            end
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(L2("References", "Referências"), 1, 0.82, 0)
+            GameTooltip:AddLine(L2("- KallTorak's guide: every 20 HP5 cuts about 44 Spirit from the goal.",
+                "- Guia do KallTorak: cada 20 de HP5 tira cerca de 44 de Espírito da meta."), 0.8, 0.8, 0.8, true)
+            GameTooltip:AddLine(L2("- Kami (KamiLabs): a level 25 Troll warrior with 183 HP5 pulled 6-8 mobs of his level.",
+                "- Kami (KamiLabs): um guerreiro Troll nível 25 com 183 de HP5 puxava 6-8 mobs do nível dele."), 0.8, 0.8, 0.8, true)
+            GameTooltip:AddLine(L2("Spirit regen stops in combat for 10 s after Bloodrage; HP5 keeps ticking.",
+                "A regen de Espírito para por 10 s depois do Bloodrage; o HP5 continua."), 0.6, 0.6, 0.6, true)
+            GameTooltip:Show()
+        end)
+        col:SetScript("OnLeave", function() GameTooltip:Hide() end)
     end
     page.detail = Skin.Text(head, "GameFontHighlightSmall")
     page.detail:SetPoint("TOPLEFT", 12, -46)
@@ -136,6 +178,29 @@ local function RefreshBuffs(page)
     page.big[1].v:SetText(tostring(spirit))
     page.big[2].v:SetText(tostring(hp5))
     page.big[3].v:SetText(string.format("|cff3fe08a+%.1f|r", pos * m.hpsPerSpiritCombat))
+    -- (2.4.1) the guide goal (Data/Guide.lua targetPctPerMin) at your max HP
+    local _, maxHP = TRM.Health()
+    local pct = TRM.Guide.Formula.targetPctPerMin
+    local z
+    if TRM.IsNumber(maxHP) and maxHP > 0 and pct then
+        local goalHPS = maxHP * pct / 60
+        local needSpi = TRM:SpiritForCombatPct(maxHP, pct, hp5)
+        if needSpi then
+            z = { pct = pct * 100, maxHP = maxHP, goalHPS = goalHPS, needSpi = math.ceil(needSpi), spirit = spirit, hp5 = hp5,
+                needHP5 = TRM:HP5ForHPS(goalHPS, spirit) }
+        end
+    end
+    page.zone = z
+    if z then
+        local okS, okH = spirit >= z.needSpi, hp5 >= (z.needHP5 or 0)
+        page.big[1].l:SetText(page.big[1].base .. (okS and "  |cff7fd99a" or "  |cffe8a080")
+            .. string.format(L2("goal %d", "meta %d"), z.needSpi) .. "|r")
+        page.big[2].l:SetText(page.big[2].base .. (okH and "  |cff7fd99a" or "  |cffe8a080")
+            .. string.format(L2("goal %d", "meta %d"), z.needHP5 or 0) .. "|r")
+    else
+        page.big[1].l:SetText(page.big[1].base)
+        page.big[2].l:SetText(page.big[2].base)
+    end
     page.detail:SetText(string.format(L2("Spirit: base %d, gear/enchants %d, buffs +%d   -   HP5: gear %d, buffs %d",
             "Espírito: base %d, equipamento/encantamentos %d, buffs +%d   -   HP5: equipamento %d, buffs %d"),
         base, math.max(0, spirit - base - pos), pos, gear5, buff5))

@@ -79,6 +79,35 @@ local function OnItemTooltip(tooltip)
     if not TRM.ready or not TRM.db then return end
     local ok, _, link = pcall(tooltip.GetItem, tooltip)
     if not ok or type(link) ~= "string" or (issecretvalue and issecretvalue(link)) then return end
+    -- (QoL) item level and vendor sell price, right under the game's lines
+    local added = false
+    local Q = TRM.QoL
+    if Q and (Q.Get("itemLevel") or Q.Get("vendorPrice")) then
+        local get = TRM.API.GetItemInfo
+        local okI, name, _, _, ilvl, _, _, _, _, equipLoc, _, price = pcall(get, link)
+        if okI and name then
+            if Q.Get("itemLevel") and TRM.IsNumber(ilvl) and ilvl > 0 and type(equipLoc) == "string" and equipLoc ~= "" and equipLoc ~= "INVTYPE_NON_EQUIP_IGNORE" then
+                tooltip:AddLine(string.format(L2("Item level %d", "Nível do item %d"), ilvl), 1, 0.82, 0)
+                added = true
+            end
+            -- the game shows its own price while a vendor is open
+            local atVendor = MerchantFrame and MerchantFrame.IsShown and MerchantFrame:IsShown()
+            if Q.Get("vendorPrice") and not atVendor and TRM.IsNumber(price) and price > 0 then
+                local count = 1
+                local okO, owner = pcall(tooltip.GetOwner, tooltip)
+                if okO and type(owner) == "table" and TRM.IsNumber(owner.count) and owner.count > 1 then
+                    count = owner.count
+                end
+                local text = L2("Sell price: ", "Preço de venda: ") .. TRM.Money(price)
+                if count > 1 then
+                    text = text .. string.format(L2("  (stack of %d: %s)", "  (pilha de %d: %s)"), count, TRM.Money(price * count))
+                end
+                tooltip:AddLine(text, 1, 1, 1)
+                added = true
+            end
+        end
+    end
+
     local header = false
     local function Head()
         if not header then
@@ -157,7 +186,7 @@ local function OnItemTooltip(tooltip)
             tooltip:AddLine(text, r, g, b, true)
         end
     end
-    if header then tooltip:Show() end
+    if header or added then tooltip:Show() end
 end
 
 -------------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 # Troll Regen Companion — handoff
 
-Made by **Azr** (inspired by KallTorak). Current version: **2.4.0** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
+Made by **Azr** (inspired by KallTorak). Current version: **2.4.1** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
 Nothing below has been tested in-game by the assistant: every change was checked with the tools in `tools/` only.
 The work board (what's next, what's waiting for an in-game test) is `docs/ROADMAP.md`; the audit is `docs/TRC-study.md`.
 
@@ -13,6 +13,11 @@ The work board (what's next, what's waiting for an in-game test) is `docs/ROADMA
 - Changelog entries can carry `itemsPt`; `BK.ShowWhatsNew` shows the newest entry once per version (`db.newsSeen`, `/trc news`).
 - Dungeons: Spirit / HP5 loot of your types first, the rest folded ("allloot"); `D:SolosFor` + `DD.solos` / `DD.dungeonSolos` (only numbers the source states) for "Regen to solo it".
 - Pulls headline cards; talent icons masked round (TempPortraitAlphaMask); build list `use` / `usePt` lines.
+
+## (2.4.1) What changed in the code
+- This client gives add-ons no combat log: `Smart.lua` `S:DamageTaken()` falls back per pull to `FromCounts` (TRM:HitSummary: meter `dmgTaken` or health lost + regen; physical share = `hit.phys / hit.n`; blocks = block + blockPart). Krol'dok card and Insights use it. `SelfHeals` / measured proc heal still need the combat log (never filled here).
+- Buffs headline: Spirit / HP5 "goal" from `Guide.Formula.targetPctPerMin` via `SpiritForCombatPct` / `HP5ForHPS`, tooltip lists the KallTorak and Kami references.
+- New root file `QoL.lua` (`TRM.QoL`, settings `TRM.db.qol`): repair, sell junk, quick loot, durability, auto quest, quest sell mark, bag warn + delete offer, coords, hide errors; session money / XP / loot into `TRM.char.farmSession`. Options page `qol`; Tooltip.lua vendor price + item level; QuestXP.lua rested / XP/h; Farm session line. 35 new globals in the baseline. Concepts only: OneForAll / NaowhForever are never read.
 
 ## (2.4.0) What changed in the code
 - No Tier 0 / 0.5 tab: `UI/Tabs/Tiers.lua` deleted, data + logic moved to the new root file `TierSets.lua` (`TRM.Tiers`: SETS, STAGE_OF, STAGES, Have, DropText, TankPct, Tag, ForSlot, ItemsForPool, AddTooltip, Click). New file = full game restart.

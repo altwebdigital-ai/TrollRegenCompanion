@@ -194,15 +194,41 @@ end
 
 -- Average damage taken per second over your recent measured fights.
 -- Returns phys, magic, fights, blocksPerSec (nil when nothing is measured).
+-- (2.4.1) This client keeps the combat log from add-ons, so p.dmgMeasured is
+-- never set. A pull without it uses what Core.lua does record (Insights.lua
+-- TRM:HitSummary): the game's damage meter, or the health lost plus the regen
+-- of the fight; the physical part is the share of hits counted physical
+-- (UNIT_COMBAT school); blocks are the full + partial blocks counted. A pull
+-- without counted hits is skipped (no physical share to use).
+local function FromCounts(p)
+    if not (TRM.HitSummary and p.hit) then return nil end
+    local s = TRM:HitSummary(p, true)
+    local h = s and s.h
+    if not (h and (h.n or 0) > 0) then return nil end
+    local taken = s.dmg or (s.lost and s.lost > 0 and (s.potential or 0) + s.lost) or (s.covered and 0) or nil
+    if not taken then return nil end
+    local share = (h.phys or 0) / h.n
+    return taken * share, taken * (1 - share), (h.block or 0) + (h.blockPart or 0)
+end
+
 function S:DamageTaken()
     local phys, magic, time, n, blocks = 0, 0, 0, 0, 0
     for i, p in ipairs(TRM.char.pulls or {}) do
         if i > 40 then break end
-        if p.dmgMeasured and (p.duration or 0) > 0 then
-            phys, magic = phys + (p.dmgPhys or 0), magic + (p.dmgMagic or 0)
-            blocks = blocks + (p.blocks or 0)
-            time = time + p.duration
-            n = n + 1
+        if (p.duration or 0) > 0 then
+            if p.dmgMeasured then
+                phys, magic = phys + (p.dmgPhys or 0), magic + (p.dmgMagic or 0)
+                blocks = blocks + (p.blocks or 0)
+                time = time + p.duration
+                n = n + 1
+            else
+                local ok, ph, mg, bl = pcall(FromCounts, p)
+                if ok and ph then
+                    phys, magic, blocks = phys + ph, magic + mg, blocks + bl
+                    time = time + p.duration
+                    n = n + 1
+                end
+            end
         end
     end
     if n == 0 or time <= 0 then return nil end
@@ -660,7 +686,7 @@ function S:SetSummary(setName)
     end
     if plan and plan.found > 0 then
         armor, def = plan.dArmor, plan.dDef
-        r.dSpi, r.regen = plan.dSpi, plan.regen
+        r.dSpi, r.dHp5, r.regen = plan.dSpi, plan.dHp5, plan.regen
     end
     r.armor, r.def = armor, def
     -- how much of the physical damage the extra armor removes
