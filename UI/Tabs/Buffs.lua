@@ -9,25 +9,61 @@ local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en e
 -- Buffs page
 -------------------------------------------------------------------------------
 local function BuildBuffs(page)
-    -- (2.3.1) two lines: the numbers that matter (Spirit, HP5, what buffs add) big,
-    -- the breakdown small under them (one long small line wrapped in PT)
-    page.summary = Skin.Text(page, "GameFontHighlight")
-    page.summary:SetPoint("TOPLEFT", 8, -4)
-    page.summary:SetPoint("RIGHT", -120, 0)
-    page.summary:SetWordWrap(false)
-    page.detail = Skin.Text(page, "GameFontHighlightSmall")
-    page.detail:SetPoint("TOPLEFT", 8, -22)
-    page.detail:SetPoint("RIGHT", -120, 0)
+    -- (2.3.2) layout: a headline box (Spirit, HP5, what buffs add, then the
+    -- breakdown), a section header with the active count, then one row per buff
+    local head = Skin.Inset(page)
+    head:SetPoint("TOPLEFT", 8, -4)
+    head:SetPoint("RIGHT", page, "RIGHT", -8, 0)
+    head:SetHeight(62)
+    page.head = head
+    page.big = {}
+    local bigDefs = { { 12, 90, "Spirit", "Espírito" }, { 108, 90, "HP5", "HP5" },
+        { 204, 260, "Combat hp/s from buffs", "hp/s em combate dos buffs" } }
+    for i, def in ipairs(bigDefs) do
+        local col = CreateFrame("Frame", nil, head)
+        col:SetSize(def[2], 38)
+        col:SetPoint("TOPLEFT", def[1], -6)
+        col.v = Skin.Text(col, "GameFontHighlightLarge")
+        col.v:SetFont("Fonts\\ARIALN.TTF", 22, "")
+        col.v:SetPoint("TOPLEFT", 0, 0)
+        col.l = Skin.Text(col, "GameFontDisableSmall")
+        col.l:SetPoint("TOPLEFT", 0, -26)
+        col.l:SetWidth(def[2])
+        col.l:SetWordWrap(false)
+        col.l:SetText(L2(def[3], def[4]))
+        page.big[i] = col
+    end
+    page.detail = Skin.Text(head, "GameFontHighlightSmall")
+    page.detail:SetPoint("TOPLEFT", 12, -46)
+    page.detail:SetPoint("RIGHT", head, "RIGHT", -12, 0)
     page.detail:SetWordWrap(false)
     page.detail:SetTextColor(Skin.BEIGE_DIM[1] + 0.12, Skin.BEIGE_DIM[2] + 0.12, Skin.BEIGE_DIM[3] + 0.1)
     Skin.HoverText(page.detail)
-    page.toggle = Skin.Button(page, "Show optional", 108, 18, function()
+    page.toggle = Skin.Button(head, "Show optional", 150, 20, function()
         TRM.db.showOptional = not TRM.db.showOptional
         TRM:MarkBuffsDirty()
         TRM:ScanBuffs()
         TRM:OnBuffsChanged()
     end)
-    page.toggle:SetPoint("TOPRIGHT", -8, -20)
+    page.toggle:SetPoint("TOPRIGHT", -12, -8)
+
+    -- section header
+    local sh = Skin.Text(page, "GameFontNormal")
+    sh:SetPoint("TOPLEFT", 12, -74)
+    sh:SetText(L2("Buffs", "Buffs"))
+    sh:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
+    page.count = Skin.Text(page, "GameFontHighlightSmall", nil, "RIGHT")
+    page.count:SetPoint("TOPRIGHT", -12, -76)
+    local rule = Skin.Hairline(page, Skin.LINE, 1)
+    rule:SetPoint("TOPLEFT", 8, -90)
+    rule:SetPoint("RIGHT", page, "RIGHT", -8, 0)
+    page.empty = Skin.Text(page, "GameFontHighlight", nil, "CENTER")
+    page.empty:SetPoint("TOP", page, "TOP", 0, -140)
+    page.empty:SetWidth(460)
+    page.empty:SetTextColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3])
+    page.empty:SetText(L2("No buffs to track yet.", "Nenhum buff para acompanhar ainda."))
+    page.empty:Hide()
+
     -- Bloodrage warning along the bottom
     local br = CreateFrame("Frame", nil, page)
     br:SetPoint("BOTTOMLEFT", 8, 4)
@@ -54,8 +90,8 @@ local function BuildBuffs(page)
     page.rows = {}
     for i = 1, 11 do
         local r = CreateFrame("Button", nil, page)
-        r:SetHeight(24)
-        r:SetPoint("TOPLEFT", 8, -40 - (i - 1) * 26)
+        r:SetHeight(26)
+        r:SetPoint("TOPLEFT", 8, -96 - (i - 1) * 28)
         r:SetPoint("RIGHT", page, "RIGHT", -8, 0)
         r.bg = Skin.Fill(r, 1, 1, 1, 0.04)
         r.bg:SetAllPoints()
@@ -64,7 +100,7 @@ local function BuildBuffs(page)
         r.icon:EnableMouse(false)
         r.label = Skin.Text(r, "GameFontNormal")
         r.label:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
-        r.label:SetWidth(220)
+        r.label:SetWidth(260)
         r.label:SetWordWrap(false)
         r.status = Skin.Text(r, "GameFontHighlightSmall")
         r.status:SetPoint("LEFT", r.label, "RIGHT", 6, 0)
@@ -97,12 +133,19 @@ local function RefreshBuffs(page)
     local spirit, base, pos = TRM:GetSpirit()
     local hp5, gear5, buff5 = TRM:GetHP5()
     local m = TRM:Current()
-    page.summary:SetText(string.format(L2("Spirit %d   HP5 %d   |cff3fe08a+%.1f combat hp/s from buffs|r",
-            "Espírito %d   HP5 %d   |cff3fe08a+%.1f hp/s em combate dos buffs|r"),
-        spirit, hp5, pos * m.hpsPerSpiritCombat))
+    page.big[1].v:SetText(tostring(spirit))
+    page.big[2].v:SetText(tostring(hp5))
+    page.big[3].v:SetText(string.format("|cff3fe08a+%.1f|r", pos * m.hpsPerSpiritCombat))
     page.detail:SetText(string.format(L2("Spirit: base %d, gear/enchants %d, buffs +%d   -   HP5: gear %d, buffs %d",
             "Espírito: base %d, equipamento/encantamentos %d, buffs +%d   -   HP5: equipamento %d, buffs %d"),
         base, math.max(0, spirit - base - pos), pos, gear5, buff5))
+    local active = 0
+    for _, c in ipairs(cats) do
+        local st = state[c.key]
+        if st and st.have then active = active + 1 end
+    end
+    page.count:SetText(string.format(L2("%d of %d active", "%d de %d ativos"), active, math.min(#cats, #page.rows)))
+    page.empty:SetShown(#cats == 0)
     page.toggle:SetText(TRM.db.showOptional and L2("Hide optional", "Esconder opcionais") or L2("Show optional", "Mostrar opcionais"))
     for i, r in ipairs(page.rows) do
         local cat = cats[i]

@@ -193,19 +193,21 @@ end
 
 local function BuildPulls(page)
     local listW = 470
-    -- (1.8.7) the headlines first, in plain words: four cards across the top,
-    -- each opens its fight. Today's totals moved under the list.
+    -- (2.3.2) layout, top to bottom (all on a 4/8 px rhythm):
+    --   y -4   four headline cards across the page (each opens its fight)
+    --   y -56  left: view + filter, sort, getting-hit average strip, column
+    --          header, the list, today's totals; right: the detail panel
     page.cards = {}
     for i = 1, 4 do
         local c = CreateFrame("Button", nil, page, Skin.TEMPLATE)
-        c:SetHeight(42)
+        c:SetHeight(44)
         if c.SetBackdrop then
             Skin.Rounded(c, 6)
             c:SetBackdropColor(Skin.IRON_2[1], Skin.IRON_2[2], Skin.IRON_2[3], 0.97)
             c:SetBackdropBorderColor(Skin.ROW_EDGE2[1], Skin.ROW_EDGE2[2], Skin.ROW_EDGE2[3], 1)
         end
         c.icon = c:CreateTexture(nil, "ARTWORK")
-        c.icon:SetSize(26, 26)
+        c.icon:SetSize(28, 28)
         c.icon:SetPoint("LEFT", 8, 0)
         c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         c.head = Skin.Text(c, "GameFontDisableSmall")
@@ -224,10 +226,12 @@ local function BuildPulls(page)
             selectedPull = self.pull
             TRM:RefreshBook()
         end)
+        -- the whole text shows in the tooltip (the card clips long names)
         c:SetScript("OnEnter", function(self)
             if not self.pull then return end
             GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-            GameTooltip:AddLine(self.head:GetText() or "", 1, 1, 1)
+            GameTooltip:AddLine(self.head:GetText() or "", 1, 0.82, 0)
+            GameTooltip:AddLine(self.value:GetText() or "", 1, 1, 1)
             GameTooltip:AddLine(L2("Click: open this fight", "Clique: abrir esta luta"), 0.7, 0.7, 0.7)
             GameTooltip:Show()
         end)
@@ -239,18 +243,19 @@ local function BuildPulls(page)
         local cw = math.floor((w - 16 - 3 * 8) / 4)
         for i, c in ipairs(page.cards) do
             c:ClearAllPoints()
-            c:SetPoint("TOPLEFT", 8 + (i - 1) * (cw + 8), -2)
+            c:SetPoint("TOPLEFT", 8 + (i - 1) * (cw + 8), -4)
             c:SetWidth(cw)
         end
     end
     PlaceCards(page:GetWidth())
     page:HookScript("OnSizeChanged", function(_, w) PlaceCards(w) end)
     page.summary = Skin.Text(page, "GameFontDisableSmall")
-    page.summary:SetPoint("BOTTOMLEFT", 10, 6)
+    page.summary:SetPoint("BOTTOMLEFT", 10, 8)
     page.summary:SetWidth(listW)
     page.summary:SetWordWrap(false)
+    Skin.HoverText(page.summary)
 
-    -- controls: view, filter, sort
+    -- controls: view + filter on one row, sort under them
     page.view = Skin.Segmented(page, {
         { "fights", "Each fight", L2("Every saved pull, newest first", "Todas as lutas salvas, da mais nova para a mais antiga") },
         { "enemy", "By enemy", L2("One line per enemy: fights, total healed, best hp/s", "Uma linha por inimigo: lutas, total curado, melhor hp/s") },
@@ -259,26 +264,27 @@ local function BuildPulls(page)
         pullView = k
         TRM:RefreshBook()
     end)
-    page.view:SetPoint("TOPLEFT", 8, -52)
-    page.filter = Skin.SearchBox(page, listW - page.view:GetWidth() - 12, L2("Filter: enemy or zone", "Filtro: inimigo ou zona"), function(t)
+    page.view:SetPoint("TOPLEFT", 8, -56)
+    page.filter = Skin.SearchBox(page, listW - page.view:GetWidth() - 8, L2("Filter: enemy or zone", "Filtro: inimigo ou zona"), function(t)
         pullFilter = t
         if page:IsShown() then TRM:RefreshBook() end
     end)
-    page.filter:SetPoint("LEFT", page.view, "RIGHT", 10, 0)
+    page.filter:SetPoint("LEFT", page.view, "RIGHT", 8, 0)
 
     local sorts = { { "recent", "Recent" }, { "healed", "Most healed" }, { "hps", "Best hp/s" }, { "long", "Longest" } }
     page.sort = Skin.Segmented(page, sorts, 86, function(k)
         pullSort = k
         TRM:RefreshBook()
     end)
-    page.sort:SetPoint("TOPLEFT", 8, -78)
-    page.sortHint = Skin.Text(page, "GameFontDisableSmall")
-    page.sortHint:SetPoint("LEFT", page.sort, "RIGHT", 10, 0)
+    page.sort:SetPoint("TOPLEFT", 8, -84)
 
-    -- (2.2.0) getting hit, on average over the fights listed
+    -- (2.2.0) getting hit, on average over the fights listed: a slim strip
+    local strip = Skin.Fill(page, Skin.BOX[1], Skin.BOX[2], Skin.BOX[3], 0.7, "BACKGROUND")
+    strip:SetPoint("TOPLEFT", 8, -112)
+    strip:SetSize(listW, 20)
     page.hitAvg = Skin.Text(page, "GameFontHighlightSmall")
-    page.hitAvg:SetPoint("TOPLEFT", 14, -106)
-    page.hitAvg:SetWidth(listW - 12)
+    page.hitAvg:SetPoint("LEFT", strip, "LEFT", 8, 0)
+    page.hitAvg:SetWidth(listW - 16)
     page.hitAvg:SetWordWrap(false)
     local hov = CreateFrame("Frame", nil, page)
     hov:SetAllPoints(page.hitAvg)
@@ -290,11 +296,17 @@ local function BuildPulls(page)
     end)
     hov:SetScript("OnLeave", GameTooltip_Hide)
 
-    -- column labels
-    page.colL = Skin.Text(page, "GameFontDisableSmall")
-    page.colL:SetPoint("TOPLEFT", 14, -124)
+    -- column header (gold, with the filter match count) and its rule
+    page.colL = Skin.Text(page, "GameFontNormalSmall")
+    page.colL:SetPoint("TOPLEFT", 14, -140)
+    page.colL:SetWidth(200)
+    page.colL:SetWordWrap(false)
+    page.colL:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
     page.colR = Skin.Text(page, "GameFontDisableSmall", nil, "RIGHT")
-    page.colR:SetPoint("TOPRIGHT", page, "TOPLEFT", 8 + listW - 11, -124)
+    page.colR:SetPoint("TOPRIGHT", page, "TOPLEFT", 8 + listW - 11, -140)
+    local colRule = Skin.Hairline(page, Skin.LINE, 1)
+    colRule:SetPoint("TOPLEFT", 8, -156)
+    colRule:SetWidth(listW)
 
     page.list = Skin.List(page, 22, 16, function(parent)
         local r = Skin.BarRow(parent, 22)
@@ -361,8 +373,8 @@ local function BuildPulls(page)
         r.right:SetText(string.format("%s  |cffa09c92/|r  |cff7fd99a%s|r  |cffa09c92/|r  %.1f/s",
             TRM.FormatTime(p.duration), TRM.FormatNumber(p.effective), PullRate(p)))
     end)
-    page.list:SetPoint("TOPLEFT", 8, -140)
-    page.list:SetPoint("BOTTOMLEFT", 8, 24)
+    page.list:SetPoint("TOPLEFT", 8, -162)
+    page.list:SetPoint("BOTTOMLEFT", 8, 28)
     page.list:SetWidth(listW)
 
     page.empty = Skin.Text(page, "GameFontHighlight", nil, "CENTER")
@@ -370,9 +382,9 @@ local function BuildPulls(page)
     page.empty:SetWidth(listW - 40)
     page.empty:SetTextColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3])
 
-    -- detail panel, in blocks
+    -- detail panel: title, the three big numbers in a box, then blocks
     local d = Skin.Inset(page)
-    d:SetPoint("TOPLEFT", listW + 20, -52)
+    d:SetPoint("TOPLEFT", listW + 20, -56)
     d:SetPoint("BOTTOMRIGHT", -8, 8)
     page.detail = d
     d.title = Skin.Text(d, "GameFontNormalLarge")
@@ -380,27 +392,48 @@ local function BuildPulls(page)
     d.title:SetPoint("RIGHT", -12, 0)
     d.title:SetWordWrap(false)
     d.title:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
+    Skin.HoverText(d.title)
     d.sub = Skin.Text(d, "GameFontDisableSmall")
     d.sub:SetPoint("TOPLEFT", d.title, "BOTTOMLEFT", 0, -4)
+    d.sub:SetPoint("RIGHT", -12, 0)
+    d.sub:SetWordWrap(false)
+    Skin.HoverText(d.sub)
 
-    -- the headline: healed, hp/s, time
+    -- the headline: healed, hp/s, time. One-line labels, full text on hover.
+    d.bigBox = Skin.Fill(d, Skin.BOX[1], Skin.BOX[2], Skin.BOX[3], 0.7, "BACKGROUND")
+    d.bigBox:SetPoint("TOPLEFT", 8, -56)
+    d.bigBox:SetPoint("RIGHT", d, "RIGHT", -8, 0)
+    d.bigBox:SetHeight(52)
     d.big = {}
-    local labels = { L2("Healed by regen (estimated)", "Curado pela regen (estimado)"), L2("Combat hp/s", "Hp/s em combate"), L2("Combat time", "Tempo de combate") }
+    local labels = {
+        { L2("Healed (est.)", "Curado (est.)"), L2("Healed by regen (estimated)", "Curado pela regen (estimado)") },
+        { L2("Combat hp/s", "Hp/s em combate"), L2("Combat hp/s", "Hp/s em combate") },
+        { L2("Combat time", "Tempo de combate"), L2("Combat time", "Tempo de combate") },
+    }
     for i = 1, 3 do
         local col = CreateFrame("Frame", nil, d)
-        col:SetSize(100, 40)
-        col:SetPoint("TOPLEFT", 12 + (i - 1) * 106, -54)     -- (2.3.1) 3 columns fit the panel (was 118 apart)
+        col:SetSize(100, 44)
+        col:SetPoint("TOPLEFT", 12 + (i - 1) * 104, -60)
+        col:EnableMouse(true)
         col.v = Skin.Text(col, "GameFontHighlightLarge")
         col.v:SetFont("Fonts\\ARIALN.TTF", 22, "")
         col.v:SetPoint("TOPLEFT", 0, 0)
         col.l = Skin.Text(col, "GameFontDisableSmall")
-        col.l:SetPoint("TOPLEFT", 0, -24)
-        col.l:SetWidth(100)   -- (1.9.3) the longer label wraps inside its column
-        col.l:SetJustifyH("LEFT")
-        col.l:SetText(labels[i])
+        col.l:SetPoint("TOPLEFT", 0, -26)
+        col.l:SetWidth(100)
+        col.l:SetWordWrap(false)
+        col.l:SetText(labels[i][1])
+        col.full = labels[i][2]
+        col:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(self.full, 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        col:SetScript("OnLeave", GameTooltip_Hide)
         d.big[i] = col
     end
 
+    d.sections = {}
     local function Block(title, y, n)
         local h = Skin.Text(d, "GameFontNormal")
         h:SetPoint("TOPLEFT", 12, y)
@@ -409,22 +442,29 @@ local function BuildPulls(page)
         local rule = Skin.Hairline(d, Skin.LINE, 1)
         rule:SetPoint("TOPLEFT", 12, y - 16)
         rule:SetPoint("RIGHT", d, "RIGHT", -12, 0)
+        d.sections[#d.sections + 1] = h
+        d.sections[#d.sections + 1] = rule
         local lines = {}
         for i = 1, n do
             local l = Skin.Text(d, "GameFontHighlightSmall")
             l:SetPoint("TOPLEFT", 12, y - 22 - (i - 1) * 16)
+            l:SetWidth(124)
+            l:SetWordWrap(false)
             l:SetTextColor(Skin.BEIGE_DIM[1] + 0.1, Skin.BEIGE_DIM[2] + 0.1, Skin.BEIGE_DIM[3] + 0.1)
             local r = Skin.Text(d, "GameFontHighlightSmall", nil, "RIGHT")
             r:SetPoint("TOPRIGHT", -12, y - 22 - (i - 1) * 16)
+            r:SetPoint("LEFT", l, "RIGHT", 4, 0)
+            r:SetWordWrap(false)
             lines[i] = { l, r }
         end
         return lines
     end
-    d.regen = Block("Regen", -104, 4)
+    local y0 = -120
+    d.regen = Block("Regen", y0, 4)
     -- (2.2.0) Spirit and HP5 share a line, to make room for "Getting hit"
-    local yYou = -104 - 22 - 4 * 16 - 14
+    local yYou = y0 - 22 - 4 * 16 - 12
     d.you = Block(L2("You at the pull", "Você no início da luta"), yYou, 2)
-    local yHit = yYou - 22 - 2 * 16 - 14
+    local yHit = yYou - 22 - 2 * 16 - 12
     d.hit = Block(L2("Getting hit", "Levando golpes"), yHit, 4)
     d.hitHover = CreateFrame("Frame", nil, d)
     d.hitHover:SetPoint("TOPLEFT", 12, yHit)
@@ -438,7 +478,7 @@ local function BuildPulls(page)
         GameTooltip:Show()
     end)
     d.hitHover:SetScript("OnLeave", GameTooltip_Hide)
-    local y3 = yHit - 22 - 4 * 16 - 14
+    local y3 = yHit - 22 - 4 * 16 - 12
     local eh = Skin.Text(d, "GameFontNormal")
     eh:SetPoint("TOPLEFT", 12, y3)
     eh:SetText(L2("Enemies and buffs", "Inimigos e buffs"))
@@ -446,14 +486,21 @@ local function BuildPulls(page)
     local er = Skin.Hairline(d, Skin.LINE, 1)
     er:SetPoint("TOPLEFT", 12, y3 - 16)
     er:SetPoint("RIGHT", d, "RIGHT", -12, 0)
+    d.sections[#d.sections + 1] = eh
+    d.sections[#d.sections + 1] = er
     d.extra = Skin.Text(d, "GameFontHighlightSmall")
     d.extra:SetPoint("TOPLEFT", 12, y3 - 24)
     d.extra:SetPoint("RIGHT", -12, 0)
-    d.extra:SetPoint("BOTTOM", d, "BOTTOM", 0, 36)
+    d.extra:SetPoint("BOTTOM", d, "BOTTOM", 0, 44)
     d.extra:SetJustifyV("TOP")
     d.extra:SetSpacing(3)
 
-    d.delete = Skin.Button(d, L2("Delete pull", "Apagar luta"), 96, 20, function()
+    -- actions along the bottom, under a rule: the safe one left, delete right
+    local actionRule = Skin.Hairline(d, Skin.LINE, 1)
+    actionRule:SetPoint("BOTTOMLEFT", 12, 38)
+    actionRule:SetPoint("RIGHT", d, "RIGHT", -12, 0)
+    d.actionRule = actionRule
+    d.delete = Skin.Button(d, L2("Delete pull", "Apagar luta"), 100, 22, function()
         if not selectedPull then return end
         -- (1.8.6) asks first: a deleted pull can't come back
         local target = selectedPull
@@ -468,13 +515,13 @@ local function BuildPulls(page)
             TRM:RefreshBook()
         end)
     end)
-    d.delete:SetPoint("BOTTOMRIGHT", -10, 10)
-    d.same = Skin.Button(d, L2("All fights vs this enemy", "Lutas contra este inimigo"), 180, 20, function()
+    d.delete:SetPoint("BOTTOMRIGHT", -12, 10)
+    d.same = Skin.Button(d, L2("All fights vs this enemy", "Lutas contra este inimigo"), 190, 22, function()
         if not selectedPull then return end
         pullView = "fights"
         page.filter:SetText(selectedPull.name or "")
     end)
-    d.same:SetPoint("BOTTOMLEFT", 10, 10)
+    d.same:SetPoint("BOTTOMLEFT", 12, 10)
 end
 
 local function SetLine(lines, i, left, right)
@@ -520,9 +567,9 @@ local function RefreshPulls(page)
     page.sort:Select(pullSort)
     page.list.items = items
     page.list:Refresh()
-    page.colL:SetText(grouped and (pullView == "zone" and L2("ZONE", "ZONA") or L2("ENEMY", "INIMIGO")) or L2("FIGHT", "LUTA"))
+    page.colL:SetText((grouped and (pullView == "zone" and L2("ZONE", "ZONA") or L2("ENEMY", "INIMIGO")) or L2("FIGHT", "LUTA"))
+        .. (pullFilter ~= "" and ("  |cffa09c92" .. string.format(L2("%d of %d match", "%d de %d batem"), #fights, #pulls) .. "|r") or ""))
     page.colR:SetText(grouped and L2("TIME  /  HEALED  /  BEST", "TEMPO  /  CURADO  /  MELHOR") or L2("TIME  /  HEALED  /  HP/S", "TEMPO  /  CURADO  /  HP/S"))
-    page.sortHint:SetText(pullFilter ~= "" and string.format(L2("%d of %d fights match", "%d de %d lutas batem com o filtro"), #fights, #pulls) or "")
     if #items == 0 then
         page.empty:SetText(#pulls == 0 and L2("No fights saved yet.\nFight something: each pull is saved when combat ends.",
                 "Nenhuma luta salva ainda.\nLute com algo: cada luta é salva quando o combate acaba.")
@@ -538,8 +585,8 @@ local function RefreshPulls(page)
     page.hitAvg:SetText(AverageLine(page.hitAvgData))
 
     local s = TRM.session
-    page.summary:SetText(string.format("" .. Skin.HEX.accent .. L2("Today|r  %d fights  |cff7e7c77/|r  %s in combat  |cff7e7c77/|r  |cff7fd99a%s|r healed      |cffa09c92%d fights saved|r",
-            "Hoje|r  %d lutas  |cff7e7c77/|r  %s em combate  |cff7e7c77/|r  |cff7fd99a%s|r curado      |cffa09c92%d lutas salvas|r"),
+    page.summary:SetText(string.format("" .. Skin.HEX.accent .. L2("Today|r  %d fights  |cffa09c92/|r  %s in combat  |cffa09c92/|r  |cff7fd99a%s|r healed      |cffa09c92%d fights saved|r",
+            "Hoje|r  %d lutas  |cffa09c92/|r  %s em combate  |cffa09c92/|r  |cff7fd99a%s|r curado      |cffa09c92%d lutas salvas|r"),
         s.pulls, TRM.FormatTime(s.time), TRM.FormatNumber(s.effective), #pulls))
 
     -- (1.8.7) the four headlines, from every saved fight
@@ -564,9 +611,9 @@ local function RefreshPulls(page)
             longest and (TRM.FormatTime(longest.duration or 0) .. "  |cffa09c92" .. (longest.name or "?") .. "|r") },
         { "Interface\\Icons\\Spell_Nature_Rejuvenation", L2("Most healed by regen", "A regen que mais curou"), most,
             most and ("|cff7fd99a" .. TRM.FormatNumber(most.effective or 0) .. "|r  |cffa09c92" .. (most.name or "?") .. "|r") },
-        { "Interface\\Icons\\Spell_Holy_DivineSpirit", L2("Best regen (fights of 10 s+)", "Melhor regen (lutas de 10 s+)"), best,
+        { "Interface\\Icons\\Spell_Holy_DivineSpirit", L2("Best regen (10 s+ fights)", "Melhor regen (lutas 10 s+)"), best,
             best and (string.format("%.1f hp/s", PullRate(best)) .. "  |cffa09c92" .. (best.name or "?") .. "|r") },
-        { "Interface\\Icons\\Ability_Warrior_BattleShout", L2("Enemy you fight most", "Inimigo que você mais enfrenta"), foe and foe.pull,
+        { "Interface\\Icons\\Ability_Warrior_BattleShout", L2("Enemy you fight most", "Inimigo mais enfrentado"), foe and foe.pull,
             foe and (foeName .. "  |cffa09c92" .. string.format(L2("%d fights", "%d lutas"), foe.n) .. "|r") },
     }
     for i, c in ipairs(page.cards) do
@@ -585,6 +632,9 @@ local function RefreshPulls(page)
         d.title:SetText(L2("No fight selected", "Nenhuma luta escolhida"))
         d.sub:SetText(L2("Pick a fight on the left.", "Escolha uma luta à esquerda."))
         for i = 1, 3 do d.big[i]:Hide() end   -- (1.9.3) no fight: hide the three big numbers
+        d.bigBox:Hide()
+        for _, w in ipairs(d.sections) do w:Hide() end
+        d.actionRule:Hide()
         for i = 1, 4 do SetLine(d.regen, i) end
         for i = 1, 2 do SetLine(d.you, i) end
         for i = 1, 4 do SetLine(d.hit, i) end
@@ -595,6 +645,9 @@ local function RefreshPulls(page)
     end
     d.delete:Show()
     d.same:Show()
+    d.bigBox:Show()
+    for _, w in ipairs(d.sections) do w:Show() end
+    d.actionRule:Show()
     d.title:SetText((p.died and L2("|cffdb867aDied:|r ", "|cffdb867aMorreu:|r ") or "") .. (p.name or "?"))
     -- (2.3.1) only the parts there are (no "-  -" when the zone is unknown)
     local subParts = { "#" .. (p.id or 0), date(L2("%b %d %H:%M", "%d/%m %H:%M"), p.date or 0) }
@@ -604,7 +657,6 @@ local function RefreshPulls(page)
     for i = 1, 3 do d.big[i]:Show() end   -- (1.9.3)
     -- (1.9.3) a saved pull's healing is the model's estimate (the calibration
     -- at the time of that fight isn't kept, so it never claims "calibrated")
-    d.big[1].l:SetText(L2("Healed by regen (estimated)", "Curado pela regen (estimado)"))
     d.big[1].v:SetText("|cff7fd99a" .. TRM.FormatNumber(p.effective) .. "|r")
     d.big[2].v:SetText(string.format("%.1f", p.combatHPS or p.avgHPS or 0))
     d.big[3].v:SetText(TRM.FormatTime(p.duration))

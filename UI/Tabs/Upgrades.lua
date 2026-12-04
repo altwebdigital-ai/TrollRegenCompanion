@@ -32,14 +32,41 @@ local function More(n)
     return n > GROUP_CAP and string.format(L("  -  +%d more not shown", "  -  +%d a mais não mostrados"), n - GROUP_CAP) or ""
 end
 
+-- (2.4.0) the row's columns, as offsets from the row's right edge: button (64),
+-- gain (104), slot (88), 8 px between them; the item and its source take the
+-- rest. The column labels above the list use the same numbers.
+local COL_GO_W = 64
+local COL_GAIN_R, COL_GAIN_W = 8 + COL_GO_W + 8, 104
+local COL_SLOT_R, COL_SLOT_W = COL_GAIN_R + COL_GAIN_W + 8, 88
+local COL_TEXT_X = 44                       -- icon (28) + its padding, from the row's left
+local LIST_INSET, ROW_INSET = 4, 9          -- list from the page edge; the row's right edge inside the page
+
 local function BuildUpgrades(page)
+    -- (2.4.0) layout on a 4 / 8 px grid, from the top of the page:
+    --   row 1  title (left)                  armor types (right)
+    --   row 2  the two views (left)          level range (right)
+    --   row 3  one line of explanation (hover for all of it)
+    --   row 4  column labels: Item / Source - Slot - Gain - (button)
+    --   list
     page.title = Skin.Text(page, "GameFontNormal")
     Skin.TitleFont(page.title, 17)
     page.title:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
-    page.title:SetPoint("TOPLEFT", 6, -4)
+    page.title:SetPoint("TOPLEFT", 8, -4)
     page.types = BK.ArmorToggles(page, function() TRM:RefreshBook() end)
-    page.types:SetPoint("TOPRIGHT", page, "TOPRIGHT", -6, -4)
-    page.range = Skin.Button(page, "", 118, 22, function()
+    page.types:SetPoint("TOPRIGHT", page, "TOPRIGHT", -8, -4)
+    -- (1.9.0) two views: what beats your gear now, and the crafting guide by level
+    page.mode = Skin.Segmented(page, {
+        { "now", L("For you now", "Para você agora"), L("Quest, reputation, boss and crafted items that beat what you wear, near your level.",
+            "Itens de missão, reputação, chefe e craft que superam o que você usa, perto do seu nível.") },
+        { "craft", L("Crafting by level", "Craft por nível"), L("Every crafted Spirit / HP5 piece of your types, level 1 to 60, against the best item that isn't crafted. Star = far above it.",
+            "Cada peça de Espírito / HP5 fabricável dos seus tipos, do nível 1 ao 60, contra o melhor item que não é fabricado. Estrela = bem acima dele.") },
+    }, 148, function(k)
+        TRM.db.upgradeMode = k
+        page.at = nil
+        TRM:RefreshBook()
+    end)
+    page.mode:SetPoint("TOPLEFT", page, "TOPLEFT", 8, -32)
+    page.range = Skin.Button(page, "", 148, 20, function()
         local steps = { 0, 2, 5, 10 }
         local cur, nxt = tonumber(TRM.db.upgradeAhead) or 2, 2
         for i, v in ipairs(steps) do
@@ -49,37 +76,39 @@ local function BuildUpgrades(page)
         page.at = nil
         TRM:RefreshBook()
     end, L("How far above your level to look: +0, +2, +5 or +10 levels.", "Até quantos níveis acima do seu procurar: +0, +2, +5 ou +10."))
-    page.range:SetPoint("RIGHT", page.types, "LEFT", -10, 0)
-    -- (1.9.0) two views: what beats your gear now, and the crafting guide by level
-    page.mode = Skin.Segmented(page, {
-        { "now", L("For you now", "Para você agora"), L("Quest, reputation, boss and crafted items that beat what you wear, near your level.",
-            "Itens de missão, reputação, chefe e craft que superam o que você usa, perto do seu nível.") },
-        { "craft", L("Crafting by level", "Craft por nível"), L("Every crafted Spirit / HP5 piece of your types, level 1 to 60, against the best item that isn't crafted. Star = far above it.",
-            "Cada peça de Espírito / HP5 fabricável dos seus tipos, do nível 1 ao 60, contra o melhor item que não é fabricado. Estrela = bem acima dele.") },
-    }, 130, function(k)
-        TRM.db.upgradeMode = k
-        page.at = nil
-        TRM:RefreshBook()
-    end)
-    -- on its own row under the title: beside it, it ran into the range button
-    page.mode:SetPoint("TOPLEFT", page.title, "BOTTOMLEFT", 0, -8)
+    page.range:SetPoint("TOPRIGHT", page, "TOPRIGHT", -8, -32)
     page.note = Skin.Text(page, "GameFontDisableSmall")
-    page.note:SetPoint("TOPLEFT", page.title, "BOTTOMLEFT", 0, -34)    -- (1.9.0) under the mode buttons
-    page.note:SetPoint("RIGHT", page, "RIGHT", -6, 0)
-    page.note:SetWordWrap(true)       -- (2.3.1) two lines: the PT text was cut
-    page.note:SetHeight(26)
-    page.note:SetJustifyV("TOP")
+    page.note:SetPoint("TOPLEFT", page, "TOPLEFT", 8, -60)
+    page.note:SetPoint("RIGHT", page, "RIGHT", -8, 0)
+    page.note:SetWordWrap(false)      -- (2.4.0) one line: hover for the whole text
+    page.note:SetHeight(14)
     Skin.HoverText(page.note)
+
+    -- column labels, on the same right-hand offsets as the row columns below
+    local function ColLabel(text, justify, rightX, w)
+        local fs = Skin.Text(page, "GameFontDisableSmall", nil, justify)
+        fs:SetWidth(w)
+        fs:SetHeight(12)
+        fs:SetWordWrap(false)
+        fs:SetPoint("TOPRIGHT", page, "TOPRIGHT", -rightX, -78)
+        fs:SetText(text)
+        return fs
+    end
+    page.colItem = Skin.Text(page, "GameFontDisableSmall")
+    page.colItem:SetPoint("TOPLEFT", page, "TOPLEFT", LIST_INSET + COL_TEXT_X, -78)
+    page.colItem:SetHeight(12)
+    page.colSlot = ColLabel("", "LEFT", ROW_INSET + COL_SLOT_R, COL_SLOT_W)
+    page.colGain = ColLabel("", "RIGHT", ROW_INSET + COL_GAIN_R, COL_GAIN_W)
 
     page.list = Skin.List(page, 40, 12, function(parent)
         local r = Skin.ItemRow(parent, 40)
-        r.go = Skin.Button(r.fg, L("Map", "Mapa"), 64, 20, function(btn)
+        r.go = Skin.Button(r.fg, L("Map", "Mapa"), COL_GO_W, 20, function(btn)
             if btn.quest then TRM.Quest:ShowOnMap(btn.quest)
             elseif btn.rep then TRM.Rep.ShowVendor(btn.rep)
             elseif btn.craft then TRM.Craft.ShowVendor(btn.craft.e)
             elseif btn.boss then TRM.Dungeon:SetTarget(btn.dungeon.key, btn.boss.name) end
         end)
-        r.go:SetPoint("RIGHT", r, "RIGHT", -10, 0)
+        r.go:SetPoint("RIGHT", r, "RIGHT", -8, 0)
         r.go:HookScript("OnEnter", function(btn)
             GameTooltip:SetOwner(btn, "ANCHOR_TOP")
             GameTooltip:SetText(btn.quest and L("Open the quest's zone on your map", "Abrir no mapa a zona da missão")
@@ -88,14 +117,38 @@ local function BuildUpgrades(page)
                 or L("Make this boss your farm target", "Fazer deste chefe o seu alvo de farm"), 1, 1, 1)
             GameTooltip:Show()
         end)
+        r.go:HookScript("OnLeave", GameTooltip_Hide)
+        -- the columns: gain (+N over level and Spirit), slot; the source line
+        -- ends where the gain column starts
         r.right:ClearAllPoints()
-        r.right:SetPoint("TOPRIGHT", r.go, "TOPLEFT", -10, 0)
+        r.right:SetPoint("TOPRIGHT", r, "TOPRIGHT", -COL_GAIN_R, -6)
+        r.right:SetWidth(COL_GAIN_W)
+        r.right:SetWordWrap(false)
         r.right2:ClearAllPoints()
-        r.right2:SetPoint("BOTTOMRIGHT", r.go, "BOTTOMLEFT", -10, -2)
+        r.right2:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -COL_GAIN_R, 6)
+        r.right2:SetWidth(COL_GAIN_W)
+        r.right2:SetWordWrap(false)
+        r.slot = Skin.Text(r.fg, "GameFontHighlightSmall", nil, "LEFT")
+        r.slot:SetTextColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3])
+        r.slot:SetPoint("TOPRIGHT", r, "TOPRIGHT", -COL_SLOT_R, -8)
+        r.slot:SetWidth(COL_SLOT_W)
+        r.slot:SetWordWrap(false)
+        r.left:ClearAllPoints()
+        r.left:SetPoint("TOPLEFT", r, "TOPLEFT", COL_TEXT_X, -6)
+        r.left:SetPoint("RIGHT", r.slot, "LEFT", -8, 0)
+        r.sub:ClearAllPoints()
+        r.sub:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", COL_TEXT_X, 6)
+        r.sub:SetPoint("RIGHT", r.right2, "LEFT", -8, 0)
         r:SetScript("OnEnter", function(self)
             if not self.link then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetHyperlink(self.link)
+            -- (2.4.0) the source line is one line in the row: all of it here
+            if self.where then
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine(self.where, 0.86, 0.79, 0.63, true)
+            end
+            GameTooltip:AddLine(L("Ctrl-click: try on  -  Shift-click: link  -  Right-click: wishlist", "Ctrl-clique: experimentar  -  Shift-clique: link  -  Clique direito: lista de desejos"), 0.7, 0.7, 0.7, true)
             GameTooltip:Show()
         end)
         r:SetScript("OnLeave", GameTooltip_Hide)
@@ -115,22 +168,40 @@ local function BuildUpgrades(page)
         r.sub:SetShown(not header)
         r.right:SetShown(not header)
         r.right2:SetShown(not header)
+        r.slot:SetShown(not header)
         r.go:SetShown(not header)
         r.bar:SetShown(not header)
+        r.hl:SetShown(not header)
         if r.SetBackdropColor then
             r:SetBackdropColor(header and 0 or Skin.IRON_2[1], header and 0 or Skin.IRON_2[2], header and 0 or Skin.IRON_2[3], header and 0 or 0.97)
             r:SetBackdropBorderColor(Skin.ROW_EDGE[1], Skin.ROW_EDGE[2], Skin.ROW_EDGE[3], header and 0 or 1)
         end
         if header then
-            r.link = nil
+            r.link, r.where = nil, nil
             r:SetStar(nil)
+            r.light:SetShown(false)
             if e.icon then
                 r.icon:SetTexture(e.icon)
                 r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
             end
+            -- a group header: its title in the accent colour, the count beside it, a rule under it
+            r.left:ClearAllPoints()
+            r.left:SetPoint("LEFT", r, "LEFT", COL_TEXT_X, 0)
+            r.left:SetPoint("RIGHT", r, "RIGHT", -8, 0)
             r.left:SetText(Skin.HEX.accent .. e.header .. "|r  |cffa09d97" .. e.sub .. "|r")
+            if not r.rule then
+                r.rule = Skin.Hairline(r, Skin.LINE, 1, "ARTWORK")
+                r.rule:SetPoint("BOTTOMLEFT", 6, 0)
+                r.rule:SetPoint("BOTTOMRIGHT", -6, 0)
+            end
+            r.rule:Show()
             return
         end
+        if r.rule then r.rule:Hide() end
+        r.light:SetShown(true)
+        r.left:ClearAllPoints()
+        r.left:SetPoint("TOPLEFT", r, "TOPLEFT", COL_TEXT_X, -6)
+        r.left:SetPoint("RIGHT", r.slot, "LEFT", -8, 0)
         local it = e.it
         r.link = it.link
         r:SetStar(it.id)
@@ -142,58 +213,49 @@ local function BuildUpgrades(page)
             if cr then r.iconBorder:SetVertexColor(cr, cg, cb, 1) end
             hex = h or hex
         end
-        r.left:SetText(string.format("|c%s%s|r  |cffa09d97%s|r", hex, it.name, TRM.Translate(e.slot)))
+        -- (2.4.0) the name alone on line 1; the slot has its own column
+        r.left:SetText(string.format("|c%s%s|r", hex, it.name))
+        r.slot:SetText(TRM.Translate(e.slot or ""))
         r.go.craft, r.go.rep = nil, nil
-        -- (1.8.1) with no Map button the numbers move to the row's edge
-        local function Place(withGo)
-            r.right:ClearAllPoints()
-            r.right2:ClearAllPoints()
-            if withGo then
-                r.right:SetPoint("TOPRIGHT", r.go, "TOPLEFT", -10, 0)
-                r.right2:SetPoint("BOTTOMRIGHT", r.go, "BOTTOMLEFT", -10, -2)
-            else
-                r.right:SetPoint("TOPRIGHT", r, "TOPRIGHT", -10, -6)
-                r.right2:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -10, 6)
-            end
-        end
+        local src
         if e.quest then
-            r.sub:SetText(Skin.HEX.accent .. TRM.Quest.Line(e.quest) .. "|r")
+            src = TRM.Quest.Line(e.quest)
             r.go:SetText(L("Map", "Mapa"))
             r.go.quest, r.go.boss, r.go.dungeon = e.quest, nil, nil
             r.go:SetShown(e.quest.zoneId ~= nil)
-            Place(e.quest.zoneId ~= nil)
         elseif e.rep then
             -- (1.8.9) "Honored with Darkspear Raiders (you: Friendly) - Creeg Bothunk, The Barrens"
             local need, at = TRM.Rep.Lines(e.rep)
-            r.sub:SetText(Skin.HEX.accent .. need .. (at and (" - " .. at) or "") .. "|r")
+            src = need .. (at and (" - " .. at) or "")
             r.go:SetText(L("Map", "Mapa"))
             r.go.quest, r.go.boss, r.go.dungeon, r.go.rep = nil, nil, nil, e.rep
             r.go:SetShown(e.rep.vendors[1] ~= nil)
-            Place(e.rep.vendors[1] ~= nil)
         elseif e.guide then
             -- (1.9.0) crafting guide row: profession, your skill
-            r.sub:SetText(Skin.HEX.accent .. TRM.Craft.Line(e.guide) .. "|r")
+            src = TRM.Craft.Line(e.guide)
             r.go:SetText(L("Map", "Mapa"))
             r.go.quest, r.go.boss, r.go.dungeon, r.go.craft = nil, nil, nil, e.guide
             r.go:SetShown(TRM.Craft.Vendor(e.guide.e) ~= nil)
-            Place(TRM.Craft.Vendor(e.guide.e) ~= nil)
         elseif e.craft then
-            r.sub:SetText(Skin.HEX.accent .. TRM.Craft.Line(e.craft) .. "|r")
+            src = TRM.Craft.Line(e.craft)
             r.go:SetText(L("Map", "Mapa"))
             r.go.quest, r.go.boss, r.go.dungeon, r.go.craft = nil, nil, nil, e.craft
             r.go:SetShown(TRM.Craft.Vendor(e.craft.e) ~= nil)
-            Place(TRM.Craft.Vendor(e.craft.e) ~= nil)
         else
             -- (2.2.0) a "Trash drops" list reads as the dungeon's trash
-            r.sub:SetText(Skin.HEX.accent .. (e.boss.trash
+            src = e.boss.trash
                 and string.format(L("Drops from the trash mobs of %s%s", "Cai dos mobs comuns de %s%s"), e.dungeon.name, LevelTag(e.dungeon))
-                or string.format(L("Drops from %s, %s%s", "Cai de %s, %s%s"), e.boss.name, e.dungeon.name, LevelTag(e.dungeon))) .. "|r")
+                or string.format(L("Drops from %s, %s%s", "Cai de %s, %s%s"), e.boss.name, e.dungeon.name, LevelTag(e.dungeon))
             r.go:SetText(L("Farm", "Farmar"))   -- (2.3.1)
             r.go.quest, r.go.boss, r.go.dungeon = nil, e.boss, e.dungeon
-            Place(true)
+            r.go:SetShown(true)
         end
+        r.where = src
+        r.sub:SetText(Skin.HEX.accent .. src .. "|r")
+        -- gain column: "+N" over the item's level and Spirit (the numbers stay put
+        -- when there is no button: the columns line up down the whole list)
         r.right:SetText(string.format("+%.0f", e.gain))
-        r.right2:SetText(string.format(L("lvl %s%d  %d Spi", "nível %s%d  %d de Espírito"), it.estimated and "~" or "", it.level, it.spi or 0))
+        r.right2:SetText(string.format(L("lvl %s%d  %d Spi", "nív %s%d  %d Esp"), it.estimated and "~" or "", it.level, it.spi or 0))
         if e.guide then
             -- against the best item that isn't crafted, wearable by its level
             local g = e.guide
@@ -206,8 +268,8 @@ local function BuildUpgrades(page)
             end
         end
     end)
-    page.list:SetPoint("TOPLEFT", 4, -90)     -- (2.3.1) room for the two-line note
-    page.list:SetPoint("BOTTOMRIGHT", -4, 20)
+    page.list:SetPoint("TOPLEFT", LIST_INSET, -92)      -- (2.4.0) under the column labels
+    page.list:SetPoint("BOTTOMRIGHT", -LIST_INSET, 20)
     page.empty = Skin.Text(page, "GameFontHighlight", nil, "CENTER")
     page.empty:SetPoint("CENTER", 0, 20)
     page.empty:SetWidth(560)
@@ -221,12 +283,17 @@ local function RefreshUpgrades(page)
     page.range:SetText(string.format(L("Up to +%d levels", "Até +%d níveis"), ahead))
     -- (1.9.9) the score in use: Spirit + Tank (default) or Regen
     local by = TRM:ScoreTank() and L("the Spirit + Tank score", "a pontuação Espírito + Tanque") or L("your Regen weights", "os seus pesos de Regen")
-    -- (2.2.0) quests, reputation and recipes: TRC's own item database
-    page.note:SetText((ahead == 0 and string.format(L("Better than what you wear by %s, at your level.  +N = score gained.  Sources: TRC's item database",
-        "Melhor do que o que você usa por %s, no seu nível.  +N = pontuação ganha.  Fontes: banco de itens do TRC"), by)
-        or string.format(L("Better than what you wear by %s, up to %d levels above you.  +N = score gained.  Sources: TRC's item database",
-        "Melhor do que o que você usa por %s, até %d níveis acima.  +N = pontuação ganha.  Fontes: banco de itens do TRC"), by, ahead))
+    -- (2.2.0) quests, reputation and recipes: TRC's own item database. (2.4.0) One
+    -- line; hover it for all of it.
+    page.note:SetText((ahead == 0 and string.format(L("Better than what you wear by %s, at your level.  +N = score gained.  Data: TRC's item database",
+        "Melhor do que o que você usa por %s, no seu nível.  +N = pontuação ganha.  Dados: banco de itens do TRC"), by)
+        or string.format(L("Better than what you wear by %s, up to %d levels above you.  +N = score gained.  Data: TRC's item database",
+        "Melhor do que o que você usa por %s, até %d níveis acima.  +N = pontuação ganha.  Dados: banco de itens do TRC"), by, ahead))
         .. (TRM.Quest:Available() and "" or L(" (not loaded)", " (não carregado)")))
+    -- column labels above the list
+    page.colItem:SetText(L("Item  /  where to get it", "Item  /  onde conseguir"))
+    page.colSlot:SetText(L("Slot", "Posição"))
+    page.colGain:SetText(TRM.db.upgradeMode == "craft" and L("vs best", "vs melhor") or L("Gain", "Ganho"))
     page.types:Update()
     local key = table.concat({ tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[1])), tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[2])),
         tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[3])), tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[4])) }, ",")

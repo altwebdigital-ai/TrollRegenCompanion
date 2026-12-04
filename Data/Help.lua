@@ -64,6 +64,19 @@ TRM.WorksWith = {
 }
 
 TRM.Changelog = {
+    { version = "2.4.0", date = "2026-12-04", by = "Azr", itemsPt = {
+        "Tier 0 / 0.5 sem aba própria: as peças aparecem no Gear Finder (marca T0 / T0.5 Tanque / T0.5 Dano na lista, uma linha \"Tier:\" em cada espaço de armadura e a visão \"Tier 0 / 0.5\" com a grade dos 3 conjuntos e a corrente de missões) e no Melhor conjunto (entram como candidatas nos conjuntos de tanque, com marca, e uma linha de progresso x/8 de cada conjunto). Arquivo novo: feche o jogo e abra de novo.",
+        "Gear Finder e Melhor conjunto com layout novo: controles agrupados em linhas com rótulo, botões no tamanho do texto em português, mais linhas na lista.",
+        "Lista de desejos dinâmica: atualiza sozinha quando você saqueia ou equipa, barra \"x de y obtidos\", grupo Obtidos que dobra, agrupar por espaço ou por origem, botão Farmar / Parar em cada item.",
+        "Melhorias fáceis: colunas Espaço / Ganho / ação alinhadas. Buffs: três números grandes no topo e \"N de M ativos\". Lutas: controles agrupados, detalhes em blocos com título e um aviso quando nenhuma luta está escolhida.",
+        "NADA DISSO FOI TESTADO NO JOGO.",
+    }, items = {
+        "Tier 0 / 0.5 has no tab of its own: the pieces show in Gear finder (T0 / T0.5 Tank / T0.5 Dmg tag in the list, a \"Tier:\" line on each armor slot and a \"Tier 0 / 0.5\" view with the 3-set grid and the quest chain) and in BiS Set (candidates in the tank sets, tagged, and an x/8 progress line per set). New file: close the game and open it again.",
+        "Gear finder and BiS Set re-laid out: controls grouped in labelled rows, buttons sized for the Portuguese text, more list rows.",
+        "Dynamic wishlist: updates by itself when you loot or equip, \"x of y obtained\" bar, a foldable Obtained group, group by slot or by source, Farm / Stop button on each item.",
+        "Easy upgrades: Slot / Gain / action columns aligned. Buffs: three big numbers on top and \"N of M active\". Pulls: grouped controls, details in titled blocks and a note when no fight is picked.",
+        "NONE OF THIS IS TESTED IN GAME.",
+    } },
     { version = "2.3.2", date = "2026-12-04", by = "Azr", itemsPt = {
         "Sem raides em lugar nenhum: a opção \"Incluir raides\" saiu do Melhor conjunto, do Gear Finder e das Opções, e o loot de raide nunca aparece nas listas (os drops ainda não foram revelados no WoW Forever).",
         "Os conjuntos de tanque não usam mais a lista \"wowsims P1\" (equipamento de raide da fase 1); ficam a Pre-raid, as duas Pre-BiS e o guia do KallTorak.",

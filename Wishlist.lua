@@ -81,6 +81,48 @@ function W:DropFor(id)
     return nil, nil, TRM.SourceFor and TRM.SourceFor(id)
 end
 
+-- (2.4.0) Where an item comes from, for grouping: "drop" (a boss of the
+-- Dungeons tab), "quest", "rep", then what TRC's item database says
+-- ("craft", "vendor", "pvp", "drop" elsewhere), else "other". The second value
+-- sorts inside a group (dungeon + boss, or the quest's name).
+function W:SourceKind(id)
+    local boss, dungeon = self:DropFor(id)
+    if boss then return "drop", ((dungeon and dungeon.name) or "") .. " " .. (boss.name or "") end
+    local q = TRM.Quest and TRM.Quest.ForItem and TRM.Quest:ForItem(id)
+    if q and q[1] then return "quest", q[1].name or "" end
+    if TRM.Rep and TRM.Rep.ForItem and TRM.Rep:ForItem(id) then return "rep", "" end
+    local IS = TRM.ItemSource
+    if IS and IS.Available and IS:Available() then
+        local k = IS:Kind(id)
+        if k then return k, "" end
+    end
+    return "other", ""
+end
+
+-- (2.4.0) "equipped" / "bags" (bags or bank) when you have the item now, "got"
+-- when it was marked as got earlier, nil when you still need it. "Still
+-- need it" (Shift+right-click) wins over what is in your bags.
+function W:State(id, e)
+    e = e or self:List()[id]
+    if not e then return nil end
+    if not e.stillNeed then
+        if IsEquippedItem and IsEquippedItem(id) then return "equipped" end
+        local count = GetItemCount or (C_Item and C_Item.GetItemCount)
+        if count and (count(id, true) or 0) > 0 then return "bags" end
+    end
+    if e.got then return "got" end
+    return nil
+end
+
+-- (2.4.0) Stop farming: clears the farm target (and the farmed item with it).
+function W:StopFarm()
+    if TRM.Dungeon and TRM.Dungeon.SetTarget then
+        TRM.Dungeon:SetTarget(nil)
+    end
+    TRM.char.farmItem = nil
+    if TRM.RefreshBook then TRM:RefreshBook() end
+end
+
 -- Make the boss that drops this item your farm target.
 function W:Farm(id)
     local boss, dungeon, source = self:DropFor(id)
