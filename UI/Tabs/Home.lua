@@ -4,9 +4,42 @@ local Skin = TRM.Skin
 local BK = TRM.BookUI
 
 -------------------------------------------------------------------------------
--- Home: "Getting started", a checklist that ticks itself as you use the
--- add-on (like Path to Ascension), and a "right now" card.
+-- Home: the live regen panel, the farm target, the Krol'dok question, the
+-- add-on's memory, and "What your fights say" / "Getting started" (a
+-- checklist that ticks itself as you use the add-on, like Path to Ascension).
+--
+-- (2.5.0) Layout on the shared system (docs/LAYOUT.md "Home"). Arithmetic at
+-- the smallest page, 834 x 584:
+--   header 28 + GAP 8: content from y -36, 548 tall
+--   Columns { 348, "*" } gap 12: left x 0 w 348, right x 360 w 474
+--   left   "Your regen, live"  band 28 + HUD body 296 + PAD 12 = 336
+--            body (UI/HUD.lua LayoutRegenBody, not foldable, no shortcuts):
+--            card 124 + 8, This fight 23 + 24 + 3, Spirit & today 23 + 38 + 3,
+--            Buffs 23 + 24 + 3 = 296; width 324 inside (icons fitted to 316)
+--          GAP 8, "Target farm" y -380 .. 0 = 204 >= 121
+--            content 164: name line 16 + 4, 3 lines x 16, buttons 22 at the foot
+--   right  "Krol'dok set or more Spirit?"  folded 28 (band only)
+--            open: 28 + verdict 18 + n rows x 22 + foot 16 + 12  (n <= 5: 184)
+--          GAP 8, "Add-on memory" 72 = 28 + 2 lines x 16 + 12
+--          GAP 8, "What your fights say" | "Getting started" down to the foot:
+--            worst case 548 - 184 - 8 - 72 - 8 = 276, content 276 - 40 = 236:
+--            insights rows 52 + 4 -> 4 rows (220); steps rows 40 + 4 -> 5 rows
+--            (216): all five steps fit
+--   Band widths (right column 474 - 24 = 450), PT, the longest case:
+--     Krol'dok: title ~250 + 16 + note ~70 + 8 + [Esconder] ~68 = 412
+--     memory:   title ~110 + [Otimizar agora] ~100 + 4 + [Modo leve] ~74 = 288
+--     right:    title ~150 + 16 + note + 8 + [Sugestões | Passos 3/5] ~158
+-- A bigger window only adds room: the farm card and the right list grow.
 -------------------------------------------------------------------------------
+local LEFT_W = 348          -- the regen body keeps its width (324 inside)
+local BODY_W = 316          -- the body's own fitting width (buff icons)
+local VERDICT_H = 18        -- the Krol'dok verdict line
+local SET_ROW = 22          -- one Krol'dok row: icon 18 + 4
+local MEM_H = Skin.SECTION_HEAD + 2 * Skin.LINE_H + Skin.PAD     -- 72
+
+local GOOD_RGB = { 0.435, 0.863, 0.549 }    -- the canon green (6fdc8c)
+local BAD_RGB = { 1, 0.478, 0.416 }         -- the canon red (ff7a6a)
+
 local function Visited(key)
     return TRM.char.visited and TRM.char.visited[key]
 end
@@ -46,7 +79,7 @@ end
 local HOME_TEXT = {
     en = {
         live = "Your regen, live", popOut = "Floating window", popTip = "Show or hide the small regen window you keep on screen while you play",
-        opt = "Optimize add-on", optText = "Frees memory and trims old saved data (enemy names beyond 5 per saved fight are removed). Your pulls, wishlist, boss tries and settings stay.",   -- (1.9.4)
+        opt = "Add-on memory", optText = "Frees memory and trims old saved data (enemy names beyond 5 per saved fight are removed). Your pulls, wishlist, boss tries and settings stay.",   -- (1.9.4)
         optBtn = "Optimize now", light = "Light mode", lightTip = "Out of combat the regen panels refresh once a second instead of four times. Combat stays live.",
         using = "Using %s", lastRun = "last run %s", never = "never run",
         start = "Getting started", allDone = "All done - you know your way around.", progress = "%d of %d done",
@@ -55,7 +88,7 @@ local HOME_TEXT = {
     },
     pt = {
         live = "Sua regen, ao vivo", popOut = "Janela flutuante", popTip = "Mostra ou esconde a janelinha de regen que fica na tela enquanto você joga",
-        opt = "Otimizar addon", optText = "Libera memória e limpa dados antigos salvos (nomes de inimigos além de 5 por luta salva são apagados). Suas lutas, lista de desejos, tentativas nos chefes e opções ficam.",   -- (1.9.4)
+        opt = "Memória do addon", optText = "Libera memória e limpa dados antigos salvos (nomes de inimigos além de 5 por luta salva são apagados). Suas lutas, lista de desejos, tentativas nos chefes e opções ficam.",   -- (1.9.4)
         optBtn = "Otimizar agora", light = "Modo leve", lightTip = "Fora de combate os painéis de regen atualizam uma vez por segundo em vez de quatro. Em combate continua ao vivo.",
         using = "Usando %s", lastRun = "última vez: %s", never = "nunca rodou",
         start = "Primeiros passos", allDone = "Tudo feito - você já conhece o addon.", progress = "%d de %d feitos",
@@ -70,130 +103,124 @@ local function HL(key)
     return (HOME_TEXT[lang] and HOME_TEXT[lang][key]) or HOME_TEXT.en[key] or key
 end
 
-local function SectionTitle(parent, text)
-    local fs = Skin.Text(parent, "GameFontNormal")
-    Skin.TitleFont(fs, 17)
-    fs:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
-    fs:SetText(text)
+-- A tooltip that follows the EN/PT switch (Skin.Button's own tip is fixed
+-- when the button is made). text: an English string with pt, or a function.
+local function Tip(frame, text, pt)
+    frame:HookScript("OnEnter", function(self)
+        local t
+        if type(text) == "function" then t = text() else t = L2(text, pt) end
+        if not t or t == "" then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(t, 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+end
+
+-- One line of text that may be cut: hover reads it all.
+local function Line(parent, role, y)
+    local fs = Skin.RoleText(parent, role)
+    fs:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, y)
+    fs:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
+    fs:SetWordWrap(false)
+    Skin.HoverText(fs)
     return fs
 end
 
--- A rounded iron box for a group on a page.
-local function Box(parent)
-    local f = CreateFrame("Frame", nil, parent, Skin.TEMPLATE)
-    if f.SetBackdrop then
-        Skin.Rounded(f, 6)
-        f:SetBackdropColor(Skin.BOX[1], Skin.BOX[2], Skin.BOX[3], 0.88)
-        f:SetBackdropBorderColor(Skin.BOX_EDGE[1], Skin.BOX_EDGE[2], Skin.BOX_EDGE[3], 1)
-    end
-    f.fade = Skin.Fill(f, 1, 1, 1, 1, "BORDER")
-    f.fade:SetPoint("TOPLEFT", 3, -3)
-    f.fade:SetPoint("BOTTOMRIGHT", -3, 3)
-    Skin.Gradient(f.fade, { 1, 1, 1, 0.035 }, { 1, 1, 1, 0 })
-    Skin.Corners(f, 5, Skin.BEIGE, 0.45, 4)
-    return f
+-- "What your fights say" or "Getting started": the player's choice, else
+-- Getting started until every step is done.
+local function RightView()
+    local v = TRM.char.homeRight
+    if v == "insights" or v == "start" then return v end
+    local n, total = TRM:StepsDone()
+    return n >= total and "insights" or "start"
 end
 
-local LIVE_W = 336
+-------------------------------------------------------------------------------
+-- Build
+-------------------------------------------------------------------------------
+local function BuildFarmCard(page, cols, top)
+    local fc = Skin.Section(page, "Target farm", "Alvo de farm")
+    cols:Place(fc, 1, top, 0)
+    fc.clear = Skin.Button(fc, "Clear", 60, Skin.ROW_S, function() TRM.Dungeon:SetTarget(nil) end)
+    Tip(fc.clear, "Clear the farm target", "Limpar o alvo de farm")
+    fc:AddAction(fc.clear)
 
-local function BuildHome(page)
-    -- left: the main regen panel, the same one as the floating window
-    page.liveTitle = SectionTitle(page, HL("live"))
-    page.liveTitle:SetPoint("TOPLEFT", 6, -4)
-    page.popBtn = Skin.Button(page, HL("popOut"), 120, 20, function()
-        if TRM.hud then TRM:ToggleHUD() end
-        TRM:RefreshBook()
-    end, HL("popTip"))
-    page.popBtn:SetPoint("TOPRIGHT", page, "TOPLEFT", LIVE_W + 6, -2)
-    local live = Box(page)
-    live:SetPoint("TOPLEFT", 0, -30)
-    live:SetSize(LIVE_W + 12, 310)
-    page.live = live
-    TRM.homeBody = TRM:BuildRegenBody(live, { width = LIVE_W - 20, foldable = false, shortcuts = false })
-    local bottom = TRM:LayoutRegenBody(TRM.homeBody, -10, 12, false)
-    live:SetHeight(-bottom + 8)
-
-    -- (1.9.5) the Appearance theme picker lived here; it moved to Settings in 1.6.0 and the dead block was removed.
-
-    -- left, bottom: the farm target, with what you need and how your tries went
-    page.farmTitle = SectionTitle(page, "Target farm")
-    page.farmTitle:SetPoint("TOPLEFT", live, "BOTTOMLEFT", 6, -20)
-    local fc = Box(page)
-    fc:SetPoint("TOPLEFT", page.farmTitle, "BOTTOMLEFT", -6, -10)
-    fc:SetWidth(LIVE_W + 12)
-    fc:SetHeight(114)          -- room so the three lines never touch the buttons
-    fc.icon = fc:CreateTexture(nil, "ARTWORK")
+    -- with a target: icon + name + grade, three lines, two buttons at the foot
+    local b = CreateFrame("Frame", nil, fc.content)
+    b:SetAllPoints(fc.content)
+    fc.body = b
+    fc.icon = b:CreateTexture(nil, "ARTWORK")
     fc.icon:SetSize(14, 14)
-    fc.icon:SetPoint("TOPLEFT", 12, -12)
-    fc.name = Skin.Text(fc, "GameFontNormal")
+    fc.icon:SetPoint("TOPLEFT", b, "TOPLEFT", 0, -1)
+    fc.grade = Skin.RoleText(b, "small", "RIGHT")
+    fc.grade:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, -2)
+    fc.grade:SetWordWrap(false)
+    fc.name = Skin.RoleText(b, "body")
     fc.name:SetPoint("LEFT", fc.icon, "RIGHT", 6, 0)
-    fc.name:SetWordWrap(false)
-    fc.name:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
-    fc.grade = Skin.Text(fc, "GameFontNormalSmall", nil, "RIGHT")
-    fc.grade:SetPoint("TOPRIGHT", -12, -13)
     -- (2.3.1) the name stops where the grade starts (they overlapped in PT)
-    fc.name:SetPoint("RIGHT", fc.grade, "LEFT", -6, 0)
+    fc.name:SetPoint("RIGHT", fc.grade, "LEFT", -Skin.GAP, 0)
+    fc.name:SetWordWrap(false)
     Skin.HoverText(fc.name)
     fc.lines = {}
     for i = 1, 3 do
-        local t = Skin.Text(fc, "GameFontHighlightSmall")
-        t:SetPoint("TOPLEFT", 12, -34 - (i - 1) * 17)
-        t:SetPoint("RIGHT", -12, 0)
-        t:SetWordWrap(false)
-        t:SetTextColor(Skin.BEIGE_DIM[1] + 0.15, Skin.BEIGE_DIM[2] + 0.15, Skin.BEIGE_DIM[3] + 0.12)
-        Skin.HoverText(t)       -- (2.1.0) a cut line reads in full on mouse over
-        fc.lines[i] = t
+        -- (2.1.0) a cut line reads in full on mouse over
+        fc.lines[i] = Line(b, "small", -(Skin.LINE_H + Skin.GAP_S) - (i - 1) * Skin.LINE_H)
     end
     -- (2.1.0) Open goes to the Target farm tab (boss page, loot, session, queue)
-    fc.open = Skin.Button(fc, "Open", 70, 20, function()
-        TRM:OpenBook("farm")
-    end)
-    fc.open:SetPoint("BOTTOMLEFT", 10, 8)
-    fc.easy = Skin.Button(fc, "Easy upgrades", 116, 20, function()
-        TRM:OpenBook("upgrades")
-    end, L2("Quest rewards (guaranteed) and boss drops near your level that beat what you wear",
-        "Recompensas de missão (garantidas) e drops de chefes perto do seu nível que superam o que você usa"))
-    fc.easy:SetPoint("LEFT", fc.open, "RIGHT", 6, 0)
-    fc.clear = Skin.Button(fc, "Clear", 60, 20, function() TRM.Dungeon:SetTarget(nil) end, L2("Clear the farm target", "Limpar o alvo de farm"))
-    fc.clear:SetPoint("LEFT", fc.easy, "RIGHT", 6, 0)
-    page.farm = fc
+    fc.open = Skin.Button(b, "Open", 70, Skin.ROW, function() TRM:OpenBook("farm", true) end)
+    Tip(fc.open, "The Target farm tab: boss page, loot, session and queue", "A aba Alvo de farm: página do chefe, saque, sessão e fila")
+    fc.open:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
+    fc.easy = Skin.Button(b, "Easy upgrades", 116, Skin.ROW, function() TRM:OpenBook("upgrades", true) end)
+    Tip(fc.easy, "Quest rewards (guaranteed) and boss drops near your level that beat what you wear",
+        "Recompensas de missão (garantidas) e drops de chefes perto do seu nível que superam o que você usa")
+    fc.easy:SetPoint("LEFT", fc.open, "RIGHT", Skin.GAP, 0)
 
-    -- right: optimize
-    local x = LIVE_W + 30
-    page.optTitle = SectionTitle(page, HL("opt"))
-    -- right, top, highlighted: Krol'dok set or more Spirit?
-    page.setTitle = SectionTitle(page, "Krol'dok set or more Spirit?")
-    page.setTitle:SetPoint("TOPLEFT", x, -4)
-    local sc = Box(page)
-    sc:SetPoint("TOPLEFT", x, -30)
-    sc:SetPoint("RIGHT", page, "RIGHT", -4, 0)
-    sc:SetHeight(172)
-    if sc.SetBackdropBorderColor then sc:SetBackdropBorderColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1) end
-    sc.verdict = Skin.Text(sc, "GameFontNormalLarge")
-    sc.verdict:SetPoint("TOPLEFT", 14, -12)
-    sc.verdict:SetPoint("RIGHT", -14, 0)
-    sc.verdict:SetWordWrap(false)
+    -- no target: what goes here and how to get it; Home's one primary action
+    fc.empty = Skin.EmptyState(fc.content, nil, nil, {
+        { "Pick a boss", "Escolher um chefe", function() TRM:OpenBook("dungeons", true) end,
+          "Dungeons: pick a boss and press Set as farm target", "Masmorras: escolha um chefe e clique em Definir como alvo de farm", primary = true },
+        { "Wishlist", "Lista de desejos", function() TRM:OpenBook("wishlist", true) end,
+          "Press Farm on a wishlist item: its boss becomes the target", "Clique em Farmar num item da lista: o chefe dele vira o alvo" },
+    })
+    fc.empty:Hide()
+    return fc
+end
+
+local function BuildSetCard(page, cols, top)
+    local sc = Skin.Section(page, "Krol'dok set or more Spirit?", "Conjunto de Krol'dok ou mais Espírito?")
+    cols:Place(sc, 2, top)
+    sc:SetHeight(Skin.SECTION_HEAD)
+    -- (1.8.6) the card starts folded while you wear none of it; your own
+    -- choice wins (TRM.char.homeFold.set)
+    sc.fold = Skin.Button(sc, "Show", 60, Skin.ROW_S, function()
+        TRM.char.homeFold = TRM.char.homeFold or {}
+        TRM.char.homeFold.set = not page.Folded()
+        TRM:RefreshBook()
+    end)
+    Tip(sc.fold, "Open or fold this card (it starts folded while you wear no Krol'dok piece)",
+        "Abre ou recolhe este cartão (ele começa recolhido enquanto você não usa peça de Krol'dok)")
+    sc:AddAction(sc.fold)
+    local c = sc.content
+    sc.verdict = Line(c, "body", 0)
     sc.rows = {}
     local icons = { "Interface\\Icons\\INV_Chest_Plate06", "Interface\\Icons\\Spell_Holy_Heal02",
         "Interface\\Icons\\Spell_Holy_WordFortitude", "Interface\\Icons\\Spell_Holy_DivineSpirit",
         "Interface\\Icons\\INV_Helmet_03" }
     for i = 1, 5 do
-        local ic = sc:CreateTexture(nil, "ARTWORK")
+        local ic = c:CreateTexture(nil, "ARTWORK")
         ic:SetSize(18, 18)
-        ic:SetPoint("TOPLEFT", 14, -38 - (i - 1) * 22)
         ic:SetTexture(icons[i])
         ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        local t = Skin.Text(sc, "GameFontHighlightSmall")
-        t:SetPoint("LEFT", ic, "RIGHT", 8, 0)
-        t:SetPoint("RIGHT", sc, "RIGHT", -14, 0)
+        local t = Skin.RoleText(c, "small")
+        t:SetPoint("LEFT", ic, "RIGHT", Skin.GAP, 0)
+        t:SetPoint("RIGHT", c, "RIGHT", 0, 0)
         t:SetWordWrap(false)
-        t:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
         Skin.HoverText(t)       -- a long line is cut: mouse over reads it all
         t.icon = ic
         sc.rows[i] = t
     end
     -- (2.1.0) a row with nothing to say (no heal-on-block numbers yet) left an
-    -- icon with no text: hide it and move the rows below up
+    -- icon with no text: hide it and move the rows below up. Returns the rows shown.
     function sc.Reflow()
         local n = 0
         for _, row in ipairs(sc.rows) do
@@ -202,78 +229,64 @@ local function BuildHome(page)
             row:SetShown(has)
             if has then
                 row.icon:ClearAllPoints()
-                row.icon:SetPoint("TOPLEFT", 14, -38 - n * 22)
+                row.icon:SetPoint("TOPLEFT", c, "TOPLEFT", 0, -VERDICT_H - n * SET_ROW - 2)
                 n = n + 1
             end
         end
+        return n
     end
-    sc.foot = Skin.Text(sc, "GameFontDisableSmall")
-    sc.foot:SetPoint("BOTTOMLEFT", 14, 10)
-    sc.foot:SetPoint("RIGHT", -14, 0)
+    sc.foot = Skin.RoleText(c, "hint")
+    sc.foot:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 0, 0)
+    sc.foot:SetPoint("RIGHT", c, "RIGHT", 0, 0)
     sc.foot:SetWordWrap(false)
     Skin.HoverText(sc.foot)
-    page.setCard = sc
-    page.L2 = L2
+    return sc
+end
 
-    -- right, below: optimize
-    page.optTitle:SetPoint("TOPLEFT", sc, "BOTTOMLEFT", 0, -16)
-    local opt = Box(page)
-    opt:SetPoint("TOPLEFT", page.optTitle, "BOTTOMLEFT", 0, -10)
-    opt:SetPoint("RIGHT", page, "RIGHT", -4, 0)
-    opt:SetHeight(140)          -- room under the emblem for the buttons (1.6.0); (2.3.1) 118 -> 140: PT text runs 4 lines
-    page.opt = opt
-    local emblem = opt:CreateTexture(nil, "ARTWORK")
-    emblem:SetTexture(Skin.LOGO)
-    emblem:SetSize(52, 52)
-    emblem:SetPoint("TOPLEFT", 14, -14)
-    opt.text = Skin.Text(opt, "GameFontHighlight")
-    opt.text:SetPoint("TOPLEFT", emblem, "TOPRIGHT", 14, -2)
-    opt.text:SetPoint("RIGHT", -16, 0)
-    opt.text:SetJustifyV("TOP")
-    opt.text:SetSpacing(2)
-    opt.text:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
-    opt.mem = Skin.Text(opt, "GameFontDisableSmall")
-    opt.mem:SetPoint("TOPLEFT", opt.text, "BOTTOMLEFT", 0, -6)
-    opt.mem:SetPoint("RIGHT", -16, 0)
-    opt.mem:SetWordWrap(false)
-    Skin.HoverText(opt.mem)
-    opt.go = Skin.Button(opt, HL("optBtn"), 150, 24, function()
-        local r = TRM:Optimize()
-        page.optResult = r
-        TRM:RefreshBook()
-    end)
-    opt.go:SetPoint("BOTTOMLEFT", 14, 12)
-    opt.go:SetPrimary(true)             -- the one primary action on the page
-    opt.light = Skin.Button(opt, HL("light"), 120, 24, function()
+local function BuildMemory(page, above)
+    local mem = Skin.Section(page, "Add-on memory", "Memória do addon")
+    mem:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -Skin.GAP)
+    mem:SetPoint("TOPRIGHT", above, "BOTTOMRIGHT", 0, -Skin.GAP)
+    mem:SetHeight(MEM_H)
+    -- right to left: [Optimize now] [Light mode]
+    mem.light = Skin.Button(mem, HL("light"), 80, Skin.ROW_S, function()
         TRM:SetLightMode(not TRM.db.lightMode)
         TRM:RefreshBook()
-    end, HL("lightTip"))
-    opt.light:SetPoint("LEFT", opt.go, "RIGHT", 8, 0)
-    -- what the last click did: the memory line, then the details on one line
-    opt.result = Skin.Text(opt, "GameFontHighlightSmall")
-    opt.result:SetPoint("BOTTOMLEFT", opt.light, "RIGHT", 14, 1)
-    opt.result:SetPoint("RIGHT", -16, 0)
-    opt.result:SetWordWrap(false)
-    Skin.HoverText(opt.result)       -- (2.3.1) a cut result reads in full on mouse over
-    opt.result2 = Skin.Text(opt, "GameFontHighlightSmall")
-    opt.result2:SetPoint("TOPLEFT", opt.light, "RIGHT", 14, -2)
-    opt.result2:SetPoint("RIGHT", -16, 0)
-    opt.result2:SetWordWrap(false)
-    Skin.HoverText(opt.result2)
-    opt.result2:SetTextColor(Skin.BEIGE_DIM[1] + 0.1, Skin.BEIGE_DIM[2] + 0.1, Skin.BEIGE_DIM[3] + 0.08)
+    end)
+    Tip(mem.light, function() return HL("lightTip") end)
+    mem:AddAction(mem.light)
+    mem.go = Skin.Button(mem, HL("optBtn"), 100, Skin.ROW_S, function()
+        page.optResult = TRM:Optimize()
+        TRM:RefreshBook()
+    end)
+    Tip(mem.go, function() return HL("optText") end)
+    mem:AddAction(mem.go)
+    -- the memory line, then what the last click did (or what the button does)
+    mem.line = Line(mem.content, "meta", 0)
+    mem.result = Line(mem.content, "small", -Skin.LINE_H)
+    return mem
+end
 
-    -- right, middle: what your fights say
-    page.insTitle = SectionTitle(page, HL("insights"))
-    page.insTitle:SetPoint("TOPLEFT", opt, "BOTTOMLEFT", 0, -16)
-    page.insNote = Skin.Text(page, "GameFontDisableSmall", nil, "RIGHT")
-    page.insNote:SetPoint("RIGHT", page, "RIGHT", -6, 0)
-    page.insNote:SetPoint("LEFT", page.insTitle, "RIGHT", 34, 0)   -- clear of the [-] button
-    page.insNote:SetWordWrap(false)
-    Skin.HoverText(page.insNote)
-    local TONE = {
-        warn = { 0.95, 0.52, 0.44 }, tip = Skin.BEIGE, good = { 0.50, 0.88, 0.60 },
-    }
-    page.insights = Skin.List(page, 52, 4, function(parent)
+local function BuildRight(page, above)
+    local ins = Skin.Section(page, "What your fights say", "O que suas lutas dizem")
+    ins:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -Skin.GAP)
+    ins:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
+    ins.seg = Skin.Segmented(ins, { { "insights", "Insights" }, { "start", "Steps" } }, 70, function(k)
+        TRM.char.homeRight = k
+        TRM:RefreshBook()
+    end)
+    ins:AddAction(ins.seg)
+    -- the note is short ("1-4 of 7  /  last 20 fights"): hover reads the whole sentence
+    ins.noteHover:SetScript("OnEnter", function(self)
+        local t = page.insNoteFull or ins.note:GetText()
+        if not t or t == "" then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(t, 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+
+    local TONE = { warn = BAD_RGB, tip = Skin.BEIGE, good = GOOD_RGB }
+    page.insights = Skin.List(ins.content, 52, 4, function(parent)
         local r = CreateFrame("Frame", nil, parent, Skin.TEMPLATE)
         r:SetHeight(52)
         if r.SetBackdrop then
@@ -288,86 +301,92 @@ local function BuildHome(page)
         r.edge = Skin.Fill(r, 0, 0, 0, 1, "BORDER")
         r.edge:SetPoint("TOPLEFT", r.icon, "TOPLEFT", -1, 1)
         r.edge:SetPoint("BOTTOMRIGHT", r.icon, "BOTTOMRIGHT", 1, -1)
-        r.go = Skin.Button(r, "", 74, 20, function(btn) if btn.fn then btn.fn() end end)
+        r.go = Skin.Button(r, "", 74, Skin.ROW_S, function(btn) if btn.fn then btn.fn() end end)
         r.go:SetPoint("RIGHT", -10, 0)
-        r.title = Skin.Text(r, "GameFontNormal")
+        r.title = Skin.RoleText(r, "body")
         r.title:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 10, 4)
         r.title:SetPoint("RIGHT", r.go, "LEFT", -10, 0)
         r.title:SetWordWrap(false)
-        r.text = Skin.Text(r, "GameFontHighlightSmall")
-        r.text:SetPoint("TOPLEFT", r.title, "BOTTOMLEFT", 0, -4)
+        r.text = Skin.RoleText(r, "small")
+        r.text:SetPoint("TOPLEFT", r.title, "BOTTOMLEFT", 0, -Skin.GAP_S)
         r.text:SetPoint("RIGHT", r.go, "LEFT", -10, 0)
         r.text:SetHeight(30)
         r.text:SetJustifyV("TOP")
-        r.text:SetSpacing(2)
-        r.text:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
         r:EnableMouse(true)
         r:SetScript("OnEnter", function(self)
             if not self.ins then return end
             GameTooltip:SetOwner(self, "ANCHOR_LEFT")
             GameTooltip:AddLine(self.ins.title, 1, 1, 1)
             GameTooltip:AddLine(self.ins.text, 0.85, 0.82, 0.74, true)
+            if self.ins.action then
+                Skin.AddClickHint(GameTooltip, "Button: " .. tostring(self.ins.action[1]), "Botão: " .. tostring(self.ins.action[1]))
+            end
             GameTooltip:Show()
         end)
         r:SetScript("OnLeave", GameTooltip_Hide)
         return r
-    end, function(r, ins)
-        r.ins = ins
-        r.icon:SetTexture(ins.icon or "Interface\\Icons\\INV_Misc_Note_01")
-        local c = TONE[ins.tone] or Skin.BEIGE
-        r.title:SetText(ins.title)
+    end, function(r, ins_)
+        r.ins = ins_
+        r.icon:SetTexture(ins_.icon or "Interface\\Icons\\INV_Misc_Note_01")
+        local c = TONE[ins_.tone] or Skin.BEIGE
+        r.title:SetText(ins_.title)
         r.title:SetTextColor(c[1], c[2], c[3])
-        r.text:SetText(ins.text)
+        r.text:SetText(ins_.text)
         if r.SetBackdropBorderColor then
-            if ins.tone == "warn" then
-                r:SetBackdropBorderColor(0.55, 0.26, 0.22, 1)
+            if ins_.tone == "warn" then      -- a full border, never a red fill
+                r:SetBackdropBorderColor(BAD_RGB[1] * 0.6, BAD_RGB[2] * 0.6, BAD_RGB[3] * 0.6, 1)
             else
                 r:SetBackdropBorderColor(Skin.ROW_EDGE2[1], Skin.ROW_EDGE2[2], Skin.ROW_EDGE2[3], 1)
             end
         end
-        if ins.action then
-            r.go:SetText(ins.action[1])
-            r.go.fn = ins.action[2]
+        if ins_.action then
+            r.go:SetText(ins_.action[1])
+            Skin.FitButton(r.go, 60, 140)
+            r.go.fn = ins_.action[2]
             r.go:Show()
         else
             r.go:Hide()
         end
     end)
-    page.insights:SetPoint("TOPLEFT", page.insTitle, "BOTTOMLEFT", 0, -10)
-    page.insights:SetPoint("RIGHT", page, "RIGHT", -4, 0)
-    page.insights:SetHeight(3 * 54 - 2)
-    -- (2.1.0) the "2-3 of 3" count sat on Getting started's "4 of 5 done":
-    -- right under the list, and the progress text moved left of its bar
-    page.insights.footer:ClearAllPoints()
-    page.insights.footer:SetPoint("TOPRIGHT", page.insights, "BOTTOMRIGHT", -6, -2)
-    page.insEmpty = Skin.Text(page, "GameFontHighlight")
-    page.insEmpty:SetPoint("TOPLEFT", page.insights, "TOPLEFT", 4, -6)
-    page.insEmpty:SetPoint("RIGHT", page, "RIGHT", -10, 0)
-    page.insEmpty:SetTextColor(Skin.BEIGE_DIM[1] + 0.1, Skin.BEIGE_DIM[2] + 0.1, Skin.BEIGE_DIM[3] + 0.1)
+    page.insights:SetAllPoints(ins.content)
+    -- the "1-4 of 7" count goes into the band's note (see InsightsNote)
+    page.insights.footer:Hide()
+    -- the band's note in the insights view: the list's "1-4 of 7" and how many fights it read
+    function page.InsightsNote()
+        if page.rightKey ~= "insights" then return end
+        local f = page.insights.footer:GetText() or ""
+        local short = (page.insCount or 0) > 0 and string.format(L2("last %d fights", "últimas %d lutas"), page.insCount) or ""
+        if f ~= "" and short ~= "" then f = f .. "  |cff7e7c77/|r  " .. short elseif f == "" then f = short end
+        ins:SetNote(f)
+    end
+    page.insights:HookScript("OnMouseWheel", page.InsightsNote)
+    page.insEmpty = Skin.EmptyState(ins.content, nil, nil, {
+        { "Open Pulls", "Abrir Lutas", function() TRM:OpenBook("pulls", true) end,
+          "Every saved fight, with its regen", "Todas as lutas salvas, com a regen de cada uma" },
+    })
+    page.insEmpty:Hide()
 
-    -- right, below: getting started
-    page.startTitle = SectionTitle(page, HL("start"))
-    page.startTitle:SetPoint("TOPLEFT", page.insights, "BOTTOMLEFT", 0, -22)
-    local bar = CreateFrame("StatusBar", nil, page)
-    page.progressText = Skin.Text(page, "GameFontDisableSmall")
-    page.progressText:SetPoint("LEFT", page.startTitle, "RIGHT", 14, 0)
-    bar:SetPoint("LEFT", page.progressText, "RIGHT", 12, 0)
-    bar:SetPoint("RIGHT", page, "RIGHT", -6, 0)
-    bar:SetHeight(6)
-    bar:SetStatusBarTexture(Skin.FLAT)
-    bar:SetStatusBarColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 0.9)
-    bar.bg = Skin.Fill(bar, 1, 1, 1, 0.07)
-    bar.bg:SetAllPoints()
-    bar.text = page.progressText
-    page.progress = bar
-
-    page.steps = Skin.List(page, 40, 6, function(parent)
+    page.steps = Skin.List(ins.content, 40, 5, function(parent)
         local r = Skin.ItemRow(parent, 40)
-        r.go = Skin.Button(r.fg, "Open", 72, 20, function(btn)
-            if btn.tab then TRM:OpenBook(btn.tab) end
+        r.go = Skin.Button(r.fg, "Open", 72, Skin.ROW_S, function(btn)
+            if btn.tab then TRM:OpenBook(btn.tab, true) end
         end)
         r.go:SetPoint("RIGHT", r, "RIGHT", -10, 0)
-        r:SetScript("OnClick", function(self) if self.step then TRM:OpenBook(self.step.tab) end end)
+        -- the title and its line stop before the button (the full text is in the tooltip)
+        r.left:SetPoint("RIGHT", r.go, "LEFT", -Skin.GAP, 0)
+        r.sub:SetPoint("RIGHT", r.go, "LEFT", -Skin.GAP, 0)
+        r:SetScript("OnClick", function(self) if self.step then TRM:OpenBook(self.step.tab, true) end end)
+        r:SetScript("OnEnter", function(self)
+            local s = self.step
+            if not s then return end
+            GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+            GameTooltip:AddLine(L2(s.title, s.titlePt), 1, 1, 1)
+            GameTooltip:AddLine(L2(s.text, s.textPt), 0.85, 0.82, 0.74, true)
+            GameTooltip:AddLine(s.done() and L2("Done", "Feito") or L2("Not done yet", "Ainda não feito"), 0.85, 0.82, 0.74)
+            Skin.AddClickHint(GameTooltip, "Click: open that tab", "Clique: abrir essa aba")
+            GameTooltip:Show()
+        end)
+        r:SetScript("OnLeave", GameTooltip_Hide)
         return r
     end, function(r, s)
         r.step = s
@@ -378,82 +397,20 @@ local function BuildHome(page)
         r.icon:SetDesaturated(false)
         r.iconBorder:SetVertexColor(done and 0.35 or 0.30, done and 0.55 or 0.29, done and 0.38 or 0.27, 1)
         local title = L2(s.title, s.titlePt)
-        r.left:SetText(done and ("|cffa09c92" .. title .. "|r") or ("" .. Skin.HEX.bright .. "" .. title .. "|r"))
+        r.left:SetText(done and ("|cffa09c92" .. title .. "|r") or (Skin.HEX.bright .. title .. "|r"))
         r.sub:SetText(L2(s.text, s.textPt))
         r.right:SetText("")
         r.right2:SetText("")
         r.go.tab = s.tab
-        r.go:SetText(done and "Again" or "Open")
+        r.go:SetText(done and L2("Again", "De novo") or L2("Open", "Abrir"))
+        Skin.FitButton(r.go, 60, 120)
     end)
-    page.steps:SetPoint("TOPLEFT", page.startTitle, "BOTTOMLEFT", 0, -10)
-    page.steps:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -4, 20)
+    page.steps:SetAllPoints(ins.content)
+    return ins
+end
 
-    -- Folding: a [-] / [+] after each title hides that box and lets what is
-    -- below move up. Saved per character.
-    local liveH, scH, optH = live:GetHeight(), sc:GetHeight(), opt:GetHeight()
-    page.scH, page.optH = scH, optH     -- (2.3.1) full heights, for the room left under them
-    -- (1.8.6) the right column ran past the page: the Krol'dok card starts
-    -- folded while you wear none of it (your own [-] / [+] choice wins)
-    function page.Folded(key)
-        local v = TRM.char.homeFold and TRM.char.homeFold[key]
-        if v ~= nil then return v end
-        if key == "set" then return not ((page.setWorn or 0) > 0) end
-        return false
-    end
-    local function FoldButton(title, key)
-        local b = CreateFrame("Button", nil, page)
-        b:SetSize(16, 16)
-        b:SetPoint("LEFT", title, "RIGHT", 8, 0)
-        b.bg = Skin.Fill(b, Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 0.5, "BORDER")
-        b.bg:SetAllPoints()
-        b.in1 = Skin.Fill(b, Skin.IRON[1], Skin.IRON[2], Skin.IRON[3], 1, "ARTWORK")
-        b.in1:SetPoint("TOPLEFT", 1, -1)
-        b.in1:SetPoint("BOTTOMRIGHT", -1, 1)
-        b.h = Skin.Fill(b, Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1, "OVERLAY")
-        b.h:SetSize(8, 2)
-        b.h:SetPoint("CENTER")
-        b.v = Skin.Fill(b, Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1, "OVERLAY")
-        b.v:SetSize(2, 8)
-        b.v:SetPoint("CENTER")
-        b:SetScript("OnClick", function()
-            TRM.char.homeFold = TRM.char.homeFold or {}
-            TRM.char.homeFold[key] = not page.Folded(key)
-            TRM:RefreshBook()
-        end)
-        b:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText(page.Folded(key) and (TRM.db.lang == "pt" and "Abrir" or "Open")
-                or (TRM.db.lang == "pt" and "Recolher" or "Fold"), 1, 1, 1)
-            GameTooltip:Show()
-        end)
-        b:SetScript("OnLeave", GameTooltip_Hide)
-        return b
-    end
-    page.folds = {
-        live = FoldButton(page.liveTitle, "live"),
-        farm = FoldButton(page.farmTitle, "farm"), set = FoldButton(page.setTitle, "set"),
-        opt = FoldButton(page.optTitle, "opt"), ins = FoldButton(page.insTitle, "ins"),
-    }
-    function page.Relayout()
-        local F = page.Folded
-        for key, b in pairs(page.folds) do b.v:SetShown(F(key)) end         -- "+" when folded
-        live:SetShown(not F("live"))
-        live:SetHeight(F("live") and 1 or liveH)
-        page.farmTitle:ClearAllPoints()
-        page.farmTitle:SetPoint("TOPLEFT", live, "BOTTOMLEFT", 6, -20)
-        fc:ClearAllPoints()
-        fc:SetPoint("TOPLEFT", page.farmTitle, "BOTTOMLEFT", -6, -10)
-        fc:SetShown(not F("farm"))
-        sc:SetShown(not F("set"))
-        sc:SetHeight(F("set") and 1 or scH)
-        opt:SetShown(not F("opt"))
-        opt:SetHeight(F("opt") and 1 or optH)
-        page.insights:SetShown(not F("ins"))
-        page.insNote:SetShown(not F("ins"))
-        if F("ins") then page.insEmpty:Hide() end
-    end
-
-    -- first open only: three short steps over Home, then never again
+-- first open only: three short steps over Home, then never again
+local function BuildWelcome(page)
     local w = Skin.Panel(nil, page, 560, 300, 0.98)
     w:SetFrameStrata("DIALOG")
     w:SetPoint("CENTER", page, "CENTER", 0, 10)
@@ -463,28 +420,25 @@ local function BuildHome(page)
     w.logo:SetSize(48, 48)
     w.logo:SetPoint("TOPLEFT", 18, -16)
     w.title = w:CreateFontString(nil, "OVERLAY")
-    Skin.TitleFont(w.title, 20)
+    Skin.TitleFont(w.title, 16)         -- a pop-up's title (LAYOUT.md type scale)
     w.title:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
     w.title:SetPoint("LEFT", w.logo, "RIGHT", 12, 4)
-    w.sub = Skin.Text(w, "GameFontDisableSmall")
+    w.sub = Skin.RoleText(w, "meta")
     w.sub:SetPoint("TOPLEFT", w.title, "BOTTOMLEFT", 0, -2)
     w.steps = {}
     local icons = { "Interface\\Icons\\Spell_Nature_Regenerate", "Interface\\Icons\\INV_Misc_Map_01", "Interface\\Icons\\INV_Misc_Note_01" }
     for i = 1, 3 do
         local ic = w:CreateTexture(nil, "ARTWORK")
         ic:SetSize(30, 30)
-        ic:SetPoint("TOPLEFT", 22, -84 - (i - 1) * 56)
+        ic:SetPoint("TOPLEFT", 22, -84 - (i - 1) * 56)     -- 56 = one step: head 16 + 2 lines of text
         ic:SetTexture(icons[i])
         ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        local h = Skin.Text(w, "GameFontNormal")
+        local h = Skin.RoleText(w, "section")
         h:SetPoint("TOPLEFT", ic, "TOPRIGHT", 12, 0)
-        h:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
-        local t = Skin.Text(w, "GameFontHighlightSmall")
+        local t = Skin.RoleText(w, "small")
         t:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -3)
         t:SetPoint("RIGHT", w, "RIGHT", -22, 0)
         t:SetJustifyV("TOP")
-        t:SetSpacing(2)
-        t:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
         w.steps[i] = { h = h, t = t }
     end
     w.ok = Skin.Button(w, "", 130, 24, function()
@@ -495,8 +449,55 @@ local function BuildHome(page)
     w.ok:SetPoint("BOTTOMRIGHT", -18, 16)
     w:Hide()
     page.welcome = w
+    -- (2.5.0) leaving Home closes it for this session; "Got it" closes it for good
+    page:HookScript("OnHide", function()
+        if w:IsShown() then page.welcomeSkip = true end
+        w:Hide()
+    end)
 end
 
+local function BuildHome(page)
+    page.L2 = L2
+    local head = Skin.PageHeader(page, "Home", "Início", function() return page.subText or "" end)
+    page.head = head
+    page.popBtn = Skin.Button(head, HL("popOut"), 120, Skin.ROW, function()
+        if TRM.hud then TRM:ToggleHUD() end
+        TRM:RefreshBook()
+    end)
+    Tip(page.popBtn, function() return HL("popTip") end)
+    head:AddAction(page.popBtn)
+
+    local cols = Skin.Columns(page, { LEFT_W, "*", gap = 12 })
+    page.cols = cols
+
+    -- left: the main regen panel, the same one as the floating window
+    local live = Skin.Section(page, HL("live"))
+    cols:Place(live, 1, head.bottom)
+    TRM.homeBody = TRM:BuildRegenBody(live.content, { width = BODY_W, foldable = false, shortcuts = false })
+    local bodyBottom = TRM:LayoutRegenBody(TRM.homeBody, 0, 0, false)
+    local liveH = Skin.SECTION_HEAD - bodyBottom + Skin.PAD          -- 28 + 296 + 12 = 336
+    live:SetHeight(liveH)
+    page.live = live
+
+    -- (1.9.5) the Appearance theme picker lived here; it moved to Settings in 1.6.0.
+    -- left, below: the farm target, with what you need and how your tries went
+    page.farm = BuildFarmCard(page, cols, head.bottom - liveH - Skin.GAP)
+
+    -- right: the Krol'dok question, the add-on's memory, then the insights
+    page.setCard = BuildSetCard(page, cols, head.bottom)
+    function page.Folded()
+        local v = TRM.char.homeFold and TRM.char.homeFold.set
+        if v ~= nil then return v end
+        return not ((page.setWorn or 0) > 0)
+    end
+    page.opt = BuildMemory(page, page.setCard)
+    page.right = BuildRight(page, page.opt)
+    BuildWelcome(page)
+end
+
+-------------------------------------------------------------------------------
+-- Refresh
+-------------------------------------------------------------------------------
 local WELCOME = {
     en = { title = "Welcome to Troll Regen", sub = "Three things and you're set",
         { "Your regen, live", "The big number is how much you heal per second while fighting; resting is next to it. Hover them for the math." },
@@ -512,7 +513,7 @@ local WELCOME = {
 
 local function ShowWelcome(page)
     local w = page.welcome
-    if TRM.char.welcomed then w:Hide() return end
+    if TRM.char.welcomed or page.welcomeSkip then w:Hide() return end
     local T = WELCOME[TRM.db.lang == "pt" and "pt" or "en"]
     w.title:SetText(T.title)
     w.sub:SetText(T.sub)
@@ -533,106 +534,107 @@ local function Ago(t)
     return L2(math.floor(s / 86400) .. " d", "há " .. math.floor(s / 86400) .. " dia(s)")
 end
 
-local function RefreshHome(page)
-    ShowWelcome(page)
-    page.liveTitle:SetText(HL("live"))
-    page.optTitle:SetText(HL("opt"))
-    page.startTitle:SetText(HL("start"))
-    page.popBtn:SetText(HL("popOut"))
-    page.popBtn:SetSelected(TRM.hud and TRM.hud:IsShown() or false)
-    TRM:UpdateRegenBody(TRM.homeBody)
+-- Texts that change only with the EN/PT switch.
+local function ApplyLanguage(page)
+    local lang = TRM.db.lang
+    if page.lang == lang then return end
+    page.lang = lang
+    page.head:SetTitle("Home", "Início")
+    page.live:SetTitle(HL("live"), HL("live"))
+    local fc = page.farm
+    fc:SetTitle("Target farm", "Alvo de farm")
+    fc.clear:SetText(L2("Clear", "Limpar"))
+    fc.open:SetText(L2("Open", "Abrir"))
+    Skin.FitButton(fc.open, 60)
+    fc.easy:SetText(L2("Easy upgrades", "Melhorias fáceis"))
+    Skin.FitButton(fc.easy, 60)
+    fc.empty.buttons[1]:SetText(L2("Pick a boss", "Escolher um chefe"))
+    fc.empty.buttons[2]:SetText(L2("Wishlist", "Lista de desejos"))
+    fc.empty:SetTitle("No farm target yet", "Nenhum alvo de farm ainda")
+    fc.empty:Set("Pick a boss in Dungeons and press Set as farm target, or press Farm on a wishlist item. Easy upgrades lists better items that are easy to get.",
+        "Escolha um chefe em Masmorras e clique em Definir como alvo de farm, ou clique em Farmar num item da lista de desejos. Melhorias fáceis mostra itens melhores e fáceis de pegar.")
+    page.setCard:SetTitle("Krol'dok set or more Spirit?", "Conjunto de Krol'dok ou mais Espírito?")
+    page.opt:SetTitle(HL("opt"), HL("opt"))
+    page.opt.go:SetText(HL("optBtn"))
+    page.opt.light:SetText(HL("light"))
+    page.insEmpty.buttons[1]:SetText(L2("Open Pulls", "Abrir Lutas"))
+    page.segKey, page.rightKey, page.emptyKey = nil, nil, nil
+end
 
-    -- target farm
+-- the farm target card and the header's subtitle
+local function RefreshFarm(page)
     local pt = TRM.db.lang == "pt"
     local fc, D = page.farm, TRM.Dungeon
-    page.farmTitle:SetText(pt and "Alvo de farm" or "Target farm")
-    fc.open:SetText(pt and "Abrir" or "Open")
-    fc.clear:SetText(pt and "Limpar" or "Clear")
     local boss, dungeon
     if D then boss, dungeon = D:Target() end
-    if boss then
-        local key = D.BossKey(dungeon.key, boss.name)
-        local grade, measured = D:Grade(dungeon.key, boss)
-        local _, _, needs = D:Estimate(boss)
-        fc.icon:SetTexture(D.DOT[grade])
-        fc.name:SetText(string.format(L2("%s  |cffa09c92%s, lvl %s|r", "%s  |cffa09c92%s, nível %s|r"), boss.name, dungeon.name, boss.level and tostring(boss.level) or "?"))
-        fc.grade:SetText("|cff" .. D.COLOR[grade] .. ((pt and D.LABEL_PT and D.LABEL_PT[grade]) or D.LABEL[grade]) .. "|r  |cffa09d97" .. (measured and (pt and "suas tentativas" or "your tries") or (pt and "estimativa" or "estimate")) .. "|r")
-        local parts = {}
-        for _, n in ipairs(needs or {}) do
-            if not n.info then parts[#parts + 1] = n.text:gsub(" %(.-%)$", "") end
-        end
-        fc.lines[1]:SetText(#parts > 0 and ((pt and "Falta: " or "Missing: ") .. "|cffe8a080" .. table.concat(parts, ", ") .. "|r")
-            or (pt and "|cff7fd99aNão falta nada nos seus números|r" or "|cff7fd99aNothing missing on your numbers|r"))
-        local log = TRM.char.dungeonLog and TRM.char.dungeonLog[key]
-        if log and #log > 0 then
-            local solos, deaths = 0, 0
-            for _, a in ipairs(log) do if a.r == "solo" then solos = solos + 1 else deaths = deaths + 1 end end
-            local a = log[1]
-            fc.lines[2]:SetText(string.format(pt and "Tentativas: |cff7fd99a%d solo|r, |cffdb867a%d morte(s)|r  -  última: %s em %s, %d de Espírito"
-                    or "Tries: |cff7fd99a%d solo|r, |cffdb867a%d died|r  -  last: %s in %s, %d Spirit",
-                solos, deaths, a.r == "solo" and "solo" or (pt and "morreu" or "died"), TRM.FormatTime(a.d or 0), a.spi or 0))
-        else
-            fc.lines[2]:SetText(pt and "Nenhuma tentativa ainda: lute com ele e fica salvo aqui sozinho"
-                or "No tries yet: fight it and it is logged here by itself")
-        end
-        local fi = TRM.char.farmItem
-        if fi then
-            local _, link = TRM.API.GetItemInfo(fi)
-            fc.lines[3]:SetText((pt and "Farmando: " or "Farming: ") .. (link or ("item " .. fi)))
-        else
-            local tips, videos = D:BossTipCount(boss.name)
-            fc.lines[3]:SetText((pt and "Dicas: " or "Tips: ") .. D.TipText(tips, videos) .. (pt and "  -  abra para ver" or "  -  open to read them"))
-        end
-        fc.clear:Show()
-    else
-        fc.icon:SetTexture("Interface\\COMMON\\Indicator-Gray")
-        fc.name:SetText(pt and "Nenhum alvo ainda" or "No target yet")
-        fc.grade:SetText("")
-        fc.lines[1]:SetText(pt and "Escolha um chefe em Masmorras e clique em Definir como alvo de farm," or "Pick a boss in Dungeons and press Set as farm target,")
-        fc.lines[2]:SetText(pt and "ou clique em Farmar num item da sua lista de desejos." or "or press Farm on a wishlist item.")
-        fc.lines[3]:SetText(pt and "Melhorias fáceis mostra itens melhores e fáceis de pegar." or "Easy upgrades lists better items that are easy to get.")
+    if not boss then
+        page.subText = L2("No farm target", "Sem alvo de farm")
+        fc.body:Hide()
         fc.clear:Hide()
+        fc.empty:Show()
+        return
     end
+    fc.empty:Hide()
+    fc.body:Show()
+    fc.clear:Show()
+    local bossName = (D.DisplayName and D.DisplayName(boss)) or boss.name
+    page.subText = string.format("%s, %s", bossName or "?", dungeon.name or "?")
+    local key = D.BossKey(dungeon.key, boss.name)
+    local grade, measured = D:Grade(dungeon.key, boss)
+    local _, _, needs = D:Estimate(boss)
+    fc.icon:SetTexture(D.DOT[grade])
+    fc.name:SetText(string.format(L2("%s  |cffa09c92%s, lvl %s|r", "%s  |cffa09c92%s, nível %s|r"), bossName or "?", dungeon.name, boss.level and tostring(boss.level) or "?"))
+    fc.grade:SetText("|cff" .. D.COLOR[grade] .. ((pt and D.LABEL_PT and D.LABEL_PT[grade]) or D.LABEL[grade]) .. "|r  |cffa09d97" .. (measured and (pt and "suas tentativas" or "your tries") or (pt and "estimativa" or "estimate")) .. "|r")
+    local parts = {}
+    for _, n in ipairs(needs or {}) do
+        if not n.info then parts[#parts + 1] = n.text:gsub(" %(.-%)$", "") end
+    end
+    fc.lines[1]:SetText(#parts > 0 and ((pt and "Falta: " or "Missing: ") .. "|cffe8a080" .. table.concat(parts, ", ") .. "|r")
+        or (pt and "|cff7fd99aNão falta nada nos seus números|r" or "|cff7fd99aNothing missing on your numbers|r"))
+    local log = TRM.char.dungeonLog and TRM.char.dungeonLog[key]
+    if log and #log > 0 then
+        local solos, deaths = 0, 0
+        for _, a in ipairs(log) do if a.r == "solo" then solos = solos + 1 else deaths = deaths + 1 end end
+        local a = log[1]
+        fc.lines[2]:SetText(string.format(pt and "Tentativas: |cff7fd99a%d solo|r, |cffdb867a%d morte(s)|r  -  última: %s em %s, %d de Espírito"
+                or "Tries: |cff7fd99a%d solo|r, |cffdb867a%d died|r  -  last: %s in %s, %d Spirit",
+            solos, deaths, a.r == "solo" and "solo" or (pt and "morreu" or "died"), TRM.FormatTime(a.d or 0), a.spi or 0))
+    else
+        fc.lines[2]:SetText(pt and "Nenhuma tentativa ainda: lute com ele e fica salvo aqui sozinho"
+            or "No tries yet: fight it and it is logged here by itself")
+    end
+    local fi = TRM.char.farmItem
+    if fi then
+        local _, link = TRM.API.GetItemInfo(fi)
+        fc.lines[3]:SetText((pt and "Farmando: " or "Farming: ") .. (link or ("item " .. fi)))
+    else
+        local tips, videos = D:BossTipCount(boss.name)
+        fc.lines[3]:SetText((pt and "Dicas: " or "Tips: ") .. D.TipText(tips, videos) .. (pt and "  -  abra para ver" or "  -  open to read them"))
+    end
+end
 
+local function RefreshMemory(page)
     local opt = page.opt
-    opt.text:SetText(HL("optText"))
-    opt.go:SetText(HL("optBtn"))
-    opt.light:SetText(HL("light"))
     opt.light:SetSelected(TRM.db.lightMode and true or false)
     local last = Ago(TRM.char.lastOptimize)
-    opt.mem:SetText(string.format(HL("using"), TRM.FormatKB(TRM.MemoryKB())) .. "   |cff7e7c77/|r   "
+    opt.line:SetText(string.format(HL("using"), TRM.FormatKB(TRM.MemoryKB())) .. "   |cff7e7c77/|r   "
         .. (last and string.format(HL("lastRun"), last) or HL("never")))
+    -- what the last click did, all on one line (hover reads it), else what the button does
     local r = page.optResult
-    if r then
-        opt.result:SetText(r.lines[1] or "")
-        local rest = {}
-        for i = 2, #r.lines do rest[#rest + 1] = r.lines[i] end
-        opt.result2:SetText(table.concat(rest, "  |cff7e7c77/|r  "))
+    if r and r.lines and #r.lines > 0 then
+        opt.result:SetText(table.concat(r.lines, "  |cff7e7c77/|r  "))
     else
-        opt.result:SetText("")
-        opt.result2:SetText("")
+        opt.result:SetText("|cffa09c92" .. HL("optText") .. "|r")
     end
+end
 
-    local n, total = TRM:StepsDone()
-    page.progress:SetMinMaxValues(0, total)
-    page.progress:SetValue(n)
-    page.progress.text:SetText(n >= total and HL("allDone") or string.format(HL("progress"), n, total))
-    page.steps.items = STEPS
-    page.steps:Refresh()
-
-    -- what your fights say (worked out again at most every 5 s: it reads
-    -- up to 60 fights and the panel refreshes four times a second)
-    page.insTitle:SetText(HL("insights"))
-
-    -- Krol'dok set or more Spirit? (worked out with the insights, every 5 s)
-    local sc, L2 = page.setCard, page.L2
+-- Krol'dok set or more Spirit? (Smart:SetSummary; nothing guessed without your numbers)
+local function RefreshSetCard(page)
+    local sc = page.setCard
     local ok, sum = pcall(TRM.Smart.SetSummary, TRM.Smart, "Krol'dok Battlegear")
+    local n = 0
     if ok and sum then
-        if page.setWorn ~= sum.worn then
-            page.setWorn = sum.worn
-            if page.Relayout then page.Relayout() end
-        end
-        page.setTitle:SetText(L2("Krol'dok set or more Spirit?", "Conjunto de Krol'dok ou mais Espírito?"))
+        page.setWorn = sum.worn
         local A = TRM.Smart:Assumptions()
         if sum.net then
             local win = sum.net > 0
@@ -681,52 +683,102 @@ local function RefreshHome(page)
         sc.foot:SetText(string.format(L2("You wear %d/%d", "Você usa %d/%d"), sum.worn, sum.total) .. "   |cff7e7c77/|r   "
             .. (sum.phys and string.format(L2("from your last %d fights: %.1f physical damage/s taken", "das suas últimas %d lutas: %.1f de dano físico/s recebido"), sum.measured, sum.phys)
                 or L2("fight 3-5 times (with a shield) for your exact numbers", "lute de 3 a 5 vezes (de escudo) para ter os seus números exatos")))
-        sc.Reflow()
+        n = sc.Reflow()
+    else
+        -- the summary failed (no data on this client): say so, nothing guessed
+        sc.verdict:SetText(L2("No set data on this character yet.", "Sem dados do conjunto neste personagem ainda."))
+        for _, row in ipairs(sc.rows) do row:SetText("") end
+        sc.foot:SetText("")
+        n = sc.Reflow()
     end
+    local folded = page.Folded()
+    sc.fold:SetText(folded and L2("Show", "Mostrar") or L2("Hide", "Esconder"))
+    sc.content:SetShown(not folded)
+    -- folded: the band still says how much of the set you wear
+    sc:SetNote((folded and ok and sum) and string.format(L2("You wear %d/%d", "Você usa %d/%d"), sum.worn, sum.total) or "")
+    if folded then
+        sc:SetHeight(Skin.SECTION_HEAD)
+    else
+        sc:SetHeight(Skin.SECTION_HEAD + VERDICT_H + n * SET_ROW + Skin.LINE_H + Skin.PAD)
+    end
+end
+
+-- the right column's last section: insights or the getting-started steps
+local function RefreshRight(page)
+    local ins = page.right
+    local n, total = TRM:StepsDone()
+    local view = RightView()
+    -- the switch carries the step count; refit only when its labels change
+    local l1, l2 = L2("Insights", "Sugestões"), string.format(L2("Steps %d/%d", "Passos %d/%d"), n, total)
+    if page.segKey ~= l1 .. l2 then
+        page.segKey = l1 .. l2
+        ins.seg.buttons[1]:SetText(l1)
+        ins.seg.buttons[2]:SetText(l2)
+        Skin.FitSegmented(ins.seg, nil, Skin.ROW_S)
+        ins:Layout()
+    end
+    ins.seg:Select(view)
+    if page.rightKey ~= view then
+        page.rightKey = view
+        if view == "insights" then ins:SetTitle(HL("insights"), HL("insights")) else ins:SetTitle(HL("start"), HL("start")) end
+    end
+
+    if view == "start" then
+        page.insights:Hide()
+        page.insEmpty:Hide()
+        page.steps:Show()
+        page.steps.items = STEPS
+        page.steps:Refresh()
+        page.insNoteFull = nil
+        ins:SetNote(n >= total and HL("allDone") or string.format(HL("progress"), n, total))
+        return
+    end
+    page.steps:Hide()
+
+    -- what your fights say (worked out again at most every 5 s: it reads
+    -- up to 60 fights and the panel refreshes four times a second)
     if not page.insAt or GetTime() - page.insAt > 5 or page.insLang ~= TRM.db.lang then
         page.insAt, page.insLang = GetTime(), TRM.db.lang
         page.insList, page.insCount, page.insMin = TRM:Insights()
     end
     local list, count, min = page.insList or {}, page.insCount or 0, page.insMin or 5
     page.insights.items = list
+    page.insights:SetShown(#list > 0)
     page.insights:Refresh()
-    page.insNote:SetText(count > 0 and string.format(HL("insightNote"), count) or "")
     if #list > 0 then
         page.insEmpty:Hide()
     else
-        page.insEmpty:SetText(count < min and string.format(HL("needMore"), min - count, min) or HL("noInsight"))
+        local few = count < min
+        local key = few and ("few" .. count) or "ok"
+        if page.emptyKey ~= key then
+            page.emptyKey = key
+            page.insEmpty.buttons[1]:SetShown(few)
+            if few then
+                page.insEmpty:SetTitle("Not enough fights yet", "Poucas lutas ainda")
+                local t = string.format(HL("needMore"), min - count, min)
+                page.insEmpty:Set(t, t)
+            else
+                page.insEmpty:SetTitle("All good", "Tudo certo")
+                page.insEmpty:Set(HOME_TEXT.en.noInsight, HOME_TEXT.pt.noInsight)
+            end
+        end
         page.insEmpty:Show()
     end
+    page.insNoteFull = count > 0 and string.format(HL("insightNote"), count) or nil
+    page.InsightsNote()
+end
 
-    -- once every step is done, Getting started gives its room to the insights
-    local finished = n >= total
-    -- (2.3.1) the right column ran past the page with the Krol'dok card open:
-    -- the insights take 2 rows then, and Getting started shows only when at
-    -- least one step row fits under them (fold the card to get it back)
-    local F = page.Folded
-    local insRows = F("set") and 3 or 2
-    local insH = F("ins") and 1 or (insRows * 56 - 4)
-    local H = page:GetHeight() or 0
-    if H < 200 then H = 584 end
-    local top = 30 + (F("set") and 1 or page.scH) + 16 + 20 + 10
-        + (F("opt") and 1 or page.optH) + 16 + 20 + 10
-    local room = H - 20 - (top + insH + 22 + 20 + 10)
-    local showSteps = not finished and room >= 44
-    page.startTitle:SetShown(showSteps)
-    page.progress:SetShown(showSteps)
-    page.progress.text:SetShown(showSteps)
-    page.steps:SetShown(showSteps)
-    page.insights:ClearAllPoints()
-    page.insights:SetPoint("TOPLEFT", page.insTitle, "BOTTOMLEFT", 0, -10)
-    page.insights:SetPoint("RIGHT", page, "RIGHT", -4, 0)
-    if F("ins") then
-        page.insights:SetHeight(1)
-    elseif not showSteps then
-        page.insights:SetPoint("BOTTOM", page, "BOTTOM", 0, 20)
-    else
-        page.insights:SetHeight(insH)
-    end
-    page.Relayout()
+local function RefreshHome(page)
+    ApplyLanguage(page)
+    ShowWelcome(page)
+    page.popBtn:SetText(HL("popOut"))
+    page.popBtn:SetSelected(TRM.hud and TRM.hud:IsShown() or false)
+    TRM:UpdateRegenBody(TRM.homeBody)
+    RefreshFarm(page)
+    page.head:Refresh()
+    RefreshMemory(page)
+    RefreshSetCard(page)
+    RefreshRight(page)
 end
 
 -- what the window and the other tabs call

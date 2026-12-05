@@ -267,7 +267,7 @@ local function PlaceTab()
     end
     if not charTab then
         charTab = MakeTab("TrollRegenCompanionCharTab", cf, "Interface\\AddOns\\TrollRegenCompanion\\Art\\Logo",
-            "Troll Regen Companion", function() TRM:OpenBook("home", true) end, TabTooltip)
+            "Troll Regen Companion", function() TRM:OpenBook(nil, true) end, TabTooltip)
         if not charTab then return end
     end
     if not swTab and SpiritWatchUI() then

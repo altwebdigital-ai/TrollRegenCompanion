@@ -9,30 +9,40 @@ local NewFlow = BK.NewFlow
 -- Changelog: what changed in each version.
 -------------------------------------------------------------------------------
 local function HelpPT() return TRM.db and TRM.db.lang == "pt" end
+local function L2(en, pt) return HelpPT() and pt or en end
+
+-- "|cffrrggbb" for a theme colour (read each time: themes switch live)
+local function Hex(c)
+    return string.format("|cff%02x%02x%02x", math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5))
+end
+local GOOD = "|cff6fdc8c"       -- the canon "on / have" green (docs/LAYOUT.md colour roles)
+
+-- (2.5.0) Layout, smallest page 834 x 584 (docs/LAYOUT.md):
+--   Commands:  page header 28 (+ 8) -> list from y -36 to 16 above the foot
+--              (its "1-17 of 60" count line sits in those 16): 584 - 36 - 16 = 532
+--              -> rows 26 + 4: (532 + 4) / 30 = 17 rows. Row: command 340 | 12 | text (the rest, ~455).
+--   Changelog: page header 28 (+ 8) -> scroll from y -36 to the foot (548), 26 px
+--              on the right for the scroll bar.
+local CMD_W = 340
 
 local function BuildCommands(page)
-    page.title = Skin.Text(page, "GameFontNormal")
-    Skin.TitleFont(page.title, 17)
-    page.title:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
-    page.title:SetPoint("TOPLEFT", 6, -4)
-    page.hint = Skin.Text(page, "GameFontDisableSmall")
-    page.hint:SetPoint("LEFT", page.title, "RIGHT", 14, -1)
-    page.list = Skin.List(page, 26, 20, function(parent)
+    page.header = Skin.PageHeader(page, "Commands", "Comandos", function()
+        return L2("/trc and /trm take the same commands. Click one to put it in the chat box.",
+            "/trc e /trm aceitam os mesmos comandos. Clique em um comando para colocá-lo no chat.")
+    end)
+    page.list = Skin.List(page, 26, 17, function(parent)
         local r = CreateFrame("Button", nil, parent)
         r:SetHeight(26)
         r.bg = Skin.Fill(r, Skin.IRON_2[1], Skin.IRON_2[2], Skin.IRON_2[3], 0.9)
         r.bg:SetAllPoints()
-        r.cmd = r:CreateFontString(nil, "OVERLAY")
-        r.cmd:SetFont("Fonts\\ARIALN.TTF", 13, "")
-        r.cmd:SetPoint("LEFT", 10, 0)
-        r.cmd:SetWidth(360)
-        r.cmd:SetJustifyH("LEFT")
+        r.cmd = Skin.RoleText(r, "body")
+        r.cmd:SetPoint("LEFT", Skin.PAD, 0)
+        r.cmd:SetWidth(CMD_W)
         r.cmd:SetWordWrap(false)
-        r.desc = Skin.Text(r, "GameFontHighlightSmall")
-        r.desc:SetPoint("LEFT", r.cmd, "RIGHT", 12, 0)
-        r.desc:SetPoint("RIGHT", -10, 0)
+        r.desc = Skin.RoleText(r, "small")
+        r.desc:SetPoint("LEFT", r.cmd, "RIGHT", Skin.PAD, 0)
+        r.desc:SetPoint("RIGHT", -Skin.PAD, 0)
         r.desc:SetWordWrap(false)
-        r.desc:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
         r.hl = r:CreateTexture(nil, "HIGHLIGHT")
         r.hl:SetTexture(Skin.FLAT)
         r.hl:SetVertexColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 0.07)
@@ -50,27 +60,34 @@ local function BuildCommands(page)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(self.c, 1, 1, 1)
             GameTooltip:AddLine(self.d, 0.85, 0.85, 0.85, true)
+            if not self.isAddon then
+                Skin.AddClickHint(GameTooltip, "Click: put it in the chat box", "Clique: colocar no chat")
+            end
             GameTooltip:Show()
         end)
         r:SetScript("OnLeave", function() GameTooltip:Hide() end)
         return r
     end, function(r, e)
         if e.group then
+            -- a group heading: gold, no row fill
             r.c = nil
             r.d = nil
+            r.isAddon = nil
             r.bg:SetAlpha(0)
-            r.cmd:SetText(Skin.HEX.accent .. (HelpPT() and e.groupPt or e.group) .. "|r")
+            r.cmd:SetText(Hex(Skin.GOLD) .. (HelpPT() and e.groupPt or e.group) .. "|r")
             r.desc:SetText("")
             return
         end
         r.isAddon = e.addon
         if e.addon then
             -- (2.1.0) an add-on that works with this one: name, on or not, what it adds
+            -- (2.5.0) the state is a word too, not the colour alone
             local on = e.on
-            r.c = e[2] .. (on and (HelpPT() and "  (ligado)" or "  (on)") or (HelpPT() and "  (não instalado ou desligado)" or "  (not installed or off)"))
+            r.c = e[2] .. (on and L2("  (on)", "  (ligado)") or L2("  (not installed or off)", "  (não instalado ou desligado)"))
             r.d = HelpPT() and e[4] or e[3]
             r.bg:SetAlpha(1)
-            r.cmd:SetText((on and "|cff7fd99a" or "|cff9c9c9c") .. e[2] .. "|r")
+            r.cmd:SetText((on and GOOD or Hex(Skin.BEIGE_DIM)) .. e[2] .. "|r  " .. Hex(Skin.BEIGE_DIM)
+                .. (on and L2("on", "ligado") or L2("off", "desligado")) .. "|r")
             r.desc:SetText(r.d)
             return
         end
@@ -80,14 +97,13 @@ local function BuildCommands(page)
         r.cmd:SetText(Skin.HEX.bright .. e[1] .. "|r")
         r.desc:SetText(HelpPT() and e[3] or e[2])
     end)
-    page.list:SetPoint("TOPLEFT", 4, -32)
-    page.list:SetPoint("BOTTOMRIGHT", -4, 20)
+    page.list:SetPoint("TOPLEFT", page, "TOPLEFT", 0, page.header.bottom)
+    page.list:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 16)     -- 16: room for the list's count line
 end
 
 local function RefreshCommands(page)
-    page.title:SetText(HelpPT() and "Comandos" or "Commands")
-    page.hint:SetText(HelpPT() and "/trc e /trm aceitam os mesmos comandos. Clique em um comando para colocá-lo no chat."
-        or "/trc and /trm take the same commands. Click one to put it in the chat box.")
+    page.header:SetTitle("Commands", "Comandos")
+    page.header:Refresh()
     -- (2.1.0) the commands, then the add-ons that work together with this one
     -- (green: on now). Built once per language; on / off is read each time.
     local items = {}
@@ -107,13 +123,12 @@ local function RefreshCommands(page)
 end
 
 local function BuildChangelog(page)
-    page.title = Skin.Text(page, "GameFontNormal")
-    Skin.TitleFont(page.title, 17)
-    page.title:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
-    page.title:SetPoint("TOPLEFT", 6, -4)
+    page.header = Skin.PageHeader(page, "Changelog", "Novidades", function()
+        return string.format(L2("v%s - the version you have", "v%s - a versão que você tem"), tostring(TRM.version or "?"))
+    end)
     local scroll = CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 4, -34)
-    scroll:SetPoint("BOTTOMRIGHT", -26, 20)
+    scroll:SetPoint("TOPLEFT", page, "TOPLEFT", 0, page.header.bottom)
+    scroll:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -26, 0)       -- 26: the template's scroll bar sits outside on the right
     local content = CreateFrame("Frame", nil, scroll)
     content:SetSize(600, 10)
     scroll:SetScrollChild(content)
@@ -122,11 +137,13 @@ local function BuildChangelog(page)
 end
 
 local function RefreshChangelog(page)
-    page.title:SetText(HelpPT() and "Novidades" or "Changelog")
+    page.header:SetTitle("Changelog", "Novidades")
+    page.header:Refresh()
     local flow = page.flow
     flow:Reset()
+    local dim = Hex(Skin.BEIGE_DIM)
     for _, v in ipairs(TRM.Changelog or {}) do
-        flow:Header("v" .. v.version .. "  |cffa09d97" .. v.date .. (v.by and ("  -  " .. v.by) or "") .. "|r")
+        flow:Header("v" .. v.version .. "  " .. dim .. v.date .. (v.by and ("  -  " .. v.by) or "") .. "|r")
         -- (1.9.1) in Portuguese where the version has it
         for _, item in ipairs(HelpPT() and v.itemsPt or v.items) do
             flow:Text("-  " .. item, "GameFontHighlight", nil, 4, 6)
@@ -155,7 +172,7 @@ local function NewsCard()
     card.icon:SetSize(40, 40)
     card.icon:SetPoint("TOPLEFT", 18, -16)
     card.title = Skin.Text(card, "GameFontNormal")
-    Skin.TitleFont(card.title, 19)
+    Skin.TitleFont(card.title, 16)        -- (2.5.0) pop-up titles are TitleFont 16 (docs/LAYOUT.md)
     card.title:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
     card.title:SetPoint("TOPLEFT", card.icon, "TOPRIGHT", 12, -2)
     card.sub = Skin.Text(card, "GameFontDisableSmall")

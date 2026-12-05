@@ -489,7 +489,7 @@ function TRM:InitHUD()
         function() if TRM.OpenOptions then TRM:OpenOptions() end end)
     opts:SetPoint("RIGHT", close, "LEFT", -6, 0)
     local book = Skin.IconButton(hud, "Interface\\Icons\\INV_Misc_Book_09", 16, function() return TRM:L("o_home") end,
-        function() TRM:OpenBook("home") end)
+        function() TRM:OpenBook() end)
     book:SetPoint("RIGHT", opts, "LEFT", -6, 0)
     local calc = Skin.IconButton(hud, "Interface\\Icons\\INV_Misc_Coin_17", 16, function() return TRM:L("o_calc") end,
         function() TRM:ToggleCalculator() end)

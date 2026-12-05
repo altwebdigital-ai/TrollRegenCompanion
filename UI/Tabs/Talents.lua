@@ -7,11 +7,26 @@ local BK = TRM.BookUI
 -- Talents: your three trees read from the game, a recommended leveling
 -- build (Fury or Protection) drawn on them, the next point to take, and the
 -- whole order with the level each point lands at.
+--
+-- (2.5.0) Layout (docs/LAYOUT.md), on the smallest page 834 x 584:
+--   header 28 + GAP 8                                   y 0 .. -36
+--     title, subtitle "Level / spent / unspent", actions [Fury or Prot?] [build picker]
+--   "about" hint line 16 + GAP 8                        y -36 .. -60
+--   Columns { "*", 250 } gap 12: trees 572 | right 250  y -60 .. -584 (524)
+--     trees: 3 x 185 + 2 x 8 = 571 (+1 px rounding), 524 tall
+--     right: Next point card 80 + GAP 8                 y -60 .. -148
+--            plan bar (My build only) 22 + GAP 8        y -148 .. -178
+--            Section "Order" to the foot: 406 (436 without the plan bar)
+--              content 406 - 28 - 12 = 366 -> rows 20: (366 + 4) / 24 = 15 rows (16 without the bar)
 -------------------------------------------------------------------------------
 local TAL_SIZE = 32
 local ORDER_W = 250
+local CARD_H = 80                   -- the Next point card (the page's parchment signature)
+local ABOUT_TOP = Skin.CONTENT_TOP                          -- -36
+local BODY_TOP = ABOUT_TOP - Skin.LINE_H - Skin.GAP         -- -60
+local GOOD = { 0.435, 0.863, 0.549 }                        -- the canon green (6fdc8c): done
 
-local function TT(en, pt)
+local function L2(en, pt)
     return (TRM.db and TRM.db.lang == "pt") and pt or en
 end
 
@@ -269,6 +284,27 @@ end
 
 local talentBuild               -- chosen build key (saved per character)
 
+-- A talent's tooltip: the game's spell text, then where it stands in the
+-- build. The tree buttons and the order rows share it (2.5.0).
+local function TalentTip(owner, t, goalN, isNext)
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    if t.spellID and GameTooltip.SetSpellByID then
+        GameTooltip:SetSpellByID(t.spellID)
+    elseif GameTooltip.SetTalent and type(t.index) == "number" and t.index < 100 then
+        GameTooltip:SetTalent(t.tab, t.index)
+    else
+        GameTooltip:SetText(t.name, 1, 1, 1)
+    end
+    GameTooltip:AddLine(" ")
+    if goalN then
+        GameTooltip:AddLine(string.format(L2("Build: %d of %d points", "Build: %d de %d pontos"), goalN, t.max),
+            Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
+        if isNext then GameTooltip:AddLine(L2("Your next point goes here.", "Seu próximo ponto vai aqui."), 0.5, 0.9, 0.6) end
+    else
+        GameTooltip:AddLine(L2("Not in this build.", "Fora desta build."), 0.6, 0.6, 0.6)
+    end
+end
+
 local function TalentButton(parent)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(TAL_SIZE, TAL_SIZE)
@@ -312,22 +348,12 @@ local function TalentButton(parent)
     end
     b:SetScript("OnEnter", function(self)
         if not self.t then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        if self.t.spellID and GameTooltip.SetSpellByID then
-            GameTooltip:SetSpellByID(self.t.spellID)
-        elseif GameTooltip.SetTalent and type(self.t.index) == "number" and self.t.index < 100 then
-            GameTooltip:SetTalent(self.t.tab, self.t.index)
+        TalentTip(self, self.t, self.goalN, self.isNext)
+        -- (2.5.0) what a click does, as the last line
+        if talentBuild == "custom" then
+            Skin.AddClickHint(GameTooltip, "Click: +1 point  -  Right-click: -1 point", "Clique: +1 ponto  -  Botão direito: -1 ponto")
         else
-            GameTooltip:SetText(self.t.name, 1, 1, 1)
-        end
-        if self.goalN then
-            GameTooltip:AddLine(" ")
-            GameTooltip:AddLine(string.format(TT("Build: %d of %d points", "Build: %d de %d pontos"), self.goalN, self.t.max),
-                Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
-            if self.isNext then GameTooltip:AddLine(TT("Your next point goes here.", "Seu próximo ponto vai aqui."), 0.5, 0.9, 0.6) end
-        else
-            GameTooltip:AddLine(" ")
-            GameTooltip:AddLine(TT("Not in this build.", "Fora desta build."), 0.6, 0.6, 0.6)
+            Skin.AddClickHint(GameTooltip, "Pick My build in the build list to plan points here", "Escolha Minha build na lista de builds para planejar pontos aqui")
         end
         GameTooltip:Show()
     end)
@@ -339,7 +365,7 @@ local function TalentButton(parent)
             if self:IsMouseOver() then self:GetScript("OnEnter")(self) end
         elseif self.t and UIErrorsFrame then
             -- (1.9.4) a click that does nothing says why
-            UIErrorsFrame:AddMessage(TT("Switch to My build to plan", "Mude para Minha build para planejar"), 1, 0.82, 0)
+            UIErrorsFrame:AddMessage(L2("Switch to My build to plan", "Mude para Minha build para planejar"), 1, 0.82, 0)
         end
     end)
     return b
@@ -366,12 +392,13 @@ local function TreePanel(parent)
     f.shade:SetPoint("BOTTOMRIGHT", -3, 3)
     Skin.Gradient(f.shade, { 0, 0, 0, 0.15 }, { 0, 0, 0, 0.55 })
     Skin.Corners(f, 5, Skin.BEIGE, 0.45, 4)
-    f.title = Skin.Text(f, "GameFontNormalLarge", nil, "CENTER")
-    f.title:SetPoint("TOP", 0, -10)
-    f.title:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
-    f.sub = Skin.Text(f, "GameFontDisableSmall", nil, "CENTER")
-    f.sub:SetTextColor(Skin.BEIGE_DIM[1] + 0.15, Skin.BEIGE_DIM[2] + 0.15, Skin.BEIGE_DIM[3] + 0.15)      -- (2.3.1)
-    f.sub:SetPoint("TOP", f.title, "BOTTOM", 0, -3)
+    -- (2.5.0) type roles: the tree's name is a section title, its points a meta line
+    f.title = Skin.RoleText(f, "section", "CENTER")
+    f.title:SetPoint("TOP", 0, -Skin.PAD)
+    f.title:SetWordWrap(false)
+    f.sub = Skin.RoleText(f, "meta", "CENTER")
+    f.sub:SetPoint("TOP", f.title, "BOTTOM", 0, -Skin.GAP_S)
+    f.sub:SetWordWrap(false)
     f.buttons = {}
     f.lines = {}
     return f
@@ -425,18 +452,18 @@ local function ValidOrder(names, talents, tabs)
     for _, name in ipairs(names) do
         local t = talents[name]
         if t then
-            if (count[name] or 0) >= t.max then return false, name .. TT(": already at max rank", ": já está no grau máximo") end
+            if (count[name] or 0) >= t.max then return false, name .. L2(": already at max rank", ": já está no grau máximo") end
             if (inTab[t.tab] or 0) < (t.tier - 1) * 5 then
-                return false, string.format(TT("%s needs %d points in %s first", "%s precisa de %d pontos em %s antes"), name, (t.tier - 1) * 5, tabs[t.tab].name)
+                return false, string.format(L2("%s needs %d points in %s first", "%s precisa de %d pontos em %s antes"), name, (t.tier - 1) * 5, tabs[t.tab].name)
             end
             local pre = t.prereq and talents[t.prereq]
             if pre and (count[pre.name] or 0) < pre.max then
-                return false, string.format(TT("%s needs %s maxed first", "%s precisa de %s no grau máximo antes"), name, pre.name)
+                return false, string.format(L2("%s needs %s maxed first", "%s precisa de %s no grau máximo antes"), name, pre.name)
             end
             count[name] = (count[name] or 0) + 1
             inTab[t.tab] = (inTab[t.tab] or 0) + 1
             total = total + 1
-            if total > MAX_POINTS then return false, TT("51 points is the most you can spend", "51 pontos é o máximo que você pode gastar") end
+            if total > MAX_POINTS then return false, L2("51 points is the most you can spend", "51 pontos é o máximo que você pode gastar") end
         end
     end
     return true
@@ -466,7 +493,7 @@ function TRM:PlanTalent(t, delta)
         local ok = ValidOrder(order, talents, tabs)
         if not ok then
             table.insert(order, at, t.name)
-            UIErrorsFrame:AddMessage(TT("Other planned points depend on this one: take those back first.", "Outros pontos planejados dependem deste: tire esses antes."), 1, 0.3, 0.3)
+            UIErrorsFrame:AddMessage(L2("Other planned points depend on this one: take those back first.", "Outros pontos planejados dependem deste: tire esses antes."), 1, 0.3, 0.3)
             return
         end
     end
@@ -478,7 +505,7 @@ end
 function TRM:PlanFrom(source, sure)
     local order = CustomOrder()
     if #order > 0 and not sure then
-        return TRM:Confirm(string.format(TT("Replace your plan (%d points)? It can't be brought back.", "Trocar o seu plano (%d pontos)? Não dá para recuperar."), #order),
+        return TRM:Confirm(string.format(L2("Replace your plan (%d points)? It can't be brought back.", "Trocar o seu plano (%d pontos)? Não dá para recuperar."), #order),
             function() TRM:PlanFrom(source, true) end)
     end
     wipe(order)
@@ -508,10 +535,10 @@ function TRM:PlanFrom(source, sure)
 end
 
 local function BuildTalents(page)
-    page.title = Skin.Text(page, "GameFontNormal")
-    Skin.TitleFont(page.title, 17)
-    page.title:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
-    page.title:SetPoint("TOPLEFT", 6, -4)
+    -- (2.5.0) the page header: title, "Level / spent / unspent" (set in
+    -- Refresh), and on the right [build picker] [Fury or Prot?]
+    page.header = Skin.PageHeader(page, "Talents", "Talentos")
+
     -- the build picker: one button that opens the list (each build with its author)
     local function Pick(k)
         talentBuild = k
@@ -520,15 +547,31 @@ local function BuildTalents(page)
         if page.menu then page.menu:Hide() end
         TRM:RefreshBook()
     end
-    page.pickBtn = Skin.Button(page, "", 330, 22, function()
+    -- "Fury or Prot?": what each source says about when to level what
+    page.adviceBtn = Skin.Button(page, L2("Fury or Prot?", "Fúria ou Proteção?"), 140, Skin.ROW, function()
+        page.advice:SetShown(not page.advice:IsShown())
+        page.menu:Hide()
+    end, L2("When to level Fury, Arms or Protection - from KallTorak, Ahlaundoh and MetaGoblin",
+        "Quando subir de nível com Fúria, Armas ou Proteção - segundo KallTorak, Ahlaundoh e MetaGoblin"))
+    page.header:AddAction(page.adviceBtn)
+    page.pickBtn = Skin.Button(page, "", 260, Skin.ROW, function()
         page.menu:SetShown(not page.menu:IsShown())
         if page.advice then page.advice:Hide() end
-    end, TT("Choose a build", "Escolha uma build"))
-    page.pickBtn:SetPoint("LEFT", page.title, "RIGHT", 16, 0)
+    end)
     page.pickBtn.text:SetJustifyH("LEFT")
+    -- the label can be cut at the header's 260 px: the tooltip reads it all
+    page.pickBtn:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText(self.full or self:GetText() or "", 1, 1, 1, 1, true)
+        if self.use and self.use ~= "" then GameTooltip:AddLine(self.use, Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], true) end
+        Skin.AddClickHint(GameTooltip, "Click: choose a build", "Clique: escolher uma build")
+        GameTooltip:Show()
+    end)
+    page.header:AddAction(page.pickBtn)
+
     local menu = Skin.Panel(nil, page, 330, 20, 0.98)
     menu:SetFrameStrata("DIALOG")
-    menu:SetPoint("TOPLEFT", page.pickBtn, "BOTTOMLEFT", 0, -4)
+    menu:SetPoint("TOPRIGHT", page.pickBtn, "BOTTOMRIGHT", 0, -Skin.GAP_S)     -- stays inside the page
     menu:EnableMouse(true)
     menu:Hide()
     local keys = {}
@@ -537,54 +580,60 @@ local function BuildTalents(page)
     for i, k in ipairs(keys) do
         local row = CreateFrame("Button", nil, menu)
         row:SetHeight(34)
-        row:SetPoint("TOPLEFT", 8, -8 - (i - 1) * 36)
-        row:SetPoint("RIGHT", menu, "RIGHT", -8, 0)
+        row:SetPoint("TOPLEFT", Skin.GAP, -Skin.GAP - (i - 1) * 36)
+        row:SetPoint("RIGHT", menu, "RIGHT", -Skin.GAP, 0)
         row.hl = row:CreateTexture(nil, "HIGHLIGHT")
         row.hl:SetTexture(Skin.FLAT)
         row.hl:SetVertexColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 0.08)
         row.hl:SetAllPoints()
         row.icon = row:CreateTexture(nil, "ARTWORK")
         row.icon:SetSize(26, 26)
-        row.icon:SetPoint("LEFT", 4, 0)
+        row.icon:SetPoint("LEFT", Skin.GAP_S, 0)
         row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        row.name = Skin.Text(row, "GameFontNormal")
-        row.name:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 8, 0)
-        row.by = Skin.Text(row, "GameFontDisableSmall")
-        row.by:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMRIGHT", 8, 0)
+        row.name = Skin.RoleText(row, "body")
+        row.name:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", Skin.GAP, 0)
+        row.name:SetPoint("RIGHT", row, "RIGHT", -Skin.GAP_S, 0)
+        row.name:SetWordWrap(false)
+        row.by = Skin.RoleText(row, "meta")
+        row.by:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMRIGHT", Skin.GAP, 0)
+        row.by:SetPoint("RIGHT", row, "RIGHT", -Skin.GAP_S, 0)
+        row.by:SetWordWrap(false)
         local b = TRM.TalentBuilds[k]
         row.icon:SetTexture(b and b.icon or "Interface\\Icons\\INV_Misc_Note_02")
         row.key = k
         row:SetScript("OnClick", function() Pick(k) end)
+        row:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(self.name:GetText() or "", 1, 1, 1, 1, true)
+            if (self.by:GetText() or "") ~= "" then GameTooltip:AddLine(self.by:GetText(), Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], true) end
+            Skin.AddClickHint(GameTooltip, "Click: use this build", "Clique: usar esta build")
+            GameTooltip:Show()
+        end)
+        row:SetScript("OnLeave", GameTooltip_Hide)
         menu[i] = row
     end
-    menu:SetHeight(16 + #keys * 36)
+    menu:SetHeight(2 * Skin.GAP + #keys * 36)
     menu.rows = keys
+    -- the button shows the menu's state (a toggle)
+    menu:SetScript("OnShow", function() page.pickBtn:SetSelected(true) end)
+    menu:SetScript("OnHide", function() page.pickBtn:SetSelected(false) end)
     page.menu = menu
 
-    -- "Fury or Prot?": what each source says about when to level what
-    page.adviceBtn = Skin.Button(page, TT("Fury or Prot?", "Fúria ou Proteção?"), 140, 22, function()
-        page.advice:SetShown(not page.advice:IsShown())
-        page.menu:Hide()
-    end, TT("When to level Fury, Arms or Protection - from KallTorak, Ahlaundoh and MetaGoblin",
-        "Quando subir de nível com Fúria, Armas ou Proteção - segundo KallTorak, Ahlaundoh e MetaGoblin"))
-    page.adviceBtn:SetPoint("LEFT", page.pickBtn, "RIGHT", 8, 0)
     local adv = Skin.Panel(nil, page, 460, 20, 0.98)
     adv:SetFrameStrata("DIALOG")
-    adv:SetPoint("TOPRIGHT", page, "TOPRIGHT", -2, -30)      -- (2.3.1) inside the page, whatever the language
+    adv:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, -(Skin.HEADER_H + Skin.GAP_S))      -- (2.3.1) inside the page, whatever the language
     adv:EnableMouse(true)
     adv:Hide()
-    adv.title = Skin.Text(adv, "GameFontNormal")
+    adv.title = Skin.RoleText(adv, "section")
     adv.title:SetPoint("TOPLEFT", 14, -12)
-    adv.title:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
     adv.lines = {}
-    local y = -34
     for i, a in ipairs(TRM.TalentAdvice or {}) do
-        local who = Skin.Text(adv, "GameFontNormalSmall")
-        who:SetPoint("TOPLEFT", 14, y)
+        local who = Skin.RoleText(adv, "label")
+        who:SetPoint("TOPLEFT", 14, -34)
         who:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
         who:SetText(a.who)
-        local text = Skin.Text(adv, "GameFontHighlightSmall")
-        text:SetPoint("TOPLEFT", who, "BOTTOMLEFT", 0, -4)
+        local text = Skin.RoleText(adv, "small")
+        text:SetPoint("TOPLEFT", who, "BOTTOMLEFT", 0, -Skin.GAP_S)
         text:SetWidth(430)
         text:SetJustifyV("TOP")
         text:SetSpacing(2)
@@ -602,43 +651,48 @@ local function BuildTalents(page)
         self:SetHeight(-yy + 6)
     end
     adv:Relayout()
+    adv:SetScript("OnShow", function() page.adviceBtn:SetSelected(true) end)
+    adv:SetScript("OnHide", function() page.adviceBtn:SetSelected(false) end)
     page.advice = adv
     page:SetScript("OnHide", function()      -- (2.3.1) popups do not stay open behind the tab
         menu:Hide()
         adv:Hide()
     end)
 
-    page.status = Skin.Text(page, "GameFontHighlightSmall", nil, "RIGHT")
-    page.status:SetPoint("TOPRIGHT", -6, -8)
-    page.about = Skin.Text(page, "GameFontHighlightSmall")
-    page.about:SetPoint("TOPLEFT", 6, -32)
-    page.about:SetPoint("RIGHT", page, "RIGHT", -ORDER_W - 20, 0)
-    page.about:SetJustifyV("TOP")
-    page.about:SetHeight(44)      -- (2.3.1) fixed so it never reaches the trees; the full text is on hover
-    Skin.HoverText(page.about)
-    page.about:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
+    -- what the build is for, one line under the header (hover: all of it and its source)
+    page.about = Skin.HintLine(page, "", "")
+    page.about:SetPoint("TOPLEFT", page, "TOPLEFT", 0, ABOUT_TOP - 2)
+    page.about:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, ABOUT_TOP - 2)
 
-    -- the three trees
+    -- the body: the trees on the left, the next point and the order on the right
+    page.cols = Skin.Columns(page, { "*", ORDER_W, gap = 12 })
+    local treesBox = CreateFrame("Frame", nil, page)
+    page.cols:Place(treesBox, 1, BODY_TOP, 0)
+    page.treesBox = treesBox
     page.trees = {}
     for i = 1, 3 do
-        page.trees[i] = TreePanel(page)
+        page.trees[i] = TreePanel(treesBox)
     end
     local function PlaceTrees()
-        local w = page:GetWidth() - ORDER_W - 20
+        local w = treesBox:GetWidth() or 0
+        if w <= 10 then w = page.cols:W(1) end
         if w <= 0 then return end
-        local tw = math.floor((w - 16) / 3)
+        local tw = math.floor((w - 2 * Skin.GAP) / 3)
         for i, f in ipairs(page.trees) do
             f:ClearAllPoints()
             -- left edge top and bottom, then the width (anchoring BOTTOM to the
             -- page's centre fixed the width instead and squeezed the third tree away)
-            f:SetPoint("TOPLEFT", (i - 1) * (tw + 8), -78)
-            f:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", (i - 1) * (tw + 8), 4)
+            f:SetPoint("TOPLEFT", treesBox, "TOPLEFT", (i - 1) * (tw + Skin.GAP), 0)
+            f:SetPoint("BOTTOMLEFT", treesBox, "BOTTOMLEFT", (i - 1) * (tw + Skin.GAP), 0)
             f:SetWidth(tw)
+            f.title:SetWidth(tw - 2 * Skin.PAD)
+            f.sub:SetWidth(tw - 2 * Skin.PAD)
         end
     end
     -- (2.3.1) the trees follow at once, the full refresh waits for the resizing to calm down
+    -- (2.5.0) watched on the trees' own box, which the Columns size
     local refreshPending
-    page:SetScript("OnSizeChanged", function()
+    treesBox:SetScript("OnSizeChanged", function()
         PlaceTrees()
         if page:IsShown() and not refreshPending then
             refreshPending = true
@@ -649,11 +703,16 @@ local function BuildTalents(page)
         end
     end)
     PlaceTrees()
+    -- (1.9.4) not available: the game gave no trees
+    page.noTrees = Skin.EmptyState(treesBox, "The game didn't send the talent trees. Use /trc talentcheck and send the result.",
+        "O jogo não entregou as árvores de talentos. Use /trc talentcheck e mande o resultado.")
+    page.noTrees:SetTitle("No talent trees", "Sem árvores de talentos")
+    page.noTrees:Hide()
 
-    -- right: the next point and the order
+    -- right: the next point (the parchment card)
     local nx = CreateFrame("Frame", nil, page, Skin.TEMPLATE)
-    nx:SetPoint("TOPRIGHT", -2, -30)
-    nx:SetSize(ORDER_W, 80)      -- (2.3.1) room for a second line of the sub text
+    page.cols:Place(nx, 2, BODY_TOP)
+    nx:SetHeight(CARD_H)      -- (2.3.1) room for a second line of the sub text
     if nx.SetBackdrop then
         Skin.Rounded(nx, 6)
         nx:SetBackdropColor(Skin.BEIGE_DEEP[1], Skin.BEIGE_DEEP[2], Skin.BEIGE_DEEP[3], 1)
@@ -661,7 +720,7 @@ local function BuildTalents(page)
     end
     nx.icon = nx:CreateTexture(nil, "ARTWORK")
     nx.icon:SetSize(38, 38)
-    nx.icon:SetPoint("LEFT", 12, 0)
+    nx.icon:SetPoint("LEFT", Skin.PAD, 0)
     nx.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     nx.label = nx:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     Skin.Restyle(nx.label, "GameFontNormalSmall")
@@ -687,57 +746,74 @@ local function BuildTalents(page)
     nx.sub:SetShadowOffset(0, 0)
     page.next = nx
 
+    -- My build only: start the plan from a build, your talents or nothing
     local bar = CreateFrame("Frame", nil, page)
-    bar:SetPoint("TOPLEFT", nx, "BOTTOMLEFT", 0, -8)
-    bar:SetSize(ORDER_W, 22)
+    page.cols:Place(bar, 2, BODY_TOP - CARD_H - Skin.GAP)
+    bar:SetHeight(Skin.ROW)
     local starts = {
-        { "ahl_fury", TT("Fury", "Fúria"), TT("Start from Ahlaundoh's Fury build", "Começar da build de Fúria do Ahlaundoh") },
-        { "kt_prot", TT("Prot", "Proteção"), TT("Start from KallTorak's Protection build", "Começar da build de Proteção do KallTorak") },
-        { "mine", TT("Mine", "Os meus"), TT("Start from the talents you have now", "Começar dos talentos que você tem agora") },
-        { "empty", TT("Clear", "Limpar"), TT("Empty plan", "Plano vazio") },
+        { "ahl_fury", "Fury", "Fúria", "Start from Ahlaundoh's Fury build", "Começar da build de Fúria do Ahlaundoh" },
+        { "kt_prot", "Prot", "Proteção", "Start from KallTorak's Protection build", "Começar da build de Proteção do KallTorak" },
+        { "mine", "Mine", "Os meus", "Start from the talents you have now", "Começar dos talentos que você tem agora" },
+        { "empty", "Clear", "Limpar", "Empty plan", "Plano vazio" },
     }
-    -- (2.3.1) widths follow the label ("Proteção" did not fit in 59 px)
+    -- (2.3.1) widths follow the label ("Proteção" did not fit in 59 px);
+    -- 52 + 74 + 60 + 52 + 3 x 4 = 250, the column at its narrowest
     local widths = { 52, 74, 60, 0 }
-    widths[4] = ORDER_W - 3 * 4 - widths[1] - widths[2] - widths[3]
+    widths[4] = ORDER_W - 3 * Skin.GAP_S - widths[1] - widths[2] - widths[3]
+    bar.buttons = {}
     local bx = 0
     for i, d in ipairs(starts) do
-        local b = Skin.Button(bar, d[2], widths[i], 22, function() TRM:PlanFrom(d[1]) end, d[3])
+        local b = Skin.Button(bar, L2(d[2], d[3]), widths[i], Skin.ROW, function() TRM:PlanFrom(d[1]) end, L2(d[4], d[5]))
         b:SetPoint("LEFT", bx, 0)
-        bx = bx + widths[i] + 4
+        b.en, b.pt = d[2], d[3]
+        bar.buttons[i] = b
+        bx = bx + widths[i] + Skin.GAP_S
     end
     page.planBar = bar
 
-    page.orderTitle = Skin.Text(page, "GameFontNormal")
-    page.orderTitle:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 2, -12)
-    page.orderTitle:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
-    page.order = Skin.List(page, 20, 20, function(parent)
-        local r = CreateFrame("Frame", nil, parent)
+    -- the order: one row per point, with the level it lands at
+    local sec = Skin.Section(page, "Order", "Ordem")
+    page.orderSec = sec
+    page.order = Skin.List(sec.content, 20, 15, function(parent)
+        local r = CreateFrame("Button", nil, parent)
         r:SetHeight(20)
         r.bg = Skin.Fill(r, Skin.IRON_2[1], Skin.IRON_2[2], Skin.IRON_2[3], 0.9)
         r.bg:SetAllPoints()
-        r.lvl = Skin.Text(r, "GameFontDisableSmall", nil, "RIGHT")
-        r.lvl:SetPoint("LEFT", 4, 0)
-        r.lvl:SetTextColor(Skin.BEIGE_DIM[1] + 0.15, Skin.BEIGE_DIM[2] + 0.15, Skin.BEIGE_DIM[3] + 0.15)      -- (2.3.1)
+        r.hl = r:CreateTexture(nil, "HIGHLIGHT")
+        r.hl:SetTexture(Skin.FLAT)
+        r.hl:SetVertexColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 0.08)
+        r.hl:SetAllPoints()
+        r.lvl = Skin.RoleText(r, "meta", "RIGHT")
+        r.lvl:SetPoint("LEFT", Skin.GAP_S, 0)
         r.lvl:SetWidth(26)
         r.icon = r:CreateTexture(nil, "ARTWORK")
         r.icon:SetSize(16, 16)
         r.icon:SetPoint("LEFT", r.lvl, "RIGHT", 6, 0)
         r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        r.rank = Skin.Text(r, "GameFontHighlightSmall", nil, "RIGHT")
+        r.rank = Skin.RoleText(r, "small", "RIGHT")
         r.rank:SetPoint("RIGHT", -6, 0)
-        r.name = Skin.Text(r, "GameFontHighlightSmall")
+        r.name = Skin.RoleText(r, "small")
         r.name:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
         r.name:SetPoint("RIGHT", r.rank, "LEFT", -6, 0)
         r.name:SetWordWrap(false)
+        -- (2.5.0) the same tooltip as the talent on the tree
+        r:SetScript("OnEnter", function(self)
+            local st = self.st
+            if not (st and st.t) then return end
+            TalentTip(self, st.t, page.planTarget and page.planTarget[st.name], st == page.nextStep)
+            GameTooltip:Show()
+        end)
+        r:SetScript("OnLeave", GameTooltip_Hide)
         return r
     end, function(r, st)
+        r.st = st
         r.lvl:SetText(page.noOrder and "" or st.level)
         r.icon:SetTexture(st.t.icon)
         r.icon:SetDesaturated(st.done)
         r.rank:SetText(st.rank .. "/" .. st.max)
         if st.done then
             r.name:SetText("|cffa09d97" .. st.name .. "|r")
-            r.rank:SetTextColor(0.45, 0.70, 0.50)
+            r.rank:SetTextColor(GOOD[1], GOOD[2], GOOD[3])
             r.bg:SetAlpha(0.35)
         elseif st == page.nextStep then
             r.name:SetText(Skin.HEX.bright .. st.name .. "|r")
@@ -749,9 +825,8 @@ local function BuildTalents(page)
             r.bg:SetAlpha(0.8)
         end
     end)
-    page.order:SetPoint("TOPLEFT", page.orderTitle, "BOTTOMLEFT", -2, -6)
-    page.order:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -2, 20)
-    page.order:SetWidth(ORDER_W)
+    page.order:SetAllPoints(sec.content)
+    sec:TakeFooter(page.order)
 
     -- the next pick's ring breathes gently
     local t = 0
@@ -764,6 +839,16 @@ local function BuildTalents(page)
     end)
 end
 
+-- The order section sits under the plan bar (My build) or under the card.
+local function PlaceOrder(page, custom)
+    if page.orderAt == custom then return end
+    page.orderAt = custom
+    local sec = page.orderSec
+    sec:ClearAllPoints()
+    sec:SetPoint("TOPLEFT", custom and page.planBar or page.next, "BOTTOMLEFT", 0, -Skin.GAP)
+    sec:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
+end
+
 local function RefreshTalents(page)
     talentBuild = talentBuild or TRM.char.talentBuild or "kt_prot"
     if talentBuild ~= "custom" and not TRM.TalentBuilds[talentBuild] then talentBuild = "kt_prot" end
@@ -772,15 +857,19 @@ local function RefreshTalents(page)
     local plan = TRM:PlanBuild(custom and CustomBuild() or talentBuild, talents, tabs)
     local b = plan and plan.build
     page.planBar:SetShown(custom)
-    page.planBar:SetHeight(custom and 22 or 1)
-    page.title:SetText(TT("Talents", "Talentos"))
+    PlaceOrder(page, custom)
+    page.header:SetTitle("Talents", "Talentos")
+    for _, pb in ipairs(page.planBar.buttons) do pb:SetText(L2(pb.en, pb.pt)) end
     local function Label(k)
         local bd = TRM.TalentBuilds[k]
-        if not bd then return TT("My build", "Minha build"), TT("Your own plan", "Seu próprio plano") end
-        return TT(bd.name, bd.pt), bd.author
+        if not bd then return L2("My build", "Minha build"), L2("Your own plan", "Seu próprio plano") end
+        return L2(bd.name, bd.pt), bd.author
     end
     local nm, by = Label(talentBuild)
     page.pickBtn:SetText(nm .. "  |cffa09c92-  " .. by .. "|r")
+    page.pickBtn.full = nm .. "  |cffa09c92-  " .. by .. "|r"
+    local cur = TRM.TalentBuilds[talentBuild]
+    page.pickBtn.use = cur and cur.use and L2(cur.use, cur.usePt) or nil
     -- (1.8.7) each row: the build and whose it is, then what it is for (two
     -- "Protection 1-60" used to look the same)
     for i, k in ipairs(page.menu.rows) do
@@ -791,34 +880,31 @@ local function RefreshTalents(page)
         row.name:SetText(bd and (rn .. "  |cffa09c92· " .. who .. "|r") or rn)
         row.name:SetTextColor(k == talentBuild and Skin.BEIGE[1] or Skin.TEXT[1], k == talentBuild and Skin.BEIGE[2] or Skin.TEXT[2],
             k == talentBuild and Skin.BEIGE[3] or Skin.TEXT[3])
-        row.by:SetText(bd and bd.use and TT(bd.use, bd.usePt) or rb)
+        row.by:SetText(bd and bd.use and L2(bd.use, bd.usePt) or rb)
     end
     local src = TRM.TalentBuilds[talentBuild]
-    page.about:SetText((b and TT(b.about, b.aboutPt) or "")
-        .. ((src and src.author) and ("  |cffa09c92- " .. TT("from ", "de ") .. src.author .. "|r") or ""))
-    page.advice.title:SetText(TT("Fury or Prot? What the sources say", "Fúria ou Proteção? O que as fontes dizem"))
-    for _, l in ipairs(page.advice.lines) do l.text:SetText(TT(l.data.en, l.data.pt)) end
+    page.about:SetText((b and L2(b.about, b.aboutPt) or "")
+        .. ((src and src.author) and ("  |cffa09c92- " .. L2("from ", "de ") .. src.author .. "|r") or ""))
+    page.advice.title:SetText(L2("Fury or Prot? What the sources say", "Fúria ou Proteção? O que as fontes dizem"))
+    for _, l in ipairs(page.advice.lines) do l.text:SetText(L2(l.data.en, l.data.pt)) end
     page.advice:Relayout()      -- (2.3.1)
-    page.adviceBtn:SetText(TT("Fury or Prot?", "Fúria ou Proteção?"))
+    page.adviceBtn:SetText(L2("Fury or Prot?", "Fúria ou Proteção?"))
     page.noOrder = src and src.noOrder
     local unspent = unspentPts or 0
     local spent = 0
     for _, tb in ipairs(tabs) do spent = spent + (tb.spent or 0) end
-    page.status:SetText(string.format(TT("Level %d  /  %d spent  /  %s unspent", "Nível %d  /  %d gastos  /  %s livres"),
+    page.header:SetSubtitle(string.format(L2("Level %d  /  %d spent  /  %s unspent", "Nível %d  /  %d gastos  /  %s livres"),
         UnitLevel("player"), spent, (unspent and unspent > 0) and ("|cff7fd99a" .. unspent .. "|r") or "0"))
 
-    -- (1.9.4) empty state: the game gave no trees
-    if not page.noTrees then
-        page.noTrees = Skin.Text(page, "GameFontHighlight", nil, "CENTER")
-        page.noTrees:SetPoint("CENTER", 0, 0)
-        page.noTrees:SetWidth(460)
-        page.noTrees:SetTextColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3])
-    end
-    page.noTrees:SetText(tabs[1] and "" or TT("The game didn't send the talent trees. Use /trc talentcheck and send the result.",
-        "O jogo não entregou as árvores de talentos. Use /trc talentcheck e mande o resultado."))
+    -- (1.9.4) empty state: the game gave no trees (built once in Build)
+    page.noTrees:SetTitle("No talent trees", "Sem árvores de talentos")
+    page.noTrees:Set("The game didn't send the talent trees. Use /trc talentcheck and send the result.",
+        "O jogo não entregou as árvores de talentos. Use /trc talentcheck e mande o resultado.")
+    page.noTrees:SetShown(not tabs[1])
     -- trees
     page.nextButton = nil
     page.nextStep = plan and plan.nextStep
+    page.planTarget = plan and plan.target
     for i, f in ipairs(page.trees) do
         local tb = tabs[i]
         for _, btn in ipairs(f.buttons) do btn:Hide() end
@@ -831,8 +917,8 @@ local function RefreshTalents(page)
             f.title:SetText(tb.name)
             local goal = 0
             for _, t in ipairs(tb.talents) do goal = goal + ((plan and plan.target[t.name]) or 0) end
-            f.sub:SetText(custom and string.format(TT("%d points  /  planned %d", "%d pontos  /  planejados %d"), tb.spent, goal)
-                or string.format(TT("%d points  /  build %d", "%d pontos  /  build %d"), tb.spent, goal))
+            f.sub:SetText(custom and string.format(L2("%d points  /  planned %d", "%d pontos  /  planejados %d"), tb.spent, goal)
+                or string.format(L2("%d points  /  build %d", "%d pontos  /  build %d"), tb.spent, goal))
             local w = f:GetWidth()
             local gapX = math.max(TAL_SIZE + 6, math.floor((w - 24 - TAL_SIZE) / 3))
             local left = math.floor((w - (gapX * 3 + TAL_SIZE)) / 2)
@@ -874,7 +960,7 @@ local function RefreshTalents(page)
                     btn.icon:SetAlpha(t.rank > 0 and 0.9 or 0.45)
                     btn.goal:SetText("")
                     btn.edge:SetVertexColor(0, 0, 0, 1)
-                    btn.rank:SetTextColor(0.6, 0.6, 0.6)
+                    btn.rank:SetTextColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3])     -- (2.5.0) no grey darker than the dim text
                 end
                 if btn.isNext then
                     btn.ring:SetVertexColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1)
@@ -918,36 +1004,42 @@ local function RefreshTalents(page)
     local st = plan and plan.nextStep
     if st then
         nx.icon:SetTexture(st.t.icon)
-        nx.label:SetText(TT("NEXT POINT", "PRÓXIMO PONTO"))
+        nx.label:SetText(L2("Next point", "Próximo ponto"))
         nx.name:SetText(st.name)
         if st.blocked then
             nx.sub:SetText(st.needTier > 0
-                and string.format(TT("Needs %d more point(s) in %s first", "Precisa de mais %d ponto(s) em %s antes"), st.needTier, tabs[st.t.tab].name)
-                or TT("Needs its prerequisite talent first", "Precisa do talento anterior antes"))
+                and string.format(L2("Needs %d more point(s) in %s first", "Precisa de mais %d ponto(s) em %s antes"), st.needTier, tabs[st.t.tab].name)
+                or L2("Needs its prerequisite talent first", "Precisa do talento anterior antes"))
         elseif page.noOrder then
-            nx.sub:SetText(string.format(TT("Rank %d of %d  -  points only, no leveling order", "Grau %d de %d  -  só os pontos, sem ordem por nível"), st.rank, st.max))
+            nx.sub:SetText(string.format(L2("Rank %d of %d  -  points only, no leveling order", "Grau %d de %d  -  só os pontos, sem ordem por nível"), st.rank, st.max))
         else
-            nx.sub:SetText(string.format(TT("Rank %d of %d  -  planned for level %d", "Grau %d de %d  -  previsto para o nível %d"), st.rank, st.max, st.level))
+            nx.sub:SetText(string.format(L2("Rank %d of %d  -  planned for level %d", "Grau %d de %d  -  previsto para o nível %d"), st.rank, st.max, st.level))
         end
     else
         local doneAll = plan and #plan.steps > 0
         for _, s in ipairs(plan and plan.steps or {}) do if not s.done then doneAll = false break end end
         nx.icon:SetTexture(TRM.TalentBuilds[talentBuild] and TRM.TalentBuilds[talentBuild].icon)
-        nx.label:SetText(doneAll and TT("BUILD COMPLETE", "BUILD COMPLETA") or TT("NEXT POINT", "PRÓXIMO PONTO"))
-        nx.name:SetText(doneAll and TT("Every point is in place", "Todos os pontos no lugar")
-            or TT("Off the build path", "Fora do caminho da build"))
-        nx.sub:SetText(doneAll and "" or TT("Your points differ from this build: compare the trees.", "Seus pontos diferem desta build: compare as árvores."))
+        nx.label:SetText(doneAll and L2("Build complete", "Build completa") or L2("Next point", "Próximo ponto"))
+        nx.name:SetText(doneAll and L2("Every point is in place", "Todos os pontos no lugar")
+            or L2("Off the build path", "Fora do caminho da build"))
+        nx.sub:SetText(doneAll and "" or L2("Your points differ from this build: compare the trees.", "Seus pontos diferem desta build: compare as árvores."))
         if custom and plan and #plan.steps == 0 then
-            nx.label:SetText(TT("MY BUILD", "MINHA BUILD"))
-            nx.name:SetText(TT("Empty plan", "Plano vazio"))
-            nx.sub:SetText(TT("Click talents, or start from a build below", "Clique nos talentos, ou comece de uma build abaixo"))
+            nx.label:SetText(L2("My build", "Minha build"))
+            nx.name:SetText(L2("Empty plan", "Plano vazio"))
+            nx.sub:SetText(L2("Click talents, or start from a build below", "Clique nos talentos, ou comece de uma build abaixo"))
         end
     end
     local done = 0
     for _, s in ipairs(plan and plan.steps or {}) do if s.done then done = done + 1 end end
-    page.orderTitle:SetText((custom and string.format(TT("Planned %d / 51  -  ", "Planejados %d / 51  -  "), plan and #plan.steps or 0) or "")
-        .. string.format(TT("Order  %d / %d", "Ordem  %d / %d"), done, plan and #plan.steps or 0)
-        .. ((plan and #plan.missing > 0) and ("  |cffdb867a" .. #plan.missing .. TT(" not found", " não encontrado(s)") .. "|r") or ""))
+    -- (2.5.0) the order section: its title (with the plan's size in My build)
+    -- and a note "done / total" (+ talents the server doesn't have, in red)
+    if custom then
+        page.orderSec:SetTitle(string.format("Plan  %d / 51", plan and #plan.steps or 0), string.format("Plano  %d / 51", plan and #plan.steps or 0))
+    else
+        page.orderSec:SetTitle("Order", "Ordem")
+    end
+    page.orderSec:SetNote(string.format("%d / %d", done, plan and #plan.steps or 0)
+        .. ((plan and #plan.missing > 0) and ("  |cffdb867a" .. #plan.missing .. L2(" not found", " não encontrado(s)") .. "|r") or ""))
     page.order.items = plan and plan.steps or {}
     -- open the list where the next point is
     if st and not page.scrolledTo then

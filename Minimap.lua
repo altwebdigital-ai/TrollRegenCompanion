@@ -77,7 +77,7 @@ function TRM:InitMinimap()
     button:RegisterForDrag("LeftButton")
     button:SetScript("OnClick", function(_, mouse)
         if mouse == "RightButton" then
-            TRM:OpenBook("home")
+            TRM:OpenBook()
         else
             TRM:ToggleHUD()
         end

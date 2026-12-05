@@ -11,12 +11,25 @@ local Skin = TRM.Skin
 --   Armor          -> physical damage you no longer take (measured in your fights)
 --   Stamina        -> health, shown apart
 -- Every finished comparison is kept (Calculator tab).
+--
+-- (2.5.0) Layout (docs/LAYOUT.md), 440 x 324:
+--   title band 32 (logo 24, TitleFont 16, close), hairline at -32
+--   mode switch 22 at -40, centred                                   -40 .. -62
+--   body -70 .. -194 (124): drag mode = label 12 + 6 + slot 56 + 6 + name 12 + 3 + stats 12 (-70 .. -177);
+--     typed mode = header 18 + 5 rows x 20 = 118 (-70 .. -188), Columns { 150, 96, 96 } gap 8, centred (inset 41)
+--   verdict card 110, 12 from the edges -> -202 .. -312: 8 under the body
 -------------------------------------------------------------------------------
 local win
 local slots = {}
 
 local function PT() return TRM.db and TRM.db.lang == "pt" end
-local function L(en, pt) return PT() and pt or en end
+local function L2(en, pt) return PT() and pt or en end
+
+local WIN_W, WIN_H = 440, 324
+local TITLE_H = 32
+local MODE_Y = -40
+local BODY_Y = -70
+local CARD_H = 110
 
 local INV = { INVTYPE_HEAD = 1, INVTYPE_NECK = 2, INVTYPE_SHOULDER = 3, INVTYPE_CHEST = 5, INVTYPE_ROBE = 5,
     INVTYPE_WAIST = 6, INVTYPE_LEGS = 7, INVTYPE_FEET = 8, INVTYPE_WRIST = 9, INVTYPE_HAND = 10, INVTYPE_FINGER = 11,
@@ -44,16 +57,19 @@ local function StatLine(link)
     if not link then return "" end
     local st = TRM:LinkStats(link)
     local parts = {}
-    if (st.spi or 0) ~= 0 then parts[#parts + 1] = st.spi .. L(" Spirit", " Espírito") end
+    if (st.spi or 0) ~= 0 then parts[#parts + 1] = st.spi .. L2(" Spirit", " Espírito") end
     if (st.hp5 or 0) ~= 0 then parts[#parts + 1] = st.hp5 .. " HP5" end
-    if (st.sta or 0) ~= 0 then parts[#parts + 1] = st.sta .. L(" Sta", " Vigor") end
-    if (st.armor or 0) ~= 0 then parts[#parts + 1] = st.armor .. L(" armor", " armadura") end
-    return #parts > 0 and table.concat(parts, "  /  ") or L("no regen stats", "sem atributos de regeneração")
+    if (st.sta or 0) ~= 0 then parts[#parts + 1] = st.sta .. L2(" Sta", " Vigor") end
+    if (st.armor or 0) ~= 0 then parts[#parts + 1] = st.armor .. L2(" armor", " armadura") end
+    return #parts > 0 and table.concat(parts, "  /  ") or L2("no regen stats", "sem atributos de regeneração")
 end
 
 -- The comparison, or nil until both sides hold an item.
 -- Two ways to use it: drag items in, or type the numbers.
-local mode = "drag"
+-- (2.5.0) the way you used last is remembered (TRM.db.calcMode, nil = drag)
+local function Mode()
+    return (TRM.db and TRM.db.calcMode == "type") and "type" or "drag"
+end
 local TYPED = { { "spi", "Spirit", "Espírito" }, { "str", "Strength", "Força" }, { "sta", "Stamina", "Vigor" },
     { "agi", "Agility", "Agilidade" }, { "hp5", "HP5", "HP5" } }
 local typed = { {}, {} }        -- [side][stat] = EditBox
@@ -66,7 +82,7 @@ end
 
 local function Compare()
     local sa, sb
-    if mode == "type" then
+    if Mode() == "type" then
         sa, sb = TypedStats(1), TypedStats(2)
         local any = false
         for _, s in ipairs(TYPED) do
@@ -103,8 +119,8 @@ local function Save(r)
     local function nm(l) return (l and TRM.API.GetItemInfo(l)) or "?" end
     TRM.char.calcLog = TRM.char.calcLog or {}
     local new, old = nm(slots[2].link), nm(slots[1].link)
-    if mode == "type" then
-        local function sum(v) return string.format(L("%d Spi %d HP5", "%d Espírito %d HP5"), v.spi, v.hp5) end
+    if Mode() == "type" then
+        local function sum(v) return string.format(L2("%d Spi %d HP5", "%d Espírito %d HP5"), v.spi, v.hp5) end
         new, old = sum(TypedStats(2)), sum(TypedStats(1))
     end
     local top = TRM.char.calcLog[1]
@@ -115,23 +131,29 @@ end
 
 local function Update()
     if not win then return end
+    local mode = Mode()
     local drag = mode == "drag"
     win.mode:Select(mode)
-    win.mode.buttons[1]:SetText(L("Drag items", "Arrastar itens"))
-    win.mode.buttons[2]:SetText(L("Type numbers", "Digitar números"))
+    win.mode.buttons[1]:SetText(L2("Drag items", "Arrastar itens"))
+    win.mode.buttons[2]:SetText(L2("Type numbers", "Digitar números"))
+    Skin.FitSegmented(win.mode, 120, Skin.ROW)
     win.typePanel:SetShown(not drag)
     for _, s in ipairs(slots) do
         for _, w in ipairs({ s.button, s.label, s.hint, s.name, s.stats }) do w:SetShown(drag) end
     end
     win.arrow:SetShown(drag)
     if not drag then
-        win.typePanel.head1:SetText(L("You wear", "Você usa"))
-        win.typePanel.head2:SetText(L("New item", "Item novo"))
+        win.typePanel.head1:SetText(L2("You wear", "Você usa"))
+        win.typePanel.head2:SetText(L2("New item", "Item novo"))
         for k, s in ipairs(TYPED) do win.typePanel.labels[k]:SetText(PT() and s[3] or s[2]) end
     end
     for i, s in ipairs(slots) do
         local link = s.link
-        local _, _, quality, _, _, _, _, _, _, icon = link and TRM.API.GetItemInfo(link)
+        local quality, icon
+        if link then
+            local _
+            _, _, quality, _, _, _, _, _, _, icon = TRM.API.GetItemInfo(link)
+        end
         s.icon:SetTexture(icon or nil)
         s.icon:SetShown(icon ~= nil)
         s.empty:SetShown(not link)
@@ -141,20 +163,20 @@ local function Update()
         s.edge:SetVertexColor(link and r or Skin.BEIGE[1], link and g or Skin.BEIGE[2], link and b or Skin.BEIGE[3], link and 1 or 0.35)
         s.name:SetText(link or "")
         s.stats:SetText(StatLine(link))
-        s.label:SetText(i == 1 and L("You wear", "Você usa") or L("New item", "Item novo"))
-        s.hint:SetText(L("Drop an item here", "Arraste um item aqui"))
+        s.label:SetText(i == 1 and L2("You wear", "Você usa") or L2("New item", "Item novo"))
+        s.hint:SetText(L2("Drop an item here", "Arraste um item aqui"))
     end
-    win.title:SetText(L("Worth swapping?", "Compensa trocar?"))
+    win.title:SetText(L2("Worth swapping?", "Compensa trocar?"))
     local r = Compare()
     local v = win.verdict
     if not r then
         if drag then
-            v.big:SetText(slots[2].link and L("Drop your item on the left", "Arraste o seu item para a esquerda")
-                or L("Drop the new item on the right", "Arraste o item novo para a direita"))
-            v.why:SetText(L("Your item in that slot fills in by itself.", "O seu item daquele espaço entra sozinho."))
+            v.big:SetText(slots[2].link and L2("Drop your item on the left", "Arraste o seu item para a esquerda")
+                or L2("Drop the new item on the right", "Arraste o item novo para a direita"))
+            v.why:SetText(L2("Your item in that slot fills in by itself.", "O seu item daquele espaço entra sozinho."))
         else
-            v.big:SetText(L("Type the stats of both items", "Digite os atributos dos dois itens"))
-            v.why:SetText(L("Leave a box empty for 0.", "Uma caixa vazia conta como 0."))
+            v.big:SetText(L2("Type the stats of both items", "Digite os atributos dos dois itens"))
+            v.why:SetText(L2("Leave a box empty for 0.", "Uma caixa vazia conta como 0."))
         end
         v.big:SetTextColor(0.32, 0.22, 0.11)   -- (1.9.3) INK_DIM, darker
         v.foot:SetText("")
@@ -162,25 +184,25 @@ local function Update()
     end
     local up, even = r.total > 0.005, math.abs(r.total) <= 0.005
     if even then
-        v.big:SetText(string.format(L("ABOUT EVEN  %+.2f hp/s", "QUASE IGUAL  %+.2f hp/s"), r.total))
+        v.big:SetText(string.format(L2("About even  %+.2f hp/s", "Quase igual  %+.2f hp/s"), r.total))
         v.big:SetTextColor(Skin.INK[1], Skin.INK[2], Skin.INK[3])
     elseif up then
-        v.big:SetText(string.format(L("YOU GAIN  %+.2f hp/s", "VOCÊ GANHA  %+.2f hp/s"), r.total))
+        v.big:SetText(string.format(L2("You gain  %+.2f hp/s", "Você ganha  %+.2f hp/s"), r.total))
         v.big:SetTextColor(0.03, 0.30, 0.10)   -- (1.9.3) GREEN_INK
     else
-        v.big:SetText(string.format(L("YOU LOSE  %+.2f hp/s", "VOCÊ PERDE  %+.2f hp/s"), r.total))
+        v.big:SetText(string.format(L2("You lose  %+.2f hp/s", "Você perde  %+.2f hp/s"), r.total))
         v.big:SetTextColor(0.52, 0.06, 0.04)   -- (1.9.3) BLOOD
     end
-    local parts = { string.format(L("regen %+.2f (%+d Spirit, %+d HP5)", "regeneração %+.2f (%+d Espírito, %+d HP5)"), r.regen, r.dSpi, r.dHp5) }
+    local parts = { string.format(L2("regen %+.2f (%+d Spirit, %+d HP5)", "regeneração %+.2f (%+d Espírito, %+d HP5)"), r.regen, r.dSpi, r.dHp5) }
     if r.dArmor ~= 0 then
-        parts[#parts + 1] = r.armorUnknown and string.format(L("%+d armor not counted yet", "%+d de armadura ainda não conta"), r.dArmor)
-            or string.format(L("damage saved %+.2f", "dano evitado %+.2f"), r.armorHPS)
+        parts[#parts + 1] = r.armorUnknown and string.format(L2("%+d armor not counted yet", "%+d de armadura ainda não conta"), r.dArmor)
+            or string.format(L2("damage saved %+.2f", "dano evitado %+.2f"), r.armorHPS)
     end
-    if r.hp ~= 0 then parts[#parts + 1] = string.format(L("health %+d", "vida %+d"), r.hp) end
+    if r.hp ~= 0 then parts[#parts + 1] = string.format(L2("health %+d", "vida %+d"), r.hp) end
     v.why:SetText(table.concat(parts, "   /   "))
     -- the score by your weights (Strength and Agility count here)
-    local note = r.armorUnknown and L("  -  fight 3-5 times to weigh armor", "  -  lute 3-5 vezes para pesar a armadura") or ""
-    v.foot:SetText(string.format(L("Score by your weights: %+.0f", "Pontuação pelos seus pesos: %+.0f"), r.score or 0) .. note)
+    local note = r.armorUnknown and L2("  -  fight 3-5 times to weigh armor", "  -  lute 3-5 vezes para pesar a armadura") or ""
+    v.foot:SetText(string.format(L2("Score by your weights: %+.0f", "Pontuação pelos seus pesos: %+.0f"), r.score or 0) .. note)
     if drag then
         Save(r)
         if TRM.RefreshBook then TRM:RefreshBook() end
@@ -225,16 +247,15 @@ local function MakeSlot(parent, i)
     s.hl:SetTexture(Skin.FLAT)
     s.hl:SetVertexColor(1, 1, 1, 0.12)
     s.hl:SetAllPoints()
-    s.label = Skin.Text(parent, "GameFontNormalSmall", nil, "CENTER")
+    s.label = Skin.RoleText(parent, "label", "CENTER")
     s.label:SetPoint("BOTTOM", b, "TOP", 0, 6)
-    s.label:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
-    s.hint = Skin.Text(parent, "GameFontDisableSmall", nil, "CENTER")
+    s.hint = Skin.RoleText(parent, "hint", "CENTER")
     s.hint:SetPoint("TOP", b, "BOTTOM", 0, -6)
-    s.name = Skin.Text(parent, "GameFontHighlightSmall", nil, "CENTER")
+    s.name = Skin.RoleText(parent, "small", "CENTER")
     s.name:SetPoint("TOP", b, "BOTTOM", 0, -6)
     s.name:SetWidth(170)
     s.name:SetWordWrap(false)
-    s.stats = Skin.Text(parent, "GameFontDisableSmall", nil, "CENTER")
+    s.stats = Skin.RoleText(parent, "hint", "CENTER")
     s.stats:SetPoint("TOP", s.name, "BOTTOM", 0, -3)
     s.stats:SetWidth(170)
     s.stats:SetWordWrap(false)
@@ -255,9 +276,11 @@ local function MakeSlot(parent, i)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         if s.link then
             GameTooltip:SetHyperlink(s.link)
-            GameTooltip:AddLine(L("Right-click: empty", "Botão direito: esvaziar"), 0.6, 0.6, 0.6)
+            GameTooltip:AddLine(" ")
+            Skin.AddClickHint(GameTooltip, "Drop or shift-click another item: replace  -  Right-click: empty",
+                "Solte ou dê Shift + clique em outro item: trocar  -  Botão direito: esvaziar")
         else
-            GameTooltip:SetText(L("Drag an item here (or shift-click one)", "Arraste um item aqui (ou Shift+clique em um)"), 1, 1, 1)
+            GameTooltip:SetText(L2("Drag an item here (or shift-click one)", "Arraste um item aqui (ou Shift+clique em um)"), 1, 1, 1)
         end
         GameTooltip:Show()
         win.hover = i
@@ -269,7 +292,7 @@ local function MakeSlot(parent, i)
 end
 
 local function Create()
-    win = Skin.Panel("TrollRegenCompanionCalc", UIParent, 440, 316, 0.97)   -- (2.3.1) 24 px taller: the verdict has two-line notes
+    win = Skin.Panel("TrollRegenCompanionCalc", UIParent, WIN_W, WIN_H, 0.97)
     win:SetPoint("CENTER", UIParent, "CENTER", 260, 60)
     win:SetFrameStrata("DIALOG")
     win:SetClampedToScreen(true)
@@ -280,109 +303,131 @@ local function Create()
     win:SetScript("OnDragStop", win.StopMovingOrSizing)
     tinsert(UISpecialFrames, "TrollRegenCompanionCalc")
     Skin.Art(win, 110, 0.15)
+    -- title band: logo, the window title (TitleFont 16), close; a hairline under it
     local logo = win:CreateTexture(nil, "ARTWORK")
     logo:SetTexture(Skin.LOGO)
     logo:SetSize(24, 24)
-    logo:SetPoint("TOPLEFT", 10, -6)
+    logo:SetPoint("LEFT", win, "TOPLEFT", 10, -TITLE_H / 2)
     win.title = win:CreateFontString(nil, "OVERLAY")
     Skin.TitleFont(win.title, 16)
     win.title:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
     win.title:SetPoint("LEFT", logo, "RIGHT", 6, 0)
     local close = Skin.CloseButton(win, function() win:Hide() end)
-    close:SetPoint("TOPRIGHT", -6, -6)
+    close:SetPoint("RIGHT", win, "TOPRIGHT", -6, -TITLE_H / 2)
     local rule = Skin.Hairline(win, Skin.LINE, 1)
-    rule:SetPoint("TOPLEFT", 5, -34)
-    rule:SetPoint("TOPRIGHT", -5, -34)
+    rule:SetPoint("TOPLEFT", 5, -TITLE_H)
+    rule:SetPoint("TOPRIGHT", -5, -TITLE_H)
 
+    -- drag mode: two slots, the arrow between them; each slot's label sits
+    -- 18 above it (12 text + 6), so the slots start 18 under the body's top
+    local slotTop = BODY_Y - 18
     local a = MakeSlot(win, 1)
-    a.button:SetPoint("TOP", win, "TOP", -110, -88)
+    a.button:SetPoint("TOP", win, "TOP", -110, slotTop)
     local b = MakeSlot(win, 2)
-    b.button:SetPoint("TOP", win, "TOP", 110, -88)
+    b.button:SetPoint("TOP", win, "TOP", 110, slotTop)
     local arrow = win:CreateTexture(nil, "ARTWORK")
     arrow:SetTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up")
     arrow:SetSize(30, 30)
-    arrow:SetPoint("CENTER", win, "TOP", 0, -116)
+    arrow:SetPoint("CENTER", win, "TOP", 0, slotTop - 28)
     win.arrow = arrow
 
-    -- two ways to use it, side by side under the title
+    -- two ways to use it, side by side under the title (fitted to the PT labels in Update)
     win.mode = Skin.Segmented(win, { { "drag", "Drag items" }, { "type", "Type numbers" } }, 120, function(k)
-        mode = k
+        TRM.db.calcMode = k ~= "drag" and k or nil
         Update()
     end)
-    win.mode:SetPoint("TOP", win, "TOP", 0, -40)
+    win.mode:SetPoint("TOP", win, "TOP", 0, MODE_Y)
+    Skin.FitSegmented(win.mode, 120, Skin.ROW)
 
-    -- typing: Spirit, Strength, Stamina, Agility, HP5 for each side
+    -- typing: Spirit, Strength, Stamina, Agility, HP5 for each side, in a
+    -- label column and two box columns, centred in the window
+    local cols = Skin.Columns(nil, { 150, 96, 96, gap = Skin.GAP, inset = math.floor((WIN_W - 150 - 96 - 96 - 2 * Skin.GAP) / 2) })
+    cols:Layout(WIN_W)
     local tp = CreateFrame("Frame", nil, win)
-    tp:SetPoint("TOPLEFT", 16, -70)
-    tp:SetPoint("TOPRIGHT", -16, -70)
-    tp:SetHeight(120)
+    tp:SetPoint("TOPLEFT", 0, BODY_Y)
+    tp:SetPoint("TOPRIGHT", 0, BODY_Y)
+    tp:SetHeight(118)
     tp.labels = {}
-    tp.head1 = Skin.Text(tp, "GameFontNormalSmall", nil, "CENTER")
-    tp.head1:SetPoint("TOP", tp, "TOPLEFT", 228, 0)
-    tp.head1:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
-    tp.head2 = Skin.Text(tp, "GameFontNormalSmall", nil, "CENTER")
-    tp.head2:SetPoint("TOP", tp, "TOPLEFT", 330, 0)
-    tp.head2:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
-    local function Box()
-        local b = CreateFrame("EditBox", nil, tp, Skin.TEMPLATE)
-        b:SetSize(84, 18)
-        b:SetAutoFocus(false)
-        b:SetFontObject("GameFontHighlight")
-        b:SetJustifyH("CENTER")
-        b:SetMaxLetters(4)
-        if b.SetBackdrop then
-            Skin.Rounded(b, 6)
-            b:SetBackdropColor(Skin.FIELD[1], Skin.FIELD[2], Skin.FIELD[3], 0.95)
-            b:SetBackdropBorderColor(Skin.FIELD_EDGE[1], Skin.FIELD_EDGE[2], Skin.FIELD_EDGE[3], 1)
+    tp.head1 = Skin.RoleText(tp, "label", "CENTER")
+    tp.head1:SetPoint("TOP", tp, "TOPLEFT", cols:X(2) + cols:W(2) / 2, 0)
+    tp.head2 = Skin.RoleText(tp, "label", "CENTER")
+    tp.head2:SetPoint("TOP", tp, "TOPLEFT", cols:X(3) + cols:W(3) / 2, 0)
+    -- the boxes in typing order: down "You wear", then down "New item".
+    -- Tab / Enter: next box (Shift-Tab: the one before); Enter on the last one
+    -- and ESC let go of the keyboard
+    local order = {}
+    local function Focus(box, step)
+        for i, o in ipairs(order) do
+            if o == box then
+                local nxt = order[i + step]
+                if nxt then nxt:SetFocus() else box:ClearFocus() end
+                return
+            end
         end
-        b:SetScript("OnEscapePressed", b.ClearFocus)
-        b:SetScript("OnEnterPressed", b.ClearFocus)
-        b:SetScript("OnTextChanged", function(_, user) if user then Update() end end)
-        b:SetScript("OnEditFocusGained", function(self)
+    end
+    local function Box()
+        local bx = CreateFrame("EditBox", nil, tp, Skin.TEMPLATE)
+        bx:SetSize(cols:W(2), 18)
+        bx:SetAutoFocus(false)
+        bx:SetFontObject("GameFontHighlight")
+        bx:SetJustifyH("CENTER")
+        bx:SetMaxLetters(4)
+        if bx.SetBackdrop then
+            Skin.Rounded(bx, 6)
+            bx:SetBackdropColor(Skin.FIELD[1], Skin.FIELD[2], Skin.FIELD[3], 0.95)
+            bx:SetBackdropBorderColor(Skin.FIELD_EDGE[1], Skin.FIELD_EDGE[2], Skin.FIELD_EDGE[3], 1)
+        end
+        bx:SetScript("OnEscapePressed", bx.ClearFocus)
+        bx:SetScript("OnEnterPressed", function(self) Focus(self, 1) end)
+        bx:SetScript("OnTabPressed", function(self) Focus(self, IsShiftKeyDown() and -1 or 1) end)
+        bx:SetScript("OnTextChanged", function(_, user) if user then Update() end end)
+        bx:SetScript("OnEditFocusGained", function(self)
             if self.SetBackdropBorderColor then self:SetBackdropBorderColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1) end
+            self:HighlightText()
         end)
-        b:SetScript("OnEditFocusLost", function(self)
+        bx:SetScript("OnEditFocusLost", function(self)
             if self.SetBackdropBorderColor then self:SetBackdropBorderColor(Skin.FIELD_EDGE[1], Skin.FIELD_EDGE[2], Skin.FIELD_EDGE[3], 1) end
+            self:HighlightText(0, 0)
         end)
-        return b
+        return bx
     end
     for k, s in ipairs(TYPED) do
         local y = -18 - (k - 1) * 20
-        local lbl = Skin.Text(tp, "GameFontHighlightSmall", nil, "RIGHT")
-        lbl:SetPoint("TOPRIGHT", tp, "TOPLEFT", 170, y - 3)
-        lbl:SetTextColor(Skin.BEIGE_DIM[1] + 0.15, Skin.BEIGE_DIM[2] + 0.15, Skin.BEIGE_DIM[3] + 0.12)
+        local lbl = Skin.RoleText(tp, "small", "RIGHT")
+        lbl:SetPoint("TOPRIGHT", tp, "TOPLEFT", cols:X(1) + cols:W(1), y - 3)
         tp.labels[k] = lbl
         for side = 1, 2 do
-            local b = Box()
-            b:SetPoint("TOP", tp, "TOPLEFT", side == 1 and 228 or 330, y)
-            typed[side][s[1]] = b
+            local bx = Box()
+            bx:SetPoint("TOPLEFT", tp, "TOPLEFT", cols:X(side + 1), y)
+            typed[side][s[1]] = bx
         end
+    end
+    for side = 1, 2 do
+        for _, s in ipairs(TYPED) do order[#order + 1] = typed[side][s[1]] end
     end
     tp:Hide()
     win.typePanel = tp
 
-    -- the verdict, on parchment
+    -- the verdict, on parchment, at the foot
     local v = Skin.Card(win)
     v:SetPoint("BOTTOMLEFT", 12, 12)
     v:SetPoint("BOTTOMRIGHT", -12, 12)
-    v:SetHeight(110)
-    v.big = v:CreateFontString(nil, "OVERLAY")
-    Skin.TitleFont(v.big, 20)
+    v:SetHeight(CARD_H)
+    -- the headline: the hp/s number (number role), coloured by the verdict
+    v.big = Skin.RoleText(v, "number", "CENTER")
     v.big:SetPoint("TOP", 0, -12)
     v.big:SetShadowOffset(0, 0)
-    v.why = v:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    Skin.Restyle(v.why, "GameFontHighlightSmall")
+    v.why = Skin.RoleText(v, "small", "CENTER")
     v.why:SetPoint("TOP", v.big, "BOTTOM", 0, -6)
-    v.why:SetWidth(408)
+    v.why:SetWidth(WIN_W - 32)
     v.why:SetHeight(24)          -- (2.3.1) two lines (the PT text was cut)
     v.why:SetJustifyV("TOP")
     v.why:SetWordWrap(true)
     v.why:SetTextColor(Skin.INK[1], Skin.INK[2], Skin.INK[3])
     v.why:SetShadowOffset(0, 0)
-    v.foot = v:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    Skin.Restyle(v.foot, "GameFontHighlightSmall")
+    v.foot = Skin.RoleText(v, "small", "CENTER")
     v.foot:SetPoint("TOP", v.why, "BOTTOM", 0, -4)
-    v.foot:SetWidth(408)
+    v.foot:SetWidth(WIN_W - 32)
     v.foot:SetHeight(24)         -- (2.3.1) two lines: the armor warning was hidden
     v.foot:SetJustifyV("TOP")
     v.foot:SetWordWrap(true)
@@ -404,7 +449,7 @@ end)
 
 function TRM:OpenCalculator(link)
     if TRM.db.calcWindow == false then
-        TRM:Print(L("the calculator window is off (Options -> Display).", "a janela da calculadora está desligada (Opções -> Exibição)."))
+        TRM:Print(L2("the calculator window is off (Options -> Display).", "a janela da calculadora está desligada (Opções -> Exibição)."))
         return
     end
     if not win then Create() end

@@ -14,6 +14,14 @@ local BK = TRM.BookUI
 -- (1.7.0) a level range button (up to +0 / +2 / +5 / +10 levels above you),
 -- and an icon on every group header.
 -- Cloth / Leather / Mail / Plate switches choose the armor types listed.
+-- (2.4.4) Items on the MMONerds pre-raid list carry their rank after the name,
+-- and a "Pre-BiS options" group gives, for each guide slot where you don't
+-- have its BiS yet, the best pick you don't have (the next one in the source
+-- line), with the guide's source; Farm when a known boss drops it. From level
+-- 58 the group leads the list, below that it closes it.
+-- (2.5.0) The shared layout (docs/LAYOUT.md): Skin.PageHeader, one Skin.Toolbar,
+-- Skin.Columns for the row columns, Skin.EmptyState; the y arithmetic is in
+-- BuildUpgrades.
 -------------------------------------------------------------------------------
 local function PT() return TRM.db and TRM.db.lang == "pt" end
 local function L(en, pt) return PT() and pt or en end
@@ -32,30 +40,67 @@ local function More(n)
     return n > GROUP_CAP and string.format(L("  -  +%d more not shown", "  -  +%d a mais não mostrados"), n - GROUP_CAP) or ""
 end
 
--- (2.4.0) the row's columns, as offsets from the row's right edge: button (64),
--- gain (104), slot (88), 8 px between them; the item and its source take the
--- rest. The column labels above the list use the same numbers.
-local COL_GO_W = 64
-local COL_GAIN_R, COL_GAIN_W = 8 + COL_GO_W + 8, 104
-local COL_SLOT_R, COL_SLOT_W = COL_GAIN_R + COL_GAIN_W + 8, 88
+-- (2.5.0) the row's columns, from Skin.Columns on the row's width (the item and
+-- its source are the flexible column; the three right-hand columns are fixed,
+-- 8 px apart): slot 88, gain 104, button 64. They are anchored from the row's
+-- right edge, so their offsets do not depend on the page width: BuildUpgrades
+-- reads them (and the column labels' offsets) from one Columns object.
+local COL_SLOT_W, COL_GAIN_W, COL_GO_W = 88, 104, 64
 local COL_TEXT_X = 44                       -- icon (28) + its padding, from the row's left
-local LIST_INSET, ROW_INSET = 4, 9          -- list from the page edge; the row's right edge inside the page
+local ROW_PAD = 8                           -- the row's right padding (the Farm / Map button's right edge)
+local LIST_ROW_R = 5                        -- Skin.List: a row ends 5 px inside the list
+
+-- (2.4.4) the "Pre-BiS options" group
+local GUIDE_ICON = "Interface\\Icons\\INV_Shield_06"
+local GUIDE_FIRST_LEVEL = 58                -- pre-raid gear: from here the group comes first
+
+-- name, link, icon, quality and level of an item the guide names (the game may
+-- not have sent it yet: asked for, the page redraws when it comes)
+local function GuideItem(id)
+    local GetInfo = TRM.API and TRM.API.GetItemInfo
+    local name, link, quality, ilvl, req, tex
+    if GetInfo then
+        local ok, n, l, q, il, rq, _, _, _, _, t = pcall(GetInfo, id)
+        if ok then name, link, quality, ilvl, req, tex = n, l, q, il, rq, t end
+    end
+    if not name and BK.WaitItem then BK.WaitItem(id) end
+    local level = (type(req) == "number" and req > 0) and req or (type(ilvl) == "number" and ilvl) or 0
+    return { id = id, name = name or L("Loading the item...", "Carregando o item..."), link = link, quality = quality,
+        icon = tex or (BK.ItemIconFor and BK.ItemIconFor(id)) or "Interface\\Icons\\INV_Misc_QuestionMark", level = level }
+end
+
+-- the group: a header, then one row per guide slot without its BiS
+local function GuideRows()
+    local TB = TRM.TankBis
+    if not (TB and TB.GuideSlots) then return nil end
+    local slots = TB:GuideSlots()
+    local rows = {}
+    for _, s in ipairs(slots) do
+        local opts = TB:NextOptions(s, 2)
+        if #opts > 0 then
+            rows[#rows + 1] = { it = GuideItem(opts[1][1]), gain = 0, slot = s.name, guideOpt = opts[1], also = opts[2] }
+        end
+    end
+    local best, _, total = TB:GuideProgress(slots)
+    table.insert(rows, 1, { header = L("Pre-BiS options (MMONerds)", "Opções pré-BiS (MMONerds)"), icon = GUIDE_ICON,
+        sub = #rows > 0 and string.format(L("%d of %d slots have its BiS  -  the best pick you don't have yet",
+            "%d de %d espaços com o BiS dele  -  a melhor escolha que você ainda não tem"), best, total)
+            or L("you have the guide's best pick in every slot", "você tem a melhor escolha do guia em todos os espaços") })
+    return rows
+end
 
 local function BuildUpgrades(page)
-    -- (2.4.0) layout on a 4 / 8 px grid, from the top of the page:
-    --   row 1  title (left)                  armor types (right)
-    --   row 2  the two views (left)          level range (right)
-    --   row 3  one line of explanation (hover for all of it)
-    --   row 4  column labels: Item / Source - Slot - Gain - (button)
-    --   list
-    page.title = Skin.Text(page, "GameFontNormal")
-    Skin.TitleFont(page.title, 17)
-    page.title:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
-    page.title:SetPoint("TOPLEFT", 8, -4)
-    page.types = BK.ArmorToggles(page, function() TRM:RefreshBook() end)
-    page.types:SetPoint("TOPRIGHT", page, "TOPRIGHT", -8, -4)
+    -- (2.5.0) the shared layout, from the top of the page (834 x 584 at the smallest):
+    --   header   y 0 .. -28   "Easy upgrades" + one dim line of explanation (hover: all of it)
+    --   toolbar  y -36 .. -58 [For you now | Crafting by level]  [Up to +N levels]     Show: armor types
+    --   labels   y -66 .. -78 Item / where to get it | Slot | Gain | (button)
+    --   list     y -82 .. 20 above the foot: 482 high = 11 rows of 40 + 4 (was 10)
+    --   foot     the click hint (left) and the list's "1-11 of 40" (right), 6 above the page's foot
+    page.head = Skin.PageHeader(page, "Easy upgrades", "Melhorias fáceis")
+    local tb = Skin.Toolbar(page, page.head)
+    page.types = BK.ArmorToggles(tb, function() TRM:RefreshBook() end)
     -- (1.9.0) two views: what beats your gear now, and the crafting guide by level
-    page.mode = Skin.Segmented(page, {
+    page.mode = Skin.Segmented(tb, {
         { "now", L("For you now", "Para você agora"), L("Quest, reputation, boss and crafted items that beat what you wear, near your level.",
             "Itens de missão, reputação, chefe e craft que superam o que você usa, perto do seu nível.") },
         { "craft", L("Crafting by level", "Craft por nível"), L("Every crafted Spirit / HP5 piece of your types, level 1 to 60, against the best item that isn't crafted. Star = far above it.",
@@ -65,8 +110,7 @@ local function BuildUpgrades(page)
         page.at = nil
         TRM:RefreshBook()
     end)
-    page.mode:SetPoint("TOPLEFT", page, "TOPLEFT", 8, -32)
-    page.range = Skin.Button(page, "", 148, 20, function()
+    page.range = Skin.Button(tb, "", 112, Skin.ROW, function()
         local steps = { 0, 2, 5, 10 }
         local cur, nxt = tonumber(TRM.db.upgradeAhead) or 2, 2
         for i, v in ipairs(steps) do
@@ -76,39 +120,45 @@ local function BuildUpgrades(page)
         page.at = nil
         TRM:RefreshBook()
     end, L("How far above your level to look: +0, +2, +5 or +10 levels.", "Até quantos níveis acima do seu procurar: +0, +2, +5 ou +10."))
-    page.range:SetPoint("TOPRIGHT", page, "TOPRIGHT", -8, -32)
-    page.note = Skin.Text(page, "GameFontDisableSmall")
-    page.note:SetPoint("TOPLEFT", page, "TOPLEFT", 8, -60)
-    page.note:SetPoint("RIGHT", page, "RIGHT", -8, 0)
-    page.note:SetWordWrap(false)      -- (2.4.0) one line: hover for the whole text
-    page.note:SetHeight(14)
-    Skin.HoverText(page.note)
+    tb:Add(page.mode)
+    tb:Spacer()
+    tb:Add(page.range, { min = 112 })       -- 112: "Up to +2 levels" and "+10" keep the same width
+    tb:AddRight(page.types)
+
+    -- the row's right-hand columns (see the constants above)
+    local cols = Skin.Columns(nil, { "*", COL_SLOT_W, COL_GAIN_W, COL_GO_W, gap = Skin.GAP })
+    cols:Layout(834)
+    local GO_R = ROW_PAD + cols:R(4)                  -- 8
+    local GAIN_R = ROW_PAD + cols:R(3)                -- 80
+    local SLOT_R = ROW_PAD + cols:R(2)                -- 192
+    local COLS_Y = tb.bottom                          -- -66
+    local LIST_TOP = COLS_Y - 12 - Skin.GAP_S         -- -82: the labels are 12 high, 4 above the list
 
     -- column labels, on the same right-hand offsets as the row columns below
-    local function ColLabel(text, justify, rightX, w)
-        local fs = Skin.Text(page, "GameFontDisableSmall", nil, justify)
+    local function ColLabel(justify, rightX, w)
+        local fs = Skin.RoleText(page, "label", justify)
         fs:SetWidth(w)
         fs:SetHeight(12)
         fs:SetWordWrap(false)
-        fs:SetPoint("TOPRIGHT", page, "TOPRIGHT", -rightX, -78)
-        fs:SetText(text)
+        fs:SetPoint("TOPRIGHT", page, "TOPRIGHT", -(LIST_ROW_R + rightX), COLS_Y)
         return fs
     end
-    page.colItem = Skin.Text(page, "GameFontDisableSmall")
-    page.colItem:SetPoint("TOPLEFT", page, "TOPLEFT", LIST_INSET + COL_TEXT_X, -78)
+    page.colItem = Skin.RoleText(page, "label")
+    page.colItem:SetPoint("TOPLEFT", page, "TOPLEFT", COL_TEXT_X, COLS_Y)
     page.colItem:SetHeight(12)
-    page.colSlot = ColLabel("", "LEFT", ROW_INSET + COL_SLOT_R, COL_SLOT_W)
-    page.colGain = ColLabel("", "RIGHT", ROW_INSET + COL_GAIN_R, COL_GAIN_W)
+    page.colItem:SetWordWrap(false)
+    page.colSlot = ColLabel("LEFT", SLOT_R, COL_SLOT_W)
+    page.colGain = ColLabel("RIGHT", GAIN_R, COL_GAIN_W)
 
-    page.list = Skin.List(page, 40, 12, function(parent)
+    page.list = Skin.List(page, 40, 11, function(parent)
         local r = Skin.ItemRow(parent, 40)
-        r.go = Skin.Button(r.fg, L("Map", "Mapa"), COL_GO_W, 20, function(btn)
+        r.go = Skin.Button(r.fg, L("Map", "Mapa"), COL_GO_W, Skin.ROW_S, function(btn)
             if btn.quest then TRM.Quest:ShowOnMap(btn.quest)
             elseif btn.rep then TRM.Rep.ShowVendor(btn.rep)
             elseif btn.craft then TRM.Craft.ShowVendor(btn.craft.e)
             elseif btn.boss then TRM.Dungeon:SetTarget(btn.dungeon.key, btn.boss.name) end
         end)
-        r.go:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+        r.go:SetPoint("RIGHT", r, "RIGHT", -GO_R, 0)
         r.go:HookScript("OnEnter", function(btn)
             GameTooltip:SetOwner(btn, "ANCHOR_TOP")
             GameTooltip:SetText(btn.quest and L("Open the quest's zone on your map", "Abrir no mapa a zona da missão")
@@ -121,16 +171,16 @@ local function BuildUpgrades(page)
         -- the columns: gain (+N over level and Spirit), slot; the source line
         -- ends where the gain column starts
         r.right:ClearAllPoints()
-        r.right:SetPoint("TOPRIGHT", r, "TOPRIGHT", -COL_GAIN_R, -6)
+        r.right:SetPoint("TOPRIGHT", r, "TOPRIGHT", -GAIN_R, -6)
         r.right:SetWidth(COL_GAIN_W)
         r.right:SetWordWrap(false)
         r.right2:ClearAllPoints()
-        r.right2:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -COL_GAIN_R, 6)
+        r.right2:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -GAIN_R, 6)
         r.right2:SetWidth(COL_GAIN_W)
         r.right2:SetWordWrap(false)
         r.slot = Skin.Text(r.fg, "GameFontHighlightSmall", nil, "LEFT")
         r.slot:SetTextColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3])
-        r.slot:SetPoint("TOPRIGHT", r, "TOPRIGHT", -COL_SLOT_R, -8)
+        r.slot:SetPoint("TOPRIGHT", r, "TOPRIGHT", -SLOT_R, -8)
         r.slot:SetWidth(COL_SLOT_W)
         r.slot:SetWordWrap(false)
         r.left:ClearAllPoints()
@@ -148,7 +198,10 @@ local function BuildUpgrades(page)
                 GameTooltip:AddLine(" ")
                 GameTooltip:AddLine(self.where, 0.86, 0.79, 0.63, true)
             end
-            GameTooltip:AddLine(L("Ctrl-click: try on  -  Shift-click: link  -  Right-click: wishlist", "Ctrl-clique: experimentar  -  Shift-clique: link  -  Clique direito: lista de desejos"), 0.7, 0.7, 0.7, true)
+            -- (2.4.4) on the MMONerds pre-raid list: its rank, where, the source
+            if self.guideId and TRM.TankBis and TRM.TankBis.AddGuideTooltip then TRM.TankBis:AddGuideTooltip(self.guideId) end
+            Skin.AddClickHint(GameTooltip, "Shift-click: link  -  Ctrl-click: try on  -  Right-click: wishlist",
+                "Shift + clique: link  -  Ctrl + clique: provar  -  Botão direito: lista de desejos")
             GameTooltip:Show()
         end)
         r:SetScript("OnLeave", GameTooltip_Hide)
@@ -177,7 +230,7 @@ local function BuildUpgrades(page)
             r:SetBackdropBorderColor(Skin.ROW_EDGE[1], Skin.ROW_EDGE[2], Skin.ROW_EDGE[3], header and 0 or 1)
         end
         if header then
-            r.link, r.where = nil, nil
+            r.link, r.where, r.guideId = nil, nil, nil
             r:SetStar(nil)
             r.light:SetShown(false)
             if e.icon then
@@ -204,6 +257,7 @@ local function BuildUpgrades(page)
         r.left:SetPoint("RIGHT", r.slot, "LEFT", -8, 0)
         local it = e.it
         r.link = it.link
+        r.guideId = it.id
         r:SetStar(it.id)
         r.bar:SetValue(0)
         r.icon:SetTexture(it.icon)
@@ -214,11 +268,28 @@ local function BuildUpgrades(page)
             hex = h or hex
         end
         -- (2.4.0) the name alone on line 1; the slot has its own column
-        r.left:SetText(string.format("|c%s%s|r", hex, it.name))
+        -- (2.4.4) an item on the MMONerds list: its rank after the name (the
+        -- Pre-BiS rows have it in their own column)
+        local tag = not e.guideOpt and TRM.TankBis and TRM.TankBis.GuideTag and TRM.TankBis:GuideTag(it.id)
+        r.left:SetText(string.format("|c%s%s|r", hex, it.name) .. (tag and ("  " .. tag) or ""))
         r.slot:SetText(TRM.Translate(e.slot or ""))
         r.go.craft, r.go.rep = nil, nil
         local src
-        if e.quest then
+        if e.guideOpt then
+            -- (2.4.4) the guide's source; the slot's next pick after it; Farm when a boss drops it
+            local TB = TRM.TankBis
+            src = TB:SourceText(it.id) or L("Source unknown", "Fonte desconhecida")
+            if e.also then
+                local ok, alsoName = pcall(TRM.API.GetItemInfo, e.also[1])
+                src = src .. L("   -   next: ", "   -   depois: ") .. ((ok and alsoName) or ("item " .. e.also[1]))
+                    .. " (" .. TB:RankName(e.also[2]) .. ")"
+            end
+            local boss, dungeon
+            if TRM.Wish then boss, dungeon = TRM.Wish:DropFor(it.id) end
+            r.go:SetText(L("Farm", "Farmar"))
+            r.go.quest, r.go.boss, r.go.dungeon = nil, boss, dungeon
+            r.go:SetShown(boss ~= nil and dungeon ~= nil)
+        elseif e.quest then
             src = TRM.Quest.Line(e.quest)
             r.go:SetText(L("Map", "Mapa"))
             r.go.quest, r.go.boss, r.go.dungeon = e.quest, nil, nil
@@ -256,6 +327,12 @@ local function BuildUpgrades(page)
         -- when there is no button: the columns line up down the whole list)
         r.right:SetText(string.format("+%.0f", e.gain))
         r.right2:SetText(string.format(L("lvl %s%d  %d Spi", "nív %s%d  %d Esp"), it.estimated and "~" or "", it.level, it.spi or 0))
+        if e.guideOpt then
+            -- (2.4.4) the guide's rank instead of a gain; the item's level under it
+            local TB = TRM.TankBis
+            r.right:SetText(TB:RankText(e.guideOpt[2]) .. (e.guideOpt[3] and "  |cffa09c92Off|r" or ""))
+            r.right2:SetText((it.level or 0) > 0 and string.format(L("lvl %d", "nív %d"), it.level) or "")
+        end
         if e.guide then
             -- against the best item that isn't crafted, wearable by its level
             local g = e.guide
@@ -268,24 +345,38 @@ local function BuildUpgrades(page)
             end
         end
     end)
-    page.list:SetPoint("TOPLEFT", LIST_INSET, -92)      -- (2.4.0) under the column labels
-    page.list:SetPoint("BOTTOMRIGHT", -LIST_INSET, 20)
-    page.empty = Skin.Text(page, "GameFontHighlight", nil, "CENTER")
-    page.empty:SetPoint("CENTER", 0, 20)
-    page.empty:SetWidth(560)
-    page.empty:SetTextColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3])
+    page.list:SetPoint("TOPLEFT", page, "TOPLEFT", 0, LIST_TOP)         -- under the column labels
+    page.list:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 20)
+    -- the click hint once, under the list, left of its "1-11 of 40"
+    page.hint = Skin.HintLine(page, "Shift-click: link  -  Ctrl-click: try on  -  Right-click: wishlist",
+        "Shift + clique: link  -  Ctrl + clique: provar  -  Botão direito: lista de desejos")
+    page.hint:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 6)
+    page.hint:SetPoint("RIGHT", page.list.footer, "LEFT", -Skin.GAP, 0)
+    -- nothing to list: a state in the list's own area
+    page.empty = Skin.EmptyState(page.list, "", "", {})
+    page.empty:Hide()
+end
+
+-- the empty state's text, or none
+local function SetEmpty(page, en, pt)
+    if en and en ~= "" then
+        page.empty:Set(en, pt)
+        page.empty:Show()
+    else
+        page.empty:Hide()
+    end
 end
 
 -- the list is worked out again at most every 5 s (it reads the whole gear list)
 local function RefreshUpgrades(page)
-    page.title:SetText(L("Easy upgrades", "Melhorias fáceis"))
+    page.head:SetTitle("Easy upgrades", "Melhorias fáceis")
     local ahead = tonumber(TRM.db.upgradeAhead) or 2
     page.range:SetText(string.format(L("Up to +%d levels", "Até +%d níveis"), ahead))
     -- (1.9.9) the score in use: Spirit + Tank (default) or Regen
     local by = TRM:ScoreTank() and L("the Spirit + Tank score", "a pontuação Espírito + Tanque") or L("your Regen weights", "os seus pesos de Regen")
     -- (2.2.0) quests, reputation and recipes: TRC's own item database. (2.4.0) One
     -- line; hover it for all of it.
-    page.note:SetText((ahead == 0 and string.format(L("Better than what you wear by %s, at your level.  +N = score gained.  Data: TRC's item database",
+    page.head:SetSubtitle((ahead == 0 and string.format(L("Better than what you wear by %s, at your level.  +N = score gained.  Data: TRC's item database",
         "Melhor do que o que você usa por %s, no seu nível.  +N = pontuação ganha.  Dados: banco de itens do TRC"), by)
         or string.format(L("Better than what you wear by %s, up to %d levels above you.  +N = score gained.  Data: TRC's item database",
         "Melhor do que o que você usa por %s, até %d níveis acima.  +N = pontuação ganha.  Dados: banco de itens do TRC"), by, ahead))
@@ -301,7 +392,7 @@ local function RefreshUpgrades(page)
     page.mode:Select(mode)
     page.range:SetShown(mode == "now")
     if mode == "craft" then
-        page.note:SetText(L("Crafted Spirit / HP5 gear of your types by level, vs the best item that isn't crafted up to that level.  * = 20%+ above it (or the only one).  Recipes: TRC's item database.",
+        page.head:SetSubtitle(L("Crafted Spirit / HP5 gear of your types by level, vs the best item that isn't crafted up to that level.  * = 20%+ above it (or the only one).  Recipes: TRC's item database.",
             "Equipamento de Espírito / HP5 fabricável dos seus tipos por nível, contra o melhor item não fabricado até aquele nível.  * = 20%+ acima dele (ou o único).  Receitas: banco de itens do TRC."))
     end
     if mode == "craft" and (not page.at or GetTime() - page.at > 5 or page.key ~= key .. "craft") then
@@ -370,18 +461,40 @@ local function RefreshUpgrades(page)
         page.rows = rows
         page.list.offset = 0
     end
-    page.list.items = page.rows or {}
+    local items = page.rows or {}
+    if mode == "now" then
+        -- (2.4.4) the Pre-BiS options, worked out on every redraw (15 slots:
+        -- cheap), so an item the game sends later shows at once
+        local guide = GuideRows()
+        if guide then
+            local merged = {}
+            local first = UnitLevel("player") >= GUIDE_FIRST_LEVEL
+            for _, r in ipairs(first and guide or items) do merged[#merged + 1] = r end
+            for _, r in ipairs(first and items or guide) do merged[#merged + 1] = r end
+            items = merged
+        end
+    end
+    page.list.items = items
     page.list:Refresh()
     if mode == "craft" then
-        page.empty:SetText(#(page.rows or {}) > 0 and ""
-            or not (TRM.Craft and TRM.Craft:Available()) and L("The crafting guide needs TRC's item database (Data/ItemDB.lua), which didn't load.",
+        if #(page.rows or {}) > 0 then
+            SetEmpty(page)
+        elseif not (TRM.Craft and TRM.Craft:Available()) then
+            SetEmpty(page, "The crafting guide needs TRC's item database (Data/ItemDB.lua), which didn't load.",
                 "O guia de craft precisa do banco de itens do TRC (Data/ItemDB.lua), que não carregou.")
-            or (page.pending or 0) > 0 and L("Loading item data... look again in a moment.", "Carregando os dados dos itens... veja de novo daqui a pouco.")
-            or L("No crafted Spirit / HP5 piece of the types you use.", "Nenhuma peça de Espírito / HP5 fabricável dos tipos que você usa."))
+        elseif (page.pending or 0) > 0 then
+            SetEmpty(page, "Loading item data... look again in a moment.", "Carregando os dados dos itens... veja de novo daqui a pouco.")
+        else
+            SetEmpty(page, "No crafted Spirit / HP5 piece of the types you use.", "Nenhuma peça de Espírito / HP5 fabricável dos tipos que você usa.")
+        end
         return
     end
-    page.empty:SetText(#(page.rows or {}) == 0 and L("Nothing found right now: your gear already beats what the gear list knows near your level,\nor item data is still loading (look again in a moment).",
-        "Nada por agora: o seu equipamento já supera o que a lista conhece perto do seu nível,\nou os dados dos itens ainda estão carregando (veja de novo daqui a pouco).") or "")
+    if #items == 0 then
+        SetEmpty(page, "Nothing found right now: your gear already beats what the gear list knows near your level,\nor item data is still loading (look again in a moment).",
+            "Nada por agora: o seu equipamento já supera o que a lista conhece perto do seu nível,\nou os dados dos itens ainda estão carregando (veja de novo daqui a pouco).")
+    else
+        SetEmpty(page)
+    end
 end
 
 BK.BuildUpgrades = BuildUpgrades

@@ -7,65 +7,79 @@ local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en e
 
 -------------------------------------------------------------------------------
 -- Gear page
--- (2.4.0) Two views, switched at the top right: the item list (slots on the
--- left, filters grouped in labelled rows, the slot's Tier 0 / 0.5 pieces under
--- the list) and "Tier 0 / 0.5" (the three warrior sets x 8 slots and the
--- Tier 0.5 quest chain; data in TierSets.lua, was its own tab in 2.3.0).
--- Layout on a 4 / 8 px rhythm; it fits the smallest page (834 x 584).
+-- (2.4.0) Two views: the item list and "Tier 0 / 0.5" (TierSets.lua).
+-- (2.4.4) A third view, "Pre-BiS" (the MMONerds pre-raid list, a box per slot;
+-- data in TankBis.lua).
+-- (2.5.0) The shared layout (Skin.PageHeader / Toolbar / Columns / EmptyState,
+-- docs/LAYOUT.md). Every view: the header (0 .. -28: title, one dim line with
+-- your Spirit and regen, the view switch on the right), content from y -36.
+-- Arithmetic at the smallest page, 834 x 584:
+-- Item list view, Columns { 232, "*" } gap 8 (the right column is 594 wide):
+--   left   y -36 ..    the slots in three groups (Armor / Rings and trinkets /
+--          Weapons): 3 captions x 16 + 19 rows x 24 + 2 x 4 extra between groups
+--          = 512 -> the last row ends at y -544 (4 px of its 24 are air)
+--   right  (y from its top, -36 on the page)
+--          0 .. -22     toolbar  Sort  [4 buttons]                      [Filters (n)]
+--          -30 .. -52   toolbar  From  [6 buttons]                      [Spirit + Tank]
+--          -60 .. -82   the slot: name, "n items - worn - +N", "1-8 of 34", [Best for level]
+--          -86 .. -98   column labels (Item / Lvl / Source / Score, the rows' own offsets)
+--          -102         the list, 8 rows of 36 + 4 = 316 (it is 336 high: 584 - 36 - 102 - 110)
+--          foot, from the page's foot: notes 64 (4 lines of 16), 4, the slot's tier
+--          pieces 20 (only for slots that have some), 4, the click hint 14, 4 = 110
+--   (before: the list started at y -152 and 8 rows fit too; a bigger page adds rows)
+-- Tier view: hint line y -36 (16), the grid y -56 (24 + 3 x 72 + 4 = 244), the
+--   chain 8 under it at y -308, up to 276 high (it needs ~225).
+-- Pre-BiS view: the count line y -36 (16), the grid y -56: boxes 272 x 99 (3 x 5,
+--   8 apart): 56 + 5 x 99 + 4 x 8 = 583.
+-- The less-used switches (Hide above level, HP5 gear, Show hidden, armor
+-- types, Types...) live in the Filters drop-down.
 -------------------------------------------------------------------------------
 local selectedSlot = 1
-local gearView = "list"         -- "list" or "tiers" (this session)
+local gearView = "list"         -- "list", "tiers" or "guide" (this session)
 
-local TOP = -44                 -- first control row and first slot row
-local ROW = 24                  -- control rows: 20 high + 4
-local SLOT_X, SLOT_W = 32, 212  -- slot rows (their icon sits left of them)
-local RIGHT_X = 256             -- the right column
-local LABEL_W = 48              -- Sort: / Filter: / From: (Show: is 44 + 8, same column)
-local SIDE_W = 124              -- the buttons on the right edge
-local LIST_TOP = TOP - 4 * ROW - 8
-local LIST_BOTTOM = 108         -- room under the list: tier pieces + 4 note lines
+local PAGE_W, PAGE_H = 834, 584 -- the smallest page: the sizes used before it is laid out
+local CONTENT_TOP = Skin.CONTENT_TOP   -- -36: every view starts here, under the header
+local SLOT_X, SLOT_W = 24, 208  -- slot rows (their 20 px icon sits at x 0, 4 px left of them)
+local SLOT_COL_W = SLOT_X + SLOT_W   -- 232: the left column
+local ROW_PITCH = 24            -- a slot row: 20 high + 4 of air
+local LABEL_W = 48              -- the group label column of the Filters menu and the tier strip (BK.ArmorToggles' Show: is 44 + 8: its buttons line up)
+local FILTER_W = 104            -- the Filters button (fixed so "Filters" and "Filters (2)" take the same room)
+local SIDE_W = 124              -- the score switch and "Best for level"
+-- the foot of the item list, from the page's foot: notes 64 + 4, tier strip 20 + 4, hint 14 + 4
+local NOTES_H, STRIP_H, HINT_H = 64, 20, 14
+local LIST_BOTTOM = NOTES_H + Skin.GAP_S + STRIP_H + Skin.GAP_S + HINT_H + Skin.GAP_S    -- 110
+-- list row columns (offsets from the row's right edge come from Skin.Columns in
+-- BuildGear): level 36, source 148, score 48, 8 px between them; the item
+-- column takes the rest (284 px at the smallest page)
+local ROW_H = 36
+local C_TEXT_X = 40             -- the icon (24) and its padding (7 + 9)
+local C_LVL_W, C_SRC_W, C_SCORE_W = 36, 148, 48
+local ROW_PAD = 9               -- a row's right padding
+local LIST_ROW_R = 5            -- Skin.List: a row ends 5 px inside the list
+-- the slot groups of the left column (index of the first slot of each)
+local SLOT_GROUPS = {
+    { first = 1, en = "Armor", pt = "Armadura" },
+    { first = 11, en = "Rings and trinkets", pt = "Anéis e berloques" },
+    { first = 15, en = "Weapons", pt = "Armas" },
+}
 
--- a button as wide as its label (PT is longer), at least minW
--- (the unbounded width: a label already cut to the button reads short)
-local function TextWidth(fs)
-    if not fs then return 0 end
-    if fs.GetUnboundedStringWidth then return fs:GetUnboundedStringWidth() or 0 end
-    return fs:GetStringWidth() or 0
-end
-
-local function FitButton(b, minW)
-    local w = math.max(minW or 0, math.ceil(TextWidth(b.text)) + 18)
-    b:SetWidth(w)
-    return w
-end
-
--- buttons after a row label, each fitted to its text; shrunk evenly (labels
--- cut short) only when the row would run past `room` px
+-- buttons after a row label (the Filters menu), each fitted to its text; shrunk
+-- evenly (labels cut short) only when the row would run past `room` px
 local function FlowRow(label, buttons, room, minW)
     local widths, total = {}, 0
     for i, b in ipairs(buttons) do
-        widths[i] = FitButton(b, minW)
-        total = total + widths[i] + 4
+        widths[i] = Skin.FitButton(b, minW)
+        total = total + widths[i] + Skin.GAP_S
     end
     local k = (total > room and total > 0) and (room / total) or 1
     local prev = label
     for i, b in ipairs(buttons) do
         if k < 1 then b:SetWidth(math.floor(widths[i] * k)) end
         b:ClearAllPoints()
-        b:SetPoint("LEFT", prev, "RIGHT", 4, 0)
+        b:SetPoint("LEFT", prev, "RIGHT", Skin.GAP_S, 0)
         prev = b
     end
     return prev
-end
-
-local function RowLabel(parent, text, y)
-    local fs = Skin.Text(parent, "GameFontNormalSmall")
-    fs:SetPoint("TOPLEFT", RIGHT_X, y)
-    fs:SetSize(LABEL_W, 20)
-    fs:SetJustifyV("MIDDLE")
-    fs:SetWordWrap(false)
-    fs:SetText(text)
-    return fs
 end
 
 local function GearToggle(page, label, key, tip)
@@ -133,10 +147,13 @@ local function GearRowTooltip(self)
     end
     -- (2.4.0) a Tier 0 / 0.5 piece: its set and where it comes from
     if TRM.Tiers then TRM.Tiers:AddTooltip(it.id) end
+    -- (2.4.4) on the MMONerds pre-raid list: its rank and where the guide gets it
+    if TRM.TankBis and TRM.TankBis.AddGuideTooltip then TRM.TankBis:AddGuideTooltip(it.id) end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine(L2("|cffffd100Left-click:|r make this the slot's target", "|cffffd100Clique esquerdo:|r tornar este item o alvo do espaço"), 1, 1, 1)
-    GameTooltip:AddLine(L2("|cffffd100Right-click:|r ", "|cffffd100Clique direito:|r ")
-        .. (it.hidden and L2("unhide", "mostrar de novo") or L2("hide this item", "esconder este item")), 1, 1, 1)
+    Skin.AddClickHint(GameTooltip, "Click: set as the slot's target  -  Shift-click: link  -  Ctrl-click: try on  -  Right-click: "
+        .. (it.hidden and "unhide" or "hide"),
+        "Clique: definir como alvo do espaço  -  Shift + clique: link  -  Ctrl + clique: provar  -  Botão direito: "
+        .. (it.hidden and "mostrar de novo" or "esconder"))
     GameTooltip:Show()
 end
 
@@ -152,6 +169,7 @@ local CELL_H = CELL_ICON + 28      -- icon + two lines under it
 local GRID_LABEL_W = 104           -- the set names on the left of the grid
 local GRID_HEAD = 24               -- the slot names over the grid
 local GRID_STEP = CELL_H + 12      -- one set row: the cell (its text runs to ~64 px) and air
+local TIER_GRID_Y = CONTENT_TOP - Skin.LINE_H - Skin.GAP_S   -- the grid under the hint line: -56
 
 local function TierEnter(self)
     local Tiers = TRM.Tiers
@@ -231,10 +249,10 @@ local function MakeCell(parent)
     local holder = CreateFrame("Frame", nil, c)
     holder:SetPoint("TOP", 0, 0)
     TierIcon(c, holder, CELL_ICON, 16)
-    c.line1 = Skin.Text(c, "GameFontHighlightSmall", nil, "CENTER")
+    c.line1 = Skin.RoleText(c, "small", "CENTER")
     c.line1:SetPoint("TOP", holder, "BOTTOM", 0, -5)
     c.line1:SetWordWrap(false)
-    c.line2 = Skin.Text(c, "GameFontHighlightSmall", nil, "CENTER")
+    c.line2 = Skin.RoleText(c, "small", "CENTER")
     c.line2:SetPoint("TOP", c.line1, "BOTTOM", 0, -2)
     c.line2:SetWordWrap(false)
     return c
@@ -270,7 +288,7 @@ local function MakeChip(parent)
     local holder = CreateFrame("Frame", nil, c)
     holder:SetPoint("LEFT", 2, 0)
     TierIcon(c, holder, 18, 12)
-    c.text = Skin.Text(c, "GameFontHighlightSmall")
+    c.text = Skin.RoleText(c, "small")
     c.text:SetPoint("LEFT", holder, "RIGHT", 7, 0)
     c.text:SetPoint("RIGHT", -2, 0)
     c.text:SetWordWrap(false)
@@ -304,30 +322,26 @@ local function BuildTierView(page)
     page.tierView = tv
     if not TRM.Tiers then
         -- a new file: it needs a full game restart (a /reload doesn't load it)
-        local msg = Skin.Text(tv, "GameFontHighlight")
-        msg:SetPoint("TOPLEFT", 8, TOP)
-        msg:SetPoint("RIGHT", -8, 0)
-        msg:SetText(L2("The tier sets are in a new file: close the game and open it again (a /reload doesn't load new files).",
-            "Os conjuntos tier estão num arquivo novo: feche o jogo e abra de novo (um /reload não carrega arquivos novos)."))
+        tv.missing = Skin.EmptyState(tv, "The tier sets are in a new file: close the game and open it again (a /reload doesn't load new files).",
+            "Os conjuntos tier estão num arquivo novo: feche o jogo e abra de novo (um /reload não carrega arquivos novos).", {})
+        tv.missing:SetTitle("Tier sets not loaded", "Conjuntos tier não carregados")
         return
     end
     local T = TRM.Tiers
-    tv.hint = Skin.Text(tv, "GameFontHighlightSmall")
-    tv.hint:SetPoint("TOPLEFT", 8, -40)
-    tv.hint:SetPoint("RIGHT", -8, 0)
-    tv.hint:SetWordWrap(false)
-    tv.hint:SetTextColor(0.75, 0.70, 0.58)
-    Skin.HoverText(tv.hint)
+    tv.hint = Skin.HintLine(tv, "", "")
+    tv.hint:SetPoint("TOPLEFT", tv, "TOPLEFT", 0, CONTENT_TOP)
+    tv.hint:SetPoint("RIGHT", tv, "RIGHT", 0, 0)
+    tv.hint:SetHeight(Skin.LINE_H)
 
+    -- the grid under the hint line (16 + 4): y -56
     local grid = Box(tv)
-    grid:SetPoint("TOPLEFT", 0, -60)
+    grid:SetPoint("TOPLEFT", 0, TIER_GRID_Y)
     grid:SetPoint("RIGHT", tv, "RIGHT", 0, 0)
     grid:SetHeight(GRID_HEAD + #T.SETS * GRID_STEP + 4)
     tv.grid = grid
     tv.heads, tv.rows = {}, {}
     for i, s in ipairs(T.SLOTS) do
-        local h = Skin.Text(grid, "GameFontNormalSmall", nil, "CENTER")
-        h:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
+        local h = Skin.RoleText(grid, "label", "CENTER")
         h:SetWordWrap(false)
         h.slot = s
         tv.heads[i] = h
@@ -340,12 +354,11 @@ local function BuildTierView(page)
         row.icon:SetTexture(set.icon)
         row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         row.icon:SetPoint("TOPLEFT", 12, y - 4)
-        row.name = Skin.Text(grid, "GameFontNormal")
+        row.name = Skin.RoleText(grid, "body")
         row.name:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 8, 1)
-        row.name:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
-        row.sub = Skin.Text(grid, "GameFontHighlightSmall")
+        row.sub = Skin.RoleText(grid, "small")
         row.sub:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -2)
-        row.count = Skin.Text(grid, "GameFontHighlightSmall")
+        row.count = Skin.RoleText(grid, "small")
         row.count:SetPoint("TOPLEFT", row.icon, "BOTTOMLEFT", 0, -8)
         if r > 1 then
             row.sep = Skin.Hairline(grid, Skin.LINE, 0.9, "BORDER")
@@ -358,36 +371,31 @@ local function BuildTierView(page)
     end
 
     local chain = Box(tv)
-    chain:SetPoint("TOPLEFT", grid, "BOTTOMLEFT", 0, -8)
+    chain:SetPoint("TOPLEFT", grid, "BOTTOMLEFT", 0, -Skin.GAP)
     chain:SetPoint("RIGHT", tv, "RIGHT", 0, 0)
     tv.chain = chain
-    tv.chainTitle = Skin.Text(chain, "GameFontNormal")
-    Skin.TitleFont(tv.chainTitle, 15)
-    tv.chainTitle:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
-    tv.chainTitle:SetPoint("TOPLEFT", 12, -8)
-    tv.chainInfo = Skin.Text(chain, "GameFontHighlightSmall")
-    tv.chainInfo:SetPoint("TOPLEFT", 12, -28)
-    tv.chainInfo:SetPoint("RIGHT", chain, "RIGHT", -12, 0)
+    tv.chainTitle = Skin.RoleText(chain, "section")
+    tv.chainTitle:SetPoint("TOPLEFT", Skin.PAD, -8)
+    tv.chainInfo = Skin.RoleText(chain, "small")
+    tv.chainInfo:SetPoint("TOPLEFT", Skin.PAD, -28)
+    tv.chainInfo:SetPoint("RIGHT", chain, "RIGHT", -Skin.PAD, 0)
     tv.chainInfo:SetJustifyH("LEFT")
     tv.chainInfo:SetWordWrap(true)
     tv.stages = {}
     for i = 1, #T.STAGES do
         local s = {}
-        s.num = Skin.Text(chain, "GameFontNormalLarge", nil, "CENTER")
+        s.num = Skin.RoleText(chain, "section", "CENTER")
         s.num:SetWidth(22)
-        s.num:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
-        s.head = Skin.Text(chain, "GameFontNormal")
+        s.head = Skin.RoleText(chain, "body")
         s.head:SetJustifyH("LEFT")
         s.head:SetWordWrap(false)
-        s.head:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
-        s.need = Skin.Text(chain, "GameFontHighlightSmall")
+        s.need = Skin.RoleText(chain, "meta")
         s.need:SetJustifyH("LEFT")
         s.need:SetWordWrap(true)
-        s.need:SetTextColor(Skin.BEIGE_DIM[1] + 0.12, Skin.BEIGE_DIM[2] + 0.12, Skin.BEIGE_DIM[3] + 0.12)
-        s.done = Skin.Text(chain, "GameFontHighlightSmall", nil, "RIGHT")
+        s.done = Skin.RoleText(chain, "small", "RIGHT")
         tv.stages[i] = s
     end
-    tv.source = Skin.Text(chain, "GameFontDisableSmall")
+    tv.source = Skin.RoleText(chain, "hint")
     tv.source:SetJustifyH("LEFT")
     tv.source:SetWordWrap(false)
     Skin.HoverText(tv.source)
@@ -396,6 +404,7 @@ end
 local function RefreshTierView(page)
     local tv = page.tierView
     local T = TRM.Tiers
+    if tv and tv.missing then tv.missing:Relayout() end
     if not (tv and tv.grid and T) then return end
     local pt = TRM.db and TRM.db.lang == "pt"
     tv.hint:SetText(L2("Check: you have it. Star: on your wishlist. Click a piece to star it; right-click a Tier 0 piece to farm its boss; Ctrl: try on; Shift: link. Tank %: against what you wear.",
@@ -404,7 +413,7 @@ local function RefreshTierView(page)
     -- columns: the set names, then 8 equal columns over the rest of the box
     local w = tv.grid:GetWidth() or 0
     if w < 200 then w = page:GetWidth() or 0 end
-    if w < 200 then w = 834 end                    -- not laid out yet: the page at the smallest window
+    if w < 200 then w = PAGE_W end                 -- not laid out yet: the page at the smallest window
     local colW = math.max(CELL_ICON + 10, (w - GRID_LABEL_W - 12) / #T.SLOTS)
     for i, h in ipairs(tv.heads) do
         h:ClearAllPoints()
@@ -475,43 +484,362 @@ local function RefreshTierView(page)
     tv.source:SetText(T:SourcesText())
     y = y + 14 + 8
     -- never past the page's foot (the smallest window has room to spare)
-    local room = (page:GetHeight() or 584) - 60 - tv.grid:GetHeight() - 8
+    -- 584 - 56 - 244 - 8 = 276 at the smallest page; the chain needs ~225 (EN)
+    local ph = page:GetHeight() or 0
+    if ph < 200 then ph = PAGE_H end
+    local room = ph + TIER_GRID_Y - tv.grid:GetHeight() - Skin.GAP
     tv.chain:SetHeight(room > 80 and math.min(y, room) or y)
 end
 
 -------------------------------------------------------------------------------
--- the item list view
+-- (2.4.4) the "Pre-BiS" view: the MMONerds Protection Warrior pre-raid list,
+-- one box per guide slot (15) in a 3 x 5 grid over the whole page:
+--   y -36   one line: "x of 15 slots have the guide's BiS" (left), the rank
+--           colours (right; hover: what the marks and clicks do)
+--   y -56   the grid. Box = (page - 2 x 8) / 3 wide, (page - 56 - 4 x 8) / 5
+--           high: 272 x 99 at the smallest page (834 x 584); the last row
+--           ends at 56 + 5 x 99 + 4 x 8 = 583.
+--   a box   slot name (y -8, left), what you have (right); the options in
+--           the guide's order from y -28: icon (34 px at the smallest page,
+--           edge in the rank's colour, check = yours, star = wishlist, "Off"
+--           = offensive pick) and the rank under it.
+-- Clicks as on the tier grid (TRM.Tiers:Click): left = wishlist, right = farm
+-- its boss (when a boss drops it), ctrl = try on, shift = link.
+-------------------------------------------------------------------------------
+local GUIDE_COLS, GUIDE_GAP = 3, 8
+local GUIDE_HEAD_H = Skin.LINE_H + Skin.GAP_S   -- the count line (16) and 4 px under it
+local GUIDE_CELL_Y = -28           -- the icons' top inside a box
+local GUIDE_CELL_GAP = 8           -- between two icons
+local GUIDE_MAX = 6                -- the most options a guide slot has (rings, trinkets, hands)
+local GUIDE_PAD = Skin.PAD             -- text and icons inside a box
+
+local function GuideEnter(self)
+    local TB = TRM.TankBis
+    if not (TB and self.id) then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if self.link then
+        GameTooltip:SetHyperlink(self.link)
+    else
+        GameTooltip:SetText(self.name or (L2("Item ", "Item ") .. tostring(self.id)), 1, 1, 1)
+        GameTooltip:AddLine(L2("Loading the item...", "Carregando o item..."), 0.6, 0.6, 0.6)
+    end
+    TB:AddGuideTooltip(self.id)
+    local Tiers = TRM.Tiers
+    if Tiers and Tiers:Piece(self.id) then
+        Tiers:AddTooltip(self.id)                   -- a Tier 0.5 piece: its stage (and whether you have it)
+    else
+        local have = TB:Have(self.id)
+        if have == 2 then
+            GameTooltip:AddLine(L2("You wear it", "Você está usando"), 0.3, 1, 0.45)
+        elseif have == 1 then
+            GameTooltip:AddLine(L2("In your bags or bank", "Nas suas bolsas ou banco"), 0.3, 1, 0.45)
+        end
+    end
+    GameTooltip:AddLine(" ")
+    local boss = Tiers and select(3, Tiers:DropText(self.id))
+    local wished = TRM.Wish and TRM.Wish:Has(self.id)
+    Skin.AddClickHint(GameTooltip,
+        (wished and "Click: remove from the wishlist" or "Click: add to the wishlist") .. "  -  Shift-click: link  -  Ctrl-click: try on"
+            .. (boss and "  -  Right-click: make its boss your farm target" or ""),
+        (wished and "Clique: tirar da lista de desejos" or "Clique: pôr na lista de desejos") .. "  -  Shift + clique: link  -  Ctrl + clique: provar"
+            .. (boss and "  -  Botão direito: o chefe vira seu alvo de farm" or ""))
+    GameTooltip:Show()
+end
+
+local function MakeGuideCell(parent)
+    local c = CreateFrame("Button", nil, parent)
+    local holder = CreateFrame("Frame", nil, c)
+    holder:SetPoint("TOP", 0, 0)
+    TierIcon(c, holder, 35, 14)
+    c.holder = holder
+    c:SetScript("OnEnter", GuideEnter)            -- the guide's lines, not the tier set's
+    -- "Off" on the icon's foot: the guide's offensive pick
+    c.offBg = Skin.Fill(holder, 0, 0, 0, 0.78, "ARTWORK")
+    c.offBg:SetDrawLayer("ARTWORK", 7)           -- over the icon, under the text
+    c.off = Skin.Text(holder, "GameFontHighlightSmall", 9, "CENTER")      -- a 9 px badge on the icon, not a text role
+    c.off:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 1, 1)
+    c.off:SetText("Off")
+    c.offBg:SetPoint("TOPLEFT", c.off, "TOPLEFT", -1, 1)
+    c.offBg:SetPoint("BOTTOMRIGHT", c.off, "BOTTOMRIGHT", 1, -1)
+    c.rank = Skin.RoleText(c, "small", "CENTER")
+    c.rank:SetPoint("TOP", holder, "BOTTOM", 0, -4)
+    c.rank:SetWordWrap(false)
+    return c
+end
+
+-- e = { id, rank, offensive } from TankBis.MMONERDS
+local function FillGuideCell(c, e)
+    local TB = TRM.TankBis
+    local id = e[1]
+    local GetInfo = TRM.API and TRM.API.GetItemInfo
+    local name, link, tex
+    if GetInfo then
+        local ok, n, l, _, _, _, _, _, _, _, t = pcall(GetInfo, id)
+        if ok then name, link, tex = n, l, t end
+    end
+    if not name and BK.WaitItem then BK.WaitItem(id) end
+    c.id, c.name, c.link = id, name, link
+    c.icon:SetTexture(tex or (BK.ItemIconFor and BK.ItemIconFor(id)) or "Interface\\Icons\\INV_Misc_QuestionMark")
+    c.have = TB:Have(id)
+    c.icon:SetDesaturated(false)
+    c.icon:SetAlpha(c.have and 1 or 0.82)
+    local rgb = TB.RANK_RGB[e[2]] or Skin.LINE
+    c.border:SetVertexColor(rgb[1], rgb[2], rgb[3], c.have and 1 or 0.8)
+    c.check:SetShown(c.have and true or false)
+    c.star:SetShown(TRM.Wish and TRM.Wish:Has(id) or false)
+    c.off:SetShown(e[3] and true or false)
+    c.offBg:SetShown(e[3] and true or false)
+    c.rank:SetText(TB:RankName(e[2]))
+    c.rank:SetTextColor(rgb[1], rgb[2], rgb[3])
+end
+
+local function BuildGuideView(page)
+    local gv = CreateFrame("Frame", nil, page)
+    gv:SetAllPoints()
+    gv:Hide()
+    page.guideView = gv
+    local TB = TRM.TankBis
+    if not (TB and TB.GuideSlots) then
+        gv.missing = Skin.EmptyState(gv, "The pre-BiS list didn't load (TankBis.lua).", "A lista pré-BiS não carregou (TankBis.lua).", {})
+        return
+    end
+    gv.legend = Skin.RoleText(gv, "small", "RIGHT")
+    gv.legend:SetPoint("TOPRIGHT", gv, "TOPRIGHT", 0, CONTENT_TOP)
+    gv.legend:SetHeight(Skin.LINE_H)
+    gv.legend:SetWordWrap(false)
+    -- the legend's mouse-over: what the marks and the clicks mean, and the source
+    local help = CreateFrame("Frame", nil, gv)
+    help:SetAllPoints(gv.legend)
+    help:EnableMouse(true)
+    help:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+        GameTooltip:SetText(L2("Pre-BiS list", "Lista pré-BiS"), 1, 0.82, 0)
+        GameTooltip:AddLine(L2("Source: ", "Fonte: ") .. TB.GUIDE_NAME, 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(L2("Each box is one slot, its options in the guide's order. The edge and the word under an icon give the guide's rank; \"Off\" marks the offensive pick.",
+            "Cada caixa é um espaço, com as opções na ordem do guia. A borda e a palavra sob o ícone dão a classificação do guia; \"Off\" marca a escolha ofensiva."), 1, 1, 1, true)
+        GameTooltip:AddLine(L2("Check: you have it (worn, bags or bank). Star: on your wishlist. The other faction's reputation items are left out.",
+            "Visto: você tem (em uso, bolsas ou banco). Estrela: na lista de desejos. Itens de reputação da outra facção ficam de fora."), 1, 1, 1, true)
+        GameTooltip:AddLine(L2("Click: wishlist   Right-click: farm its boss   Ctrl: try on   Shift: link",
+            "Clique: lista de desejos   Clique direito: farmar o chefe   Ctrl: provar   Shift: linkar"), 0.5, 0.88, 0.6, true)
+        GameTooltip:Show()
+    end)
+    help:SetScript("OnLeave", GameTooltip_Hide)
+    gv.head = Skin.RoleText(gv, "body")
+    gv.head:SetPoint("TOPLEFT", gv, "TOPLEFT", 0, CONTENT_TOP)
+    gv.head:SetPoint("RIGHT", gv.legend, "LEFT", -Skin.GAP_L, 0)
+    gv.head:SetHeight(Skin.LINE_H)
+    gv.head:SetWordWrap(false)
+    Skin.HoverText(gv.head)
+
+    gv.boxes = {}
+    for i = 1, #TB.MMONERDS_SLOTS do
+        local b = Box(gv)
+        b.state = Skin.RoleText(b, "small", "RIGHT")
+        b.state:SetPoint("TOPRIGHT", b, "TOPRIGHT", -GUIDE_PAD, -9)
+        b.state:SetWidth(120)
+        b.state:SetWordWrap(false)
+        b.name = Skin.RoleText(b, "section")
+        b.name:SetPoint("TOPLEFT", b, "TOPLEFT", GUIDE_PAD, -8)
+        b.name:SetPoint("RIGHT", b.state, "LEFT", -Skin.GAP, 0)
+        b.name:SetWordWrap(false)
+        b.cells = {}
+        for k = 1, GUIDE_MAX do b.cells[k] = MakeGuideCell(b) end
+        gv.boxes[i] = b
+    end
+end
+
+local function RefreshGuideView(page)
+    local gv = page.guideView
+    local TB = TRM.TankBis
+    if not (gv and gv.boxes and TB) then return end
+    local slots = TB:GuideSlots()
+    local best, any, total = TB:GuideProgress(slots)
+    gv.head:SetText(string.format(L2("|cffffd100%d|r of %d slots have the guide's BiS", "|cffffd100%d|r de %d espaços com o BiS do guia"), best, total)
+        .. (any > best and string.format(L2("  |cffa09c92-  %d more have another of its picks|r", "  |cffa09c92-  mais %d com outra escolha dele|r"), any - best) or ""))
+    gv.legend:SetText(TB:RankText(1) .. "    " .. TB:RankText(2) .. "    " .. TB:RankText(3) .. "    " .. TB:RankText(4)
+        .. "    |cffa09c92" .. L2("Off = offensive pick", "Off = escolha ofensiva") .. "|r")
+
+    -- the grid from the page's real size (834 x 584 until it is laid out)
+    local W, H = page:GetWidth() or 0, page:GetHeight() or 0
+    if W < 200 then W = PAGE_W end
+    if H < 200 then H = PAGE_H end
+    local top = -CONTENT_TOP + GUIDE_HEAD_H
+    local rows = math.ceil(#gv.boxes / GUIDE_COLS)
+    local boxW = math.floor((W - (GUIDE_COLS - 1) * GUIDE_GAP) / GUIDE_COLS)
+    local boxH = math.floor((H - top - (rows - 1) * GUIDE_GAP) / rows)
+    -- icons: six fit the box's width (12 px padding each side), the icon, 4 px
+    -- and the rank line (12) fit under the name; 24 to 40 px
+    local icon = math.floor(math.min((boxW - 2 * GUIDE_PAD - (GUIDE_MAX - 1) * GUIDE_CELL_GAP) / GUIDE_MAX,
+        boxH + GUIDE_CELL_Y - 4 - 12 - 8))
+    icon = math.max(24, math.min(40, icon))
+    local step = icon + GUIDE_CELL_GAP
+    for i, b in ipairs(gv.boxes) do
+        local col, row = (i - 1) % GUIDE_COLS, math.floor((i - 1) / GUIDE_COLS)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", gv, "TOPLEFT", col * (boxW + GUIDE_GAP), -(top + row * (boxH + GUIDE_GAP)))
+        b:SetSize(boxW, boxH)
+        local s = slots[i]
+        b.name:SetText(s and s.name or "")
+        if s and s.owned and s.owned == s.best then
+            b.state:SetText("|cff6fdc8c" .. L2("BiS: yours", "BiS: você tem") .. "|r")
+        elseif s and s.owned then
+            b.state:SetText(L2("you have: ", "você tem: ") .. TB:RankText(s.owned))
+        else
+            b.state:SetText("|cffa09c92" .. L2("none yet", "nenhum ainda") .. "|r")
+        end
+        for k, c in ipairs(b.cells) do
+            local e = s and s.items[k]
+            if e then
+                c:ClearAllPoints()
+                c:SetPoint("TOPLEFT", b, "TOPLEFT", GUIDE_PAD + (k - 1) * step - 3, GUIDE_CELL_Y)
+                c:SetSize(icon + 6, icon + 16)
+                c.holder:SetSize(icon, icon)
+                c.rank:SetWidth(icon + 6)
+                FillGuideCell(c, e)
+                c:Show()
+            else
+                c:Hide()
+            end
+        end
+    end
+end
+
+-------------------------------------------------------------------------------
+-- (2.4.4) the item list view's Filters drop-down: the switches that change
+-- rarely. Panel padding 14 (the wood frame is 7):
+--   y -14  "Filters" (title)                                   x (close)
+--   y -38  Filter:  Hide above level / HP5 gear / Show hidden
+--   y -62  Show:    Cloth / Leather / Mail / Plate
+--   y -86           Types...  (weapon and armor types, in Options)
+-- 120 high; as wide as its widest row + 28.
+-------------------------------------------------------------------------------
+local MENU_PAD = 14
+local MENU_ROW = 24             -- the menu's rows: 20 high buttons, 4 of air
+
+local function BuildFilterMenu(page, lv)
+    local menu = Skin.Panel(nil, lv, 400, 120, 0.98)
+    menu:SetFrameStrata("DIALOG")
+    menu:EnableMouse(true)
+    menu:SetPoint("TOPRIGHT", page.filterBtn, "BOTTOMRIGHT", 0, -4)
+    menu:Hide()
+    menu.title = Skin.RoleText(menu, "section")
+    menu.title:SetPoint("TOPLEFT", MENU_PAD, -MENU_PAD)
+    menu.title:SetText(L2("Filters", "Filtros"))
+    menu.close = Skin.CloseButton(menu, function() menu:Hide() end)
+    menu.close:SetPoint("TOPRIGHT", -12, -12)       -- inside the frame's corner ornament
+
+    local label = Skin.RoleText(menu, "label")
+    label:SetPoint("TOPLEFT", MENU_PAD, -MENU_PAD - MENU_ROW)
+    label:SetSize(LABEL_W, 20)
+    label:SetJustifyV("MIDDLE")
+    label:SetWordWrap(false)
+    label:SetText(L2("Filter:", "Filtro:"))
+    menu.toggles = {
+        GearToggle(menu, "Hide above level", "hideAbove", L2("Only list items you can use now", "Listar só os itens que você já pode usar")),
+        GearToggle(menu, "HP5 gear", "hp5", L2("Include HP5 items (1 HP5 counts as 2 Spirit)", "Incluir itens com HP5 (1 de HP5 vale 2 de Espírito)")),
+        GearToggle(menu, "Show hidden", "showHidden", L2("Show items you hid (right-click to unhide)", "Mostrar os itens que você escondeu (clique direito para mostrar de novo)")),
+    }
+    menu.toggleLabel = label
+
+    menu.armorBar = BK.ArmorToggles(menu)
+    menu.armorBar:SetPoint("TOPLEFT", MENU_PAD, -MENU_PAD - 2 * MENU_ROW)
+
+    menu.typesBtn = Skin.Button(menu, "Types...", 64, 20, function()
+        if TRM.OpenOptions then
+            local cur = BK.book.current       -- (1.9.5) back to this tab when the options close
+            menu:Hide()
+            BK.book:Hide()             -- the options panel opens underneath otherwise
+            TRM:OpenOptions("weapons", cur)
+        end
+    end, L2("Choose which weapon and armor types are listed (Options -> Troll Regen Companion -> Weapons and armor)",
+        "Escolha quais tipos de arma e de armadura aparecem (Opções -> Troll Regen Companion -> Armas e armaduras)"))
+    menu.typesBtn:SetPoint("TOPLEFT", MENU_PAD + LABEL_W + 4, -MENU_PAD - 3 * MENU_ROW)
+
+    -- sizes from the real labels (PT is longer)
+    function menu:Layout()
+        FlowRow(self.toggleLabel, self.toggles, 2000, 60)       -- never shrunk: the menu grows instead
+        local right1 = LABEL_W
+        for _, b in ipairs(self.toggles) do right1 = right1 + 4 + (b:GetWidth() or 60) end
+        Skin.FitButton(self.typesBtn, 64)
+        local w = math.max(right1, self.armorBar:GetWidth() or 338, LABEL_W + 4 + self.typesBtn:GetWidth(), 220)
+        self:SetWidth(math.ceil(w) + 2 * MENU_PAD)
+        for _, b in ipairs(self.toggles) do b:SetSelected(TRM:GearSettings()[b.key] and true or false) end
+        self.armorBar:Update()
+    end
+    menu:SetScript("OnShow", function(self)
+        self:Layout()
+        page.filterBtn:SetSelected(true)
+    end)
+    menu:SetScript("OnHide", function() page.filterBtn:SetSelected(false) end)
+    lv:HookScript("OnHide", function() menu:Hide() end)     -- another view or another tab
+    page.filterMenu = menu
+end
+
+-------------------------------------------------------------------------------
+-- the header (every view) and the item list view
 -------------------------------------------------------------------------------
 local function BuildGear(page)
-    -- top band: what you wear, the score formula; the view switch on the right
-    page.view = Skin.Segmented(page, {
+    -- the header: title, your Spirit and regen as its dim line (the score
+    -- formula on hover), the view switch as its action
+    page.head = Skin.PageHeader(page, "Gear finder", "Achar equipamento")
+    page.view = Skin.Segmented(page.head, {
         { "list", L2("Item list", "Lista de itens"), L2("Slots, filters and the item list", "Espaços, filtros e a lista de itens") },
         { "tiers", L2("Tier 0 / 0.5", "Tier 0 / 0.5"), L2("The warrior dungeon sets: Tier 0 (Valor) and Tier 0.5 (Heroism, Tank and Damage), with the Tier 0.5 quest chain",
             "Os conjuntos de masmorra do guerreiro: Tier 0 (Valor) e Tier 0.5 (Heroism, Tanque e Dano), com a corrente de missões do Tier 0.5") },
-    }, 112, function(key)
+        { "guide", L2("Pre-BiS", "Pré-BiS"), L2("The MMONerds Protection Warrior pre-raid list: every slot's options, ranked, and what you already have",
+            "A lista pré-raide de Guerreiro Proteção da MMONerds: as opções de cada espaço, classificadas, e o que você já tem") },
+    }, 100, function(key)
         gearView = key
         TRM:RefreshGearTab()
     end)
-    page.view:SetPoint("TOPRIGHT", page, "TOPRIGHT", -8, -4)
-    page.summary = Skin.Text(page, "GameFontHighlightSmall")
-    page.summary:SetPoint("TOPLEFT", 8, -4)
-    page.summary:SetPoint("RIGHT", page.view, "LEFT", -12, 0)
-    page.summary:SetWordWrap(false)
-    page.summary2 = Skin.Text(page, "GameFontDisableSmall")
-    page.summary2:SetPoint("TOPLEFT", 8, -20)
-    page.summary2:SetPoint("RIGHT", page.view, "LEFT", -12, 0)
-    page.summary2:SetWordWrap(false)
-    Skin.HoverText(page.summary2)
+    page.head:AddAction(page.view, 60)
+    page.head.subHover:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+        GameTooltip:SetText(page.head.sub:GetText() or "", 1, 1, 1, 1, true)
+        if page.formula then GameTooltip:AddLine(page.formula, 0.86, 0.79, 0.63, true) end
+        GameTooltip:Show()
+    end)
 
     local lv = CreateFrame("Frame", nil, page)
     lv:SetAllPoints()
     page.listView = lv
 
-    -- left column: the slots
-    page.slots = {}
+    -- two columns under the header: the slots (232) and the rest
+    local pageCols = Skin.Columns(lv, { SLOT_COL_W, "*", gap = Skin.GAP })
+    local left = CreateFrame("Frame", nil, lv)
+    pageCols:Place(left, 1, CONTENT_TOP, 0)
+    local rc = CreateFrame("Frame", nil, lv)
+    pageCols:Place(rc, 2, CONTENT_TOP, 0)       -- y 0 of rc is the page's -36
+    page.rightCol = rc
+
+    -- the list row's right-hand columns, from Skin.Columns on the row's width
+    -- (the offsets from the row's right edge do not depend on the page's width)
+    local rowCols = Skin.Columns(nil, { "*", C_LVL_W, C_SRC_W, C_SCORE_W, gap = Skin.GAP })
+    rowCols:Layout(PAGE_W - SLOT_COL_W - Skin.GAP)
+    local SCORE_R = ROW_PAD + rowCols:R(4)      -- 9
+    local SRC_R = ROW_PAD + rowCols:R(3)        -- 65
+    local LVL_R = ROW_PAD + rowCols:R(2)        -- 221
+    local TEXT_R = ROW_PAD + rowCols:R(1)       -- 265: the item column ends here
+
+    -- left column: the slots in three groups, a caption over each
+    page.slots, page.slotCaps = {}, {}
+    local y, gi = 0, 0
     for i in ipairs(TRM.Slots) do
-        local r = Skin.BarRow(lv, 20)
-        r:SetPoint("TOPLEFT", SLOT_X, TOP - (i - 1) * ROW)
+        local g = SLOT_GROUPS[gi + 1]
+        if g and g.first == i then
+            gi = gi + 1
+            if gi > 1 then y = y - Skin.GAP_S end       -- 8 px between groups (the row's 4 + 4)
+            local cap = Skin.RoleText(left, "label")
+            cap:SetPoint("TOPLEFT", left, "TOPLEFT", 0, y)
+            cap:SetWidth(SLOT_COL_W)
+            cap:SetWordWrap(false)
+            cap.group = g
+            page.slotCaps[gi] = cap
+            y = y - Skin.LINE_H
+        end
+        local r = Skin.BarRow(left, Skin.ROW_S)
+        r:SetPoint("TOPLEFT", left, "TOPLEFT", SLOT_X, y)
         r:SetWidth(SLOT_W)
         r.icon = r:CreateTexture(nil, "ARTWORK")
         r.icon:SetSize(20, 20)
@@ -523,86 +851,119 @@ local function BuildGear(page)
             TRM:RefreshGearTab()
         end)
         page.slots[i] = r
+        y = y - ROW_PITCH
     end
 
-    -- right column, four labelled rows: Sort / Filter / Show / From, with the
-    -- score switch and the slot's "Best for level" on the right edge
-    local room = 834 - RIGHT_X - 8 - (LABEL_W + 4)        -- the row's width at the smallest page
-    local sideRoom = room - SIDE_W - 12
-
-    page.tankBtn = Skin.Button(lv, L2("Spirit + Tank", "Espírito + Tanque"), SIDE_W, 20, function()
-        TRM.db.scoreTank = not TRM:ScoreTank()
-        TRM:InvalidateScores()
-        if TRM.RefreshBook then TRM:RefreshBook() else TRM:RefreshGearTab() end
-    end, L2("On: the score counts Spirit and HP5 first, then the tank stats (Stamina, armor, Defense, dodge, parry, block) by your Tank weights. Off: your Regen weights only. Used by every list, target and upgrade.",
-        "Ligado: a pontuação conta Espírito e HP5 primeiro, depois os atributos de tanque (Vigor, armadura, Defesa, esquiva, aparar, bloqueio) pelos seus pesos de tanque. Desligado: só os seus pesos de regeneração. Vale para todas as listas, alvos e melhorias."))
-    page.tankBtn:SetPoint("TOPRIGHT", lv, "TOPRIGHT", -8, TOP)
-
-    local sortLabel = RowLabel(lv, L2("Sort:", "Ordenar:"), TOP)
+    -- toolbar 1: Sort ...  [Filters]
+    local tbSort = Skin.Toolbar(rc, 0)
+    tbSort:Label("Sort", "Ordenar")
     page.sortBtns = {}
     for _, def in ipairs(TRM.GEAR_SORTS) do
-        local b = Skin.Button(lv, def[2], 52, 20, function()
+        local b = Skin.Button(tbSort, def[2], 52, Skin.ROW, function()
             TRM:GearSettings().sort = def[1]
             TRM:RefreshGearTab()
         end)
         b.key = def[1]
         page.sortBtns[#page.sortBtns + 1] = b
+        tbSort:Add(b, { min = 52 })
     end
-    FlowRow(sortLabel, page.sortBtns, sideRoom, 52)
+    page.filterBtn = Skin.Button(tbSort, L2("Filters", "Filtros"), FILTER_W, Skin.ROW, function()
+        page.filterMenu:SetShown(not page.filterMenu:IsShown())
+    end, L2("Hide above level, HP5 gear, hidden items, armor and weapon types",
+        "Esconder acima do nível, equipamento HP5, itens escondidos, tipos de armadura e de arma"))
+    tbSort:AddRight(page.filterBtn, { min = FILTER_W })
 
-    local filterLabel = RowLabel(lv, L2("Filter:", "Filtro:"), TOP - ROW)
-    page.toggles = {
-        GearToggle(lv, "Hide above level", "hideAbove", L2("Only list items you can use now", "Listar só os itens que você já pode usar")),
-        GearToggle(lv, "HP5 gear", "hp5", L2("Include HP5 items (1 HP5 counts as 2 Spirit)", "Incluir itens com HP5 (1 de HP5 vale 2 de Espírito)")),
-        GearToggle(lv, "Show hidden", "showHidden", L2("Show items you hid (right-click to unhide)", "Mostrar os itens que você escondeu (clique direito para mostrar de novo)")),
-    }
-    FlowRow(filterLabel, page.toggles, room, 60)
-
-    -- armor types at a glance: Cloth / Leather / Mail / Plate, any mix, then every type
-    page.armorBar = BK.ArmorToggles(lv)
-    page.armorBar:SetPoint("TOPLEFT", RIGHT_X, TOP - 2 * ROW)
-    page.typesBtn = Skin.Button(lv, "Types...", 64, 20, function()
-        if TRM.OpenOptions then
-            local cur = BK.book.current       -- (1.9.5) back to this tab when the options close
-            BK.book:Hide()             -- the options panel opens underneath otherwise
-            TRM:OpenOptions("weapons", cur)
-        end
-    end, L2("Choose which weapon and armor types are listed (Options -> Troll Regen Companion -> Weapons and armor)",
-        "Escolha quais tipos de arma e de armadura aparecem (Opções -> Troll Regen Companion -> Armas e armaduras)"))
-    FitButton(page.typesBtn, 64)
-    local lastArmor = page.armorBar.buttons and page.armorBar.buttons[#page.armorBar.buttons]
-    page.typesBtn:SetPoint("LEFT", lastArmor or page.armorBar, "RIGHT", 8, 0)
-
-    -- (1.9.9) where the items come from
-    local fromLabel = RowLabel(lv, L2("From:", "Fonte:"), TOP - 3 * ROW)
+    -- toolbar 2: From ...  [Spirit + Tank]   ((1.9.9) where the items come from)
+    local tbFrom = Skin.Toolbar(rc, tbSort)
+    tbFrom:Label("From", "Fonte")
     page.fromBtns = {}
     for _, d in ipairs(TRM.GEAR_FROM) do
-        local b = Skin.Button(lv, L2(d[2], d[3]), 48, 20, function()
+        local b = Skin.Button(tbFrom, L2(d[2], d[3]), 48, Skin.ROW, function()
             TRM:GearSettings().from = d[1]
             TRM:RefreshGearTab()
         end, L2(d[4], d[5]))
         b.key = d[1]
         page.fromBtns[#page.fromBtns + 1] = b
+        tbFrom:Add(b, { min = 48 })
     end
-    FlowRow(fromLabel, page.fromBtns, sideRoom, 48)
-    page.autoBtn = Skin.Button(lv, "Best for level", SIDE_W, 20, function()
+    page.tankBtn = Skin.Button(tbFrom, L2("Spirit + Tank", "Espírito + Tanque"), SIDE_W, Skin.ROW, function()
+        TRM.db.scoreTank = not TRM:ScoreTank()
+        TRM:InvalidateScores()
+        if TRM.RefreshBook then TRM:RefreshBook() else TRM:RefreshGearTab() end
+    end, L2("On: the score counts Spirit and HP5 first, then the tank stats (Stamina, armor, Defense, dodge, parry, block) by your Tank weights. Off: your Regen weights only. Used by every list, target and upgrade.",
+        "Ligado: a pontuação conta Espírito e HP5 primeiro, depois os atributos de tanque (Vigor, armadura, Defesa, esquiva, aparar, bloqueio) pelos seus pesos de tanque. Desligado: só os seus pesos de regeneração. Vale para todas as listas, alvos e melhorias."))
+    tbFrom:AddRight(page.tankBtn, { min = SIDE_W })
+
+    BuildFilterMenu(page, lv)
+
+    -- the slot's heading (a third toolbar row): its name, the item count, the
+    -- rows shown, Best for level
+    local tbSlot = Skin.Toolbar(rc, tbFrom)
+    page.autoBtn = Skin.Button(tbSlot, L2("Best for level", "Melhor para o nível"), SIDE_W, Skin.ROW, function()
         local slot = TRM.Slots[selectedSlot]
         TRM:GearSettings().targets[slot.key] = nil
         TRM:RefreshGearTab()
     end, L2("Clear your pick for this slot and use the best item for your level", "Desfaz a sua escolha neste espaço e usa o melhor item para o seu nível"))
-    page.autoBtn:SetPoint("TOPRIGHT", lv, "TOPRIGHT", -8, TOP - 3 * ROW)
+    tbSlot:AddRight(page.autoBtn, { min = SIDE_W })
+    page.slotTitle = Skin.RoleText(rc, "section")
+    page.slotTitle:SetPoint("LEFT", tbSlot, "LEFT", 0, 0)
+    page.slotTitle:SetWordWrap(false)
+    page.slotInfo = Skin.RoleText(rc, "hint")
+    page.slotInfo:SetPoint("LEFT", page.slotTitle, "RIGHT", Skin.GAP_L, 0)
+    page.slotInfo:SetWordWrap(false)
+    Skin.HoverText(page.slotInfo)
 
-    -- a hairline closes the controls group
-    local rule = Skin.Hairline(lv, Skin.LINE, 0.9, "BORDER")
-    rule:SetPoint("TOPLEFT", RIGHT_X, LIST_TOP + 5)
-    rule:SetPoint("TOPRIGHT", -8, LIST_TOP + 5)
-    rule:SetHeight(1)
+    -- column labels, on the rows' own right-hand offsets (12 high, 4 under the heading)
+    local COLS_Y = tbSlot.top - Skin.ROW - Skin.GAP_S           -- -86
+    local LIST_TOP = COLS_Y - 12 - Skin.GAP_S                   -- -102
+    local function ColLabel(justify, rightX, w)
+        local fs = Skin.RoleText(rc, "label", justify)
+        fs:SetSize(w, 12)
+        fs:SetWordWrap(false)
+        fs:SetPoint("TOPRIGHT", rc, "TOPRIGHT", -(LIST_ROW_R + rightX), COLS_Y)
+        return fs
+    end
+    page.colItem = Skin.RoleText(rc, "label")
+    page.colItem:SetPoint("TOPLEFT", rc, "TOPLEFT", C_TEXT_X, COLS_Y)
+    page.colItem:SetHeight(12)
+    page.colLvl = ColLabel("CENTER", LVL_R, C_LVL_W)
+    page.colSrc = ColLabel("LEFT", SRC_R, C_SRC_W)
+    page.colScore = ColLabel("RIGHT", SCORE_R, C_SCORE_W)
 
-    page.items = Skin.List(lv, 36, 8, function(parent)
-        local r = Skin.ItemRow(parent, 36)
+    page.items = Skin.List(rc, ROW_H, 8, function(parent)
+        local r = Skin.ItemRow(parent, ROW_H)
         -- (1.8.6) right-click here hides the item; the star stays on its own button
         r.noRightStar = true
         r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        -- the four columns: item (name over tags and stats), level, source, score
+        r.right:ClearAllPoints()
+        r.right:SetPoint("TOPRIGHT", r, "TOPRIGHT", -SCORE_R, -5)
+        r.right:SetWidth(C_SCORE_W)
+        r.right:SetWordWrap(false)
+        r.right2:ClearAllPoints()
+        r.right2:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -SCORE_R, 6)
+        r.right2:SetWidth(C_SCORE_W)
+        r.right2:SetWordWrap(false)
+        r.src1 = Skin.Text(r.fg, "GameFontHighlightSmall")
+        r.src1:SetPoint("TOPRIGHT", r, "TOPRIGHT", -SRC_R, -6)
+        r.src1:SetWidth(C_SRC_W)
+        r.src1:SetWordWrap(false)
+        r.src1:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
+        r.src2 = Skin.Text(r.fg, "GameFontHighlightSmall")
+        r.src2:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -SRC_R, 6)
+        r.src2:SetWidth(C_SRC_W)
+        r.src2:SetWordWrap(false)
+        r.src2:SetTextColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3])
+        r.lvl = Skin.Text(r.fg, "GameFontHighlight", nil, "CENTER")
+        r.lvl:SetPoint("RIGHT", r, "RIGHT", -LVL_R, 0)
+        r.lvl:SetWidth(C_LVL_W)
+        r.lvl:SetWordWrap(false)
+        r.left:ClearAllPoints()
+        r.left:SetPoint("TOPLEFT", r, "TOPLEFT", C_TEXT_X, -5)
+        r.left:SetPoint("RIGHT", r, "RIGHT", -TEXT_R, 0)
+        r.sub:ClearAllPoints()
+        r.sub:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", C_TEXT_X, 6)
+        r.sub:SetPoint("RIGHT", r, "RIGHT", -TEXT_R, 0)
         r:SetScript("OnEnter", GearRowTooltip)
         r:SetScript("OnLeave", GameTooltip_Hide)
         r:SetScript("OnClick", function(self, mouse)
@@ -653,47 +1014,67 @@ local function BuildGear(page)
         r.icon:SetTexture(item.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
         r.icon:SetDesaturated(item.hidden and true or false)
         r.iconBorder:SetVertexColor(qr, qg, qb, 1)
+        -- item column, line 1: the name (a check on the slot's target)
         local mark = item.id == page.targetId and "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t " or ""
-        -- (2.4.0) a Tier 0 / 0.5 piece carries its tag after the name
+        r.left:SetText(string.format("%s|c%s%s|r", mark, hex, item.name or "?"))
+        -- line 2: the tags (Tier 0 / 0.5 set, (2.4.4) MMONerds rank), then the stats
+        local parts = {}
         local tier = TRM.Tiers and TRM.Tiers:TagText(item.id)
-        r.left:SetText(string.format("%s|c%s%s|r%s", mark, hex, item.name or "?", tier and ("  " .. tier) or ""))
-        -- detail line: level (grey when above you), where it comes from, armor type
-        local lvColor = item.level <= lvl and "ffffffff" or "ffff6060"
-        local parts = { string.format(L2("|c%slvl %s%d|r", "|c%snível %s%d|r"), lvColor, item.estimated and "~" or "", item.level) }
-        if item.source then
-            parts[#parts + 1] = "|cffc8a060" .. item.source .. "|r"
-        elseif tier then
-            parts[#parts + 1] = "|cffc8a060" .. (TRM.Tiers:SourceShort(item.id) or "") .. "|r"
-        else
-            -- (1.9.9) no source in our list: (2.2.0) what TRC's item database says
-            local kind = TRM.SourceKind(item)
-            for _, d in ipairs(TRM.GEAR_FROM) do
-                if d[1] == kind and kind ~= "other" then parts[#parts + 1] = "|cffc8a060" .. L2(d[2], d[3]) .. "|r" end
-            end
-        end
+        if tier then parts[#parts + 1] = tier end
+        local guide = TRM.TankBis and TRM.TankBis.GuideTag and TRM.TankBis:GuideTag(item.id)
+        if guide then parts[#parts + 1] = guide end
+        if (item.dps or 0) > 0 then parts[#parts + 1] = string.format("%.1f dps", item.dps) end
+        parts[#parts + 1] = "|cff3fe08a" .. item.spi .. L2(" spi|r", " de Espírito|r")
+        if item.hp5 > 0 then parts[#parts + 1] = "|cff3fe08a" .. item.hp5 .. " hp5|r" end
+        if (item.sta or 0) > 0 then parts[#parts + 1] = item.sta .. L2(" sta", " de Vigor") end
+        if (item.def or 0) > 0 then parts[#parts + 1] = item.def .. L2(" def", " de Defesa") end
         if item.armorType == "Mail" or item.armorType == "Leather" then parts[#parts + 1] = TRM.Translate(item.armorType) end
         if item.hidden then parts[#parts + 1] = L2("hidden", "escondido") end
-        r.sub:SetText(table.concat(parts, "  -  "))
+        r.sub:SetText(table.concat(parts, "  "))
+        -- level column: red when above you, "~" when estimated
+        r.lvl:SetText(string.format("%s%d", item.estimated and "~" or "", item.level))
+        if item.level <= lvl then r.lvl:SetTextColor(1, 1, 1) else r.lvl:SetTextColor(1, 0.48, 0.42) end
+        -- source column: the kind over the place
+        local kind = TRM.SourceKind(item)
+        local kindText
+        for _, d in ipairs(TRM.GEAR_FROM) do
+            if d[1] == kind then kindText = L2(d[2], d[3]) end
+        end
+        if tier and not item.source then kindText = TRM.Tiers:Tag(item.id) end
+        r.src1:SetText(kindText or L2("Other", "Outros"))
+        r.src2:SetText(item.source or (tier and TRM.Tiers:SourceShort(item.id))
+            or (TRM.TankBis and TRM.TankBis.SourceText and TRM.TankBis:SourceText(item.id)) or "")
+        -- score column: the score over the gain on what you wear in this slot
         r.right:SetText(string.format("|cffffd100%.0f|r", item.score or 0))
-        local stats = {}
-        if (item.dps or 0) > 0 then stats[#stats + 1] = string.format("%.1f dps", item.dps) end
-        stats[#stats + 1] = "|cff3fe08a" .. item.spi .. L2(" spi|r", " de Espírito|r")
-        if item.hp5 > 0 then stats[#stats + 1] = "|cff3fe08a" .. item.hp5 .. " hp5|r" end
-        if (item.sta or 0) > 0 then stats[#stats + 1] = item.sta .. L2(" sta", " de Vigor") end
-        if (item.def or 0) > 0 then stats[#stats + 1] = item.def .. L2(" def", " de Defesa") end
-        r.right2:SetText(table.concat(stats, "  "))
+        local d = (item.score or 0) - (page.wornScore or 0)
+        if d > 0.5 then
+            r.right2:SetText(string.format("|cff6fdc8c+%.0f|r", d))
+        elseif d < -0.5 then
+            r.right2:SetText(string.format("|cffa09c92%.0f|r", d))
+        else
+            r.right2:SetText("|cffa09c92=|r")
+        end
     end)
-    page.items:SetPoint("TOPLEFT", RIGHT_X, LIST_TOP)
-    page.items:SetPoint("BOTTOMRIGHT", -8, LIST_BOTTOM)
+    page.items:SetPoint("TOPLEFT", rc, "TOPLEFT", 0, LIST_TOP)
+    page.items:SetPoint("BOTTOMRIGHT", rc, "BOTTOMRIGHT", 0, LIST_BOTTOM)
+    -- the list's "1-8 of 34" goes up into the slot's heading, left of Best for level
+    page.items.footer:ClearAllPoints()
+    page.items.footer:SetPoint("RIGHT", page.autoBtn, "LEFT", -Skin.GAP, 0)
+    page.slotInfo:SetPoint("RIGHT", page.items.footer, "LEFT", -Skin.GAP, 0)
 
-    -- (2.4.0) the slot's Tier 0 / 0.5 pieces, one line under the list
-    local strip = CreateFrame("Frame", nil, lv)
-    strip:SetHeight(20)
-    strip:SetPoint("TOPLEFT", page.items, "BOTTOMLEFT", 0, -18)
-    strip:SetPoint("RIGHT", lv, "RIGHT", -8, 0)
-    strip.label = Skin.Text(strip, "GameFontNormalSmall")
+    -- the foot: the click hint once, the slot's Tier 0 / 0.5 pieces, then the notes
+    page.hint = Skin.HintLine(rc, "Click: set as the slot's target  -  Shift-click: link  -  Ctrl-click: try on  -  Right-click: hide",
+        "Clique: definir como alvo do espaço  -  Shift + clique: link  -  Ctrl + clique: provar  -  Botão direito: esconder")
+    page.hint:SetPoint("TOPLEFT", page.items, "BOTTOMLEFT", 0, -Skin.GAP_S)
+    page.hint:SetPoint("RIGHT", rc, "RIGHT", 0, 0)
+    page.hint:SetHeight(HINT_H)
+    local strip = CreateFrame("Frame", nil, rc)
+    strip:SetHeight(STRIP_H)
+    strip:SetPoint("TOPLEFT", page.hint, "BOTTOMLEFT", 0, -Skin.GAP_S)
+    strip:SetPoint("RIGHT", rc, "RIGHT", 0, 0)
+    strip.label = Skin.RoleText(strip, "label")
     strip.label:SetPoint("LEFT", 0, 0)
-    strip.label:SetSize(LABEL_W, 20)
+    strip.label:SetSize(LABEL_W, STRIP_H)
     strip.label:SetJustifyV("MIDDLE")
     strip.label:SetWordWrap(false)
     strip.chips = {}
@@ -701,23 +1082,29 @@ local function BuildGear(page)
     strip:Hide()
     page.tierStrip = strip
 
-    page.notes = Skin.Text(lv, "GameFontHighlightSmall")
-    page.notes:SetPoint("RIGHT", lv, "RIGHT", -10, 0)
+    page.notes = Skin.RoleText(rc, "small")
+    page.notes:SetPoint("RIGHT", rc, "RIGHT", 0, 0)
     page.notes:SetJustifyV("TOP")
-    page.notes:SetHeight(64)
+    page.notes:SetHeight(NOTES_H)
     page.notes:SetSpacing(4)
     -- (2.3.1) one line each, never wrapped (the last one was lost); the mouse-over has the full text
     page.notes:SetWordWrap(false)
     Skin.HoverText(page.notes)
 
-    -- (2.3.1) the list is empty (strict filters): say so and what to do
-    page.empty = Skin.Text(lv, "GameFontHighlight", nil, "CENTER")
-    page.empty:SetPoint("CENTER", page.items, "CENTER", 0, 0)
-    page.empty:SetWidth(380)
-    page.empty:SetTextColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3])
+    -- (2.3.1) the list is empty (strict filters): say so, and (2.4.4) one click to loosen them
+    page.empty = Skin.EmptyState(page.items, "", "", {
+        { "Loosen the filters", "Afrouxar os filtros", function()
+            local g = TRM:GearSettings()
+            g.hideAbove, g.hp5, g.from = false, true, "all"
+            TRM.gearIndex = nil
+            TRM:RefreshGearTab()
+        end, "Hide above level off, HP5 gear on, From: All (armor types stay as they are)",
+            "Esconder acima do nível desligado, equipamento HP5 ligado, Fonte: Todos (os tipos de armadura ficam como estão)" },
+    })
     page.empty:Hide()
 
     BuildTierView(page)
+    BuildGuideView(page)
 end
 
 -- (1.8.6) The score formula from the weights really in use, so a change in
@@ -807,32 +1194,33 @@ local ROW_ICONS = {
     Shield = "Interface\\Icons\\INV_Shield_06",
 }
 
--- the selected slot's tier pieces under the list (hidden for slots with none)
+-- the selected slot's tier pieces under the list (hidden for slots with none);
+-- the notes start under them, or in their place under the click hint
 local function RefreshTierStrip(page, slot)
     local strip = page.tierStrip
     local pieces = TRM.Tiers and TRM.Tiers:ForSlot(slot.key)
     page.notes:ClearAllPoints()
-    page.notes:SetPoint("RIGHT", page.listView, "RIGHT", -10, 0)
+    page.notes:SetPoint("RIGHT", page.rightCol, "RIGHT", 0, 0)
     if not pieces then
         strip:Hide()
-        page.notes:SetPoint("TOPLEFT", page.items, "BOTTOMLEFT", 0, -18)
+        page.notes:SetPoint("TOPLEFT", page.hint, "BOTTOMLEFT", 0, -Skin.GAP_S)
         return
     end
     strip.label:SetText(L2("Tier:", "Tier:"))
     local w = strip:GetWidth() or 0
-    if w < 200 then w = 834 - RIGHT_X - 8 end
-    local chipW = math.floor((w - LABEL_W - 4) / 3) - 4
+    if w < 200 then w = PAGE_W - SLOT_COL_W - Skin.GAP end
+    local chipW = math.floor((w - LABEL_W - Skin.GAP_S) / 3) - Skin.GAP_S
     local prev = strip.label
     for i, c in ipairs(strip.chips) do
         local p = pieces[i]
         c:ClearAllPoints()
-        c:SetPoint("LEFT", prev, "RIGHT", 4, 0)
+        c:SetPoint("LEFT", prev, "RIGHT", Skin.GAP_S, 0)
         c:SetWidth(chipW)
         FillChip(c, p.id)
         prev = c
     end
     strip:Show()
-    page.notes:SetPoint("TOPLEFT", strip, "BOTTOMLEFT", 0, -6)
+    page.notes:SetPoint("TOPLEFT", strip, "BOTTOMLEFT", 0, -Skin.GAP_S)
 end
 
 function TRM:RefreshGearTabUnsafe()
@@ -843,10 +1231,7 @@ function TRM:RefreshGearTabUnsafe()
     local equipped, total = self:EquippedSpirit()
     local spirit = self:GetSpirit()
     local m = self:Current()
-    -- (2.3.1) built with L2: it was English only
-    page.summary:SetText(string.format(L2("Spirit from gear: |cff3fe08a%d|r    Total Spirit: |cffffffff%d|r    Combat regen: |cffffffff%s|r per minute",
-        "Espírito do equipamento: |cff3fe08a%d|r    Espírito total: |cffffffff%d|r    Regen em combate: |cffffffff%s|r por minuto"),
-        total, spirit, TRM.FormatNumber(m.combatPerMin)))
+    page.head:SetTitle("Gear finder", "Achar equipamento")
     local status = ""
     if TRM.Scanner then
         local pct, found, done = TRM.Scanner:Progress()
@@ -856,21 +1241,35 @@ function TRM:RefreshGearTabUnsafe()
             status = string.format(L2("|cffffd100loading %d item names...|r   ", "|cffffd100carregando %d nomes de itens...|r   "), waiting)
         end
     end
-    page.summary2:SetText(status .. self:ScoreFormulaText())
+    -- (2.3.1) built with L2: it was English only. (2.4.4) One line; the formula on hover.
+    page.head:SetSubtitle(status .. string.format(L2("Spirit from gear |cff3fe08a%d|r    Total Spirit |cffffffff%d|r    Combat regen |cffffffff%s|r per minute    |cffa09c92%s|r",
+        "Espírito do equipamento |cff3fe08a%d|r    Espírito total |cffffffff%d|r    Regen em combate |cffffffff%s|r por minuto    |cffa09c92%s|r"),
+        total, spirit, TRM.FormatNumber(m.combatPerMin), self:ScoreName()))
+    page.formula = self:ScoreFormulaText()
 
-    -- (2.4.0) the two views
+    -- (2.4.0) the views; (2.4.4) three of them
     page.view:Select(gearView)
-    page.listView:SetShown(gearView ~= "tiers")
+    page.listView:SetShown(gearView == "list")
     page.tierView:SetShown(gearView == "tiers")
+    page.guideView:SetShown(gearView == "guide")
     if gearView == "tiers" then
         RefreshTierView(page)
+        return
+    elseif gearView == "guide" then
+        RefreshGuideView(page)
         return
     end
 
     for _, b in ipairs(page.sortBtns) do b:SetSelected(b.key == g.sort) end
     for _, b in ipairs(page.fromBtns) do b:SetSelected(b.key == (g.from or "all")) end
     page.tankBtn:SetSelected(self:ScoreTank())
-    for _, b in ipairs(page.toggles) do b:SetSelected(g[b.key] and true or false) end
+    -- the Filters button counts the switches away from their default
+    local n = (g.hideAbove and 1 or 0) + (g.hp5 and 0 or 1) + (g.showHidden and 1 or 0)
+    page.filterBtn:SetText(n > 0 and string.format(L2("Filters (%d)", "Filtros (%d)"), n) or L2("Filters", "Filtros"))
+    if page.filterMenu:IsShown() then page.filterMenu:Layout() end
+    for gi, cap in ipairs(page.slotCaps) do
+        cap:SetText(L2(SLOT_GROUPS[gi].en, SLOT_GROUPS[gi].pt))
+    end
 
     for i, slot in ipairs(TRM.Slots) do
         local r = page.slots[i]
@@ -905,15 +1304,24 @@ function TRM:RefreshGearTabUnsafe()
     local slot = TRM.Slots[selectedSlot]
     local best, nextUp, manual = self:BestForSlot(slot, level, true)
     page.targetId = best and best.id
+    page.wornScore = equipped[slot.key] and equipped[slot.key].score or 0
     local list = self:GearList(slot, true)
     local maxScore = 1
     for _, it in ipairs(list) do if (it.score or 0) > maxScore then maxScore = it.score end end
     page.maxScore = maxScore
+    -- the slot's heading and the column labels
+    page.slotTitle:SetText(TRM.Translate(slot.label))
+    page.slotInfo:SetText(string.format(L2("%d items  -  worn: %.0f  -  +N = gain over it", "%d itens  -  em uso: %.0f  -  +N = ganho sobre ele"),
+        #list, page.wornScore))
+    page.colItem:SetText(L2("Item", "Item"))
+    page.colLvl:SetText(L2("Lvl", "Nív"))
+    page.colSrc:SetText(L2("Source", "Fonte"))
+    page.colScore:SetText(L2("Score", "Pontos"))
     page.items.items = list
     page.items:Refresh()
     -- (2.3.1)
-    page.empty:SetText(L2("Nothing in this slot with the current filters.\nLoosen them: turn off \"Hide above level\", pick From: All, or add armor types.",
-        "Nada neste espaço com os filtros atuais.\nAfrouxe-os: desligue \"Esconder acima do nível\", escolha Fonte: Todos ou inclua tipos de armadura."))
+    page.empty:Set("Nothing in this slot with the current filters.\nLoosen them, pick From: All, or add armor types under Filters.",
+        "Nada neste espaço com os filtros atuais.\nAfrouxe-os, escolha Fonte: Todos ou inclua tipos de armadura em Filtros.")
     page.empty:SetShown(#list == 0)
     page.autoBtn:SetSelected(not manual)
     RefreshTierStrip(page, slot)

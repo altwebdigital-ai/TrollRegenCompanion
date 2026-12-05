@@ -11,9 +11,22 @@ local BK = TRM.BookUI
 -------------------------------------------------------------------------------
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
-local LEFT_W = 404                 -- the cards column; the lists take the rest
-local INNER = LEFT_W - 24          -- text width inside a card
-local X2 = LEFT_W + 14             -- where the right column starts
+-- (2.5.0) Layout (docs/LAYOUT.md), on the smallest page 834 x 584:
+--   header 28 + GAP 8: "Target farm", subtitle "Boss, Dungeon - grade",
+--     actions [Pick a boss] [Clear]                       y 0 .. -36
+--   Columns { 392, "*" } gap 12: left 392 | right 430     y -36 .. -584 (548)
+--   left:  Section "Target" 164 (content 124: portrait block 58 + 8 + 2 lines x 16 + 4 = 102)
+--          GAP 8, Section "Farmed item" 154 (content 114: icon block 36 + 8 + 3 x 16 = 92)
+--          GAP 8, Section "Session" to the foot: 548 - 164 - 8 - 154 - 8 = 214
+--            (content 174: watch block 34 + 8 + 4 lines x 16 = 106)
+--          no target: one empty state over Target + Farmed item (164 + 8 + 154 = 326)
+--   right: Section "Boss loot" 344 (content 304 -> rows 36: (304 + 4) / 40 = 7 rows)
+--          GAP 8, Section "Farm queue" 196 at the foot (content 156 -> (156 + 4) / 40 = 4 rows)
+--          a taller window gives the extra height to the boss loot
+local LEFT_W = 392                 -- the cards column; the lists take the rest
+local INNER = LEFT_W - 2 * Skin.PAD   -- 368: text width inside a section
+local TOP = Skin.CONTENT_TOP          -- -36: under the page header
+local TARGET_H, ITEM_H, QUEUE_H = 164, 154, 196
 local ROW_H, LOOT_ROWS, QUEUE_ROWS = 36, 7, 4
 local QUEUE_MAX = 10
 local DIM = "|cffa09c92"
@@ -22,15 +35,11 @@ local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 local MAP_ICON = "Interface\\Icons\\INV_Misc_Map_01"
 local COIN_ICON = "Interface\\Icons\\INV_Misc_Coin_02"
 local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
--- (2.2.0) section icons (the game's own)
+-- (2.2.0) icons (the game's own): the empty target and the session watch
 local SECTION_ICON = {
     target = "Interface\\Icons\\INV_Misc_Spyglass_02",
-    item = "Interface\\Icons\\INV_Misc_Bag_10",
     session = "Interface\\Icons\\INV_Misc_PocketWatch_01",
-    loot = "Interface\\Icons\\INV_Box_01",
-    queue = "Interface\\Icons\\INV_Misc_Note_01",
 }
-local TITLE_X = 24                 -- a title's text starts after its icon
 
 -- A texture cut to a circle (the talent buttons' mask); false on a client
 -- without mask textures (the ring still hides the corners).
@@ -52,55 +61,19 @@ local function RingedIcon(parent, size)
     return tex
 end
 
--- A section title with its icon on the left; the text is the anchor (place
--- it TITLE_X to the right of where the icon should start).
-local function SectionTitle(parent, text, icon)
-    local fs = Skin.Text(parent, "GameFontNormal")
-    Skin.TitleFont(fs, 17)
-    fs:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
-    fs:SetText(text)
-    if icon then
-        local t = parent:CreateTexture(nil, "ARTWORK")
-        t:SetSize(18, 18)
-        t:SetTexture(icon)
-        t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        Round(parent, t)
-        t:SetPoint("RIGHT", fs, "LEFT", -6, 0)
-        fs.icon = t
-    end
-    return fs
-end
-
 -- The icon of an item: the client's own (even before the item is cached).
 local function IconOf(id)
     local D = TRM.Dungeon
     return (D and D.ItemIcon and D.ItemIcon(id)) or (BK.ItemIconFor and BK.ItemIconFor(id)) or nil
 end
 
--- A rounded iron box for a group on a page (same as Home).
-local function Box(parent)
-    local f = CreateFrame("Frame", nil, parent, Skin.TEMPLATE)
-    if f.SetBackdrop then
-        Skin.Rounded(f, 6)
-        f:SetBackdropColor(Skin.BOX[1], Skin.BOX[2], Skin.BOX[3], 0.88)
-        f:SetBackdropBorderColor(Skin.BOX_EDGE[1], Skin.BOX_EDGE[2], Skin.BOX_EDGE[3], 1)
-    end
-    f.fade = Skin.Fill(f, 1, 1, 1, 1, "BORDER")
-    f.fade:SetPoint("TOPLEFT", 3, -3)
-    f.fade:SetPoint("BOTTOMRIGHT", -3, 3)
-    Skin.Gradient(f.fade, { 1, 1, 1, 0.035 }, { 1, 1, 1, 0 })
-    Skin.Corners(f, 5, Skin.BEIGE, 0.45, 4)
-    return f
-end
-
--- One line of a card, fixed width (no two-sided anchors): a cut line is read
--- in full with the mouse over it.
-local function Line(parent, x, y, w, font)
-    local t = Skin.Text(parent, font or "GameFontHighlightSmall")
+-- One line of a section, fixed width (no two-sided anchors): a cut line is
+-- read in full with the mouse over it. role: a Skin.RoleText role.
+local function Line(parent, x, y, w, role)
+    local t = Skin.RoleText(parent, role or "small")
     t:SetPoint("TOPLEFT", x, y)
     t:SetWidth(w)
     t:SetWordWrap(false)
-    t:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
     Skin.HoverText(t)
     return t
 end
@@ -350,55 +323,77 @@ end
 local function BuildFarm(page)
     local D = TRM.Dungeon
 
+    -- (2.5.0) the page header: title, "Boss, Dungeon - grade" (Refresh), and
+    -- on the right [Pick a boss] [Clear] (Clear only with a target)
+    page.header = Skin.PageHeader(page, "Target farm", "Alvo de farm")
+    page.hClear = Skin.Button(page, "Clear", 60, Skin.ROW, function() D:SetTarget(nil) Changed(page) end)
+    Tip(page.hClear, "Clear the farm target", "Limpar o alvo de farm")
+    page.header:AddAction(page.hClear)
+    page.hPick = Skin.Button(page, "Pick a boss", 100, Skin.ROW, function() TRM:OpenBook("dungeons", true) end)
+    Tip(page.hPick, "Pick a boss in Dungeons and press Set as farm target", "Escolha um chefe em Masmorras e clique em Definir como alvo de farm")
+    page.header:AddAction(page.hPick)
+
+    page.cols = Skin.Columns(page, { LEFT_W, "*", gap = 12 })
+
     -- 1. the target
-    page.tTitle = SectionTitle(page, "Target farm", SECTION_ICON.target)
-    page.tTitle:SetPoint("TOPLEFT", 6 + TITLE_X, -4)
-    local tc = Box(page)
-    tc:SetPoint("TOPLEFT", 0, -30)
-    tc:SetSize(LEFT_W, 160)
-    -- (2.2.0) the boss's icon (its most notable drop) in a round gold ring
-    tc.portrait = RingedIcon(tc, 58)
-    tc.portrait:SetPoint("CENTER", tc, "TOPLEFT", 42, -40)
-    tc.name = Line(tc, 82, -16, INNER - 70, "GameFontNormalLarge")
-    tc.name:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
-    tc.sub = Line(tc, 82, -40, INNER - 70)
-    tc.sub:SetTextColor(Skin.BEIGE_DIM[1] + 0.15, Skin.BEIGE_DIM[2] + 0.15, Skin.BEIGE_DIM[3] + 0.12)
-    tc.dot = tc:CreateTexture(nil, "ARTWORK")
-    tc.dot:SetSize(12, 12)
-    tc.dot:SetPoint("TOPLEFT", 82, -59)
-    tc.grade = Line(tc, 100, -58, INNER - 88)
-    tc.miss = Line(tc, 12, -82, INNER)
-    tc.tips = Line(tc, 12, -100, INNER)
-    tc.open = Skin.Button(tc, "Boss page", 120, 20, function()      -- (2.3.1) wider for "Página do chefe"
-        local boss, dungeon = D:Target()
-        if boss then BK.dgDetails = false TRM:ShowBoss(dungeon.key, boss.name) end
-    end)
-    tc.open:SetPoint("BOTTOMLEFT", 10, 10)
-    Tip(tc.open, "Open this boss in Dungeons: tips, all drops, your tries", "Abre este chefe em Masmorras: dicas, todos os drops, suas tentativas")
-    tc.pick = Skin.Button(tc, "Pick another", 108, 20, function() TRM:OpenBook("dungeons", true) end)
-    tc.pick:SetPoint("LEFT", tc.open, "RIGHT", 6, 0)
-    Tip(tc.pick, "Pick a boss in Dungeons and press Set as farm target", "Escolha um chefe em Masmorras e clique em Definir como alvo de farm")
-    tc.clear = Skin.Button(tc, "Clear", 60, 20, function() D:SetTarget(nil) Changed(page) end)
-    tc.clear:SetPoint("LEFT", tc.pick, "RIGHT", 6, 0)
-    Tip(tc.clear, "Clear the farm target", "Limpar o alvo de farm")
-    tc.read = Skin.Button(tc, "Read tips", 76, 20, function()
+    local tc = Skin.Section(page, "Target", "Alvo")
+    page.cols:Place(tc, 1, TOP)
+    tc:SetHeight(TARGET_H)
+    tc.read = Skin.Button(tc, "Read tips", 76, Skin.ROW_S, function()
         local boss, dungeon = D:Target()
         -- (2.3.1) opens the boss on its Details view (tips, videos), not the loot view "Boss page" shows
-        if boss then BK.dgDetails = true TRM:ShowBoss(dungeon.key, boss.name) end
+        if boss then
+            BK.dgDetails = true
+            TRM.db.dgView = "details"
+            TRM:ShowBoss(dungeon.key, boss.name)
+        end
     end)
-    tc.read:SetPoint("BOTTOMRIGHT", -10, 10)
     Tip(tc.read, "The tips and videos for this boss, on its page in Dungeons", "As dicas e vídeos deste chefe, na página dele em Masmorras")
+    tc:AddAction(tc.read)
+    tc.open = Skin.Button(tc, "Boss page", 120, Skin.ROW_S, function()      -- (2.3.1) wider for "Página do chefe"
+        local boss, dungeon = D:Target()
+        if boss then
+            BK.dgDetails = false
+            TRM.db.dgView = "loot"
+            TRM:ShowBoss(dungeon.key, boss.name)
+        end
+    end)
+    Tip(tc.open, "Open this boss in Dungeons: tips, all drops, your tries", "Abre este chefe em Masmorras: dicas, todos os drops, suas tentativas")
+    tc:AddAction(tc.open)
+    local c = tc.content
+    -- (2.2.0) the boss's icon (its most notable drop) in a round gold ring
+    tc.portrait = RingedIcon(c, 58)
+    tc.portrait:SetPoint("CENTER", c, "TOPLEFT", 29, -29)
+    local TX = 58 + Skin.PAD                -- text beside the portrait
+    tc.name = Line(c, TX, -2, INNER - TX, "body")
+    tc.name:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
+    tc.sub = Line(c, TX, -2 - 18, INNER - TX, "meta")
+    tc.dot = c:CreateTexture(nil, "ARTWORK")
+    tc.dot:SetSize(12, 12)
+    tc.dot:SetPoint("TOPLEFT", TX, -2 - 18 - 18)
+    tc.grade = Line(c, TX + 18, -2 - 18 - 18, INNER - TX - 18)
+    tc.miss = Line(c, 0, -58 - Skin.GAP, INNER)
+    tc.tips = Line(c, 0, -58 - Skin.GAP - Skin.LINE_H - Skin.GAP_S, INNER)
     page.tc = tc
 
     -- 2. the farmed item and its odds
-    page.iTitle = SectionTitle(page, "Farmed item", SECTION_ICON.item)
-    page.iTitle:SetPoint("TOPLEFT", tc, "BOTTOMLEFT", 6 + TITLE_X, -16)
-    local ic = Box(page)
-    ic:SetPoint("TOPLEFT", page.iTitle, "BOTTOMLEFT", -6 - TITLE_X, -10)
-    ic:SetSize(LEFT_W, 146)
-    ic.btn = CreateFrame("Button", nil, ic)
+    local ic = Skin.Section(page, "Farmed item", "Item farmado")
+    page.cols:Place(ic, 1, TOP - TARGET_H - Skin.GAP)
+    ic:SetHeight(ITEM_H)
+    ic.wish = Skin.Button(ic, "Wishlist", 100, Skin.ROW_S, function() TRM:OpenBook("wishlist", true) end)
+    Tip(ic.wish, "Your wishlist: Farm on an item makes its boss the target", "Sua lista de desejos: Farmar num item torna o chefe dele o alvo")
+    ic:AddAction(ic.wish)
+    ic.clear = Skin.Button(ic, "Clear item", 90, Skin.ROW_S, function()
+        TRM.char.farmItem = nil
+        if TRM.RefreshHUD then TRM:RefreshHUD() end
+        Changed(page)
+    end)
+    Tip(ic.clear, "Stop farming this item (the target stays)", "Parar de farmar este item (o alvo continua)")
+    ic:AddAction(ic.clear)
+    c = ic.content
+    ic.btn = CreateFrame("Button", nil, c)
     ic.btn:SetSize(36, 36)
-    ic.btn:SetPoint("TOPLEFT", 12, -12)
+    ic.btn:SetPoint("TOPLEFT", 0, 0)
     -- (2.2.0) the edge takes the item's quality colour
     ic.btn.edge = Skin.Fill(ic.btn, 0, 0, 0, 1, "BACKGROUND")
     ic.btn.edge:SetPoint("TOPLEFT", -1, 1)
@@ -411,43 +406,49 @@ local function BuildFarm(page)
         if not fi then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetHyperlink("item:" .. fi)
+        Skin.AddClickHint(GameTooltip, "Shift-click: link  -  Ctrl-click: try on", "Shift + clique: link  -  Ctrl + clique: provar")
         GameTooltip:Show()
     end)
     ic.btn:SetScript("OnLeave", GameTooltip_Hide)
     ic.btn:SetScript("OnClick", function()
         local fi = TRM.char and TRM.char.farmItem
-        if not (fi and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink) then return end
+        if not fi then return end
         local _, link = ItemInfo(fi)
-        if link then ChatEdit_InsertLink(link) end
+        if not link then return end
+        if IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
+            ChatEdit_InsertLink(link)
+        elseif IsModifiedClick("DRESSUP") and DressUpItemLink then      -- (2.5.0) Ctrl-click: try it on, as on the loot rows
+            DressUpItemLink(link)
+        end
     end)
-    ic.name = Line(ic, 58, -14, INNER - 46, "GameFontNormal")
-    ic.from = Line(ic, 58, -34, INNER - 46)
-    ic.from:SetTextColor(Skin.BEIGE_DIM[1] + 0.15, Skin.BEIGE_DIM[2] + 0.15, Skin.BEIGE_DIM[3] + 0.12)
+    local IX = 36 + Skin.PAD                -- text beside the icon
+    ic.name = Line(c, IX, -1, INNER - IX, "body")
+    ic.from = Line(c, IX, -1 - 18, INNER - IX, "meta")
     ic.lines = {}
-    for i = 1, 3 do ic.lines[i] = Line(ic, 12, -58 - (i - 1) * 18, INNER) end
-    ic.clear = Skin.Button(ic, "Clear item", 90, 20, function()
-        TRM.char.farmItem = nil
-        if TRM.RefreshHUD then TRM:RefreshHUD() end
-        Changed(page)
-    end)
-    ic.clear:SetPoint("BOTTOMLEFT", 10, 10)
-    Tip(ic.clear, "Stop farming this item (the target stays)", "Parar de farmar este item (o alvo continua)")
-    ic.wish = Skin.Button(ic, "Wishlist", 136, 20, function() TRM:OpenBook("wishlist", true) end)
-    ic.wish:SetPoint("LEFT", ic.clear, "RIGHT", 6, 0)
-    Tip(ic.wish, "Your wishlist: Farm on an item makes its boss the target", "Sua lista de desejos: Farmar num item torna o chefe dele o alvo")
+    for i = 1, 3 do ic.lines[i] = Line(c, 0, -36 - Skin.GAP - (i - 1) * Skin.LINE_H, INNER) end
     page.ic = ic
 
+    -- no target: one empty state where the target and the item go
+    local none = Skin.Section(page, nil)
+    page.cols:Place(none, 1, TOP)
+    none:SetHeight(TARGET_H + Skin.GAP + ITEM_H)
+    none.state = Skin.EmptyState(none.content,
+        "The boss you farm over and over, for an item or for gold. Pick a boss in Dungeons and press Set as farm target, or press Farm on an item in your wishlist.",
+        "O chefe que você farma, por um item ou por ouro. Escolha um chefe em Masmorras e clique em Definir como alvo de farm, ou clique em Farmar num item da sua lista de desejos.", {
+            { "Pick a boss", "Escolher um chefe", function() TRM:OpenBook("dungeons", true) end,
+                "Pick a boss in Dungeons and press Set as farm target", "Escolha um chefe em Masmorras e clique em Definir como alvo de farm", primary = true },
+            { "Wishlist", "Lista de desejos", function() TRM:OpenBook("wishlist", true) end,
+                "Your wishlist: Farm on an item makes its boss the target", "Sua lista de desejos: Farmar num item torna o chefe dele o alvo" },
+        })
+    none.state:SetIcon(SECTION_ICON.target)
+    none.state:SetTitle("No farm target yet", "Nenhum alvo de farm ainda")
+    none:Hide()
+    page.none = none
+
     -- 3. the session
-    page.sTitle = SectionTitle(page, "Session", SECTION_ICON.session)
-    page.sTitle:SetPoint("TOPLEFT", ic, "BOTTOMLEFT", 6 + TITLE_X, -16)
-    local sc = Box(page)
-    sc:SetPoint("TOPLEFT", page.sTitle, "BOTTOMLEFT", -6 - TITLE_X, -10)
-    sc:SetSize(LEFT_W, 132)      -- (QoL) one more line: money, XP/h, loot, bags
-    -- (2.2.0) a watch: bright while a session runs
-    sc.icon = RingedIcon(sc, 34)
-    sc.icon:SetTexture(SECTION_ICON.session)
-    sc.icon:SetPoint("CENTER", sc, "TOPLEFT", 27, -27)
-    sc.go = Skin.Button(sc, "Start", 110, 20, function()
+    local sc = Skin.Section(page, "Session", "Sessão")
+    page.cols:Place(sc, 1, TOP - TARGET_H - Skin.GAP - ITEM_H - Skin.GAP, 0)
+    sc.go = Skin.Button(sc, "Start session", 110, Skin.ROW_S, function()
         local s = TRM.char.farmSession
         if s and not s.stop then
             s.stop = time()
@@ -471,21 +472,26 @@ local function BuildFarm(page)
         end
         Changed(page)
     end)
-    sc.go:SetPoint("TOPRIGHT", -10, -10)
     Tip(sc.go, "Start: count the tries on your target from now (kept after /reload). Stop: freeze the count.",
         "Iniciar: conta as tentativas no seu alvo a partir de agora (fica salvo após /reload). Parar: congela a contagem.")
+    sc:AddAction(sc.go)
+    c = sc.content
+    -- (2.2.0) a watch: bright while a session runs
+    sc.icon = RingedIcon(c, 34)
+    sc.icon:SetTexture(SECTION_ICON.session)
+    sc.icon:SetPoint("CENTER", c, "TOPLEFT", 17, -17)
+    local SX = 34 + Skin.GAP_L / 2 + Skin.GAP_S      -- 46: text beside the watch
     sc.lines = {}
-    sc.lines[1] = Line(sc, 52, -14, INNER - 158)
-    sc.lines[2] = Line(sc, 52, -32, INNER - 40)
-    for i = 3, 5 do sc.lines[i] = Line(sc, 12, -54 - (i - 3) * 18, INNER) end
+    sc.lines[1] = Line(c, SX, 0, INNER - SX)
+    sc.lines[2] = Line(c, SX, -Skin.LINE_H - 2, INNER - SX)
+    for i = 3, 5 do sc.lines[i] = Line(c, 0, -34 - Skin.GAP - (i - 3) * Skin.LINE_H, INNER) end
     -- (QoL) money, XP per hour, items looted, free bag slots; the mouse over
     -- it shows the whole line and the session's loot feed
-    local gl = Skin.Text(sc, "GameFontHighlightSmall")
-    gl:SetPoint("TOPLEFT", 12, -108)
+    local gl = Skin.RoleText(c, "small")
+    gl:SetPoint("TOPLEFT", 0, -34 - Skin.GAP - 3 * Skin.LINE_H)
     gl:SetWidth(INNER)
     gl:SetWordWrap(false)
-    gl:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
-    local hover = CreateFrame("Frame", nil, sc)
+    local hover = CreateFrame("Frame", nil, c)
     hover:SetAllPoints(gl)
     hover:EnableMouse(true)
     hover:SetScript("OnEnter", function(self)
@@ -509,16 +515,11 @@ local function BuildFarm(page)
     sc.lines[6] = gl
     page.sc = sc
 
-    -- 4. the boss loot (right column)
-    page.lTitle = SectionTitle(page, "Boss loot", SECTION_ICON.loot)
-    page.lTitle:SetPoint("TOPLEFT", X2 + TITLE_X, -4)
-    page.lHint = Skin.Text(page, "GameFontDisableSmall", nil, "RIGHT")
-    page.lHint:SetTextColor(Skin.BEIGE_DIM[1] + 0.15, Skin.BEIGE_DIM[2] + 0.15, Skin.BEIGE_DIM[3] + 0.15)      -- (2.3.1)
-    page.lHint:SetPoint("TOPLEFT", page, "TOPLEFT", X2 + 180, -9)
-    page.lHint:SetPoint("TOPRIGHT", page, "TOPRIGHT", -6, -9)
-    page.lHint:SetWordWrap(false)
-    Skin.HoverText(page.lHint)
-    page.lootList = Skin.List(page, ROW_H, LOOT_ROWS, function(parent)
+    -- 4. the boss loot (right column; it takes the height a taller window adds)
+    local ls = Skin.Section(page, "Boss loot", "Loot do chefe")
+    page.cols:Place(ls, 2, TOP, QUEUE_H + Skin.GAP)
+    page.lootSec = ls
+    page.lootList = Skin.List(ls.content, ROW_H, LOOT_ROWS, function(parent)
         local r = Skin.ItemRow(parent, ROW_H)
         r:SetScript("OnEnter", function(self)
             local l = self.entry
@@ -528,8 +529,8 @@ local function BuildFarm(page)
             if l.gain then
                 GameTooltip:AddLine(string.format(L2("+%.0f score over what you wear", "+%.0f de pontuação sobre o que você usa"), l.gain), 0.5, 0.88, 0.6)
             end
-            GameTooltip:AddLine(L2("Click: farm this item  -  Shift-click: link in chat  -  Ctrl-click: try on  -  Right-click: wishlist",
-                "Clique: farmar este item  -  Shift + clique: link no chat  -  Ctrl + clique: provar  -  Botão direito: lista de desejos"), 0.8, 0.8, 0.8, true)
+            Skin.AddClickHint(GameTooltip, "Click: farm this item  -  Shift-click: link in chat  -  Ctrl-click: try on  -  Right-click: wishlist",
+                "Clique: farmar este item  -  Shift + clique: link no chat  -  Ctrl + clique: provar  -  Botão direito: lista de desejos")
             GameTooltip:Show()
         end)
         r:SetScript("OnLeave", GameTooltip_Hide)
@@ -576,32 +577,30 @@ local function BuildFarm(page)
         r.right2:SetText(l.gain and string.format(L2("|cff3fe08a+%.0f score|r", "|cff3fe08a+%.0f pontos|r"), l.gain) or "")
         r:SetStar(l.id)
     end)
-    page.lootList:SetPoint("TOPLEFT", page, "TOPLEFT", X2, -30)
-    page.lootList:SetPoint("TOPRIGHT", page, "TOPRIGHT", -4, -30)
-    page.lootList:SetHeight(LOOT_ROWS * (ROW_H + 4) - 4)
-    page.lootEmpty = Skin.Text(page.lootList, "GameFontHighlightSmall")
-    page.lootEmpty:SetPoint("TOPLEFT", page.lootList, "TOPLEFT", 8, -10)
-    page.lootEmpty:SetPoint("TOPRIGHT", page.lootList, "TOPRIGHT", -8, -10)
-    page.lootEmpty:SetWordWrap(true)
-    page.lootEmpty:SetTextColor(Skin.BEIGE_DIM[1] + 0.15, Skin.BEIGE_DIM[2] + 0.15, Skin.BEIGE_DIM[3] + 0.12)
+    page.lootList:SetAllPoints(ls.content)
+    ls:TakeFooter(page.lootList)
+    -- no target / no drops known: said in the list's place
+    page.lootEmpty = Skin.EmptyState(page.lootList, "", "")
+    page.lootEmpty:Hide()
 
-    -- 5. the queue (right column, 28 px under the loot: its "1-7 of 9" line sits in between)
-    local qy = -30 - (LOOT_ROWS * (ROW_H + 4) - 4) - 28
-    page.qTitle = SectionTitle(page, "Farm queue", SECTION_ICON.queue)
-    page.qTitle:SetPoint("TOPLEFT", X2 + TITLE_X, qy)
-    page.qNext = Skin.Button(page, "Next", 64, 20, function() QueueNext() Changed(page) end)
-    page.qNext:SetPoint("TOPRIGHT", page, "TOPRIGHT", -4, qy + 2)
+    -- 5. the queue (right column, at the foot)
+    local qs = Skin.Section(page, "Farm queue", "Fila de farm")
+    qs:SetPoint("TOPLEFT", ls, "BOTTOMLEFT", 0, -Skin.GAP)
+    qs:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
+    page.queueSec = qs
+    page.qNext = Skin.Button(qs, "Next", 64, Skin.ROW_S, function() QueueNext() Changed(page) end)
     Tip(page.qNext, "Farm the first boss in the queue; the current target goes to the end",
         "Farmar o primeiro chefe da fila; o alvo atual vai para o fim")
-    page.qAdd = Skin.Button(page, "Add current", 116, 20, function() QueueAdd() Changed(page) end)
-    page.qAdd:SetPoint("RIGHT", page.qNext, "LEFT", -6, 0)
+    qs:AddAction(page.qNext)
+    page.qAdd = Skin.Button(qs, "Add current", 116, Skin.ROW_S, function() QueueAdd() Changed(page) end)
     Tip(page.qAdd, "Put the current target (and its item) in the queue", "Coloca o alvo atual (e o item dele) na fila")
-    page.queue = Skin.List(page, ROW_H, QUEUE_ROWS, function(parent)
+    qs:AddAction(page.qAdd)
+    page.queue = Skin.List(qs.content, ROW_H, QUEUE_ROWS, function(parent)
         local r = Skin.ItemRow(parent, ROW_H)
         -- (2.2.0) the boss's icon, round in a gold ring (as in Dungeons)
         local round = Round(r.fg, r.icon)
         r.ring = Skin.RingIcon(r.fg, r.icon, 32, round and 25 or 20)
-        r.del = Skin.Button(r.fg, "Remove", 66, 20, function()
+        r.del = Skin.Button(r.fg, "Remove", 66, Skin.ROW_S, function()
             local q = Queue()
             for i, e in ipairs(q) do
                 if r.entry and e == r.entry.e then table.remove(q, i) break end
@@ -609,7 +608,7 @@ local function BuildFarm(page)
             Changed(page)
         end)
         r.del:SetPoint("RIGHT", r, "RIGHT", -10, 0)
-        r.set = Skin.Button(r.fg, "Set", 50, 20, function()
+        r.set = Skin.Button(r.fg, "Set", 50, Skin.ROW_S, function()
             if r.entry then SetFrom(r.entry.e) end
             Changed(page)
         end)
@@ -620,10 +619,16 @@ local function BuildFarm(page)
         r.right2:ClearAllPoints()
         r.right2:SetPoint("BOTTOMRIGHT", r.set, "BOTTOMLEFT", -10, -4)
         r:SetScript("OnEnter", function(self)
-            local item = self.entry and self.entry.e.item
-            if not item then return end
+            local q = self.entry
+            if not q then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetHyperlink("item:" .. item)
+            if q.e.item then
+                GameTooltip:SetHyperlink("item:" .. q.e.item)
+            else
+                GameTooltip:SetText(TRM.Dungeon.DisplayName(q.boss or { name = q.e.boss }), 1, 1, 1)
+            end
+            Skin.AddClickHint(GameTooltip, "Set: make it the farm target  -  Remove: take it out of the queue",
+                "Usar: torna este o alvo de farm  -  Remover: tira da fila")
             GameTooltip:Show()
         end)
         r:SetScript("OnLeave", GameTooltip_Hide)
@@ -662,14 +667,10 @@ local function BuildFarm(page)
         Able(r.set, q.boss ~= nil and not current)
         r:SetStar(nil)
     end)
-    page.queue:SetPoint("TOPLEFT", page, "TOPLEFT", X2, qy - 30)
-    page.queue:SetPoint("TOPRIGHT", page, "TOPRIGHT", -4, qy - 30)
-    page.queue:SetHeight(QUEUE_ROWS * (ROW_H + 4) - 4)
-    page.qEmpty = Skin.Text(page.queue, "GameFontHighlightSmall")
-    page.qEmpty:SetPoint("TOPLEFT", page.queue, "TOPLEFT", 8, -10)
-    page.qEmpty:SetPoint("TOPRIGHT", page.queue, "TOPRIGHT", -8, -10)
-    page.qEmpty:SetWordWrap(true)
-    page.qEmpty:SetTextColor(Skin.BEIGE_DIM[1] + 0.15, Skin.BEIGE_DIM[2] + 0.15, Skin.BEIGE_DIM[3] + 0.12)
+    page.queue:SetAllPoints(qs.content)
+    qs:TakeFooter(page.queue)
+    page.qEmpty = Skin.EmptyState(page.queue, "Empty. Add current puts your target here.", "Vazia. Adicionar atual coloca seu alvo aqui.")
+    page.qEmpty:Hide()
 
     page:SetScript("OnShow", function() TRM:RefreshFarmTab() end)
 end
@@ -682,24 +683,24 @@ end
 local function RefreshTarget(page, boss, dungeon, s)
     local tc, D = page.tc, TRM.Dungeon
     tc.open:SetText(L2("Boss page", "Página do chefe"))
-    tc.pick:SetText(L2("Pick another", "Escolher outro"))
-    tc.clear:SetText(L2("Clear", "Limpar"))
     tc.read:SetText(L2("Read tips", "Ler dicas"))
+    page.hPick:SetText(L2("Pick a boss", "Escolher um chefe"))
+    page.hClear:SetText(L2("Clear", "Limpar"))
+    page.hClear:SetShown(boss ~= nil)
+    -- (no target, but an item still picked: the section says how to get one)
     if not boss then
         tc.portrait:SetTexture(SECTION_ICON.target)
         tc.name:SetText(L2("No target yet", "Nenhum alvo ainda"))
         tc.sub:SetText(L2("The boss you farm over and over, for an item or for gold", "O chefe que você farma, por um item ou por ouro"))
         tc.dot:Hide()
         tc.grade:SetText("")
-        tc.miss:SetText(L2("Press Pick another, choose a boss and press Set as farm target,", "Clique em Escolher outro e em Definir como alvo de farm,"))
+        tc.miss:SetText(L2("Press Pick a boss, choose one and press Set as farm target,", "Clique em Escolher um chefe e em Definir como alvo de farm,"))
         tc.tips:SetText(L2("or press Farm on an item in your wishlist.", "ou clique em Farmar num item da sua lista de desejos."))
         tc.open:Disable()
-        tc.clear:Disable()
         tc.read:Disable()
         return
     end
     tc.open:Enable()
-    tc.clear:Enable()
     tc.name:SetText(D.DisplayName(boss))      -- (2.3.1)
     tc.sub:SetText(string.format(L2("%s  -  level %s", "%s  -  nível %s"), dungeon.name or "?", boss.level and tostring(boss.level) or "?"))
     if s.isList then
@@ -890,14 +891,43 @@ local function RefreshFarm(page)
     end
 
     local s = page.slow or {}
-    page.tTitle:SetText(L2("Target farm", "Alvo de farm"))
-    page.iTitle:SetText(L2("Farmed item", "Item farmado"))
-    page.sTitle:SetText(L2("Session", "Sessão"))
-    page.lTitle:SetText(L2("Boss loot", "Loot do chefe"))
-    page.lHint:SetText(L2("Click: farm it  -  +score: beats what you wear", "Clique: farmar  -  +pontos: supera o seu"))
-    page.qTitle:SetText(L2("Farm queue", "Fila de farm"))
+    -- (2.5.0) texts that follow the EN/PT switch: set when the language changes
+    if page.titleLang ~= lang then
+        page.titleLang = lang
+        page.header:SetTitle("Target farm", "Alvo de farm")
+        page.tc:SetTitle("Target", "Alvo")
+        page.ic:SetTitle("Farmed item", "Item farmado")
+        page.sc:SetTitle("Session", "Sessão")
+        page.lootSec:SetTitle("Boss loot", "Loot do chefe")
+        page.lootSec:SetNote(L2("Click: farm it  -  +score: beats what you wear", "Clique: farmar  -  +pontos: supera o seu"))
+        page.queueSec:SetTitle("Farm queue", "Fila de farm")
+        page.none.state:SetTitle("No farm target yet", "Nenhum alvo de farm ainda")
+        page.none.state:Set("The boss you farm over and over, for an item or for gold. Pick a boss in Dungeons and press Set as farm target, or press Farm on an item in your wishlist.",
+            "O chefe que você farma, por um item ou por ouro. Escolha um chefe em Masmorras e clique em Definir como alvo de farm, ou clique em Farmar num item da sua lista de desejos.")
+        page.none.state.buttons[1]:SetText(L2("Pick a boss", "Escolher um chefe"))
+        page.none.state.buttons[2]:SetText(L2("Wishlist", "Lista de desejos"))
+        page.qEmpty:Set("Empty. Add current puts your target here.", "Vazia. Adicionar atual coloca seu alvo aqui.")
+        page.lootEmptyKey = nil
+    end
     page.qAdd:SetText(L2("Add current", "Adicionar atual"))
     page.qNext:SetText(L2("Next", "Próximo"))
+
+    -- the header's subtitle: "Boss, Dungeon - grade" or "No target"
+    if boss then
+        local sub = D.DisplayName(boss) .. ", " .. (dungeon.name or "?")
+        if s.grade then
+            sub = sub .. "  -  |cff" .. D.COLOR[s.grade] .. L2(D.LABEL[s.grade], D.LABEL_PT[s.grade] or D.LABEL[s.grade]) .. "|r"
+        end
+        page.header:SetSubtitle(sub)
+    else
+        page.header:SetSubtitle(L2("No target", "Nenhum alvo"))
+    end
+
+    -- no target (and no item): one empty state in place of Target + Farmed item
+    local none = not boss and not fi
+    page.none:SetShown(none)
+    page.tc:SetShown(not none)
+    page.ic:SetShown(not none)
 
     RefreshTarget(page, boss, dungeon, s)
     RefreshItem(page, boss)
@@ -906,20 +936,24 @@ local function RefreshFarm(page)
     -- loot
     page.lootList.items = page.loot or {}
     page.lootList:Refresh()
-    if not boss then
-        page.lootEmpty:SetText(L2("Pick a target: its loot shows here. Click an item to farm it.", "Escolha um alvo: o loot dele aparece aqui. Clique num item para farmá-lo."))
-    elseif #page.lootList.items == 0 then
-        page.lootEmpty:SetText(L2("No drops known for this boss yet. Loot it: TRC's drop log adds what it sees.",
-            "Nenhum drop conhecido deste chefe ainda. Saqueie-o: o registro de drops do TRC acrescenta o que vir."))
+    local lootKey = not boss and "none" or (#page.lootList.items == 0 and "nodrops") or nil
+    if lootKey and lootKey ~= page.lootEmptyKey then
+        if lootKey == "none" then
+            page.lootEmpty:SetTitle(nil)
+            page.lootEmpty:Set("Pick a target: its loot shows here. Click an item to farm it.", "Escolha um alvo: o loot dele aparece aqui. Clique num item para farmá-lo.")
+        else
+            page.lootEmpty:SetTitle("No drops known yet", "Nenhum drop conhecido ainda")
+            page.lootEmpty:Set("Loot this boss: TRC's drop log adds what it sees.",
+                "Saqueie este chefe: o registro de drops do TRC acrescenta o que vir.")
+        end
     end
-    page.lootEmpty:SetShown(#page.lootList.items == 0)
+    page.lootEmptyKey = lootKey
+    page.lootEmpty:SetShown(lootKey ~= nil)
 
     -- queue
     local q = s.queue or {}
     page.queue.items = q
     page.queue:Refresh()
-    page.qEmpty:SetText(L2("Empty. Add current puts your target here; Next farms the first one and sends the current target to the end.",
-        "Vazia. Adicionar atual coloca seu alvo aqui; Próximo farma o primeiro e manda o alvo atual para o fim."))
     page.qEmpty:SetShown(#q == 0)
     local queued, other = false, false
     for _, r in ipairs(q) do

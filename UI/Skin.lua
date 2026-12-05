@@ -1535,3 +1535,695 @@ function Skin.List(parent, rowH, numRows, makeRow, fill)
     end)
     return list
 end
+
+-------------------------------------------------------------------------------
+-- (2.5.0) Layout system: one set of page measures and a few building blocks
+-- that every tab uses, so margins, headers, toolbars, type and empty states
+-- match across the Companion. docs/LAYOUT.md says how each tab uses them.
+--
+-- The page frame (UI/Book.lua) already sits 12 px right of the sidebar rule
+-- and about 11 px inside the wood frame, so a page's content starts at its
+-- own x = 0 (no second margin). The smallest page is 834 x 584.
+-- Everything below only adds to Skin: no older helper changed.
+-------------------------------------------------------------------------------
+Skin.PAD = 12           -- inner padding of a Section or card; loose text inside a box
+Skin.PAD_S = 8          -- inner padding of a dense strip (a stats row)
+Skin.GAP = 8            -- between sibling controls, columns and stacked sections
+Skin.GAP_S = 4          -- inside one group: a label and its control, list rows
+Skin.GAP_L = 16         -- between two groups on a toolbar, title to subtitle
+Skin.ROW = 22           -- control height: buttons, search boxes, segmented
+Skin.ROW_S = 20         -- a control inside a list row or a section's title band
+Skin.LINE_H = 16        -- one line of small text in a stack
+Skin.HEADER_H = 28      -- the page header band; its hairline is at the band's foot
+Skin.CONTENT_TOP = -(Skin.HEADER_H + Skin.GAP)    -- -36: where content starts under a page header
+Skin.SECTION_HEAD = 28  -- a titled Section's title band
+Skin.EMPTY_W = 440      -- the widest an empty state's text runs
+Skin.TITLE_SIZE = 17    -- page title (TitleFont)
+Skin.NUMBER_SIZE = 22   -- a headline number
+
+local function LL(en, pt)
+    if TRM.db and TRM.db.lang == "pt" and pt then return pt end
+    return en
+end
+
+-- Type roles: one font object and one colour per job, so the same job reads
+-- the same on every tab. Skin.RoleText(parent, role, justify):
+--   title    page title, TitleFont 17, theme accent        (one per page)
+--   section  a section's title, 13 px bold, gold
+--   label    toolbar group label, column header, 11-12 px, gold
+--   body     main text, 13 px
+--   small    dense text, 11 px
+--   meta     secondary text, 11 px, the theme's dim text (still >= 4.5:1)
+--   hint     click hints and notes, 11 px, dim
+--   number   a headline number, 22 px
+local ROLES = {
+    title = { "GameFontNormal", "BEIGE", "title" },
+    section = { "GameFontNormal", "GOLD" },
+    label = { "GameFontNormalSmall", "GOLD" },
+    body = { "GameFontHighlight", "TEXT" },
+    small = { "GameFontHighlightSmall", "TEXT" },
+    meta = { "GameFontHighlightSmall", "BEIGE_DIM" },
+    hint = { "GameFontDisableSmall", "BEIGE_DIM" },
+    number = { "GameFontHighlightLarge", "TEXT", "number" },
+}
+Skin.ROLES = ROLES
+
+function Skin.RoleText(parent, role, justify)
+    local r = ROLES[role] or ROLES.body
+    local fs = Skin.Text(parent, r[1], nil, justify)
+    if r[3] == "title" then
+        Skin.TitleFont(fs, Skin.TITLE_SIZE)
+        fs:SetShadowOffset(1, -1)
+    elseif r[3] == "number" then
+        fs:SetFont("Fonts\\ARIALN.TTF", Skin.NUMBER_SIZE, "")
+    elseif role == "section" and Skin.OwnFonts() then
+        -- a section title is bold, not only gold: hierarchy never by colour alone
+        local _, size, flags = fs:GetFont()
+        fs:SetFont(Skin.FONT_BOLD, size or 13, flags or "")
+    end
+    local c = Skin[r[2]]
+    fs:SetTextColor(c[1], c[2], c[3])
+    fs.role = role
+    return fs
+end
+
+-- The width a font string's text needs (the unbounded width: a label already
+-- cut short to its box still reads its full length).
+function Skin.TextWidth(fs)
+    if not fs then return 0 end
+    if fs.GetUnboundedStringWidth then return fs:GetUnboundedStringWidth() or 0 end
+    return fs:GetStringWidth() or 0
+end
+
+-- A Skin.Button as wide as its label (Portuguese runs longer), at least minW,
+-- at most maxW. Returns the width.
+function Skin.FitButton(b, minW, maxW)
+    local w = math.max(minW or 0, math.ceil(Skin.TextWidth(b.text)) + 18)
+    if maxW and w > maxW then w = maxW end
+    b:SetWidth(w)
+    return w
+end
+
+-- A Skin.Segmented with each part fitted to its label. Returns the width.
+function Skin.FitSegmented(seg, minW, h)
+    local x = 0
+    for _, b in ipairs(seg.buttons or {}) do
+        if h then b:SetHeight(h) end
+        local w = Skin.FitButton(b, minW)
+        b:ClearAllPoints()
+        b:SetPoint("LEFT", seg, "LEFT", x, 0)
+        x = x + w + 2
+    end
+    seg:SetSize(math.max(1, x - 2), h or seg:GetHeight() or Skin.ROW_S)
+    return seg:GetWidth()
+end
+
+-- What kind of control this is, for fitting: a Skin.Button, a Skin.Segmented
+-- or anything else (kept at its own width).
+local function FitKind(o)
+    if o.buttons and o.Select then return "seg" end
+    if o.text and o.SetSelected and o.SetPrimary then return "button" end
+    return nil
+end
+
+-- Calls fn when a fitted control's text changes width (a Refresh that swaps
+-- "Show" / "Hide"), so its row lays out again. Once per control.
+local function WatchText(o, fn)
+    local target = o
+    if o.buttons and o.Select then target = nil end    -- a segmented control keeps its labels
+    if not target or not target.text then return end
+    if target.layoutHooks then
+        target.layoutHooks[#target.layoutHooks + 1] = fn
+        return
+    end
+    target.layoutHooks = { fn }
+    target.fitTextW = math.ceil(Skin.TextWidth(target.text))
+    local set = target.SetText
+    target.SetText = function(self, ...)
+        set(self, ...)
+        local w = math.ceil(Skin.TextWidth(self.text))
+        if w ~= self.fitTextW then
+            self.fitTextW = w
+            for _, f in ipairs(self.layoutHooks) do f() end
+        end
+    end
+end
+
+-- Calls fn when a control is shown or hidden (the row closes the gap).
+local function WatchShown(o, fn)
+    o:HookScript("OnShow", fn)
+    o:HookScript("OnHide", fn)
+end
+
+-------------------------------------------------------------------------------
+-- Page header: the page title on the left, an optional one-line dim subtitle
+-- after it (cut with "..." when long: hover reads it), up to three action
+-- buttons on the right, a hairline under the band and a short gold accent
+-- under the title.
+--   local h = Skin.PageHeader(page, "Pulls", "Lutas", function() return text end)
+--   h:AddAction(btn [, minW])   right to left, GAP apart, fitted to their text
+--   h:SetTitle(en, pt)  h:SetSubtitle(text)  h:Refresh() (runs the subtitle function)
+--   h.bottom = Skin.CONTENT_TOP (-36): the y where the content starts
+-------------------------------------------------------------------------------
+function Skin.PageHeader(page, titleEN, titlePT, subtitle)
+    local h = CreateFrame("Frame", nil, page)
+    h:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
+    h:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, 0)
+    h:SetHeight(Skin.HEADER_H)
+    h.bottom = Skin.CONTENT_TOP
+    h.title = Skin.RoleText(h, "title")
+    h.title:SetPoint("LEFT", h, "LEFT", 0, 1)
+    h.title:SetWordWrap(false)
+    h.sub = Skin.RoleText(h, "meta")
+    h.sub:SetWordWrap(false)
+    h.subHover = Skin.HoverText(h.sub)
+    h.rule = Skin.Hairline(h, Skin.LINE, 1)
+    h.rule:SetPoint("BOTTOMLEFT", h, "BOTTOMLEFT", 0, 0)
+    h.rule:SetPoint("BOTTOMRIGHT", h, "BOTTOMRIGHT", 0, 0)
+    h.accent = Skin.Hairline(h, Skin.BEIGE, 0.6, "OVERLAY")
+    h.accent:SetPoint("BOTTOMLEFT", h, "BOTTOMLEFT", 0, 0)
+    h.actions = {}
+    h.subtitle = subtitle
+
+    function h:Layout()
+        local prev
+        for _, b in ipairs(self.actions) do
+            if b:IsShown() then
+                b:ClearAllPoints()
+                if prev then
+                    b:SetPoint("RIGHT", prev, "LEFT", -Skin.GAP, 0)
+                else
+                    b:SetPoint("RIGHT", self, "RIGHT", 0, 0)
+                end
+                prev = b
+            end
+        end
+        self.sub:ClearAllPoints()
+        self.sub:SetPoint("LEFT", self.title, "RIGHT", Skin.GAP_L, -1)
+        if prev then
+            self.sub:SetPoint("RIGHT", prev, "LEFT", -Skin.GAP_L, 0)
+        else
+            self.sub:SetPoint("RIGHT", self, "RIGHT", 0, 0)
+        end
+        self.accent:SetWidth(math.max(24, math.ceil(Skin.TextWidth(self.title)) + 8))
+    end
+    function h:SetTitle(en, pt)
+        self.title:SetText(LL(en, pt))
+        self:Layout()
+    end
+    function h:SetSubtitle(text)
+        self.sub:SetText(text or "")
+    end
+    function h:Refresh()
+        local s = self.subtitle
+        if type(s) == "function" then s = s() end
+        if type(s) == "string" then self.sub:SetText(s) end
+    end
+    function h:AddAction(b, minW)
+        self.actions[#self.actions + 1] = b
+        b:SetHeight(Skin.ROW)
+        local kind = FitKind(b)
+        local function refit()
+            if kind == "button" then Skin.FitButton(b, minW or 60, 260)
+            elseif kind == "seg" then Skin.FitSegmented(b, minW, Skin.ROW) end
+            self:Layout()
+        end
+        refit()
+        WatchText(b, refit)
+        WatchShown(b, function() self:Layout() end)
+        return b
+    end
+    h:SetTitle(titleEN or "", titlePT)
+    h:Refresh()
+    return h
+end
+
+-------------------------------------------------------------------------------
+-- Toolbar: one row of controls (ROW high) across the parent, left to right,
+-- GAP apart; a group label sits GAP_S before its controls; Spacer() opens a
+-- wider gap between groups; AddRight() fills from the right edge. Buttons and
+-- segmented controls are fitted to their text (PT included); a flex control
+-- (a search box) takes the room left over. If the row is still too wide the
+-- fitted buttons shrink evenly (their text is cut) - keep to the limits in
+-- docs/LAYOUT.md so that never happens.
+--   local tb = Skin.Toolbar(page, header)     -- or a y offset, or another toolbar
+--   tb:Label("Sort", "Ordem")  tb:Add(seg)  tb:Spacer()  tb:Add(box, { flex = true, min = 160 })
+--   tb:AddRight(btn)  tb:Layout()   tb.bottom: the y under it (with GAP)
+-- anchorBelow: anything with .bottom (a page header, a toolbar) or a number
+-- (y from the parent's top); any other frame: the toolbar sits GAP below it.
+-------------------------------------------------------------------------------
+function Skin.Toolbar(parent, anchorBelow)
+    local tb = CreateFrame("Frame", nil, parent)
+    local top
+    if type(anchorBelow) == "number" then
+        top = anchorBelow
+    elseif type(anchorBelow) == "table" and anchorBelow.bottom then
+        top = anchorBelow.bottom
+    end
+    if top then
+        tb:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, top)
+        tb:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, top)
+        tb.top = top
+        tb.bottom = top - Skin.ROW - Skin.GAP
+    elseif type(anchorBelow) == "table" then
+        tb:SetPoint("TOPLEFT", anchorBelow, "BOTTOMLEFT", 0, -Skin.GAP)
+        tb:SetPoint("TOPRIGHT", anchorBelow, "BOTTOMRIGHT", 0, -Skin.GAP)
+    else
+        tb:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+        tb:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
+        tb.top = 0
+        tb.bottom = -Skin.ROW - Skin.GAP
+    end
+    tb:SetHeight(Skin.ROW)
+    tb.left, tb.right = {}, {}
+
+    local function Item(list, obj, kind, opts)
+        opts = opts or {}
+        local it = { obj = obj, kind = kind, min = opts.min, flex = opts.flex, fit = (kind == "control" and not opts.fixed) and FitKind(obj) or nil }
+        list[#list + 1] = it
+        if kind == "control" then
+            if it.fit == "button" then obj:SetHeight(Skin.ROW) end
+            WatchText(obj, function() tb:Layout() end)
+            WatchShown(obj, function() tb:Layout() end)
+        end
+        tb:Layout()
+        return obj
+    end
+    function tb:Label(en, pt)
+        local fs = Skin.RoleText(self, "label")
+        fs:SetWordWrap(false)
+        fs:SetText(LL(en, pt))
+        return Item(self.left, fs, "label")
+    end
+    function tb:Add(control, opts) return Item(self.left, control, "control", opts) end
+    function tb:AddRight(control, opts) return Item(self.right, control, "control", opts) end
+    function tb:Spacer(px)
+        self.left[#self.left + 1] = { kind = "spacer", w = px or Skin.GAP_L }
+        self:Layout()
+    end
+
+    -- natural width of an item (fits buttons as a side effect)
+    local function Natural(it)
+        if it.kind == "spacer" then return it.w end
+        local o = it.obj
+        if it.kind == "label" then return math.ceil(Skin.TextWidth(o)) end
+        if it.flex then return it.min or 120 end
+        if it.fit == "button" then return Skin.FitButton(o, it.min or 48) end
+        if it.fit == "seg" then return Skin.FitSegmented(o, it.min, Skin.ROW) end
+        return math.max(it.min or 0, math.floor((o:GetWidth() or 0) + 0.5))
+    end
+    local function Shown(it)
+        return it.kind == "spacer" or it.obj:IsShown()
+    end
+    -- widths and the gaps between them, for one side
+    local function Measure(list)
+        local total, prevKind, n, ws = 0, nil, 0, {}
+        for i, it in ipairs(list) do
+            if Shown(it) then
+                local w = Natural(it)
+                ws[i] = w
+                if it.kind ~= "spacer" and prevKind and prevKind ~= "spacer" then
+                    total = total + (prevKind == "label" and Skin.GAP_S or Skin.GAP)
+                end
+                total = total + w
+                prevKind = it.kind
+                n = n + 1
+            end
+        end
+        return total, ws, n
+    end
+
+    function tb:Layout()
+        if self.inLayout then return end
+        self.inLayout = true
+        local W = self:GetWidth() or 0
+        if W < 10 then W = 834 end           -- not sized yet: the smallest page
+        local lw, lws, ln = Measure(self.left)
+        local rw, rws, rn = Measure(self.right)
+        local free = W - lw - rw - ((ln > 0 and rn > 0) and Skin.GAP or 0)
+        -- flex controls share the room left over
+        local flex = 0
+        for _, it in ipairs(self.left) do if it.flex and Shown(it) then flex = flex + 1 end end
+        for _, it in ipairs(self.right) do if it.flex and Shown(it) then flex = flex + 1 end end
+        local extra = (flex > 0 and free > 0) and math.floor(free / flex) or 0
+        -- still too wide: fitted buttons shrink evenly (never below 36 px)
+        local k = 1
+        if free < 0 then
+            local fitted = 0
+            for _, list in ipairs({ self.left, self.right }) do
+                for _, it in ipairs(list) do
+                    if it.fit == "button" and Shown(it) then fitted = fitted + it.obj:GetWidth() end
+                end
+            end
+            if fitted > 0 then k = math.max(0.5, (fitted + free) / fitted) end
+        end
+        local function Place(list, ws, fromRight)
+            local x, prevKind = 0, nil
+            for i, it in ipairs(list) do
+                if Shown(it) then
+                    local w = ws[i]
+                    if it.flex then w = w + extra end
+                    if it.fit == "button" and k < 1 then w = math.max(36, math.floor(w * k)) end
+                    if it.kind ~= "spacer" and prevKind and prevKind ~= "spacer" then
+                        x = x + (prevKind == "label" and Skin.GAP_S or Skin.GAP)
+                    end
+                    if it.kind ~= "spacer" then
+                        local o = it.obj
+                        if it.flex or (it.fit == "button" and k < 1) then o:SetWidth(w) end
+                        o:ClearAllPoints()
+                        if fromRight then
+                            o:SetPoint("RIGHT", self, "RIGHT", -x, 0)
+                        else
+                            o:SetPoint("LEFT", self, "LEFT", x, 0)
+                        end
+                    end
+                    x = x + w
+                    prevKind = it.kind
+                end
+            end
+        end
+        Place(self.left, lws, false)
+        Place(self.right, rws, true)
+        self.inLayout = nil
+    end
+    tb:SetScript("OnSizeChanged", function(self) self:Layout() end)
+    return tb
+end
+
+-------------------------------------------------------------------------------
+-- Section: a framed card (the Inset look) with a small gold title on the
+-- left of a title band, an optional dim note (a count) and up to two small
+-- action buttons on its right, and s.content: the area inside, PAD from the
+-- edges. With no title, the content starts PAD from the top.
+--   local s = Skin.Section(page, "Fights", "Lutas" [, { flourish = true, padBottom = n }])
+--   s:SetPoint(...)  s:SetTitle(en, pt)  s:SetNote(text)  s:AddAction(btn)
+--   s:TakeFooter(list)  -- a Skin.List's "1-12 of 40" moves into the title band
+-------------------------------------------------------------------------------
+function Skin.Section(parent, titleEN, titlePT, opts)
+    opts = opts or {}
+    local s = Skin.Inset(parent)
+    -- the gilded flourish hangs above the top edge: only where asked (it
+    -- would sit on the toolbar above a section)
+    if s.flourish and not opts.flourish then s.flourish:SetAlpha(0) end
+    local titled = titleEN ~= nil
+    s.headH = titled and Skin.SECTION_HEAD or Skin.PAD
+    local mid = -Skin.SECTION_HEAD / 2
+    s.title = Skin.RoleText(s, "section")
+    s.title:SetPoint("LEFT", s, "TOPLEFT", Skin.PAD, mid)
+    s.title:SetWordWrap(false)
+    s.title:SetShown(titled)
+    s.note = Skin.RoleText(s, "meta", "RIGHT")
+    s.note:SetWordWrap(false)
+    s.noteHover = Skin.HoverText(s.note)
+    s.actions = {}
+    s.content = CreateFrame("Frame", nil, s)
+    s.content:SetPoint("TOPLEFT", s, "TOPLEFT", Skin.PAD, -s.headH)
+    s.content:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", -Skin.PAD, opts.padBottom or Skin.PAD)
+
+    function s:Layout()
+        local prev
+        for _, b in ipairs(self.actions) do
+            if b:IsShown() then
+                b:ClearAllPoints()
+                if prev then
+                    b:SetPoint("RIGHT", prev, "LEFT", -Skin.GAP_S, 0)
+                else
+                    b:SetPoint("RIGHT", self, "TOPRIGHT", -Skin.PAD, mid)
+                end
+                prev = b
+            end
+        end
+        if self.footerList then
+            local f = self.footerList.footer
+            f:ClearAllPoints()
+            if prev then
+                f:SetPoint("RIGHT", prev, "LEFT", -Skin.GAP, 0)
+            else
+                f:SetPoint("RIGHT", self, "TOPRIGHT", -Skin.PAD, mid)
+            end
+            prev = f
+        end
+        self.note:ClearAllPoints()
+        if prev then
+            self.note:SetPoint("RIGHT", prev, "LEFT", -Skin.GAP, 0)
+        else
+            self.note:SetPoint("RIGHT", self, "TOPRIGHT", -Skin.PAD, mid)
+        end
+        if self.title:IsShown() then
+            self.note:SetPoint("LEFT", self.title, "RIGHT", Skin.GAP_L, 0)
+        else
+            self.note:SetPoint("LEFT", self, "TOPLEFT", Skin.PAD, mid)
+        end
+    end
+    function s:SetTitle(en, pt)
+        self.title:SetText(LL(en, pt))
+        self:Layout()
+    end
+    function s:SetNote(text)
+        self.note:SetText(text or "")
+    end
+    function s:AddAction(b, minW)
+        self.actions[#self.actions + 1] = b
+        b:SetHeight(Skin.ROW_S)
+        local kind = FitKind(b)
+        local function refit()
+            if kind == "button" then Skin.FitButton(b, minW or 48, 200)
+            elseif kind == "seg" then Skin.FitSegmented(b, minW, Skin.ROW_S) end
+            self:Layout()
+        end
+        refit()
+        WatchText(b, refit)
+        WatchShown(b, function() self:Layout() end)
+        return b
+    end
+    function s:TakeFooter(list)
+        self.footerList = list
+        list.footer:SetParent(self)
+        self:Layout()
+    end
+    if titled then s:SetTitle(titleEN, titlePT) else s:Layout() end
+    return s
+end
+
+-------------------------------------------------------------------------------
+-- Columns: split a width into fixed and flexible columns, so a header and its
+-- list rows (or the page's panes) line up. spec: numbers are fixed widths,
+-- "*" is a flexible column (or { flex = 2, min = 120 }); spec.gap (GAP),
+-- spec.inset (0) on both sides, spec.width: the width to assume before the
+-- parent has one (834).
+--   local cols = Skin.Columns(page, { 300, "*", gap = 12 })
+--   cols:Place(frame, 1, -36, 0)        -- TOPLEFT at column 1, y -36; bottom 0 from the foot
+--   cols:Place(frame, 1, -36, 0, 2)     -- spans columns 1 to 2
+--   cols:X(i)  cols:W(i)  cols:R(i)     -- left x, width, distance from the right edge
+-- With a parent, placed frames follow its width. With parent nil it is pure
+-- math: cols:Layout(rowWidth) then read X / W / R (list rows).
+-------------------------------------------------------------------------------
+function Skin.Columns(parent, spec)
+    local c = { parent = parent, gap = spec.gap or Skin.GAP, inset = spec.inset or 0,
+        fallback = spec.width or 834, cols = {}, placed = {}, total = 0 }
+    for i, v in ipairs(spec) do
+        if type(v) == "number" then
+            c.cols[i] = { fixed = v }
+        elseif type(v) == "table" then
+            c.cols[i] = { fixed = v.w, flex = (not v.w) and (v.flex or 1) or nil, min = v.min }
+        else
+            c.cols[i] = { flex = 1 }
+        end
+    end
+    function c:Layout(total)
+        total = total or (self.parent and self.parent:GetWidth()) or 0
+        if total < 10 then total = self.fallback end
+        self.total = total
+        local n, fixed, weight = #self.cols, 0, 0
+        for _, col in ipairs(self.cols) do
+            if col.flex then weight = weight + col.flex else fixed = fixed + (col.fixed or 0) end
+        end
+        local free = total - 2 * self.inset - fixed - math.max(0, n - 1) * self.gap
+        local used, last = 0, nil
+        for _, col in ipairs(self.cols) do
+            if col.flex then
+                col.w = math.max(col.min or 0, math.floor(free * col.flex / weight))
+                used = used + col.w
+                last = col
+            else
+                col.w = col.fixed or 0
+            end
+        end
+        if last and free - used > 0 then last.w = last.w + (free - used) end     -- rounding
+        local x = self.inset
+        for _, col in ipairs(self.cols) do
+            col.x = x
+            col.r = total - x - col.w
+            x = x + col.w + self.gap
+        end
+        if self.parent then
+            for _, p in ipairs(self.placed) do self:Apply(p) end
+        end
+        return self
+    end
+    function c:X(i) return self.cols[i] and self.cols[i].x or 0 end
+    function c:W(i) return self.cols[i] and self.cols[i].w or 0 end
+    function c:R(i) return self.cols[i] and self.cols[i].r or 0 end
+    function c:Apply(p)
+        local a, b = self.cols[p.i], self.cols[p.last or p.i]
+        if not (a and b) then return end
+        local r = p.region
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", self.parent, "TOPLEFT", a.x, p.top or 0)
+        if p.bottom then r:SetPoint("BOTTOMLEFT", self.parent, "BOTTOMLEFT", a.x, p.bottom) end
+        r:SetWidth(b.x + b.w - a.x)
+    end
+    function c:Place(region, i, top, bottom, last)
+        local p = { region = region, i = i, top = top, bottom = bottom, last = last }
+        self.placed[#self.placed + 1] = p
+        if self.parent then self:Apply(p) end
+        return region
+    end
+    if parent then
+        -- its own watcher: a tab's SetScript("OnSizeChanged") can't drop it
+        local w = CreateFrame("Frame", nil, parent)
+        w:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+        w:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
+        w:SetHeight(1)
+        w:SetScript("OnSizeChanged", function(_, width) c:Layout(width) end)
+        c.watcher = w
+    end
+    c:Layout()
+    return c
+end
+
+-------------------------------------------------------------------------------
+-- Empty state: centred in its parent, an optional icon, a gold title, a dim
+-- text that says what goes here and how to get it, and up to three buttons
+-- (the first may be the page's primary action).
+--   local e = Skin.EmptyState(list, "No fights saved yet.", "Nenhuma luta...", {
+--       { "Open Dungeons", "Abrir Masmorras", function() ... end, "tip en", "tip pt", primary = true } })
+--   e:SetTitle(en, pt)  e:Set(textEN, textPT)  e:SetIcon(texture)  e:SetShown(v)
+-------------------------------------------------------------------------------
+function Skin.EmptyState(parent, textEN, textPT, buttons)
+    local e = CreateFrame("Frame", nil, parent)
+    e:SetPoint("CENTER", parent, "CENTER", 0, 0)
+    e:SetSize(Skin.EMPTY_W, 40)
+    e.icon = e:CreateTexture(nil, "ARTWORK")
+    e.icon:SetSize(32, 32)
+    e.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    e.icon:Hide()
+    e.title = Skin.RoleText(e, "section", "CENTER")
+    e.text = Skin.RoleText(e, "body", "CENTER")
+    e.text:SetTextColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3])
+    e.text:SetWordWrap(true)
+    e.buttons = {}
+    for i, d in ipairs(buttons or {}) do
+        local b = Skin.Button(e, LL(d[1], d[2]), 80, Skin.ROW, d[3], d[4] and LL(d[4], d[5]) or nil)
+        if d.primary then b:SetPrimary(true) end
+        e.buttons[i] = b
+    end
+    function e:Relayout()
+        local pw = parent:GetWidth() or 0
+        local w = (pw > 10) and math.min(Skin.EMPTY_W, pw - 2 * Skin.PAD) or Skin.EMPTY_W
+        self:SetWidth(w)
+        self.title:SetWidth(w)
+        self.text:SetWidth(w)
+        local y = 0
+        if self.icon:IsShown() then
+            self.icon:ClearAllPoints()
+            self.icon:SetPoint("TOP", self, "TOP", 0, y)
+            y = y - 32 - Skin.GAP
+        end
+        if (self.title:GetText() or "") ~= "" then
+            self.title:ClearAllPoints()
+            self.title:SetPoint("TOP", self, "TOP", 0, y)
+            y = y - math.ceil(self.title:GetStringHeight() or 14) - Skin.GAP_S
+        end
+        self.text:ClearAllPoints()
+        self.text:SetPoint("TOP", self, "TOP", 0, y)
+        y = y - math.ceil(self.text:GetStringHeight() or 14)
+        local total, shown = 0, 0
+        for _, b in ipairs(self.buttons) do
+            if b:IsShown() then
+                total = total + Skin.FitButton(b, 80, 240)
+                shown = shown + 1
+            end
+        end
+        if shown > 0 then
+            total = total + (shown - 1) * Skin.GAP
+            y = y - Skin.GAP_L
+            local x = -math.floor(total / 2)
+            for _, b in ipairs(self.buttons) do
+                if b:IsShown() then
+                    b:ClearAllPoints()
+                    b:SetPoint("TOPLEFT", self, "TOP", x, y)
+                    x = x + b:GetWidth() + Skin.GAP
+                end
+            end
+            y = y - Skin.ROW
+        end
+        self:SetHeight(math.max(1, -y))
+    end
+    function e:SetTitle(en, pt)
+        self.title:SetText(en and LL(en, pt) or "")
+        self:Relayout()
+    end
+    function e:Set(en, pt)
+        self.text:SetText(en and LL(en, pt) or "")
+        self:Relayout()
+    end
+    function e:SetIcon(tex)
+        self.icon:SetTexture(tex)
+        self.icon:SetShown(tex ~= nil)
+        self:Relayout()
+    end
+    e:SetScript("OnShow", function(self) self:Relayout() end)
+    for _, b in ipairs(e.buttons) do WatchShown(b, function() e:Relayout() end) end
+    e.text:SetText(textEN and LL(textEN, textPT) or "")
+    e:Relayout()
+    return e
+end
+
+-------------------------------------------------------------------------------
+-- Small shared pieces.
+-------------------------------------------------------------------------------
+-- A headline number over a one-line dim label (Buffs, Pulls, Home). tip: a
+-- string, or a function(self) that fills GameTooltip (already owned).
+function Skin.Stat(parent, labelEN, labelPT, w, tip)
+    local s = CreateFrame("Frame", nil, parent)
+    w = w or 120
+    s:SetSize(w, 40)
+    s.v = Skin.RoleText(s, "number")
+    s.v:SetPoint("TOPLEFT", s, "TOPLEFT", 0, 0)
+    s.l = Skin.RoleText(s, "hint")
+    s.l:SetPoint("TOPLEFT", s, "TOPLEFT", 0, -26)
+    s.l:SetWidth(w)
+    s.l:SetWordWrap(false)
+    s.l:SetText(LL(labelEN, labelPT))
+    s.base = LL(labelEN, labelPT)
+    s.tip = tip
+    s:EnableMouse(true)
+    s:SetScript("OnEnter", function(self)
+        local t = self.tip
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+        if type(t) == "function" then
+            t(self)
+        else
+            GameTooltip:SetText(t or self.l:GetText() or "", 1, 1, 1, 1, true)
+        end
+        GameTooltip:Show()
+    end)
+    s:SetScript("OnLeave", GameTooltip_Hide)
+    return s
+end
+
+-- One dim line of how to use a list ("Click: ... - Shift-click: ..."), cut
+-- with "..." when long: hover reads it all.
+function Skin.HintLine(parent, en, pt)
+    local fs = Skin.RoleText(parent, "hint")
+    fs:SetWordWrap(false)
+    fs:SetText(LL(en, pt))
+    fs.hover = Skin.HoverText(fs)
+    return fs
+end
+
+-- The last line of a row's tooltip: what a click does, in one quiet colour.
+function Skin.AddClickHint(tooltip, en, pt)
+    tooltip:AddLine(LL(en, pt), 0.70, 0.70, 0.70, true)
+end

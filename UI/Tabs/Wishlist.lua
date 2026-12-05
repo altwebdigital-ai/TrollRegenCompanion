@@ -93,57 +93,75 @@ local function CountText(n)
     return string.format(L2("%d item%s", "%d ite%s"), n, L2(n == 1 and "" or "s", n == 1 and "m" or "ns"))
 end
 
-local function BuildWishlist(page)
-    local title = Skin.Text(page, "GameFontNormalLarge")
-    title:SetPoint("TOPLEFT", 8, -4)
-    title:SetText(L2("Wishlist", "Lista de desejos"))
+-------------------------------------------------------------------------------
+-- (2.5.0) Layout on the shared system (docs/LAYOUT.md). Arithmetic on the
+-- smallest page, 834 x 584:
+--   header 28 + 8: title, "3 of 12 obtained" and a 120 x 6 progress bar after it    y 0 .. -36
+--   toolbar 22 + 8: Group [By slot | By source], [Hide obtained] at the right       -36 .. -66
+--     PT: "Agrupar" ~50 + 4 + seg ~180 + [Esconder obtidos] ~110 = ~344 of 834
+--   list -66 .. -22 = 496 tall: rows 44 -> (496 + 4) / 48 = 10 rows
+--   hint line 14 at the foot (8 under the list), the list's "1-10 of 40" at its right
+--   a row's right side, Columns { "*", 90, 64, 76 } gap 8 inset 8 (fixed columns,
+--   so their distance from the row's right edge never changes):
+--     price + status 90 (R 164) | Farm / Stop / Map 64 (R 92) | Wowhead 76 (R 8)
+-------------------------------------------------------------------------------
+local HINT_H = 14
+local LIST_BOTTOM = HINT_H + Skin.GAP          -- 22
+local ROWC = Skin.Columns(nil, { "*", 90, 64, 76, gap = Skin.GAP, inset = Skin.GAP }):Layout(834)
+local PROG_W, PROG_H = 120, 6
 
-    -- how the list is grouped (top right)
+local function HintText()
+    local t = L2("Star items anywhere to add them.  Click: open the AH deal  -  Shift-click: link  -  Ctrl-click: try on  -  Right-click: remove  -  Farm: its boss becomes your target  -  Map: the quest's zone",
+        "Marque itens com a estrela em qualquer lugar.  Clique: abrir o negócio na AH  -  Shift + clique: link  -  Ctrl + clique: provar  -  Botão direito: remover  -  Farmar: o chefe vira seu alvo  -  Mapa: a zona da missão")
+    -- (1.9.4) one quiet note, not per row: prices need Spirit Watch
+    if not _G.SpiritWatch then t = t .. L2("   /   Price: Spirit Watch is off", "   /   Preço: Spirit Watch desligado") end
+    return t
+end
+
+local function BuildWishlist(page)
+    local h = Skin.PageHeader(page, "Wishlist", "Lista de desejos")
+    page.header = h
+    -- progress: a thin bar right after "3 of 12 obtained" (placed in Refresh,
+    -- when the text's width is known)
+    page.prog = CreateFrame("StatusBar", nil, h)
+    page.prog:SetSize(PROG_W, PROG_H)
+    page.prog:SetStatusBarTexture(Skin.FLAT)
+    page.prog:SetStatusBarColor(Skin.ACCENT[1], Skin.ACCENT[2], Skin.ACCENT[3], 0.95)
+    page.prog:SetMinMaxValues(0, 1)
+    page.progBg = Skin.Fill(page.prog, Skin.LINE[1], Skin.LINE[2], Skin.LINE[3], 1, "BACKGROUND")
+    page.progBg:SetPoint("TOPLEFT", page.prog, "TOPLEFT", -1, 1)
+    page.progBg:SetPoint("BOTTOMRIGHT", page.prog, "BOTTOMRIGHT", 1, -1)
+    page.progIn = Skin.Fill(page.prog, 0, 0, 0, 0.55, "BORDER")
+    page.progIn:SetAllPoints(page.prog)
+
+    -- toolbar: how the list is grouped; hide what you already have
+    local tb = Skin.Toolbar(page, h)
+    page.toolbar = tb
+    page.groupLabel = tb:Label("Group", "Agrupar")
     page.view = Skin.Segmented(page, {
         { "slot", L2("By slot", "Por posição"), L2("Group the list by equipment slot, in character-sheet order.",
             "Agrupa a lista por posição do equipamento, na ordem da ficha do personagem.") },
         { "source", L2("By source", "Por fonte"), L2("Group the list by where it comes from: auction house, boss drops, quests, reputation, crafting, vendors.",
             "Agrupa a lista pela origem: leilão, drops de chefes, missões, reputação, craft, vendedores.") },
-    }, 112, function(k)
+    }, 100, function(k)
         TRM.db.wishGroup = k
         page.list.offset = 0
         TRM:RefreshBook()
     end)
-    page.view:SetPoint("TOPRIGHT", page, "TOPRIGHT", -8, -4)
-
-    -- progress: a thin bar and "3 of 12 obtained"
-    page.progBg = Skin.Fill(page, Skin.LINE[1], Skin.LINE[2], Skin.LINE[3], 1, "BACKGROUND")
-    page.prog = CreateFrame("StatusBar", nil, page)
-    page.prog:SetSize(160, 8)
-    page.prog:SetPoint("TOPLEFT", 8, -32)
-    page.prog:SetStatusBarTexture(Skin.FLAT)
-    page.prog:SetStatusBarColor(0.42, 0.88, 0.54, 0.95)
-    page.prog:SetMinMaxValues(0, 1)
-    page.progBg:SetPoint("TOPLEFT", page.prog, "TOPLEFT", -1, 1)
-    page.progBg:SetPoint("BOTTOMRIGHT", page.prog, "BOTTOMRIGHT", 1, -1)
-    page.progIn = Skin.Fill(page, 0, 0, 0, 0.55, "BORDER")
-    page.progIn:SetAllPoints(page.prog)
-    page.progText = Skin.Text(page, "GameFontHighlightSmall")
-    page.progText:SetPoint("LEFT", page.prog, "RIGHT", 8, 0)
-    page.progText:SetWordWrap(false)
-    page.progText:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
-
-    -- one line of how to use it; hover for all of it
-    page.hint = Skin.Text(page, "GameFontHighlightSmall")
-    page.hint:SetPoint("TOPLEFT", 8, -48)
-    page.hint:SetPoint("RIGHT", page, "RIGHT", -8, 0)
-    page.hint:SetHeight(14)
-    page.hint:SetWordWrap(false)
-    page.hint:SetTextColor(0.75, 0.70, 0.58)
-    page.hint:SetText(L2("Star items anywhere (or right-click a row to remove).  Ctrl-click: try on.  Shift-click: link.  Farm: the boss becomes your target.  Map: the quest's zone.",
-        "Marque itens em qualquer lugar (ou clique direito na linha para remover).  Ctrl-clique: experimentar.  Shift-clique: link.  Farmar: o chefe vira seu alvo.  Mapa: a zona da missão."))
-    Skin.HoverText(page.hint)
+    tb:Add(page.view)
+    -- the same switch as the "Obtained" group's own header row
+    page.hideBtn = Skin.Button(page, L2("Hide obtained", "Esconder obtidos"), 60, Skin.ROW, function()
+        TRM.db.wishHideDone = not TRM.db.wishHideDone
+        TRM:RefreshBook()
+    end, L2("Hide or show the items you already have (the Obtained group at the bottom)",
+        "Esconde ou mostra os itens que você já tem (o grupo Obtidos no fim)"))
+    tb:AddRight(page.hideBtn)
 
     page.list = Skin.List(page, 44, 10, function(parent)
         local r = Skin.ItemRow(parent, 44)
         r.hl:SetVertexColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 0.12)     -- (2.4.0) clearer hover
         -- Farm (boss drop), Stop (you are farming it) or Map (quest reward: opens its zone)
-        r.go = Skin.Button(r.fg, L2("Farm", "Farmar"), 64, 22, function(btn)
+        r.go = Skin.Button(r.fg, L2("Farm", "Farmar"), ROWC:W(3), Skin.ROW_S, function(btn)
             if btn.stop then
                 TRM.Wish:StopFarm()
             elseif btn.quest then
@@ -152,7 +170,7 @@ local function BuildWishlist(page)
                 TRM.Wish:Farm(btn.id)
             end
         end)
-        r.go:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+        r.go:SetPoint("RIGHT", r, "RIGHT", -ROWC:R(3), 0)
         r.go:HookScript("OnEnter", function(btn)
             GameTooltip:SetOwner(btn, "ANCHOR_TOP")
             GameTooltip:SetText(btn.stop and L2("Stop farming: clears your farm target", "Parar de farmar: limpa o seu alvo de farm")
@@ -162,10 +180,10 @@ local function BuildWishlist(page)
         end)
         r.go:HookScript("OnLeave", GameTooltip_Hide)
         -- Wowhead: the quest's page, to read player comments and tips
-        r.web = Skin.Button(r.fg, "Wowhead", 76, 22, function(btn)
+        r.web = Skin.Button(r.fg, "Wowhead", ROWC:W(4), Skin.ROW_S, function(btn)
             if btn.quest then ShowLink(TRM.Quest.WowheadURL(btn.quest), btn) end
         end)
-        r.web:SetPoint("RIGHT", r.go, "LEFT", -4, 0)
+        r.web:SetPoint("RIGHT", r, "RIGHT", -ROWC:R(4), 0)
         r.web:HookScript("OnEnter", function(btn)
             GameTooltip:SetOwner(btn, "ANCHOR_TOP")
             GameTooltip:SetText(L2("The quest on Wowhead (copy the link): player comments and tips. Classic data - WoW Forever can differ.",
@@ -173,10 +191,11 @@ local function BuildWishlist(page)
             GameTooltip:Show()
         end)
         r.web:HookScript("OnLeave", GameTooltip_Hide)
+        -- price over its status, right-aligned in their column
         r.right:ClearAllPoints()
-        r.right:SetPoint("TOPRIGHT", r.web, "TOPLEFT", -8, 0)
+        r.right:SetPoint("TOPRIGHT", r, "TOPRIGHT", -ROWC:R(2), -6)
         r.right2:ClearAllPoints()
-        r.right2:SetPoint("BOTTOMRIGHT", r.web, "BOTTOMLEFT", -8, -2)
+        r.right2:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -ROWC:R(2), 6)
         r:SetScript("OnClick", function(self, button)
             if self.foldKey then
                 -- the "Obtained" header folds and unfolds its group
@@ -194,8 +213,9 @@ local function BuildWishlist(page)
         r:SetScript("OnEnter", function(self)
             if self.foldKey then
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(TRM.db.wishHideDone and L2("Click: show the items you already have", "Clique: mostrar os itens que você já tem")
-                    or L2("Click: hide the items you already have", "Clique: esconder os itens que você já tem"), 1, 1, 1, 1, true)
+                GameTooltip:SetText(L2("Obtained", "Obtidos"), 1, 0.82, 0)
+                Skin.AddClickHint(GameTooltip, TRM.db.wishHideDone and "Click: show the items you already have" or "Click: hide the items you already have",
+                    TRM.db.wishHideDone and "Clique: mostrar os itens que você já tem" or "Clique: esconder os itens que você já tem")
                 GameTooltip:Show()
                 return
             end
@@ -213,12 +233,6 @@ local function BuildWishlist(page)
                 GameTooltip:AddLine(" ")
                 GameTooltip:AddLine(self.where, 0.86, 0.79, 0.63, true)
             end
-            if self.deal then
-                GameTooltip:AddLine(L2("Click: open the deal in Spirit Watch", "Clique: abrir o negócio no Spirit Watch"), 0.5, 0.88, 0.6)
-            end
-            if self.gotId then
-                GameTooltip:AddLine(L2("Shift+right-click: still need it", "Shift + clique direito: ainda preciso"), 0.5, 0.88, 0.6)
-            end
             -- the quest behind it and its zone ((2.2.0) TRC's item database:
             -- no giver, level or objectives there)
             local q = self.quest
@@ -230,8 +244,16 @@ local function BuildWishlist(page)
                 GameTooltip:AddLine(" ")
                 GameTooltip:AddLine(L2("Quest data: TRC's item database (wowsims)", "Dados de missões: banco de itens do TRC (wowsims)"), 0.5, 0.5, 0.5)
             end
+            -- what a click does, in the shared order
+            local hint = {}
+            if self.deal then hint[#hint + 1] = L2("Click: open the deal in Spirit Watch", "Clique: abrir o negócio no Spirit Watch") end
+            hint[#hint + 1] = L2("Shift-click: link", "Shift + clique: link")
+            hint[#hint + 1] = L2("Ctrl-click: try on", "Ctrl + clique: provar")
+            hint[#hint + 1] = L2("Right-click: remove", "Botão direito: remover")
+            if self.gotId then hint[#hint + 1] = L2("Shift + right-click: still need it", "Shift + botão direito: ainda preciso") end
+            local text = table.concat(hint, "  -  ")
             GameTooltip:AddLine(" ")
-            GameTooltip:AddLine(L2("Ctrl-click: try on  -  Shift-click: link  -  Right-click: remove", "Ctrl-clique: experimentar  -  Shift-clique: link  -  Clique direito: remover"), 0.7, 0.7, 0.7, true)
+            Skin.AddClickHint(GameTooltip, text, text)
             GameTooltip:Show()
         end)
         r:SetScript("OnLeave", GameTooltip_Hide)
@@ -273,8 +295,8 @@ local function BuildWishlist(page)
             r.go:Hide()
             r.web:Hide()
             r.left:ClearAllPoints()
-            r.left:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 8, 8)
-            r.left:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+            r.left:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", Skin.GAP, Skin.GAP)
+            r.left:SetPoint("RIGHT", r, "RIGHT", -Skin.GAP, 0)
             local mark = e.fold and (e.folded and "[+]  " or "[-]  ") or ""
             r.left:SetText(string.format("%s%s%s|r  |cffa09d97%s|r", Skin.HEX.accent, mark, e.label or "", CountText(e.n)))
             r.light:SetShown(false)
@@ -291,7 +313,7 @@ local function BuildWishlist(page)
         local done = e.state ~= nil
         r.left:ClearAllPoints()
         r.left:SetPoint("TOPLEFT", r, "TOPLEFT", 7 + (44 - 12) + 9, -6)
-        r.left:SetPoint("RIGHT", r.right, "LEFT", -8, 0)
+        r.left:SetPoint("RIGHT", r.right, "LEFT", -Skin.GAP, 0)
         local name, link, quality, iLevel, reqLevel, _, _, _, _, icon = TRM.API.GetItemInfo(e.id)
         if not name then
             BK.WaitItem(e.id)
@@ -309,9 +331,9 @@ local function BuildWishlist(page)
         r.icon:SetDesaturated(done)
         local hex, qr, qg, qb = "ffffffff", 1, 1, 1
         if quality and TRM.API.GetItemQualityColor then
-            local cr, cg, cb, h = TRM.API.GetItemQualityColor(quality)
+            local cr, cg, cb, hx = TRM.API.GetItemQualityColor(quality)
             if cr then qr, qg, qb = cr, cg, cb end
-            hex = h or hex
+            hex = hx or hex
         end
         r.iconBorder:SetVertexColor(qr, qg, qb, done and 0.5 or 1)
         if done then
@@ -362,6 +384,7 @@ local function BuildWishlist(page)
             r:SetBackdropBorderColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 0.7)
         end
         -- one button: Stop (this is your farm target), Farm (a boss drops it) or Map (a quest reward)
+        -- each in its own column, so the buttons line up from row to row
         local stop = farming and boss ~= nil
         r.go.id = e.id
         r.go.stop = stop
@@ -370,42 +393,26 @@ local function BuildWishlist(page)
         r.go:SetShown(not done and (boss ~= nil or (quest ~= nil and quest.zoneId ~= nil)))
         r.web.quest = quest
         r.web:SetShown(not done and quest ~= nil)
-        -- price and status sit right beside the last visible button (no gap
-        -- where a hidden button would be)
-        local anchor = (r.web:IsShown() and r.web) or (r.go:IsShown() and r.go) or nil
-        r.right:ClearAllPoints()
-        r.right2:ClearAllPoints()
-        if anchor then
-            r.right:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -8, 0)
-            r.right2:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMLEFT", -8, -2)
-        else
-            r.right:SetPoint("TOPRIGHT", r, "TOPRIGHT", -8, -6)
-            r.right2:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -8, 6)
-        end
     end)
-    page.list:SetPoint("TOPLEFT", 4, -68)
-    page.list:SetPoint("BOTTOMRIGHT", -4, 24)
-    -- (1.9.4) one quiet note, not per row: prices need Spirit Watch
-    page.swNote = Skin.Text(page, "GameFontDisableSmall")
-    page.swNote:SetPoint("BOTTOMLEFT", 8, 4)
-    page.swNote:SetText(L2("Price: Spirit Watch is off", "Preço: Spirit Watch desligado"))
+    page.list:SetPoint("TOPLEFT", page, "TOPLEFT", 0, tb.bottom)
+    page.list:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, LIST_BOTTOM)
+    -- "1-10 of 40" on the foot line, at the right; the hint takes the rest
+    page.list.footer:ClearAllPoints()
+    page.list.footer:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
+    page.hint = Skin.HintLine(page, "", "")
+    page.hint:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 0)
+    page.hint:SetPoint("BOTTOMRIGHT", page.list.footer, "BOTTOMLEFT", -Skin.GAP_L, 0)
+    page.hint:SetHeight(HINT_H)
 
-    -- (2.4.0) the empty state says how to fill the list
-    page.emptyTitle = Skin.Text(page, "GameFontNormalLarge", nil, "CENTER")
-    page.emptyTitle:SetPoint("CENTER", 0, 56)
-    page.emptyTitle:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
-    page.emptyTitle:SetText(L2("Your wishlist is empty", "Sua lista de desejos está vazia"))
-    page.empty = Skin.Text(page, "GameFontHighlight", nil, "CENTER")
-    page.empty:SetPoint("TOP", page.emptyTitle, "BOTTOM", 0, -12)
-    page.empty:SetWidth(480)
-    page.empty:SetWordWrap(true)
-    page.empty:SetTextColor(0.85, 0.79, 0.65)
-    page.empty:SetText(L2("Click the star on an item in Gear finder, BiS Set, Dungeons or Easy upgrades, or right-click its row, to add it here. Then this tab shows where it comes from, its price, and ticks it off when you get it.",
-        "Clique na estrela de um item em Achar equipamento, Melhor conjunto, Masmorras ou Melhorias fáceis, ou clique com o botão direito na linha, para adicioná-lo aqui. Esta aba mostra de onde ele vem, o preço, e o marca quando você o consegue."))
-    page.emptyBtn = Skin.Button(page, L2("Find Spirit gear", "Achar equipamento de Espírito"), 220, 24, function() TRM:OpenBook("gear") end)
-    page.emptyBtn:SetPoint("TOPRIGHT", page.empty, "BOTTOM", -4, -16)
-    page.emptyBtn2 = Skin.Button(page, L2("Easy upgrades", "Melhorias fáceis"), 160, 24, function() TRM:OpenBook("upgrades") end)
-    page.emptyBtn2:SetPoint("TOPLEFT", page.empty, "BOTTOM", 4, -16)
+    -- (2.4.0) first use: what this tab does and how to fill it
+    page.empty = Skin.EmptyState(page.list,
+        "Click the star on an item in Gear finder, BiS Set, Dungeons or Easy upgrades, or right-click its row, to add it here. Then this tab shows where it comes from, its price, and ticks it off when you get it.",
+        "Clique na estrela de um item em Achar equipamento, Melhor conjunto, Masmorras ou Melhorias fáceis, ou clique com o botão direito na linha, para adicioná-lo aqui. Esta aba mostra de onde ele vem, o preço, e o marca quando você o consegue.", {
+            { "Find Spirit gear", "Achar equipamento de Espírito", function() TRM:OpenBook("gear") end, nil, nil, primary = true },
+            { "Easy upgrades", "Melhorias fáceis", function() TRM:OpenBook("upgrades") end },
+        })
+    page.empty:SetTitle("Your wishlist is empty", "Sua lista de desejos está vazia")
+    page.empty:Hide()
 end
 
 local function RefreshWishlist(page)
@@ -483,21 +490,31 @@ local function RefreshWishlist(page)
     end
     page.list.items = rows
     page.list:Refresh()
-    -- progress
-    page.prog:SetValue(total > 0 and (#have / total) or 0)
-    page.prog:SetShown(total > 0)
-    page.progBg:SetShown(total > 0)
-    page.progIn:SetShown(total > 0)
-    page.progText:SetShown(total > 0)
-    page.progText:SetText(string.format(L2("%d of %d obtained", "%d de %d obtidos"), #have, total))
-    page.hint:SetShown(total > 0)
-    page.swNote:SetShown(not _G.SpiritWatch and total > 0)
+
+    -- header: progress text and its bar
     local empty = total == 0
-    page.emptyTitle:SetShown(empty)
+    local h = page.header
+    h:SetTitle("Wishlist", "Lista de desejos")
+    if empty then
+        h:SetSubtitle(L2("No items yet", "Nenhum item ainda"))
+    else
+        h:SetSubtitle(string.format(L2("%d of %d obtained", "%d de %d obtidos"), #have, total))
+    end
+    page.prog:SetValue(total > 0 and (#have / total) or 0)
+    page.prog:ClearAllPoints()
+    page.prog:SetPoint("LEFT", h.sub, "LEFT", math.ceil(Skin.TextWidth(h.sub)) + Skin.GAP, 0)
+    page.prog:SetShown(not empty)
+
+    -- toolbar, hint and the empty state
+    page.toolbar:SetShown(not empty)
+    page.view:SetShown(not empty)       -- parented to the page, not the toolbar
+    page.groupLabel:SetText(L2("Group", "Agrupar"))
+    page.hideBtn:SetShown(#have > 0)
+    page.hideBtn:SetSelected(hideDone)
+    page.toolbar:Layout()
+    page.hint:SetText(HintText())
+    page.hint:SetShown(not empty)
     page.empty:SetShown(empty)
-    page.emptyBtn:SetShown(empty)
-    page.emptyBtn2:SetShown(empty)
-    page.view:SetShown(not empty)
 end
 
 -- what the window and the other tabs call

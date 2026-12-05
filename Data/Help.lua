@@ -7,7 +7,7 @@ local _, TRM = ...
 
 TRM.Commands = {
     { group = "Windows", groupPt = "Janelas" },
-    { "/trc", "Open the Companion on Home", "Abre o Companion na aba Início" },
+    { "/trc", "Open the Companion on the last tab you used", "Abre o Companion na última aba que você usou" },
     { "/trm", "Show or hide the floating regen window", "Mostra ou esconde a janela flutuante de regeneração" },
     { "/trc hud", "Same as /trm: the floating window", "Igual ao /trm: a janela flutuante" },
     { "/trc pulls | buffs | gear | bis | ah | dungeons | farm | talents | wishlist", "Open the Companion on that tab", "Abre o Companion nessa aba" },
@@ -64,6 +64,19 @@ TRM.WorksWith = {
 }
 
 TRM.Changelog = {
+    { version = "2.5.0", date = "2026-12-05", by = "Azr", itemsPt = {
+        "Layout novo em todo o addon, com um padrão só: cada aba tem o mesmo cabeçalho (título, linha de resumo, botões à direita), barras de ferramentas com os controles agrupados, quadros com título, colunas alinhadas, a mesma tipografia e o mesmo espaçamento, e um aviso claro com botão quando uma lista está vazia. Regras adaptadas das skills de design (impeccable, ui-ux-pro-max).",
+        "Achar equipamento: nova visão Pré-BiS com um quadro para cada um dos 15 espaços e as opções do guia MMONerds (nota em cor, \"Off\" nos ofensivos, check se você tem, estrela da lista de desejos, origem na dica); filtros menos usados num menu Filtros; colunas Item / Nível / Origem / Pontuação. Melhorias fáceis: grupo \"Opções pré-BiS (MMONerds)\" com a próxima opção de cada espaço que falta.",
+        "Qualidade de vida: o addon lembra a última aba aberta (/trc abre nela), a masmorra e o chefe escolhidos, Saque / Detalhes, a visão e a ordem das Lutas e o modo da Calculadora. Busca: Enter abre o resultado, setas e Tab escolhem. Clicar num item do saque de um chefe já o coloca como alvo de farm. Toda dica termina com o que cada clique faz.",
+        "Lutas: os recordes viraram uma lista (Recordes) e os totais de hoje ficam no cabeçalho. Buffs: lista com rolagem, nenhum buff some. Início: quadros que dobram, Sugestões / Passos num botão só. Opções: páginas em colunas, com rolagem quando não cabem.",
+        "NADA DISSO FOI TESTADO NO JOGO.",
+    }, items = {
+        "New layout across the whole add-on, one pattern: every tab has the same header (title, summary line, buttons on the right), toolbars with grouped controls, titled boxes, aligned columns, the same type and spacing, and a clear message with a button when a list is empty. Rules adapted from the design skills (impeccable, ui-ux-pro-max).",
+        "Gear finder: new Pre-BiS view with a box for each of the 15 slots and the MMONerds guide's options (rank colour, \"Off\" on offensive picks, a check when you have it, wishlist star, source in the tooltip); less-used filters in a Filters menu; Item / Level / Source / Score columns. Easy upgrades: a \"Pre-BiS options (MMONerds)\" group with each missing slot's next option.",
+        "Quality of life: the add-on remembers the last tab (/trc opens it), the chosen dungeon and boss, Loot / Details, the Pulls view and sort and the Calculator mode. Search: Enter opens the result, arrows and Tab pick. Clicking an item in a boss's loot makes it your farm target. Every tooltip ends with what each click does.",
+        "Pulls: the records became a list (Records) and today's totals sit in the header. Buffs: a scrolling list, no buff is dropped. Home: folding boxes, Insights / Steps in one switch. Options: pages in columns, scrolling when they don't fit.",
+        "NONE OF THIS IS TESTED IN GAME.",
+    } },
     { version = "2.4.3", date = "2026-12-05", by = "Azr", itemsPt = {
         "Sem o botão \"Guia MMONerds\": os botões do Melhor conjunto voltam a duas linhas. A lista do MMONerds continua como fonte de pré-BiS dos conjuntos de tanque (marca \"MMONerds BiS / Great / Good\" e a linha na dica do item).",
         "NÃO TESTADO NO JOGO.",

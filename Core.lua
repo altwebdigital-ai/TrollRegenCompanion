@@ -3,7 +3,7 @@ local ADDON_NAME, TRM = ...
 _G.TrollRegenCompanion = TRM
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
-TRM.version = "2.4.3"
+TRM.version = "2.5.0"
 TRM.color = "|cff3fe08a"
 TRM.MAX_PULLS = 100     -- pull history keeps only the most recent 100
 
@@ -1067,7 +1067,7 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
             end
         end
     elseif cmd == "companion" or cmd == "open" then
-        TRM:OpenBook("home")
+        TRM:OpenBook()
     elseif cmd == "tabcheck" then
         if TRM.CharTabCheck then TRM:CharTabCheck() end
     elseif cmd == "optimize" or cmd == "otimizar" then
@@ -1327,7 +1327,7 @@ SlashCmdList["TROLLREGENCOMPANIONTRC"] = function(msg)
             TRM:Print(L2("Idle on non-Warrior characters.", "Parado em personagens que não são Guerreiros."))
             return
         end
-        TRM:OpenBook("home")
+        TRM:OpenBook()
     else
         SlashCmdList["TROLLREGENCOMPANION"](msg)
     end

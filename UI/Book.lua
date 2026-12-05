@@ -7,6 +7,21 @@ local BK = {}
 TRM.BookUI = BK
 
 -- (1.9.5) The Companion window: sidebar tabs in four groups (Regen, Gear, Dungeons & talents, Help), see TAB_DEFS.
+--
+-- (2.5.0) Shell layout, docs/LAYOUT.md section 3. Arithmetic at the smallest
+-- window (MIN_W 1080 x MIN_H 680), nothing tested in game:
+--   header band HEADER_H 52; the page frame starts 12 under it and ends 32
+--   over the foot: page = 680 - (52 + 12) - 32 = 584 high,
+--   1080 - (SIDEBAR_W 196 + 32) - 18 = 834 wide. Every tab lays out in that.
+--   sidebar (same 584): 4 group labels x 16 + 3 group gaps x 6 + 13 tabs x
+--   TAB_STEP 33 = 511, so the last tab ends at 511 - 3 = 508; Settings is
+--   pinned to the foot (584 - TAB_H 30 = 554) with a hairline 6 above it
+--   (548): 40 px of air between the two at the smallest height.
+--   header row, right to left: close 22, 12, search 280, 10, A+ 26, 4, A- 26
+--   = 380 px; the title block on the left is ~330 px: 1080 - 24 leaves room.
+--   search results: 420 wide; rows 24 high, 25 apart, from 8 below the top;
+--   up to 14 rows + a 16 px key line: 8 + 14 x 25 + 24 = 382 high.
+--   result row: 420 - 12 = 408 = icon 6 + 18, 8, label 278, 6, kind 84, 8.
 
 local BW, BH = 1200, 700            -- default size; the window can be resized
 local MIN_W, MIN_H = 1080, 680      -- Home stacks regen and Target farm on the left
@@ -79,23 +94,41 @@ function BK.ArmorToggles(parent, onChange)
 end
 local searchResults
 local TAB_PT              -- (2.3.1) filled below; the search uses it for Portuguese tab names
+local TAB_TIP             -- (2.5.0) filled below: one line per tab for the sidebar tooltip
+local groupLabels = {}    -- (2.5.0) group key -> its sidebar label (the open tab's group reads brighter)
+local tabGroup = {}       -- tab key -> group key
 
--- Tip strip in the footer: one short, sourced tip for the open tab, a new one
--- every 20 s. Hover for the full tip, its author and link.
+-- "|cffrrggbb" for a theme colour (themes switch live, so read it each time)
+local function Hex(c)
+    return string.format("|cff%02x%02x%02x", math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5))
+end
+
+-- Tip strip in the footer: one short, sourced tip for the open tab. (2.5.0) A
+-- new one when a tab opens or on a click, no timer: the footer stays still.
+-- Hover for the full tip, its author and link.
 local tipIndex = {}
 local function ShowTabTip(key)
     local strip = BK.book and BK.book.tipStrip
     if not strip then return end
     local tips = TRM.Dungeon and TRM.Dungeon:TipsForTab(key) or {}
     if #tips == 0 then
+        strip.tip = nil
         strip:Hide()
         return
     end
     tipIndex[key] = ((tipIndex[key] or 0) % #tips) + 1
     local tip = tips[tipIndex[key]]
     strip.tip = tip
-    strip.text:SetText(string.format(L2("|cffffcc4dTip|r  %s  |cffa99b82- %s|r", "|cffffcc4dDica|r  %s  |cffa99b82- %s|r"), tip.short, tip.source.author))
+    strip.text:SetText(string.format("%s%s|r  %s  -  %s", Hex(Skin.GOLD), L2("Tip", "Dica"), tip.short or "", (tip.source and tip.source.author) or ""))
     strip:Show()
+end
+
+-- The tab key to open when no tab is asked for: the last one opened (saved
+-- account-wide), Home when unset or gone (a tab removed in an update).
+local function LastTab()
+    local last = TRM.db and TRM.db.bookLastTab
+    if type(last) == "string" and pages[last] then return last end
+    return "home"
 end
 
 local function ShowTab(key)
@@ -104,11 +137,15 @@ local function ShowTab(key)
         TRM:OpenSpiritWatch()
         return
     end
+    if not pages[key] then key = "home" end            -- (2.5.0) an unknown key never blanks the page
     if BK.picker and key ~= "bis" then BK.picker:Hide() end
     if searchResults then searchResults:Hide() end      -- (2.3.1) the results stayed over the new page
     for k, p in pairs(pages) do p:SetShown(k == key) end
     for k, t in pairs(tabs) do t:SetSelected(k == key) end
+    -- (2.5.0) the open tab's group label at full strength, the others a step back (still >= 0.8: contrast floor)
+    for g, fs in pairs(groupLabels) do fs:SetAlpha(g == tabGroup[key] and 1 or 0.8) end
     BK.book.current = key
+    TRM.db.bookLastTab = key                            -- (2.5.0) TRM:OpenBook() with no tab opens here next time
     TRM.char.visited = TRM.char.visited or {}
     TRM.char.visited[key] = true
     ShowTabTip(key)
@@ -135,6 +172,13 @@ local TAB_GROUPS = {
     regen = { "Regen", "Regen" }, gear = { "Gear", "Equipamento" },
     play = { "Dungeons & talents", "Masmorras e talentos" }, help = { "Help", "Ajuda" },
 }
+-- (2.5.0) tab key -> its builder in BK (the tab files set them), in build order
+local BUILDS = {
+    { "pulls", "BuildPulls" }, { "buffs", "BuildBuffs" }, { "gear", "BuildGear" }, { "bis", "BuildBis" },
+    { "dungeons", "BuildDungeons" }, { "upgrades", "BuildUpgrades" }, { "talents", "BuildTalents" },
+    { "home", "BuildHome" }, { "wishlist", "BuildWishlist" }, { "calc", "BuildCalculator" },
+    { "commands", "BuildCommands" }, { "changelog", "BuildChangelog" }, { "farm", "BuildFarm" },
+}
 
 -- Size and position are saved account-wide.
 local function SaveBookLayout()
@@ -156,7 +200,6 @@ local HEADER_H = 52
 -- Search: one box for the whole add-on (tabs, dungeons, bosses, tips, your
 -- fights, Spirit items, buffs).
 -------------------------------------------------------------------------------
-local KIND_COLOR = "8a8578"
 -- the result kinds as Portuguese shows them (already in capitals: Lua's upper() skips accents)
 local KIND_PT = { Tab = "ABA", Dungeon = "MASMORRA", Boss = "CHEFE", Tip = "DICA", Fights = "LUTAS",
     Buff = "BUFF", Talent = "TALENTO", Item = "ITEM" }
@@ -179,7 +222,7 @@ function TRM:SearchAll(q)
     if not q or #q < 2 then return out end
 
     for _, d in ipairs(TAB_DEFS) do
-        local sc = Score(d[2], q) or Score(TRM.Translate(d[2]), q)
+        local sc = Score(d[2], q) or Score(TRM.Translate(d[2]), q) or (TAB_PT and TAB_PT[d[1]] and Score(TAB_PT[d[1]], q))
         if sc then
             -- (2.3.1) the tab's own name in Portuguese; keepOpen: an open tab no longer closes the window
             local label = (TRM.db and TRM.db.lang == "pt" and TAB_PT and TAB_PT[d[1]]) or d[2]
@@ -275,7 +318,9 @@ function TRM:SearchAll(q)
             end
             AddResult(out, seen, { kind = "Item", label = "|c" .. hex .. name .. "|r", plain = name, link = link, id = id,
                 icon = icon, score = Score(name, q) + 2,
-                sub = (TRM.Wish and TRM.Wish:Has(id)) and L2("on wishlist", "na lista de desejos") or L2("click: wishlist", "clique: lista de desejos"),
+                -- (2.5.0) says what Enter / a click does to it (it toggles the wishlist, it does not open a page)
+                sub = (TRM.Wish and TRM.Wish:Has(id)) and L2("on wishlist - click: remove", "na lista de desejos - clique: tirar")
+                    or L2("Enter / click: add to wishlist", "Enter / clique: pôr na lista de desejos"),
                 go = function() if TRM.Wish then TRM.Wish:Toggle(id) end end })
         end
     end
@@ -287,17 +332,68 @@ function TRM:SearchAll(q)
     return out
 end
 
-local function SearchRow(parent)
-    local r = CreateFrame("Button", nil, parent)
+-- (2.5.0) One result row: icon, label (+ a dim sub-text), the kind on the
+-- right in a fixed 84 px column ("MASMORRA" is the longest). The selected row
+-- (what Enter opens) has a faint parchment fill and a gold edge.
+local KIND_W = 84
+local function PaintRow(r, on)
+    if not r.SetBackdropColor then return end
+    if on then
+        r:SetBackdropColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 0.10)
+        r:SetBackdropBorderColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3], 0.9)
+    else
+        r:SetBackdropColor(0, 0, 0, 0)
+        r:SetBackdropBorderColor(0, 0, 0, 0)
+    end
+end
+
+local function SelectResult(i)
+    local f = searchResults
+    if not f then return end
+    local shown = f.shown or 0
+    if shown == 0 then
+        f.sel = nil
+        return
+    end
+    if i < 1 then i = shown elseif i > shown then i = 1 end       -- wraps around
+    f.sel = i
+    for k, r in ipairs(f.rows) do PaintRow(r, k == i) end
+end
+
+-- What a click (or Enter) does with a result, said once at the foot of its tooltip.
+local function ResultTooltip(row)
+    local e = row.result
+    if not e then return end
+    GameTooltip:SetOwner(row, "ANCHOR_LEFT")
+    if e.link then
+        GameTooltip:SetHyperlink(e.link)
+        local on = TRM.Wish and e.id and TRM.Wish:Has(e.id)
+        Skin.AddClickHint(GameTooltip, on and "Click / Enter: remove from the wishlist" or "Click / Enter: add to the wishlist",
+            on and "Clique / Enter: tirar da lista de desejos" or "Clique / Enter: pôr na lista de desejos")
+    else
+        -- the label may be cut in the row: the tooltip reads it all
+        GameTooltip:SetText(e.plain or e.label or "", 1, 1, 1, 1, true)
+        if e.sub then GameTooltip:AddLine(e.sub, Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3], true) end
+        Skin.AddClickHint(GameTooltip, "Click / Enter: open it", "Clique / Enter: abrir")
+    end
+    GameTooltip:Show()
+end
+
+local function SearchRow(parent, index)
+    local r = CreateFrame("Button", nil, parent, Skin.TEMPLATE)
     r:SetHeight(24)
+    r.index = index
+    Skin.Rounded(r, 4)
+    PaintRow(r, false)
     r.icon = r:CreateTexture(nil, "ARTWORK")
     r.icon:SetSize(18, 18)
     r.icon:SetPoint("LEFT", 6, 0)
     r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    r.kind = Skin.Text(r, "GameFontDisableSmall", nil, "RIGHT")
+    r.kind = Skin.RoleText(r, "hint", "RIGHT")
     r.kind:SetPoint("RIGHT", -8, 0)
-    r.kind:SetWidth(110)
-    r.label = Skin.Text(r, "GameFontHighlightSmall")
+    r.kind:SetWidth(KIND_W)
+    r.kind:SetWordWrap(false)
+    r.label = Skin.RoleText(r, "small")
     r.label:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
     r.label:SetPoint("RIGHT", r.kind, "LEFT", -6, 0)
     r.label:SetWordWrap(false)
@@ -311,15 +407,14 @@ local function SearchRow(parent)
             searchResults:Hide()
             BK.book.search:ClearFocus()
         else
-            TRM:UpdateSearch(BK.book.search.query)
+            -- an item only toggles the wishlist: the results stay, the row says the new state
+            TRM:UpdateSearch(BK.book.search.query, self.index)
+            if self:IsMouseOver() then ResultTooltip(self) end
         end
     end)
     r:SetScript("OnEnter", function(self)
-        if self.result and self.result.link then
-            GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-            GameTooltip:SetHyperlink(self.result.link)
-            GameTooltip:Show()
-        end
+        SelectResult(self.index)         -- the mouse and the keys share one selection
+        ResultTooltip(self)
     end)
     r:SetScript("OnLeave", GameTooltip_Hide)
     return r
@@ -327,63 +422,101 @@ end
 
 local MAX_RESULTS = 14
 local function CreateSearchResults()
-    local f = Skin.Panel("TrollRegenCompanionSearch", BK.book, 380, 60, 0.98)
+    local f = Skin.Panel("TrollRegenCompanionSearch", BK.book, 420, 60, 0.98)
     f:SetFrameStrata("DIALOG")
     f:SetPoint("TOPRIGHT", BK.book.search, "BOTTOMRIGHT", 0, -4)
     f.rows = {}
     for i = 1, MAX_RESULTS do
-        local r = SearchRow(f)
+        local r = SearchRow(f, i)
         r:SetPoint("TOPLEFT", 6, -8 - (i - 1) * 25)
         r:SetPoint("RIGHT", f, "RIGHT", -6, 0)
         f.rows[i] = r
     end
-    f.empty = Skin.Text(f, "GameFontHighlightSmall", nil, "CENTER")
+    f.empty = Skin.RoleText(f, "meta", "CENTER")
     f.empty:SetPoint("TOPLEFT", 10, -14)
     f.empty:SetPoint("RIGHT", -10, 0)
-    f.empty:SetTextColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3])
-    f.more = Skin.Text(f, "GameFontDisableSmall", nil, "RIGHT")
+    -- foot: how the keys work (left) and how many more matched (right)
+    f.more = Skin.RoleText(f, "hint", "RIGHT")
     f.more:SetPoint("BOTTOMRIGHT", -12, 8)
+    f.more:SetWordWrap(false)
+    f.keys = Skin.RoleText(f, "hint")
+    f.keys:SetPoint("BOTTOMLEFT", 12, 8)
+    f.keys:SetPoint("RIGHT", f.more, "LEFT", -8, 0)
+    f.keys:SetWordWrap(false)
     f:Hide()
     return f
 end
 
-function TRM:UpdateSearch(q)
+-- keep: the row to keep selected (an item row just toggled), else the first
+function TRM:UpdateSearch(q, keep)
     if not BK.book then return end
     searchResults = searchResults or CreateSearchResults()
+    local f = searchResults
     if not q or #q < 2 then
-        searchResults:Hide()
+        f:Hide()
         return
     end
     local res = self:SearchAll(q)
     local shown = math.min(#res, MAX_RESULTS)
-    for i, r in ipairs(searchResults.rows) do
+    f.shown = shown
+    for i, r in ipairs(f.rows) do
         local e = res[i]
         if i <= shown then
             r.result = e
             r.icon:SetTexture(e.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-            r.label:SetText(e.label .. (e.sub and ("  |cff" .. KIND_COLOR .. e.sub .. "|r") or ""))
+            r.label:SetText(e.label .. (e.sub and ("  " .. Hex(Skin.BEIGE_DIM) .. e.sub .. "|r") or ""))
             r.kind:SetText(L2(string.upper(e.kind), KIND_PT[e.kind] or string.upper(e.kind)))
             r:Show()
         else
+            r.result = nil
             r:Hide()
         end
     end
     if shown == 0 then
-        searchResults.empty:SetText(L2("Nothing found for \"" .. q .. "\".\nTry a boss, dungeon, enemy, item or buff name.",
+        f.empty:SetText(L2("Nothing found for \"" .. q .. "\".\nTry a boss, dungeon, enemy, item or buff name.",
             "Nada encontrado para \"" .. q .. "\".\nTente o nome de um chefe, masmorra, inimigo, item ou buff."))
-        searchResults.empty:Show()
-        searchResults:SetHeight(52)
+        f.empty:Show()
+        f.keys:SetText("")
+        f:SetHeight(52)
     else
-        searchResults.empty:Hide()
-        searchResults:SetHeight(16 + shown * 25 + (#res > shown and 16 or 0))
+        f.empty:Hide()
+        -- the arrow keys are named only once this client has shown it sends them
+        f.keys:SetText(f.arrows and L2("Enter: open  -  Up / Down: choose  -  Esc: clear", "Enter: abrir  -  Cima / Baixo: escolher  -  Esc: limpar")
+            or L2("Enter: open the highlighted one  -  Esc: clear", "Enter: abrir o destacado  -  Esc: limpar"))
+        f:SetHeight(8 + shown * 25 + 24)
     end
-    searchResults.more:SetText(#res > shown and string.format(L2("%d more - type more letters", "mais %d - digite mais letras"), #res - shown) or "")
-    searchResults:Show()
+    f.more:SetText(#res > shown and string.format(L2("%d more - type more letters", "mais %d - digite mais letras"), #res - shown) or "")
+    SelectResult((keep and keep <= shown) and keep or 1)
+    f:Show()
+end
+
+-- Up / Down (and Tab / Shift-Tab) move the selection while the box has focus.
+local function MoveSelection(delta)
+    local f = searchResults
+    if not (f and f:IsShown() and (f.shown or 0) > 0) then return end
+    SelectResult((f.sel or 1) + delta)
+end
+
+-- Enter: open the selected result (the first one unless the keys or the mouse moved it).
+local function OpenSelected()
+    local f = searchResults
+    if not (f and f:IsShown()) then return end
+    local r = f.rows[f.sel or 1]
+    if r and r:IsShown() and r.result then
+        local isItem = r.result.kind == "Item"
+        r:Click()
+        -- an item only toggles the wishlist: keep the box focused so the results stay
+        if isItem and C_Timer and C_Timer.After then
+            C_Timer.After(0, function()
+                if BK.book and BK.book:IsShown() and BK.book.search then BK.book.search:SetFocus() end
+            end)
+        end
+    end
 end
 
 -- /trc search <text>
 function TRM:OpenSearch(text)
-    if not (BK.book and BK.book:IsShown()) then self:OpenBook("home") end
+    if not (BK.book and BK.book:IsShown()) then self:OpenBook() end     -- (2.5.0) on the last tab
     if BK.book and BK.book:IsShown() then
         BK.book.search:SetText(text or "")
         BK.book.search:SetFocus()
@@ -469,17 +602,28 @@ local function CreateBook()
     local close = Skin.CloseButton(BK.book, function() BK.book:Hide() end)
     close:SetSize(22, 22)
     close:SetPoint("TOPRIGHT", -10, -14)
-    BK.book.search = Skin.SearchBox(BK.book, 280, "Search everything: boss, enemy, item, buff...", function(t, box)
+    -- (2.5.0) a placeholder that fits: 280 - 42 px of text insets = 238 px
+    BK.book.search = Skin.SearchBox(BK.book, 280, L2("Search: boss, item, buff...", "Buscar: chefe, item, buff..."), function(t, box)
         box.query = t
         TRM:UpdateSearch(t)
-    end, function(box)
-        -- Enter opens the first result
-        if searchResults and searchResults:IsShown() then
-            local r = searchResults.rows[1]
-            if r:IsShown() and r.result then r:Click() end
-        end
+    end, function()
+        -- Enter opens the selected result (the first one unless moved)
+        OpenSelected()
     end)
     BK.book.search:SetPoint("RIGHT", close, "LEFT", -12, 0)
+    -- Up / Down move the selection. Not every client sends arrow keys to an
+    -- edit box: if this one doesn't, nothing happens and the key line never names them.
+    pcall(BK.book.search.HookScript, BK.book.search, "OnArrowPressed", function(_, key)
+        if searchResults then
+            if not searchResults.arrows then
+                searchResults.arrows = true
+                if searchResults:IsShown() and BK.book.search.query then TRM:UpdateSearch(BK.book.search.query, searchResults.sel) end
+            end
+        end
+        if key == "UP" then MoveSelection(-1) elseif key == "DOWN" then MoveSelection(1) end
+    end)
+    -- Tab / Shift-Tab do the same (the box has no other use for them)
+    BK.book.search:SetScript("OnTabPressed", function() MoveSelection(IsShiftKeyDown() and -1 or 1) end)
 
     -- text size: scales the whole window, so text grows with its layout and
     -- never runs into its neighbours
@@ -556,32 +700,50 @@ local function CreateBook()
         Skin.Gradient(foot, { 1, 0.9, 0.75, 0 }, { 1, 0.9, 0.75, 0.22 })
     end
     -- tabs in groups: a small gold label over each group, a little air between
+    -- (2.5.0) hovering a tab says in one line what it is for (TAB_TIP)
+    local function TabTooltip(self)
+        local d = TAB_TIP and TAB_TIP[self.tipKey]
+        if not d then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(self.label:GetText() or "", Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
+        GameTooltip:AddLine(L2(d[1], d[2]), 1, 1, 1, true)
+        GameTooltip:Show()
+    end
     local y, group = 0, nil
     local pt = TRM.db and TRM.db.lang == "pt"
     local TAB_H, TAB_STEP = 30, 33          -- (2.3.0) a little tighter: 14 tabs fit the smallest window
+    wipe(groupLabels)
     for _, d in ipairs(TAB_DEFS) do
         if d[4] ~= group then
             group = d[4]
             if y ~= 0 then y = y - 6 end
-            local g = Skin.Text(side, "GameFontNormalSmall")
+            local g = Skin.RoleText(side, "label")
             g:SetPoint("TOPLEFT", 6, y - 2)
             g:SetText(((TAB_GROUPS[group] or {})[pt and 2 or 1] or ""):upper())
-            g:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3], 0.85)
+            g:SetAlpha(0.8)
+            groupLabels[group] = g
             y = y - 16
         end
+        tabGroup[d[1]] = d[4]
         local t = Skin.Tab(side, d[2], d[3], SIDEBAR_W - 4, function() ShowTab(d[1]) end)
         t:SetHeight(TAB_H)
         t:SetPoint("TOPLEFT", 0, y)
+        t.tipKey = d[1]
+        t:HookScript("OnEnter", TabTooltip)
+        t:HookScript("OnLeave", GameTooltip_Hide)
         y = y - TAB_STEP
         tabs[d[1]] = t
+        -- the page frame: 12 right of the sidebar rule, 12 under the header
+        -- band, 18 from the right edge and 32 over the foot (the credit line)
         local page = CreateFrame("Frame", nil, BK.book)
         page:SetPoint("TOPLEFT", SIDEBAR_W + 32, -HEADER_H - 12)
         page:SetPoint("BOTTOMRIGHT", -18, 32)
         pages[d[1]] = page
     end
 
-    -- Settings at the end of the Help group: opens the add-on's options
-    -- (Appearance, fonts, alerts...)
+    -- Settings: opens the add-on's options (Appearance, fonts, alerts...).
+    -- (2.5.0) It leaves the window, so it is not one of the pages: pinned to
+    -- the sidebar's foot under a hairline, apart from the tabs.
     do
         local t = Skin.Tab(side, pt and "Configurações" or "Settings", "Interface\\Icons\\Trade_Engineering", SIDEBAR_W - 4, function()
             local cur = BK.book.current       -- (1.9.5) the Companion comes back on this tab when the options close
@@ -589,8 +751,14 @@ local function CreateBook()
             if TRM.OpenOptions then TRM:OpenOptions(nil, cur) end
         end)
         t:SetHeight(TAB_H)
-        t:SetPoint("TOPLEFT", 0, y)
+        t:SetPoint("BOTTOMLEFT", side, "BOTTOMLEFT", 0, 0)
+        t.tipKey = "settings"
+        t:HookScript("OnEnter", TabTooltip)
+        t:HookScript("OnLeave", GameTooltip_Hide)
         BK.settingsTab = t
+        local sep = Skin.Hairline(side, Skin.LINE, 1)
+        sep:SetPoint("BOTTOMLEFT", side, "BOTTOMLEFT", 6, TAB_H + 6)
+        sep:SetPoint("BOTTOMRIGHT", side, "BOTTOMRIGHT", -10, TAB_H + 6)
     end
 
     -- footer: credit, tip strip, resize grip
@@ -607,21 +775,24 @@ local function CreateBook()
     strip:SetHeight(14)
     strip:SetPoint("LEFT", ver, "RIGHT", 24, 0)
     strip:SetPoint("RIGHT", grip, "LEFT", -10, 0)
-    strip.text = Skin.Text(strip, "GameFontHighlightSmall")
+    -- (2.5.0) dim (the hint role) so it reads as a footer; "Tip" in gold
+    strip.text = Skin.RoleText(strip, "hint")
     strip.text:SetPoint("LEFT", 0, 0)
     strip.text:SetPoint("RIGHT", 0, 0)
     strip.text:SetWordWrap(false)
-    strip.text:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
     strip:SetScript("OnEnter", function(self)
         local t = self.tip
         if not t then return end
+        local src = t.source or {}
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:AddLine(L2("Tip", "Dica"), Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
-        GameTooltip:AddLine(t.text, 1, 1, 1, true)
+        GameTooltip:AddLine(L2("Tip", "Dica"), Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
+        GameTooltip:AddLine(t.text or t.short or "", 1, 1, 1, true)
         GameTooltip:AddLine(" ")
-        GameTooltip:AddLine(t.source.author .. (t.source.title and (", " .. t.source.title) or ""), 0.78, 0.70, 0.52, true)
-        GameTooltip:AddLine(t.source.url, 0.6, 0.6, 0.6, true)
-        GameTooltip:AddLine(L2("Click for the next tip", "Clique para a próxima dica"), 0.6, 0.6, 0.6)
+        if src.author then
+            GameTooltip:AddLine(src.author .. (src.title and (", " .. src.title) or ""), Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], true)
+        end
+        if src.url then GameTooltip:AddLine(src.url, Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3], true) end
+        Skin.AddClickHint(GameTooltip, "Click: next tip", "Clique: próxima dica")
         GameTooltip:Show()
     end)
     strip:SetScript("OnLeave", GameTooltip_Hide)
@@ -630,13 +801,7 @@ local function CreateBook()
         if self:IsMouseOver() then self:GetScript("OnEnter")(self) end
     end)
     BK.book.tipStrip = strip
-    if C_Timer and C_Timer.NewTicker then
-        -- tied to this window: a rebuilt Companion cancels it (RebuildBook)
-        local book = BK.book
-        book.tipTicker = C_Timer.NewTicker(20, function()
-            if BK.book == book and book:IsShown() and not strip:IsMouseOver() then ShowTabTip(book.current) end
-        end)
-    end
+    -- (2.5.0) no 20 s ticker any more: the tip changes when a tab opens or on a click
 
     -- Resize by hand from the right edge, the bottom edge or the corner. The
     -- top-left corner is pinned first, then the size follows the cursor,
@@ -690,30 +855,29 @@ local function CreateBook()
     bottom.hl:Hide()
     Resizer(bottom, false, true)
 
-    BK.BuildPulls(pages.pulls)
-    BK.BuildBuffs(pages.buffs)
-    BK.BuildGear(pages.gear)
-    BK.BuildBis(pages.bis)
-    BK.BuildDungeons(pages.dungeons)
-    BK.BuildUpgrades(pages.upgrades)
-    BK.BuildTalents(pages.talents)
-    BK.BuildHome(pages.home)
-    BK.BuildWishlist(pages.wishlist)
-    BK.BuildCalculator(pages.calc)
-    BK.BuildCommands(pages.commands)
+    -- (2.5.0) every tab is built guarded, in the same order as before: one tab
+    -- that fails (or whose file did not load: a new file needs a full game
+    -- restart, a /reload doesn't read it) must not stop Home and the others.
+    -- (2.1.0) Target farm stays last.
     -- (2.4.0) no Tier 0 / 0.5 tab: the sets live in Gear finder and BiS Set (TierSets.lua)
-    BK.BuildChangelog(pages.changelog)
-    -- (2.1.0) last, and only if its file loaded: a new file needs a full game
-    -- restart (a /reload doesn't read it), and a missing tab must not stop
-    -- Home and the others from being built
-    if BK.BuildFarm then
-        TRM:Safe("farm tab", BK.BuildFarm, pages.farm)
-    else
-        local msg = Skin.Text(pages.farm, "GameFontHighlight")
-        msg:SetPoint("TOPLEFT", 10, -10)
-        msg:SetPoint("RIGHT", -10, 0)
-        msg:SetText(L2("Target farm is a new file: close the game and open it again (a /reload doesn't load new files).",
-            "Alvo de farm é um arquivo novo: feche o jogo e abra de novo (um /reload não carrega arquivos novos)."))
+    BK.broken = {}
+    for _, b in ipairs(BUILDS) do
+        local key, fn = b[1], BK[b[2]]
+        local page = pages[key]
+        if page then
+            if not fn then
+                BK.broken[key] = true
+                local e = Skin.EmptyState(page, "This tab's file didn't load. Close the game and open it again (a /reload doesn't load new files); /trc status lists what is missing.",
+                    "O arquivo desta aba não carregou. Feche o jogo e abra de novo (um /reload não carrega arquivos novos); /trc status lista o que falta.")
+                e:SetTitle("Not loaded", "Não carregou")
+            elseif not TRM:Safe(key .. " tab", fn, page) then
+                BK.broken[key] = true
+                local e = Skin.EmptyState(page, "This tab hit an error while it was built (the error is in the chat). /reload tries again; /trc status lists the files that loaded.",
+                    "Esta aba deu um erro ao ser montada (o erro está no chat). /reload tenta de novo; /trc status lista os arquivos que carregaram.")
+                e:SetTitle("This tab didn't open", "Esta aba não abriu")
+                e:SetFrameLevel(page:GetFrameLevel() + 20)      -- over whatever the build left half made
+            end
+        end
     end
 end
 
@@ -735,6 +899,9 @@ function TRM:SetBookScale(v)
 end
 
 -- keepOpen: show the tab even when it is already open (no toggle)
+-- (2.5.0) tab nil: the window comes back where it was (the last tab opened,
+-- remembered across sessions in TRM.db.bookLastTab; Home when unset), and a
+-- second call without keepOpen closes it.
 function TRM:OpenBook(tab, keepOpen)
     -- (1.8.0) the auction house is Spirit Watch's
     if tab == "ah" then
@@ -745,13 +912,13 @@ function TRM:OpenBook(tab, keepOpen)
         CreateBook()
         BK.book:SetScale(TRM.db.bookScale or 1)
     end
-    if not keepOpen and BK.book:IsShown() and BK.book.current == tab then
+    if not keepOpen and BK.book:IsShown() and (tab == nil or BK.book.current == tab) then
         BK.book:Hide()
         return
     end
     BK.book:Show()
     BK.book:Raise()
-    ShowTab(tab or BK.book.current or "home")
+    ShowTab(tab or BK.book.current or LastTab())
     -- (1.9.1) once per version: what's new, over the window
     if BK.ShowWhatsNew then TRM:Safe("what's new", BK.ShowWhatsNew) end
 end
@@ -769,6 +936,23 @@ TAB_PT = {
     dungeons = "Masmorras", farm = "Alvo de farm", upgrades = "Melhorias fáceis", talents = "Talentos", wishlist = "Lista de desejos", calc = "Calculadora",
     commands = "Comandos", changelog = "Novidades",
 }
+-- (2.5.0) the sidebar tooltip: what each tab is for, one line
+TAB_TIP = {
+    home = { "Your regen live, your farm target and what your fights say.", "Sua regeneração ao vivo, seu alvo de farm e o que as suas lutas dizem." },
+    pulls = { "Every fight you saved: regen, healing, damage taken, by enemy or zone.", "Cada luta salva: regeneração, cura, dano recebido, por inimigo ou zona." },
+    buffs = { "The buffs and food you have on or are missing, and what they add.", "Os buffs e a comida que você tem ou que faltam, e o que eles somam." },
+    gear = { "Spirit and tank gear for every slot, by level and where it comes from.", "Equipamento de Espírito e de tanque para cada espaço, por nível e origem." },
+    bis = { "The best set for your level, slot by slot, with swaps you can try.", "O melhor conjunto para o seu nível, espaço por espaço, com trocas para testar." },
+    upgrades = { "Upgrades within reach now: quests, vendors, crafting.", "Melhorias ao seu alcance agora: missões, vendedores, profissões." },
+    wishlist = { "The items you starred and where they come from.", "Os itens que você marcou e de onde eles vêm." },
+    calc = { "Worth swapping? Two items compared in health per second.", "Compensa trocar? Dois itens comparados em vida por segundo." },
+    dungeons = { "Dungeons and bosses: loot, tips, and picking a farm target.", "Masmorras e chefes: saque, dicas e a escolha do alvo de farm." },
+    farm = { "The boss you farm: its loot, your queue and the session.", "O chefe que você farma: o saque, a sua fila e a sessão." },
+    talents = { "Talent builds from named sources and your next point.", "Builds de talentos de fontes citadas e o seu próximo ponto." },
+    commands = { "Every slash command; click one to put it in the chat box.", "Todos os comandos; clique em um para colocá-lo no chat." },
+    changelog = { "What changed in each version.", "O que mudou em cada versão." },
+    settings = { "The add-on's options: language, look, alerts, quality of life.", "As opções do addon: idioma, aparência, avisos, qualidade de vida." },
+}
 local function ApplyLanguage()
     local pt = TRM.db.lang == "pt"
     for _, d in ipairs(TAB_DEFS) do
@@ -778,12 +962,14 @@ local function ApplyLanguage()
     local b = BK.book
     if b.tag then b.tag:SetText(pt and "Espírito  /  regen  /  solo" or "Spirit  /  regen  /  solo") end
     if b.search and b.search.hint then
-        b.search.hint:SetText(pt and "Buscar tudo: chefe, inimigo, item, buff..." or "Search everything: boss, enemy, item, buff...")
+        b.search.hint:SetText(pt and "Buscar: chefe, item, buff..." or "Search: boss, item, buff...")
     end
 end
 
 function TRM:RefreshBookUnsafe()
     ApplyLanguage()
+    -- (2.5.0) a tab whose build failed shows its message: its Refresh would only fail again
+    if BK.broken and BK.broken[BK.book.current] then return end
     if BK.book.current == "pulls" then
         BK.RefreshPulls(pages.pulls)
     elseif BK.book.current == "buffs" then

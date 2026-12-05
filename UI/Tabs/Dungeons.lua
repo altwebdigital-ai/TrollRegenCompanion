@@ -289,12 +289,37 @@ end
 -- missing, its loot (your Spirit / HP5 picks first) - and Details for the
 -- rest (why this grade, the boss, player tips, recipes, your tries, sources).
 -------------------------------------------------------------------------------
+--
+-- (2.5.0) Layout (docs/LAYOUT.md), on the smallest page 834 x 584:
+--   header 28 + GAP 8: "Dungeons", "N dungeons, M near your level", [My level]   y 0 .. -36
+--   Columns { 300, "*" } gap 12: list 300 | card 522                               y -36 .. -584 (548)
+--   left:  search row 22 + GAP 8 (box 236, then the list's "1-13 of 52" in 64)    y -36 .. -66
+--          list y -66 .. -584 (518): rows 36 -> (518 + 4) / 40 = 13 rows
+--   right: untitled Section 548, content 548 - 12 - 12 = 524 x 498, from its top:
+--          portrait block 72 (ring 72; name 20 + 4 + sub 12 + 8 + grade pill 20 = 64 beside it)
+--          GAP 8, missing line 16 (y -80), GAP 8, rule (y -104)
+--          GAP 8, band 20: [Loot | Details] + drop count (y -112)
+--          GAP 8, loot list / Details from y -140 to 30 above the foot:
+--            524 - 140 - 30 = 354 -> rows 34: (354 + 4) / 38 = 9 rows
+--          foot 22: [Set as farm target] (primary), click hint, "1-9 of 20"
 local LEFT_W = 300              -- the dungeon column
 local ROW_H = 36
 local LOOT_H = 34
 local INDENT = 18               -- boss rows sit under their dungeon
 local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local DIM = "|cffa09c92"
+local TOP = Skin.CONTENT_TOP                            -- -36: under the page header
+local LIST_TOP = TOP - Skin.ROW - Skin.GAP              -- -66
+local COUNT_W = 64              -- the "1-13 of 52" line beside the search box / the loot hint
+local RING = 72                 -- the card's portrait ring
+local MISS_Y = -(RING + Skin.GAP)                       -- -80
+local RULE_Y = MISS_Y - Skin.LINE_H - Skin.GAP          -- -104
+local BAND_Y = RULE_Y - Skin.GAP                        -- -112
+local LOOT_Y = BAND_Y - Skin.ROW_S - Skin.GAP           -- -140
+local FOOT_H = Skin.ROW + Skin.GAP                      -- 30: the foot row and the gap above it
+local SCROLLBAR_W = 20          -- the Details scroll bar sits right of its frame
+local GOOD = { 0.435, 0.863, 0.549 }    -- canon green 6fdc8c: nothing missing
+local BAD = { 1, 0.478, 0.416 }         -- canon red ff7a6a: missing
 
 local function GradeText(grade, measured)
     local D = TRM.Dungeon
@@ -659,8 +684,16 @@ local function RefreshCard(page)
     local card = page.card
     local boss, dungeon = Selected()
     card.needTip = nil
-    card.detailsBtn:SetText(BK.dgDetails and L2("Back to loot", "Voltar ao loot") or L2("Details", "Detalhes"))
-    card.lootTitle:SetText(L2("Loot", "Loot"))
+    -- (2.5.0) the view switch [Loot | Details] (remembered: TRM.db.dgView)
+    card.view.buttons[1]:SetText(L2("Loot", "Loot"))
+    card.view.buttons[2]:SetText(L2("Details", "Detalhes"))
+    Skin.FitSegmented(card.view, 48, Skin.ROW_S)
+    card.view:Select(BK.dgDetails and "details" or "loot")
+    card.hint:SetText(L2("Click: farm it  -  Shift-click: link  -  Ctrl-click: try on  -  Right-click: wishlist",
+        "Clique: farmar  -  Shift + clique: link  -  Ctrl + clique: provar  -  Botão direito: lista de desejos"))
+    card.empty:SetTitle("No drops known yet", "Nenhum drop conhecido ainda")
+    card.empty:Set("Loot it: TRC's drop log adds what it sees.", "Saqueie-o: o registro de drops do TRC acrescenta o que vir.")
+    local hasLoot = false
 
     if not dungeon then
         card.portrait:SetTexture(D.MAP_ICON)
@@ -671,15 +704,17 @@ local function RefreshCard(page)
         card.loot.items = {}
         card.loot:Refresh()
         card.lootCount:SetText("")
-        card.empty:SetText("")
         card.targetBtn:SetText(L2("Set as farm target", "Definir como alvo de farm"))      -- (2.3.1)
         card.targetBtn:Disable()
-        card.detailsBtn:Disable()
+        card.view.buttons[2]:Disable()
         card.scroll:Hide()
         card.loot:Show()
+        card.empty:Hide()
+        card.hint:Hide()
+        Skin.FitButton(card.targetBtn, 120, 260)
         return
     end
-    card.detailsBtn:Enable()
+    card.view.buttons[2]:Enable()
     local lv = D:LevelText(dungeon)
     if not boss then
         -- a dungeon with nothing picked (or no bosses in the data)
@@ -694,7 +729,6 @@ local function RefreshCard(page)
         card.loot.items = {}
         card.loot:Refresh()
         card.lootCount:SetText("")
-        card.empty:SetText("")
         card.targetBtn:SetText(L2("Set as farm target", "Definir como alvo de farm"))      -- (2.3.1) text in both branches
         card.targetBtn:Disable()
     else
@@ -733,12 +767,13 @@ local function RefreshCard(page)
             for _, n in ipairs(needs) do
                 if not n.info then parts[#parts + 1] = (n.text:gsub(" %(.-%)$", "")) end
             end
+            -- the word says it, the colour only repeats it (canon red / green)
             if #parts > 0 then
                 card.miss:SetText(L2("Missing: ", "Falta: ") .. table.concat(parts, ", "))
-                card.miss:SetTextColor(1, 0.62, 0.52)
+                card.miss:SetTextColor(BAD[1], BAD[2], BAD[3])
             else
                 card.miss:SetText(L2("Nothing missing", "Não falta nada"))
-                card.miss:SetTextColor(0.4, 0.95, 0.5)
+                card.miss:SetTextColor(GOOD[1], GOOD[2], GOOD[3])
             end
             card.needTip = reasons
         end
@@ -753,17 +788,20 @@ local function RefreshCard(page)
         for _, l in ipairs(rows) do
             if l.mine then mine = mine + 1 end
         end
-        card.lootCount:SetText(#rows > 0 and (DIM .. #rows .. (mine > 0 and string.format(L2("  ·  |cff7fd99a%d for you|r", "  ·  |cff7fd99a%d para você|r"), mine) or "") .. "|r") or "")
-        card.empty:SetText(#rows == 0 and L2("No drops known yet. Loot it: TRC's drop log adds what it sees.",
-            "Nenhum drop conhecido ainda. Saqueie-o: o registro de drops do TRC acrescenta o que vir.") or "")
+        card.lootCount:SetText(#rows > 0 and (DIM .. string.format(L2("%d drops", "%d drops"), #rows)
+            .. (mine > 0 and string.format(L2("  ·  |cff7fd99a%d for you|r", "  ·  |cff7fd99a%d para você|r"), mine) or "") .. "|r") or "")
+        card.empty:SetShown(#rows == 0)
+        hasLoot = #rows > 0
         if BK.lootWin and BK.lootWin:IsShown() then BK.ShowLootWindow(dungeon, boss) end
     end
-    card.scroll:SetShown(BK.dgDetails and true or false)
-    card.loot:SetShown(not BK.dgDetails)
-    card.lootTitle:SetShown(not BK.dgDetails)
-    card.lootCount:SetShown(not BK.dgDetails)
-    card.empty:SetShown(not BK.dgDetails)
-    if BK.dgDetails then RefreshDetails(page) end
+    Skin.FitButton(card.targetBtn, 120, 260)
+    local details = BK.dgDetails and true or false
+    card.scroll:SetShown(details)
+    card.loot:SetShown(not details)
+    card.lootCount:SetShown(not details)
+    card.hint:SetShown(not details and hasLoot)
+    if details or not boss then card.empty:Hide() end
+    if details then RefreshDetails(page) end
 end
 
 -------------------------------------------------------------------------------
@@ -873,7 +911,7 @@ local function RowTooltip(self)
         GameTooltip:AddLine(string.format(L2("%d bosses", "%d chefes"), BossCount(d)), 1, 1, 1)
         local tips, videos = D:TipCount(d)
         if tips + videos > 0 then GameTooltip:AddLine(D.TipText(tips, videos), 1, 1, 1) end
-        GameTooltip:AddLine(L2("Click: open / close", "Clique: abrir / fechar"), 0.6, 0.6, 0.6)
+        Skin.AddClickHint(GameTooltip, "Click: open / close", "Clique: abrir / fechar")
     else
         local b, d = e.b, e.d
         GameTooltip:AddLine(D.DisplayName(b), Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])      -- (2.3.1)
@@ -885,28 +923,77 @@ local function RowTooltip(self)
             local tips, videos = D:BossTipCount(b.name)
             if tips + videos > 0 then GameTooltip:AddLine(D.TipText(tips, videos), 1, 1, 1) end
         end
+        Skin.AddClickHint(GameTooltip, "Click: show its loot", "Clique: ver o loot dele")
     end
     GameTooltip:Show()
 end
 
+-- (2.5.0) a plain click on a loot row farms that item: its boss becomes the
+-- farm target (as on Target farm)
+local function FarmItem(l)
+    local boss, dungeon = Selected()
+    if not (l and boss and dungeon) then return end
+    local t = TRM.char.farmTarget
+    if not (t and t.dungeon == dungeon.key and t.boss == boss.name) then
+        TRM.Dungeon:SetTarget(dungeon.key, boss.name)
+    end
+    -- after SetTarget: it clears an item that another boss drops
+    TRM.char.farmItem = l.id
+    TRM:Print(L2("farming: ", "farmando: ") .. (l.link or l.name or ("item " .. l.id)))
+    if TRM.RefreshHUD then TRM:RefreshHUD() end
+    TRM:RefreshBook()
+end
+
+-- What a click on a list row does (also Enter in the search box).
+local function PickEntry(page, e)
+    if not e then return end
+    if e.kind == "dungeon" then
+        local key = e.d.key
+        if BK.dgOpen == key and not e.fromSearch then
+            BK.dgOpen = nil
+        else
+            BK.dgOpen = key
+            if BK.dgSelected ~= key then
+                BK.dgSelected = key
+                BK.bossSelected = FirstBoss(e.d)
+            end
+        end
+        page.prevSel = BK.dgSelected
+    else
+        BK.dgSelected, BK.bossSelected = e.d.key, e.b.name
+        page.prevSel = BK.dgSelected
+    end
+    TRM:RefreshBook()
+end
+
 local function BuildDungeons(page)
-    -- filter and "My level"
-    page.search = Skin.SearchBox(page, LEFT_W - 98, L2("Find a dungeon or boss", "Buscar masmorra ou chefe"), function(t)
-        page.query = t
-        page.list.offset = 0
-        if page:IsShown() then TRM:RefreshBook() end
-    end)
-    page.search:SetPoint("TOPLEFT", 4, -2)
-    page.near = Skin.Button(page, L2("My level", "Meu nível"), 90, 22, function()
+    -- (2.5.0) the page header: title, "N dungeons, M near your level", [My level]
+    page.header = Skin.PageHeader(page, "Dungeons", "Masmorras")
+    page.near = Skin.Button(page, L2("My level", "Meu nível"), 90, Skin.ROW, function()
         TRM.db.dgNear = not TRM.db.dgNear
         page.list.offset = 0
         TRM:RefreshBook()
     end, L2("Show only dungeons near your level (3 levels either side).\nDungeons with no known level stay listed.",
         "Mostra só masmorras perto do seu nível (3 níveis para cada lado).\nMasmorras sem nível conhecido continuam na lista."))
-    page.near:SetPoint("TOPRIGHT", page, "TOPLEFT", LEFT_W, -2)
+    page.header:AddAction(page.near)
+    page.cols = Skin.Columns(page, { LEFT_W, "*", gap = 12 })
+
+    -- left: the search box (Enter opens the first match) and the list's "1-13 of 52"
+    local srow = CreateFrame("Frame", nil, page)
+    page.cols:Place(srow, 1, TOP)
+    srow:SetHeight(Skin.ROW)
+    page.search = Skin.SearchBox(srow, LEFT_W - COUNT_W, L2("Find a dungeon or boss", "Buscar masmorra ou chefe"), function(t)
+        page.query = t
+        page.list.offset = 0
+        if page:IsShown() then TRM:RefreshBook() end
+    end, function()
+        if page.firstHit then PickEntry(page, page.firstHit) end
+    end)
+    page.search:SetPoint("TOPLEFT", srow, "TOPLEFT", 0, 0)
+    page.search:SetPoint("BOTTOMRIGHT", srow, "BOTTOMRIGHT", -COUNT_W, 0)
 
     -- dungeons, each opening in place to show its bosses
-    page.list = Skin.List(page, ROW_H, 12, function(parent)
+    page.list = Skin.List(page, ROW_H, 13, function(parent)
         local r = Skin.ItemRow(parent, ROW_H)
         r.iconBorder:SetVertexColor(0, 0, 0, 0)
         r.round = Round(r.fg, r.icon)
@@ -926,27 +1013,7 @@ local function BuildDungeons(page)
         r.sub:SetPoint("RIGHT", r, "RIGHT", -30, 0)
         r:SetScript("OnEnter", RowTooltip)
         r:SetScript("OnLeave", GameTooltip_Hide)
-        r:SetScript("OnClick", function(self)
-            local e = self.entry
-            if not e then return end
-            if e.kind == "dungeon" then
-                local key = e.d.key
-                if BK.dgOpen == key then
-                    BK.dgOpen = nil
-                else
-                    BK.dgOpen = key
-                    if BK.dgSelected ~= key then
-                        BK.dgSelected = key
-                        BK.bossSelected = FirstBoss(e.d)
-                    end
-                end
-                page.prevSel = BK.dgSelected
-            else
-                BK.dgSelected, BK.bossSelected = e.d.key, e.b.name
-                page.prevSel = BK.dgSelected
-            end
-            TRM:RefreshBook()
-        end)
+        r:SetScript("OnClick", function(self) PickEntry(page, self.entry) end)
         return r
     end, function(r, e)
         r.entry = e
@@ -978,12 +1045,12 @@ local function BuildDungeons(page)
             r.icon:SetTexture(D:Icon(d))
             r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
             local inRange = not d.noLevel and lvl >= d.min - 2 and lvl <= D:Top(d)
+            r.left:SetText(d.name)
             if open then
-                r.left:SetText(d.name)
                 r.left:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
             else
-                r.left:SetText(d.name)
-                local c = inRange and Skin.TEXT or { 0.80, 0.76, 0.68 }
+                -- out of your range: the theme's dim text, not a darker grey
+                local c = inRange and Skin.TEXT or Skin.BEIGE_DIM
                 r.left:SetTextColor(c[1], c[2], c[3])
             end
             local lv = D:LevelText(d)
@@ -1028,53 +1095,60 @@ local function BuildDungeons(page)
             r:SetBackdropBorderColor(ec[1], ec[2], ec[3], 1)
         end
     end)
-    page.list:SetPoint("TOPLEFT", 4, -32)
-    page.list:SetPoint("BOTTOMLEFT", 4, 18)
-    page.list:SetWidth(LEFT_W)
-    page.listEmpty = Skin.Text(page, "GameFontHighlightSmall")
-    page.listEmpty:SetPoint("TOPLEFT", page.list, "TOPLEFT", 8, -10)
-    page.listEmpty:SetWidth(LEFT_W - 20)
-    page.listEmpty:SetTextColor(Skin.BEIGE_DIM[1] + 0.15, Skin.BEIGE_DIM[2] + 0.15, Skin.BEIGE_DIM[3] + 0.12)
+    page.cols:Place(page.list, 1, LIST_TOP, 0)
+    -- the "1-13 of 52" line sits at the end of the search row
+    page.list.footer:ClearAllPoints()
+    page.list.footer:SetPoint("RIGHT", srow, "RIGHT", 0, 0)
+    -- no results / nothing near your level: said in the list's place, with the way out
+    page.listEmpty = Skin.EmptyState(page.list, "", "", {
+        { "Clear search", "Limpar busca", function() page.search:SetText("") page.search:ClearFocus() end },
+        { "Show all levels", "Mostrar todos os níveis", function()
+            TRM.db.dgNear = false
+            page.list.offset = 0
+            TRM:RefreshBook()
+        end, "Turn off My level", "Desliga Meu nível" },
+    })
+    page.listEmpty:Hide()
 
-    -- the boss card
-    local card = Skin.Inset(page)
-    card:SetPoint("TOPLEFT", LEFT_W + 14, 0)
-    card:SetPoint("BOTTOMRIGHT", -4, 4)
+    -- right: the boss card (an untitled Section; everything inside its content)
+    local card = Skin.Section(page, nil)
+    page.cols:Place(card, 2, TOP, 0)
     page.card = card
-    card.portrait = card:CreateTexture(nil, "ARTWORK")
-    card.portrait:SetPoint("TOPLEFT", 24, -20)
+    local c = card.content
+    card.portrait = c:CreateTexture(nil, "ARTWORK")
+    card.portrait:SetPoint("CENTER", c, "TOPLEFT", RING / 2, -RING / 2)
     card.portrait:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    local round = Round(card, card.portrait)
-    card.ring = Skin.RingIcon(card, card.portrait, 72, round and 58 or 46)
-    card.title = Skin.Text(card, "GameFontNormalLarge")
+    local round = Round(c, card.portrait)
+    card.ring = Skin.RingIcon(c, card.portrait, RING, round and 58 or 46)
+    -- the boss name keeps TitleFont 19: it is the card's own title (docs/LAYOUT.md)
+    card.title = Skin.Text(c, "GameFontNormalLarge")
     Skin.TitleFont(card.title, 19)
     card.title:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
-    card.title:SetPoint("TOPLEFT", card.portrait, "TOPRIGHT", 20, 2)
-    card.title:SetPoint("RIGHT", -14, 0)
+    card.title:SetPoint("TOPLEFT", c, "TOPLEFT", RING + Skin.GAP_L, -6)
+    card.title:SetPoint("RIGHT", c, "RIGHT", 0, 0)
     card.title:SetWordWrap(false)
-    card.sub = Skin.Text(card, "GameFontHighlightSmall")
-    card.sub:SetTextColor(Skin.BEIGE_DIM[1] + 0.12, Skin.BEIGE_DIM[2] + 0.12, Skin.BEIGE_DIM[3] + 0.1)
-    card.sub:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 0, -5)
-    card.sub:SetPoint("RIGHT", -14, 0)
+    card.sub = Skin.RoleText(c, "meta")
+    card.sub:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 0, -Skin.GAP_S)
+    card.sub:SetPoint("RIGHT", c, "RIGHT", 0, 0)
     card.sub:SetWordWrap(false)
     -- the grade as a small pill: a coloured dot, the word, "estimate" / "tested"
-    local badge = CreateFrame("Frame", nil, card, Skin.TEMPLATE)
+    local badge = CreateFrame("Frame", nil, c, Skin.TEMPLATE)
     badge:SetHeight(20)
-    badge:SetPoint("TOPLEFT", card.sub, "BOTTOMLEFT", -2, -7)
+    badge:SetPoint("TOPLEFT", card.sub, "BOTTOMLEFT", -2, -Skin.GAP)
     Skin.Rounded(badge, 10)
     badge:SetBackdropColor(0, 0, 0, 0.35)
     badge.dot = badge:CreateTexture(nil, "OVERLAY")
     badge.dot:SetSize(11, 11)
     badge.dot:SetPoint("LEFT", 8, 0)
-    badge.text = Skin.Text(badge, "GameFontHighlightSmall")
+    badge.text = Skin.RoleText(badge, "small")
     badge.text:SetPoint("LEFT", badge.dot, "RIGHT", 6, 0)
     card.badge = badge
     -- one line: what's missing (hover: why this grade)
-    card.miss = Skin.Text(card, "GameFontHighlight")
-    card.miss:SetPoint("TOPLEFT", card.portrait, "BOTTOMLEFT", -10, -18)
-    card.miss:SetPoint("RIGHT", -14, 0)
+    card.miss = Skin.RoleText(c, "body")
+    card.miss:SetPoint("TOPLEFT", c, "TOPLEFT", 0, MISS_Y)
+    card.miss:SetPoint("RIGHT", c, "RIGHT", 0, 0)
     card.miss:SetWordWrap(false)
-    local missHover = CreateFrame("Frame", nil, card)
+    local missHover = CreateFrame("Frame", nil, c)
     missHover:SetAllPoints(card.miss)
     missHover:EnableMouse(true)
     missHover:SetScript("OnEnter", function(self)
@@ -1086,21 +1160,32 @@ local function BuildDungeons(page)
         GameTooltip:Show()
     end)
     missHover:SetScript("OnLeave", GameTooltip_Hide)
-    card.rule = card:CreateTexture(nil, "ARTWORK")
+    card.rule = c:CreateTexture(nil, "ARTWORK")
     card.rule:SetTexture(Skin.FLAT)
     card.rule:SetHeight(1)
-    card.rule:SetPoint("TOPLEFT", card.miss, "BOTTOMLEFT", 0, -10)
-    card.rule:SetPoint("RIGHT", card, "RIGHT", -14, 0)
+    card.rule:SetPoint("TOPLEFT", c, "TOPLEFT", 0, RULE_Y)
+    card.rule:SetPoint("TOPRIGHT", c, "TOPRIGHT", 0, RULE_Y)
     card.rule:SetVertexColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3], 0.45)
-    card.lootTitle = Skin.Text(card, "GameFontNormal")
-    Skin.TitleFont(card.lootTitle, 15)
-    card.lootTitle:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
-    card.lootTitle:SetPoint("TOPLEFT", card.rule, "BOTTOMLEFT", 2, -10)
-    card.lootCount = Skin.Text(card, "GameFontHighlightSmall")
-    card.lootCount:SetPoint("LEFT", card.lootTitle, "RIGHT", 10, -1)
+
+    -- the band: [Loot | Details] (TRM.db.dgView) and the drop count
+    card.view = Skin.Segmented(c, {
+        { "loot", "Loot", L2("The boss's drops, your Spirit / HP5 picks first", "Os drops do chefe, as suas escolhas de Espírito / HP5 primeiro") },
+        { "details", "Details", L2("Why this grade, the boss, player tips, recipes, your tries and sources",
+            "Por que esta nota, o chefe, dicas de jogadores, receitas, suas tentativas e fontes") },
+    }, 60, function(k)
+        BK.dgDetails = (k == "details")
+        TRM.db.dgView = k
+        TRM:RefreshBook()
+    end)
+    Skin.FitSegmented(card.view, 48, Skin.ROW_S)
+    card.view:SetPoint("TOPLEFT", c, "TOPLEFT", 0, BAND_Y)
+    card.lootCount = Skin.RoleText(c, "meta", "RIGHT")
+    card.lootCount:SetPoint("RIGHT", c, "TOPRIGHT", 0, BAND_Y - Skin.ROW_S / 2)
+    card.lootCount:SetPoint("LEFT", card.view, "RIGHT", Skin.GAP_L, 0)
+    card.lootCount:SetWordWrap(false)
 
     -- the loot: your Spirit / HP5 picks first, with a green line under them
-    card.loot = Skin.List(card, LOOT_H, 8, function(parent)
+    card.loot = Skin.List(c, LOOT_H, 9, function(parent)
         local r = Skin.ItemRow(parent, LOOT_H)
         r:SetScript("OnEnter", function(self)
             local l = self.entry
@@ -1113,18 +1198,26 @@ local function BuildDungeons(page)
             if l.chance then
                 GameTooltip:AddLine((TRM.DropLog and TRM.DropLog.Text(l.kills, l.seen)) or ChanceText(l), 0.85, 0.79, 0.64)
             end
-            GameTooltip:AddLine(L2("Shift-click: link in chat  -  Ctrl-click: try on  -  Right-click: wishlist", "Shift + clique: link no chat  -  Ctrl + clique: provar  -  Botão direito: lista de desejos"), 0.7, 0.7, 0.7, true)
+            Skin.AddClickHint(GameTooltip, "Click: farm it  -  Shift-click: link in chat  -  Ctrl-click: try on  -  Right-click: wishlist",
+                "Clique: farmar  -  Shift + clique: link no chat  -  Ctrl + clique: provar  -  Botão direito: lista de desejos")
             GameTooltip:Show()
         end)
         r:SetScript("OnLeave", GameTooltip_Hide)
         r:SetScript("OnClick", function(self)
             local l = self.entry
-            if l and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
-                local _, link = TRM.API.GetItemInfo(l.id)
-                if link then ChatEdit_InsertLink(link) end
-            elseif l and IsModifiedClick("DRESSUP") and DressUpItemLink then      -- (2.3.1) Ctrl-click: try it on
-                local _, link = TRM.API.GetItemInfo(l.id)
-                if link then DressUpItemLink(link) end
+            if not l then return end
+            if IsModifiedClick("CHATLINK") then
+                if ChatEdit_InsertLink then
+                    local _, link = TRM.API.GetItemInfo(l.id)
+                    if link then ChatEdit_InsertLink(link) end
+                end
+            elseif IsModifiedClick("DRESSUP") then      -- (2.3.1) Ctrl-click: try it on
+                if DressUpItemLink then
+                    local _, link = TRM.API.GetItemInfo(l.id)
+                    if link then DressUpItemLink(link) end
+                end
+            else
+                FarmItem(l)      -- (2.5.0) a plain click farms it
             end
         end)
         return r
@@ -1134,7 +1227,9 @@ local function BuildDungeons(page)
         r.icon:SetDesaturated(false)
         local hex, cr, cg, cb = QualityHex(l.quality)
         r.iconBorder:SetVertexColor(cr, cg, cb, 1)
-        r.left:SetText("|c" .. hex .. (l.name or ("item " .. l.id)) .. "|r")
+        local farmed = TRM.char.farmItem == l.id
+        r.left:SetText("|c" .. hex .. (l.name or ("item " .. l.id)) .. "|r"
+            .. (farmed and ("  |cffd8c9a3" .. L2("(farming)", "(farmando)") .. "|r") or ""))
         local st = {}
         if (l.spi or 0) > 0 then st[#st + 1] = l.spi .. L2(" Spirit", " Espírito") end
         if (l.hp5 or 0) > 0 then st[#st + 1] = l.hp5 .. " HP5" end
@@ -1151,17 +1246,16 @@ local function BuildDungeons(page)
         end
         r:SetStar(l.id)
     end)
-    card.loot:SetPoint("TOPLEFT", card.lootTitle, "BOTTOMLEFT", -2, -8)
-    card.loot:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -12, 58)
-    card.empty = Skin.Text(card, "GameFontHighlightSmall")
-    card.empty:SetPoint("TOPLEFT", card.loot, "TOPLEFT", 6, -8)
-    card.empty:SetPoint("RIGHT", card, "RIGHT", -20, 0)
-    card.empty:SetTextColor(Skin.BEIGE_DIM[1] + 0.15, Skin.BEIGE_DIM[2] + 0.15, Skin.BEIGE_DIM[3] + 0.12)
+    card.loot:SetPoint("TOPLEFT", c, "TOPLEFT", 0, LOOT_Y)
+    card.loot:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, FOOT_H)
+    -- not available: the game and TRC's log know no drop for this boss yet
+    card.empty = Skin.EmptyState(card.loot, "", "")
+    card.empty:Hide()
 
     -- Details: the rest, in folding sections, in place of the loot
-    local scroll = CreateFrame("ScrollFrame", nil, card, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", card.rule, "BOTTOMLEFT", -6, -6)
-    scroll:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -28, 52)
+    local scroll = CreateFrame("ScrollFrame", nil, c, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", c, "TOPLEFT", 0, LOOT_Y)
+    scroll:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -SCROLLBAR_W, FOOT_H)
     local content = CreateFrame("Frame", nil, scroll)
     content:SetSize(300, 10)
     scroll:SetScrollChild(content)
@@ -1189,8 +1283,9 @@ local function BuildDungeons(page)
         bar:SetWidth(6)
     end
 
-    -- two buttons at the foot
-    card.targetBtn = Skin.Button(card, "Set as farm target", 200, 24, function()
+    -- the foot: [Set as farm target] (the page's primary action), the click
+    -- hint of the loot rows, the loot list's "1-9 of 20" on the right
+    card.targetBtn = Skin.Button(c, "Set as farm target", 200, Skin.ROW, function()
         local t = TRM.char.farmTarget
         if t and t.dungeon == BK.dgSelected and t.boss == BK.bossSelected then
             TRM.Dungeon:SetTarget(nil)
@@ -1199,14 +1294,13 @@ local function BuildDungeons(page)
         end
     end, L2("Your farm target shows in the regen window and the Target farm tab,\nand each solo fight with it is logged.",
         "O seu alvo de farm aparece na janela de regen e na aba Alvo de farm,\ne cada luta solo com ele fica salva."))
-    card.targetBtn:SetPoint("BOTTOMLEFT", 14, 16)
+    card.targetBtn:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 0, 0)
     card.targetBtn:SetPrimary(true)
-    card.detailsBtn = Skin.Button(card, "Details", 128, 24, function()
-        BK.dgDetails = not BK.dgDetails
-        TRM:RefreshBook()
-    end, L2("Why this grade, the boss, player tips, recipes, your tries and sources",
-        "Por que esta nota, o chefe, dicas de jogadores, receitas, suas tentativas e fontes"))
-    card.detailsBtn:SetPoint("LEFT", card.targetBtn, "RIGHT", 8, 0)
+    card.loot.footer:ClearAllPoints()
+    card.loot.footer:SetPoint("RIGHT", c, "BOTTOMRIGHT", 0, Skin.ROW / 2)
+    card.hint = Skin.HintLine(c, "", "")
+    card.hint:SetPoint("LEFT", card.targetBtn, "RIGHT", Skin.GAP_L, 0)
+    card.hint:SetPoint("RIGHT", c, "BOTTOMRIGHT", -COUNT_W, Skin.ROW / 2)
 end
 
 -------------------------------------------------------------------------------
@@ -1216,11 +1310,35 @@ local function Matches(text, q)
     return q == "" or (text or ""):lower():find(q, 1, true) ~= nil
 end
 
+local function Near(d, lvl)
+    local D = TRM.Dungeon
+    return not d.noLevel and lvl >= d.min - 3 and lvl <= D:Top(d) + 3
+end
+
 local function RefreshDungeons(page)
     local D = TRM.Dungeon
     local list = D:List()
     local lvl = UnitLevel("player")
     page.player = D:Player()
+    -- (2.5.0) the last dungeon, boss and open dungeon come back after a reload
+    -- (TRM.char.dgSelected / bossSelected / dgOpen, false = all closed);
+    -- something picked elsewhere first (search, Target farm) wins
+    local c = TRM.char
+    local restored = false
+    if not page.restored then
+        page.restored = true
+        if BK.dgSelected == nil and c.dgSelected and D:Find(c.dgSelected) then
+            BK.dgSelected, BK.bossSelected = c.dgSelected, c.bossSelected
+            if c.dgOpen == nil then
+                BK.dgOpen = BK.dgSelected          -- never saved: the picked dungeon opens, as before
+            else
+                BK.dgOpen = c.dgOpen or nil
+            end
+            page.prevSel = BK.dgSelected
+            restored = true
+        end
+        if BK.dgDetails == nil then BK.dgDetails = TRM.db.dgView == "details" end
+    end
     if not (BK.dgSelected and D:Find(BK.dgSelected)) and #list > 0 then
         BK.dgSelected = list[1].key
         for _, d in ipairs(list) do
@@ -1233,14 +1351,17 @@ local function RefreshDungeons(page)
         BK.bossSelected = FirstBoss(cur)
     end
     -- picked from elsewhere (search, Target farm, first open): open it
-    local jump = false
+    local jump = restored
     if page.prevSel ~= BK.dgSelected then
         page.prevSel = BK.dgSelected
         BK.dgOpen = BK.dgSelected
         jump = true
     end
+    c.dgSelected, c.bossSelected = BK.dgSelected, BK.bossSelected
+    c.dgOpen = BK.dgOpen or false
 
     -- texts that follow the EN/PT switch
+    page.header:SetTitle("Dungeons", "Masmorras")
     page.near:SetText(L2("My level", "Meu nível"))
     page.near:SetSelected(TRM.db.dgNear and true or false)
     if page.search.hint then page.search.hint:SetText(L2("Find a dungeon or boss", "Buscar masmorra ou chefe")) end
@@ -1248,9 +1369,12 @@ local function RefreshDungeons(page)
     local q = page.query or ""
     local near = TRM.db.dgNear
     local entries = {}
+    local nearCount = 0
+    page.firstHit = nil
     for _, d in ipairs(list) do
+        if Near(d, lvl) then nearCount = nearCount + 1 end
         local show = true
-        if near and not d.noLevel and (lvl < d.min - 3 or lvl > D:Top(d) + 3) and d.key ~= BK.dgSelected then show = false end
+        if near and not d.noLevel and not Near(d, lvl) and d.key ~= BK.dgSelected then show = false end
         local nameHit = Matches(d.name, q)
         local bossHits = {}
         if q ~= "" then
@@ -1263,6 +1387,14 @@ local function RefreshDungeons(page)
             local open = (q ~= "" and #bossHits > 0) or BK.dgOpen == d.key
             if jump and d.key == BK.dgSelected then page.list.offset = #entries end
             entries[#entries + 1] = { kind = "dungeon", d = d, open = open }
+            -- Enter in the search: the first dungeon whose name matches, or the first boss that does
+            if q ~= "" and not page.firstHit then
+                if nameHit then
+                    page.firstHit = { kind = "dungeon", d = d, fromSearch = true }
+                elseif bossHits[1] then
+                    page.firstHit = { kind = "boss", d = d, b = bossHits[1] }
+                end
+            end
             if open then
                 local bosses = (q ~= "" and not nameHit and #bossHits > 0) and bossHits or d.bosses or {}
                 for _, b in ipairs(bosses) do
@@ -1271,11 +1403,26 @@ local function RefreshDungeons(page)
             end
         end
     end
+    page.header:SetSubtitle(string.format(L2("%d dungeons, %d near your level", "%d masmorras, %d perto do seu nível"), #list, nearCount))
     page.list.items = entries
     page.list:Refresh()
-    page.listEmpty:SetText(#entries == 0 and (q ~= "" and L2("Nothing matches.", "Nada encontrado.")
-        or L2("No dungeon near your level: turn off My level.", "Nenhuma masmorra perto do seu nível: desligue Meu nível.")) or "")
-    page.listEmpty:SetShown(#entries == 0)
+
+    -- the list's empty states: no results, nothing near your level, no data
+    local e = page.listEmpty
+    e.buttons[1]:SetText(L2("Clear search", "Limpar busca"))
+    e.buttons[2]:SetText(L2("Show all levels", "Mostrar todos os níveis"))
+    if #entries == 0 then
+        if q ~= "" then
+            e:Set(string.format("Nothing matches \"%s\".", q), string.format("Nada encontrado para \"%s\".", q))
+        elseif near then
+            e:Set("No dungeon near your level.", "Nenhuma masmorra perto do seu nível.")
+        else
+            e:Set("TRC has no dungeon in its data on this client.", "O TRC não tem nenhuma masmorra nos dados neste cliente.")
+        end
+        e.buttons[1]:SetShown(q ~= "")
+        e.buttons[2]:SetShown(near and true or false)
+    end
+    e:SetShown(#entries == 0)
     RefreshCard(page)
 end
 

@@ -2,7 +2,7 @@
 local _, TRM = ...
 local Skin = TRM.Skin
 local BK = TRM.BookUI
-local SuffixRoll, SUFFIX_NAMES, Header, pages = BK.SuffixRoll, BK.SUFFIX_NAMES, BK.Header, BK.pages
+local SuffixRoll, SUFFIX_NAMES, pages = BK.SuffixRoll, BK.SUFFIX_NAMES, BK.pages
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
 -------------------------------------------------------------------------------
@@ -335,23 +335,52 @@ end
 -- Slot picker: click a slot on the BiS panel to try other items in it
 -------------------------------------------------------------------------------
 local PICK_ROWS = 12
+-- (2.5.0) picker window: title band 28, column header 16 + 2, rows 12 x 19,
+-- 8 above the Auto button (20), 10 under it -> 28 + 18 + 228 + 8 + 20 + 10 = 312
+local PICK_HEAD, PICK_LIST_TOP = 28, -46
+
+-- (2.5.0) Shift-click: link it in the chat; Ctrl-click: try it on. True when
+-- the click was one of those (the row's own click is skipped).
+local function ItemModifiedClick(it)
+    if not (it and it.id) then return false end
+    if IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
+        local link = it.link or select(2, TRM.API.GetItemInfo(it.id))
+        if link then
+            ChatEdit_InsertLink(link)
+            return true
+        end
+    end
+    if IsModifiedClick("DRESSUP") and DressUpItemLink then
+        DressUpItemLink(it.link or ("item:" .. it.id))
+        return true
+    end
+    return false
+end
 
 local function CreatePicker()
-    BK.picker = Skin.Panel("TrollRegenCompanionBisPicker", UIParent, 360, PICK_ROWS * 19 + 64, 0.97)
-    BK.picker:SetFrameStrata("DIALOG")
-    BK.picker:SetClampedToScreen(true)
-    BK.picker:EnableMouse(true)
-    BK.picker:Hide()
+    local p = Skin.Panel("TrollRegenCompanionBisPicker", UIParent, 360, -PICK_LIST_TOP + PICK_ROWS * 22 - 4 + Skin.GAP + Skin.ROW_S + 10, 0.97)
+    BK.picker = p
+    p:SetFrameStrata("DIALOG")
+    p:SetClampedToScreen(true)
+    p:EnableMouse(true)
+    p:Hide()
     tinsert(UISpecialFrames, "TrollRegenCompanionBisPicker")
-    BK.picker.title = Skin.Text(BK.picker, "GameFontNormal")
-    BK.picker.title:SetPoint("TOPLEFT", 10, -8)
-    local close = Skin.CloseButton(BK.picker, function() BK.picker:Hide() end)
-    close:SetPoint("TOPRIGHT", -2, -2)
-    BK.picker.hint = Skin.Text(BK.picker, "GameFontDisableSmall")
-    BK.picker.hint:SetPoint("TOPLEFT", 10, -24)
+    local close = Skin.CloseButton(p, function() p:Hide() end)
+    close:SetPoint("TOPRIGHT", -4, -4)
+    -- a pop-up's title: TitleFont 16 (docs/LAYOUT.md, type scale)
+    p.title = Skin.Text(p, "GameFontNormal")
+    Skin.TitleFont(p.title, 16)
+    p.title:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
+    p.title:SetPoint("LEFT", p, "TOPLEFT", Skin.PAD, -PICK_HEAD / 2)
+    p.title:SetPoint("RIGHT", close, "LEFT", -Skin.GAP, 0)
+    p.title:SetWordWrap(false)
     -- (1.9.4) column header: level / item / Spirit HP5 / hp/s vs your pick
-    BK.picker.hint:SetText(L2("Level / Item / Spi HP5 / hp/s vs pick: combat / out", "Nível / Item / Esp HP5 / hp/s vs escolha: combate / fora"))
-    BK.picker.list = Skin.List(BK.picker, 18, PICK_ROWS, function(parent)
+    p.hint = Skin.RoleText(p, "label")
+    p.hint:SetPoint("TOPLEFT", Skin.PAD, -PICK_HEAD - 2)
+    p.hint:SetPoint("TOPRIGHT", -Skin.PAD, -PICK_HEAD - 2)
+    p.hint:SetWordWrap(false)
+    p.hint:SetText(L2("Level / Item / Spi HP5 / hp/s vs pick: combat / out", "Nível / Item / Esp HP5 / hp/s vs escolha: combate / fora"))
+    p.list = Skin.List(p, 18, PICK_ROWS, function(parent)
         local r = Skin.BarRow(parent, 18)
         r:SetScript("OnEnter", function(self)
             if not self.item then return end
@@ -365,24 +394,27 @@ local function CreatePicker()
                 GameTooltip:AddDoubleLine(L2("Source", "Fonte"), TRM.Translate(self.item.source), 1, 0.82, 0, 1, 1, 1)
             end
             if TRM.Tiers then TRM.Tiers:AddTooltip(self.item.id) end     -- (2.4.0)
+            GameTooltip:AddLine(" ")
+            Skin.AddClickHint(GameTooltip, "Click: use this item  -  Shift-click: link  -  Ctrl-click: try on",
+                "Clique: usar este item  -  Shift + clique: link  -  Ctrl + clique: provar")
             GameTooltip:Show()
         end)
         r:SetScript("OnLeave", GameTooltip_Hide)
         r:SetScript("OnClick", function(self)
-            if self.item then
-                TRM:SetBisPick(BK.picker.key, self.item.id)
-                BK.picker:Hide()
-            end
+            if not self.item then return end
+            if ItemModifiedClick(self.item) then return end
+            TRM:SetBisPick(p.key, self.item.id)
+            p:Hide()
         end)
         return r
     end, function(r, it)
         r.item = it
-        local cur = BK.picker.current
-        local m = BK.picker.model
+        local cur = p.current
+        local m = p.model
         local dSpi = it.spi - (cur and cur.spi or 0)
         local dHp5 = it.hp5 - (cur and cur.hp5 or 0)
-        local dc = dSpi * m.hpsPerSpiritCombat * BK.picker.spiritMult + dHp5 / 5
-        local dr = dSpi * m.hpsPerSpiritOOC * BK.picker.spiritMult + dHp5 / 5
+        local dc = dSpi * m.hpsPerSpiritCombat * p.spiritMult + dHp5 / 5
+        local dr = dSpi * m.hpsPerSpiritOOC * p.spiritMult + dHp5 / 5
         local function fmt(v)
             if math.abs(v) < 0.05 then return "|cff9c9c9c0.0|r" end
             return string.format(v > 0 and "|cff3fe08a+%.1f|r" or "|cffff6d6d%.1f|r", v)
@@ -413,17 +445,18 @@ local function CreatePicker()
             if (it.def or 0) > 0 then st[#st + 1] = "|cffd0c8b0" .. it.def .. L2(" Def", " Def") .. "|r" end
         end
         r.right:SetText(string.format("|cff3fe08a%s|r  %s / %s", table.concat(st, "  "), fmt(dc), fmt(dr)))
-        r.bar:SetValue((it.bisValue or 0) / (BK.picker.maxValue or 1))
+        r.bar:SetValue((it.bisValue or 0) / (p.maxValue or 1))
         r.bar:SetStatusBarColor(Skin.ACCENT[1], Skin.ACCENT[2], Skin.ACCENT[3], (cur and cur.id == it.id) and 0.7 or 0.35)
     end)
-    BK.picker.list:SetPoint("TOPLEFT", 8, -40)
-    BK.picker.list:SetPoint("RIGHT", BK.picker, "RIGHT", -8, 0)
-    BK.picker.list:SetHeight(PICK_ROWS * 19)
-    BK.picker.auto = Skin.Button(BK.picker, "Auto (best)", 100, 18, function()
-        TRM:SetBisPick(BK.picker.key, nil)
-        BK.picker:Hide()
+    p.list:SetPoint("TOPLEFT", Skin.GAP, PICK_LIST_TOP)
+    p.list:SetPoint("RIGHT", p, "RIGHT", -Skin.GAP, 0)
+    p.list:SetHeight(PICK_ROWS * 22 - 4)      -- Skin.List rows sit rowH + 4 = 22 apart
+    p.auto = Skin.Button(p, L2("Auto (best)", "Automático (melhor)"), 100, Skin.ROW_S, function()
+        TRM:SetBisPick(p.key, nil)
+        p:Hide()
     end, L2("Go back to the automatic best item for this slot", "Voltar ao melhor item automático para este espaço"))
-    BK.picker.auto:SetPoint("BOTTOMLEFT", 8, 8)
+    Skin.FitButton(p.auto, 100)
+    p.auto:SetPoint("BOTTOMLEFT", Skin.GAP, 10)
 end
 
 local function OpenPicker(button)
@@ -460,15 +493,32 @@ local function AddSuffixLine(key)
     end
 end
 
-local function PaperTooltip(self)
-    local it = self.item
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+-- (2.5.0) what a click does, the same words on the paper doll, the list and the foot line
+local function ClickHintText(current)
+    if current then
+        return L2("Your own gear: pick a set to swap items  -  Shift-click: link  -  Ctrl-click: try on",
+            "O seu próprio equipamento: escolha um conjunto para trocar itens  -  Shift + clique: link  -  Ctrl + clique: provar")
+    end
+    return L2("Click a slot or line: try other items  -  Shift-click: link  -  Ctrl-click: try on  -  Right-click: back to automatic",
+        "Clique num espaço ou linha: experimentar outros itens  -  Shift + clique: link  -  Ctrl + clique: provar  -  Botão direito: voltar ao automático")
+end
+
+-- The tooltip of a paper doll slot. owner: what the tooltip hangs from (the
+-- slot itself, or a line of the list); b: the slot.
+local function PaperTooltip(owner, b)
+    b = b or owner
+    local it = b.item
+    local current = TRM:BisSettings().bisPreset == "current"
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     if not it then
-        GameTooltip:AddLine(TRM.Translate(self.label or ""), 1, 1, 1)
+        GameTooltip:AddLine(TRM.Translate(b.label or ""), 1, 1, 1)
         GameTooltip:AddLine(TRM:BisSettings().bisLevel60 and L2("Nothing found for this slot at level 60 yet.", "Nada encontrado para este espaço no nível 60 ainda.")
             or L2("Nothing found for this slot at your level yet.", "Nada encontrado para este espaço no seu nível ainda."), 0.7, 0.7, 0.7, true)
-        GameTooltip:AddLine(L2("|cffffd100Click:|r see the options", "|cffffd100Clique:|r ver as opções"), 1, 1, 1)
-        AddSuffixLine(self.key)
+        AddSuffixLine(b.key)
+        if not current then
+            GameTooltip:AddLine(" ")
+            Skin.AddClickHint(GameTooltip, "Click: see the options", "Clique: ver as opções")
+        end
         GameTooltip:Show()
         return
     end
@@ -484,31 +534,19 @@ local function PaperTooltip(self)
     -- (2.4.0) a Tier 0 / 0.5 piece: its set and where it comes from
     if TRM.Tiers and TRM.Tiers:Piece(it.id) then
         TRM.Tiers:AddTooltip(it.id)
-        GameTooltip:AddLine(" ")
     end
-    if not it.current then
-        GameTooltip:AddLine(L2("|cffffd100Click:|r try other items in this slot", "|cffffd100Clique:|r experimentar outros itens neste espaço"), 1, 1, 1)
-        GameTooltip:AddLine(L2("|cffffd100Right-click:|r back to the automatic pick", "|cffffd100Clique direito:|r voltar à escolha automática"), 1, 1, 1)
-    else
-        -- (1.9.4) a click here does nothing: say why
-        GameTooltip:AddLine(L2("Pick a set to swap items", "Escolha um conjunto para trocar itens"), 0.7, 0.7, 0.7)
-    end
-    AddSuffixLine(self.key)
+    AddSuffixLine(b.key)
+    -- (1.9.4) with Current gear a plain click does nothing: the hint says why
+    GameTooltip:AddLine(" ")
+    Skin.AddClickHint(GameTooltip, ClickHintText(current), ClickHintText(current))
     GameTooltip:Show()
 end
-
--- (2.4.0) Right column layout, on a 4 / 8 px rhythm; fits the smallest page (834 x 584):
---   title + tier set progress / set presets (2 rows) / weapons + Level 60 /
---   totals and regen / the set, slot by slot / notes / Reset swaps
-local COL_X = 400                 -- the right column (the character panel is 380 wide)
-local PRESET_W, PRESET_GAP = 138, 6
-local LIST_TOP, LIST_BOTTOM = -244, 92
 
 local function TierProgressTooltip(self)
     local Tiers = TRM.Tiers
     if not Tiers then return end
     local pt = TRM.db and TRM.db.lang == "pt"
-    GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
     GameTooltip:AddLine(L2("Tier 0 / 0.5 - warrior dungeon sets", "Tier 0 / 0.5 - conjuntos de masmorra do guerreiro"), 1, 0.82, 0)
     for r, set in ipairs(Tiers.SETS) do
         local n, total = Tiers:Owned(r)
@@ -525,30 +563,84 @@ local function TierProgressTooltip(self)
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(L2("A tier piece in this set carries its tag (T0, T0.5 Tank, T0.5 Dmg). Gold farm and Raid / Dungeon also try every tier piece.",
         "Uma peça tier neste conjunto leva a sua marca (T0, T0.5 Tanque, T0.5 Dano). Farm de ouro e Raide / Masmorra também testam todas as peças tier."), 0.7, 0.7, 0.7, true)
-    GameTooltip:AddLine(L2("Click: open Gear finder > Tier 0 / 0.5 (the whole sets and the quest chain)",
-        "Clique: abrir Achar equipamento > Tier 0 / 0.5 (os conjuntos inteiros e a corrente de missões)"), 0.5, 0.88, 0.6, true)
+    GameTooltip:AddLine(" ")
+    Skin.AddClickHint(GameTooltip, "Click: open Gear finder > Tier 0 / 0.5 (the whole sets and the quest chain)",
+        "Clique: abrir Achar equipamento > Tier 0 / 0.5 (os conjuntos inteiros e a corrente de missões)")
     GameTooltip:Show()
 end
 
+-------------------------------------------------------------------------------
+-- (2.5.0) Page layout on the shared system (docs/LAYOUT.md). Arithmetic on
+-- the smallest page, 834 x 584:
+--   header 28 + GAP 8                                  y 0 .. -36   [Tier: ...] [Reset swaps]
+--   Columns { 380, "*" } gap 12: paper doll 380 | right column 442 (grows), both -36 .. 0 (548)
+--   paper doll: untitled Section 548, content 356 x 524: left slots 6 x 42 = 252,
+--     right slots 8 x 38 - 4 = 300, weapons row 34 at the foot (490 .. 524): no overlap
+--   right column, y from its top (page y -36):
+--     presets   C { "*", "*", "*" } gap 8 -> 3 x 142 + 16 = 442; 2 rows x 22, 4 apart   0 .. -48
+--     weapons (columns 1-2, 292) + Level 60 (column 3)   22                           -52 .. -74
+--     totals    3 lines x 17 + 1, 2 regen lines x 18 (C { 148, "*" }), 1 meta line 16 = 104   -82 .. -186
+--     Section "The set, slot by slot"   -194 .. 22 above the foot = 332; content 292 -> (292 + 4) / 40 = 7 rows of 36
+--     hint line 14 at the foot, 8 under the section                                   -534 .. -548
+-------------------------------------------------------------------------------
+local ROW_STEP = Skin.ROW + Skin.GAP_S                      -- 26
+local SWITCH_Y = -2 * ROW_STEP                              -- -52: the third control row
+local TOT_TOP = SWITCH_Y - Skin.ROW - Skin.GAP              -- -82
+local STAT_H, REGEN_H = 17, 18                              -- body text (13 px) with its line spacing
+local REGEN_TOP = TOT_TOP - 3 * STAT_H - 1                  -- -134
+local NOTE_TOP = REGEN_TOP - 2 * REGEN_H                    -- -170
+local LIST_TOP = NOTE_TOP - Skin.LINE_H - Skin.GAP          -- -194
+local HINT_H = 14
+local LIST_BOTTOM = HINT_H + Skin.GAP                       -- 22
+local DOLL_W, ICON = 380, 34
+
+local function PresetName(key)
+    for _, d in ipairs(BIS_PRESETS) do
+        if d[1] == key then return TRM.Translate(d[2]) end
+    end
+    return key or ""
+end
+
 local function BuildBis(page)
-    local ICON = 34
+    page.paper = {}
+
+    -- header: title, the set and level as subtitle; Reset swaps at the right
+    -- end (it asks first), the tier progress beside it
+    local h = Skin.PageHeader(page, "BiS Set", "Melhor conjunto")
+    page.header = h
+    page.resetBtn = Skin.Button(page, L2("Reset swaps", "Desfazer trocas"), 60, Skin.ROW, function()
+        -- (1.9.4) can't be undone: ask first
+        TRM:Confirm(L2("Undo every item you swapped in by hand?", "Desfazer todos os itens que você trocou à mão?"), function()
+            TRM:BisSettings().bisPicks = {}
+            TRM:RefreshBisTab()
+        end)
+    end, L2("Undo every item you swapped in by hand", "Desfaz todos os itens que você trocou à mão"))
+    h:AddAction(page.resetBtn)
+    -- (2.4.0) Tier 0 / 0.5: owned pieces per set; hover = the sets and stages, click = Gear finder
+    page.tierBtn = Skin.Button(page, "", 60, Skin.ROW, function()
+        GameTooltip_Hide()
+        if BK.ShowGearTiers then BK.ShowGearTiers() end
+    end)
+    page.tierBtn:HookScript("OnEnter", TierProgressTooltip)
+    page.tierBtn:Hide()
+    h:AddAction(page.tierBtn)
+
+    local cols = Skin.Columns(page, { DOLL_W, "*", gap = 12 })
+
+    -- the paper doll: slots down both sides, weapons at the foot, the character in the middle
+    local doll = Skin.Section(page, nil)
+    cols:Place(doll, 1, h.bottom, 0)
+    page.inset = doll
+    local box = doll.content
     local function MakeSlot(key, label)
-        local b = Skin.Icon(page, ICON)
+        local b = Skin.Icon(doll, ICON)
         b.key, b.label = key, label
         b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-        b:SetScript("OnEnter", PaperTooltip)
+        b:SetScript("OnEnter", function(self) PaperTooltip(self) end)
         b:SetScript("OnLeave", GameTooltip_Hide)
         b:SetScript("OnClick", function(self, mouse)
-            local it = self.item
-            if it and IsModifiedClick("CHATLINK") and it.link and ChatEdit_InsertLink then
-                ChatEdit_InsertLink(it.link)
-                return
-            end
-            -- (2.4.0) ctrl-click tries the item on, as in the list
-            if it and IsModifiedClick("DRESSUP") and DressUpItemLink then
-                DressUpItemLink(it.link or ("item:" .. it.id))
-                return
-            end
+            -- (2.4.0) shift-click links it, ctrl-click tries it on, as in the list
+            if ItemModifiedClick(self.item) then return end
             if TRM:BisSettings().bisPreset == "current" then return end   -- your own gear
             if mouse == "RightButton" then
                 TRM:SetBisPick(self.key, nil)    -- back to automatic
@@ -562,6 +654,7 @@ local function BuildBis(page)
         b.mine:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
         b.mine:Hide()
         -- (2.4.0) a Tier 0 / 0.5 piece: a small tag over the icon's foot
+        -- (an icon badge, the one text smaller than the type scale: 11 px would cover the icon)
         b.tierBand = b:CreateTexture(nil, "OVERLAY", nil, -2)
         b.tierBand:SetTexture(Skin.FLAT)
         b.tierBand:SetVertexColor(0, 0, 0, 0.72)
@@ -576,76 +669,71 @@ local function BuildBis(page)
         page.paper[key] = b
         return b
     end
-    page.paper = {}
-    local inset = Skin.Inset(page)
-    inset:SetWidth(380)
-    inset:SetPoint("TOPLEFT", 4, -4)
-    inset:SetPoint("BOTTOMLEFT", 4, 4)
-    page.inset = inset
     for i, key in ipairs(PAPER_LEFT) do
         local slot = SlotByKey(key)
-        MakeSlot(key, slot.label):SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -8 - (i - 1) * (ICON + 8))
+        MakeSlot(key, slot.label):SetPoint("TOPLEFT", box, "TOPLEFT", 0, -(i - 1) * (ICON + Skin.GAP))
     end
     for i, key in ipairs(PAPER_RIGHT) do
         local slot = SlotByKey(key)
-        MakeSlot(key, slot.label):SetPoint("TOPRIGHT", inset, "TOPRIGHT", -8, -8 - (i - 1) * (ICON + 4))
+        MakeSlot(key, slot.label):SetPoint("TOPRIGHT", box, "TOPRIGHT", 0, -(i - 1) * (ICON + Skin.GAP_S))
     end
     local bottom = { { "MainHand", "Main Hand" }, { "OffHand", "Off Hand" }, { "Ranged", "Ranged" } }
     for i, d in ipairs(bottom) do
-        MakeSlot(d[1], d[2]):SetPoint("BOTTOM", inset, "BOTTOM", (i - 2) * (ICON + 10), 8)
+        MakeSlot(d[1], d[2]):SetPoint("BOTTOM", box, "BOTTOM", (i - 2) * (ICON + 10), 0)
     end
 
-    -- the character wearing the set
-    local ok, model = pcall(CreateFrame, "DressUpModel", nil, inset)
+    -- the character wearing the set, between the two slot columns and above the weapons
+    local ok, model = pcall(CreateFrame, "DressUpModel", nil, doll)
     if ok and model then
-        model:SetPoint("TOPLEFT", inset, "TOPLEFT", ICON + 14, -6)
-        model:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -(ICON + 14), ICON + 14)
+        model:SetPoint("TOPLEFT", box, "TOPLEFT", ICON + 6, 2)
+        model:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -(ICON + 6), ICON + 6)
         page.model = model
         -- shown again (tab switch, window reopened): dress it fresh on the next refresh
         model:SetScript("OnShow", function() page.dressSig = nil end)
     end
 
-    -- right side: the title, with the tier set progress on its right
-    local x = COL_X
-    local title = Header(page, "Best-in-slot set", x, -6)
-    page.tierLine = CreateFrame("Button", nil, page)
-    page.tierLine:SetHeight(16)
-    page.tierLine:SetPoint("LEFT", title, "RIGHT", 12, 0)
-    page.tierLine:SetPoint("RIGHT", page, "RIGHT", -8, 0)
-    page.tierLine.text = Skin.Text(page.tierLine, "GameFontHighlightSmall", nil, "RIGHT")
-    page.tierLine.text:SetAllPoints()
-    page.tierLine.text:SetWordWrap(false)
-    page.tierLine:SetScript("OnEnter", TierProgressTooltip)
-    page.tierLine:SetScript("OnLeave", GameTooltip_Hide)
-    page.tierLine:SetScript("OnClick", function()
-        GameTooltip_Hide()
-        if BK.ShowGearTiers then BK.ShowGearTiers() end
-    end)
-    page.tierLine:Hide()
+    -- right column
+    local right = CreateFrame("Frame", nil, page)
+    cols:Place(right, 2, h.bottom, 0)
+    page.right = right
+    local grid = Skin.Columns(right, { "*", "*", "*", gap = Skin.GAP, width = 442 })
 
-    -- the sets: two rows of three, as wide as the column (PT names are longer)
+    -- the six sets: two rows of three, each a third of the column (PT names are
+    -- longer: the tip names the set too)
     page.modeBtns = {}
     for i, d in ipairs(BIS_PRESETS) do
-        local b = Skin.Button(page, d[2], PRESET_W, 20, function()
+        local b = Skin.Button(right, d[2], 100, Skin.ROW, function()
             TRM:BisSettings().bisPreset = d[1]
             TRM:RefreshBisTab()
-        end, L2(d[3], d[4]))
-        b:SetPoint("TOPLEFT", x + ((i - 1) % 3) * (PRESET_W + PRESET_GAP), -28 - math.floor((i - 1) / 3) * 24)
+        end, "|cffffd100" .. TRM.Translate(d[2]) .. "|r\n" .. L2(d[3], d[4]))
+        grid:Place(b, (i - 1) % 3 + 1, -math.floor((i - 1) / 3) * ROW_STEP)
         b.key = d[1]
         page.modeBtns[i] = b
     end
     -- weapons (one switch, two sides) under the first two columns, Level 60 under the third
-    page.weaponSeg = Skin.Segmented(page, {
+    local seg = Skin.Segmented(right, {
         { "1h", "1H + Shield", L2("One-hander and a shield", "Arma de uma mão e escudo") },
         { "2h", "Two-Hand", L2("A two-handed weapon", "Uma arma de duas mãos") },
-    }, PRESET_W + 2, function(key)
+    }, 100, function(key)
         TRM:BisSettings().bisWeapon = key
         TRM:RefreshBisTab()
     end)
-    page.weaponSeg:SetPoint("TOPLEFT", x, -80)
+    page.weaponSeg = seg
+    local function LayoutSeg(self)
+        local w = math.floor(((self:GetWidth() or 0) - 2) / 2)
+        if w < 10 then return end
+        for i, b in ipairs(self.buttons) do
+            b:SetSize(w, Skin.ROW)
+            b:ClearAllPoints()
+            b:SetPoint("LEFT", self, "LEFT", (i - 1) * (w + 2), 0)
+        end
+    end
+    seg:SetHeight(Skin.ROW)
+    seg:SetScript("OnSizeChanged", LayoutSeg)
+    grid:Place(seg, 1, SWITCH_Y, nil, 2)
+    LayoutSeg(seg)
     -- (2.3.2) no "Include raids": raid loot is never listed (drops not revealed on WoW Forever)
-
-    page.lvlBtn = Skin.Button(page, "Level 60", PRESET_W, 20, function()
+    page.lvlBtn = Skin.Button(right, "Level 60", 100, Skin.ROW, function()
         local g = TRM:BisSettings()
         g.bisLevel60 = not g.bisLevel60 or nil
         -- "Current gear" is what you wear: a level 60 plan needs a built set
@@ -653,91 +741,68 @@ local function BuildBis(page)
         TRM:RefreshBisTab()
     end, L2("Plan the level 60 set: items up to level 60 instead of your level. Off: items up to your level",
         "Planejar o conjunto do nível 60: itens até o nível 60 em vez do seu nível. Desligado: itens até o seu nível"))
-    page.lvlBtn:SetPoint("TOPLEFT", x + 2 * (PRESET_W + PRESET_GAP), -80)
+    grid:Place(page.lvlBtn, 3, SWITCH_Y)
 
-    local rule = Skin.Hairline(page, Skin.LINE, 0.9, "BORDER")
-    rule:SetPoint("TOPLEFT", x, -108)
-    rule:SetPoint("TOPRIGHT", -8, -108)
-    rule:SetHeight(1)
-
-    -- totals: four lines at most, never wrapped; the full text on mouse-over
-    page.stats = Skin.Text(page, "GameFontHighlight")
-    page.stats:SetPoint("TOPLEFT", x, -116)
-    page.stats:SetPoint("RIGHT", -10, 0)
-    page.stats:SetJustifyV("TOP")
-    page.stats:SetSpacing(3)
-    page.stats:SetHeight(66)
-    page.stats:SetWordWrap(false)
-    Skin.HoverText(page.stats)
+    -- totals: up to three lines, never wrapped; the full text on mouse-over
+    page.statLines = {}
+    for i = 1, 3 do
+        local fs = Skin.RoleText(right, "body")
+        fs:SetPoint("TOPLEFT", right, "TOPLEFT", 0, TOT_TOP - (i - 1) * STAT_H)
+        fs:SetPoint("TOPRIGHT", right, "TOPRIGHT", 0, TOT_TOP - (i - 1) * STAT_H)
+        fs:SetWordWrap(false)
+        Skin.HoverText(fs)
+        page.statLines[i] = fs
+    end
     -- (2.3.1) the regen lines: a label column and a value column, so the numbers line up
+    local rc = Skin.Columns(right, { 148, "*", gap = Skin.GAP, width = 442 })
     page.regenLbl, page.regenVal = {}, {}
     for i = 1, 2 do
-        local y = -188 - (i - 1) * 18
-        local lbl = Skin.Text(page, "GameFontHighlight")
-        lbl:SetPoint("TOPLEFT", x, y)
-        lbl:SetWidth(148)
+        local y = REGEN_TOP - (i - 1) * REGEN_H
+        local lbl = Skin.RoleText(right, "body")
         lbl:SetWordWrap(false)
-        local val = Skin.Text(page, "GameFontHighlight")
-        val:SetPoint("TOPLEFT", x + 152, y)
-        val:SetPoint("RIGHT", -10, 0)
+        rc:Place(lbl, 1, y)
+        local val = Skin.RoleText(right, "body")
         val:SetWordWrap(false)
+        rc:Place(val, 2, y)
         Skin.HoverText(val)
         page.regenLbl[i], page.regenVal[i] = lbl, val
     end
-
-    -- bottom: Reset swaps and what a click does, notes over it
-    page.resetBtn = Skin.Button(page, "Reset swaps", 100, 20, function()
-        -- (1.9.4) can't be undone: ask first
-        TRM:Confirm(L2("Undo every item you swapped in by hand?", "Desfazer todos os itens que você trocou à mão?"), function()
-            TRM:BisSettings().bisPicks = {}
-            TRM:RefreshBisTab()
-        end)
-    end, L2("Undo every item you swapped in by hand", "Desfaz todos os itens que você trocou à mão"))
-    local fs = page.resetBtn.text
-    local textW = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth() or 0
-    page.resetBtn:SetWidth(math.max(100, math.ceil(textW) + 18))
-    page.resetBtn:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", x, 4)
-    local tip = Skin.Text(page, "GameFontDisableSmall")
-    tip:SetPoint("LEFT", page.resetBtn, "RIGHT", 8, 0)
-    tip:SetPoint("RIGHT", page, "RIGHT", -10, 0)
-    tip:SetWordWrap(false)
-    tip:SetText(L2("Click a slot or line: swap  |  Right-click: undo  |  Ctrl: try on",
-        "Clique: trocar  |  Clique direito: desfazer  |  Ctrl: provar"))
-    Skin.HoverText(tip)
-
-    page.picks = Skin.Text(page, "GameFontHighlightSmall")
-    page.picks:SetPoint("BOTTOMLEFT", page.resetBtn, "TOPLEFT", 0, 8)
-    page.picks:SetPoint("RIGHT", -10, 0)
-    page.picks:SetJustifyV("BOTTOM")
-    page.picks:SetSpacing(3)
-    page.picks:SetWordWrap(false)      -- (2.3.1) one line per note, so it never grows into the list; mouse-over has the full text
-    Skin.HoverText(page.picks)
+    -- how this set ranks its items (one quiet line)
+    page.rankNote = Skin.RoleText(right, "meta")
+    page.rankNote:SetPoint("TOPLEFT", right, "TOPLEFT", 0, NOTE_TOP)
+    page.rankNote:SetPoint("TOPRIGHT", right, "TOPRIGHT", 0, NOTE_TOP)
+    page.rankNote:SetWordWrap(false)
+    Skin.HoverText(page.rankNote)
 
     -- the set as a list: slot, item, where it drops, Spirit / HP5
-    local listTitle = Skin.Text(page, "GameFontNormal")
-    listTitle:SetPoint("TOPLEFT", x, LIST_TOP + 18)
-    listTitle:SetText("The set, slot by slot")
-    page.setList = Skin.List(page, 36, 6, function(parent)
+    local sec = Skin.Section(right, "The set, slot by slot", "O conjunto, espaço por espaço")
+    sec:SetPoint("TOPLEFT", right, "TOPLEFT", 0, LIST_TOP)
+    sec:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", 0, LIST_BOTTOM)
+    page.setSec = sec
+    -- the band's note (swaps, empty slots) is short; its hover says it in full
+    sec.noteHover:SetScript("OnEnter", function(self)
+        local lines = page.noteLines
+        if not lines or #lines == 0 then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        for i, l in ipairs(lines) do
+            if i == 1 then GameTooltip:SetText(l, 1, 1, 1, 1, true) else GameTooltip:AddLine(l, 0.85, 0.85, 0.85, true) end
+        end
+        GameTooltip:Show()
+    end)
+    page.setList = Skin.List(sec.content, 36, 7, function(parent)
         local r = Skin.ItemRow(parent, 36)
         r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         r.noRightStar = true      -- right-click here undoes a swap; the star button still stars
         r:SetScript("OnEnter", function(self)
             local b = self.entry and page.paper[self.entry.key]
-            if b then PaperTooltip(b) end
+            if b then PaperTooltip(self, b) end
         end)
         r:SetScript("OnLeave", GameTooltip_Hide)
         r:SetScript("OnClick", function(self, mouse)
             local e = self.entry
             if not e then return end
-            if IsModifiedClick("CHATLINK") and e.it.link and ChatEdit_InsertLink then
-                ChatEdit_InsertLink(e.it.link)
-                return
-            end
-            -- (2.3.1) ctrl-click tries the item on
-            if IsModifiedClick("DRESSUP") and DressUpItemLink then
-                DressUpItemLink(e.it.link or ("item:" .. e.it.id))
-                return
-            end
+            -- (2.3.1) shift-click links it, ctrl-click tries it on
+            if ItemModifiedClick(e.it) then return end
             if TRM:BisSettings().bisPreset == "current" then return end
             if mouse == "RightButton" then
                 TRM:SetBisPick(e.key, nil)
@@ -752,9 +817,9 @@ local function BuildBis(page)
         r:SetStar(it.id)
         local qr, qg, qb, hex = 1, 1, 1, "ffffffff"
         if TRM.API.GetItemQualityColor then
-            local cr, cg, cb, h = TRM.API.GetItemQualityColor(it.quality or 1)
+            local cr, cg, cb, hx = TRM.API.GetItemQualityColor(it.quality or 1)
             if cr then qr, qg, qb = cr, cg, cb end
-            hex = h or hex
+            hex = hx or hex
         end
         r.bar:SetValue(0)
         r.icon:SetTexture(it.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
@@ -771,7 +836,7 @@ local function BuildBis(page)
         elseif tier then
             parts[#parts + 1] = "|cffc8a060" .. (TRM.Tiers:SourceShort(it.id) or "") .. "|r"
         end
-        local listed = TRM.TankBis and TRM.TankBis:LabelFor(it.id)      -- (2.1.0) wowsims, KallTorak...
+        local listed = TRM.TankBis and TRM.TankBis:LabelFor(it.id)      -- (2.1.0) wowsims, KallTorak, MMONerds...
         if listed then parts[#parts + 1] = "|cff8fb8ff" .. listed .. "|r" end
         r.sub:SetText(table.concat(parts, "  -  "))
         local st = {}
@@ -785,10 +850,27 @@ local function BuildBis(page)
         r.right:SetText("|cff3fe08a" .. (#st > 0 and table.concat(st, "  ") or "-") .. "|r")
         r.right2:SetText("")
     end)
-    page.setList:SetPoint("TOPLEFT", x, LIST_TOP)
-    page.setList:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -8, LIST_BOTTOM)
+    page.setList:SetAllPoints(sec.content)
+    sec:TakeFooter(page.setList)
+    -- nothing to list: say why and offer the level 60 plan
+    page.setEmpty = Skin.EmptyState(sec.content, nil, nil, {
+        { "Plan the level 60 set", "Planejar o conjunto do nível 60", function()
+            local g = TRM:BisSettings()
+            g.bisLevel60 = true
+            if g.bisPreset == "current" then g.bisPreset = "combat" end
+            TRM:RefreshBisTab()
+        end, "Items up to level 60 instead of your level", "Itens até o nível 60 em vez do seu nível" },
+    })
+    page.setEmpty:Hide()
+
+    -- what a click does, once for the doll and the list
+    page.hint = Skin.HintLine(right, "", "")
+    page.hint:SetPoint("BOTTOMLEFT", right, "BOTTOMLEFT", 0, 0)
+    page.hint:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", 0, 0)
+    page.hint:SetHeight(HINT_H)
+
     page:SetScript("OnShow", function() TRM:RefreshBisTab() end)
-    return title
+    return h
 end
 
 -- Puts the set on the model: armor first, then main hand and off hand in their
@@ -811,10 +893,12 @@ end
 
 local function RefreshBis(page)
     local g = TRM:BisSettings()
+    local current = g.bisPreset == "current"
     for _, b in ipairs(page.modeBtns) do b:SetSelected(b.key == g.bisPreset) end
     page.weaponSeg:Select(g.bisWeapon)
-    local plan60 = g.bisLevel60 and g.bisPreset ~= "current"
+    local plan60 = g.bisLevel60 and not current
     page.lvlBtn:SetSelected(plan60 and true or false)
+    page.header:SetTitle("BiS Set", "Melhor conjunto")
 
     local set, spi, hp5, mine, hit = TRM:BuildBisSet()
     local qColor = TRM.API.GetItemQualityColor
@@ -854,7 +938,7 @@ local function RefreshBis(page)
         local sig = table.concat(links, ";")
         if sig ~= page.dressSig then
             page.dressSig = sig
-            page.dressSet = g.bisPreset ~= "current" and set or nil   -- Current gear: dressed as you are
+            page.dressSet = not current and set or nil   -- Current gear: dressed as you are
             if not page.dressHooked then
                 page.dressHooked = true
                 -- the player model loads in the background: dress it once it is ready
@@ -864,6 +948,22 @@ local function RefreshBis(page)
             DressModel(page)
         end
     end
+
+    -- header: the set and the level it is built for (the level 60 plan says so here)
+    local level = UnitLevel("player") or 1
+    local sub
+    if current then
+        sub = string.format(L2("%s  -  level %d", "%s  -  nível %d"), PresetName(g.bisPreset), level)
+    elseif plan60 then
+        sub = string.format(L2("%s  -  level %d plan (you are %d)", "%s  -  plano do nível %d (você está no %d)"),
+            PresetName(g.bisPreset), TRM.BIS_PLAN_LEVEL, level)
+    else
+        sub = string.format(L2("%s  -  up to level %d", "%s  -  até o nível %d"), PresetName(g.bisPreset), level)
+    end
+    page.header:SetSubtitle(sub)
+    -- Reset swaps: only when there is a swap to undo (it can't be undone itself)
+    page.resetBtn:SetText(L2("Reset swaps", "Desfazer trocas"))
+    page.resetBtn:SetEnabled(not current and g.bisPicks ~= nil and next(g.bisPicks) ~= nil)
 
     -- regen with this set, keeping your current buffs and base Spirit
     local cur = TRM:Current()
@@ -886,13 +986,9 @@ local function RefreshBis(page)
         hitText = string.format(L2("|cffffffff%.1f%% hit|r", "|cffffffff%.1f%% acerto|r"), hit)
     end
     -- (2.1.0) the tank sets: what the set gives a tank
-    -- (2.3.1) built line by line, each short enough for one row; the regen part has its own columns
+    -- (2.3.1) line by line, each short enough for one row; the regen part has its own columns
     local lines = {}
-    if plan60 then
-        lines[#lines + 1] = string.format(L2("|cffffd100Level %d plan|r (you are level %d)",
-            "|cffffd100Plano do nível %d|r (você está no nível %d)"), TRM.BIS_PLAN_LEVEL, UnitLevel("player") or 1)
-    end
-    lines[#lines + 1] = string.format((g.bisPreset == "current" and L2("Your gear gives", "O seu equipamento dá") or L2("Set gives", "O conjunto dá")) ..
+    lines[#lines + 1] = string.format((current and L2("Your gear gives", "O seu equipamento dá") or L2("Set gives", "O conjunto dá")) ..
         L2(" |cffffffff%d Spirit|r, |cffffffff%d HP5|r, ", " |cffffffff%d Espírito|r, |cffffffff%d HP5|r, ") .. "%s", spi, hp5, hitText)
     lines[#lines + 1] = string.format(L2("Total with your buffs: |cffffffff%d Spirit|r, |cffffffff%d HP5|r",
         "Total com seus buffs: |cffffffff%d Espírito|r, |cffffffff%d HP5|r"), nonGear + spi, (buffHP5 or 0) + hp5)
@@ -904,45 +1000,50 @@ local function RefreshBis(page)
         lines[#lines + 1] = string.format(L2("Tank: |cffffffff%d Stamina|r, |cffffffff%d Defense|r, |cffffffff%d armor|r, |cffffffff%d block value|r",
             "Tanque: |cffffffff%d Vigor|r, |cffffffff%d Defesa|r, |cffffffff%d armadura|r, |cffffffff%d bloqueio|r"), sta, def, armor, bv)
     end
-    page.stats:SetText(table.concat(lines, "\n"))
+    for i, fs in ipairs(page.statLines) do fs:SetText(lines[i] or "") end
     -- (2.4.0) no head line: the labels say it ("vs now" in the values)
     page.regenLbl[1]:SetText(L2("Regen in combat:", "Regen em combate:"))
     page.regenLbl[2]:SetText(L2("Regen out of combat:", "Regen fora de combate:"))
     local vsNow = L2("|cffffffff%.1f HP/s|r  (%s vs now)", "|cffffffff%.1f HP/s|r  (%s vs agora)")
     page.regenVal[1]:SetText(string.format(vsNow, m.combatHPS, diff(m.combatHPS, cur.combatHPS)))
     page.regenVal[2]:SetText(string.format(vsNow, m.oocHPS, diff(m.oocHPS, cur.oocHPS)))
+    -- (1.9.4) one fixed line: two different rulers
+    page.rankNote:SetText(g.bisMode == "goldfarm" and L2("Gold farm: Tank weights, Spirit / HP5 / Defense x2.",
+            "Farm de ouro: pesos de tanque, Espírito / HP5 / Defesa x2.")
+        or g.bisMode == "raid" and L2("Raid / Dungeon: Tank weights, Spirit / HP5 x0.25.",
+            "Raide / Masmorra: pesos de tanque, Espírito / HP5 x0,25.")
+        or L2("Ordered by regen (hp/s). Gear finder uses the score.",
+            "Ordenado por regen (hp/s). Achar equipamento usa a pontuação."))
 
     local swapped, missing = 0, 0
     for key in pairs(page.paper) do
         if mine[key] then swapped = swapped + 1 end
         if not set[key] and not (key == "OffHand" and g.bisWeapon == "2h") then missing = missing + 1 end
     end
-    -- (2.4.0) "Click a slot (or a line)..." moved to the line by Reset swaps
-    local notes = {
-        -- (1.9.4) one fixed line: two different rulers
-        -- (2.1.0) one line each: a second line ran into the list above
-        g.bisMode == "goldfarm" and L2("|cffb4ab98Gold farm: Tank weights, Spirit / HP5 / Defense x2.|r",
-            "|cffb4ab98Farm de ouro: pesos de tanque, Espírito / HP5 / Defesa x2.|r")
-        or g.bisMode == "raid" and L2("|cffb4ab98Raid / Dungeon: Tank weights, Spirit / HP5 x0.25.|r",
-            "|cffb4ab98Raide / Masmorra: pesos de tanque, Espírito / HP5 x0,25.|r")
-        or L2("|cffb4ab98Ordered by regen (hp/s). Gear finder uses the score.|r",
-            "|cffb4ab98Ordenado por regen (hp/s). Achar equipamento usa a pontuação.|r"),
-        string.format(L2("|cffb4ab98Your swaps: %d   Empty slots: %d   -   uses your current buffs and base Spirit.|r",
-            "|cffb4ab98Trocas: %d   Espaços vazios: %d   -   usa seus buffs e Espírito base atuais.|r"), swapped, missing),
+    local loading = TANK_MODES[g.bisMode] and ((TRM.tankBisPending or 0) + (TRM.tierBisPending or 0)) or 0
+    -- the list band: a short count; the hover reads the notes in full
+    local note = string.format(L2("Swaps: %d   Empty: %d", "Trocas: %d   Vazios: %d"), swapped, missing)
+    if loading > 0 then note = note .. string.format(L2("   Loading %d...", "   Carregando %d..."), loading) end
+    page.setSec:SetTitle("The set, slot by slot", "O conjunto, espaço por espaço")
+    page.setSec:SetNote(note)
+    page.noteLines = {
+        string.format(L2("Your swaps: %d   Empty slots: %d", "Trocas: %d   Espaços vazios: %d"), swapped, missing),
+        L2("Regen and totals use your current buffs and base Spirit.", "A regen e os totais usam seus buffs e Espírito base atuais."),
     }
-    local loading = (TRM.tankBisPending or 0) + (TRM.tierBisPending or 0)
-    if TANK_MODES[g.bisMode] and loading > 0 then
-        notes[#notes + 1] = string.format(L2("|cffb4ab98Loading %d tank items from the game...|r", "|cffb4ab98Carregando %d itens de tanque do jogo...|r"), loading)
+    if loading > 0 then
+        page.noteLines[#page.noteLines + 1] = string.format(L2("Loading %d tank items from the game...", "Carregando %d itens de tanque do jogo..."), loading)
     end
-    page.picks:SetText(table.concat(notes, "\n"))
 
-    -- (2.4.0) Tier 0 / 0.5: owned pieces per set, one quiet line by the title
+    -- (2.4.0) Tier 0 / 0.5: owned pieces per set, in the header
     if TRM.Tiers then
-        page.tierLine.text:SetText(L2("|cffb4ab98Tier:|r  ", "|cffb4ab98Tier:|r  ") .. TRM.Tiers:ProgressText())
-        page.tierLine:Show()
+        page.tierBtn:SetText(L2("Tier: ", "Tier: ") .. TRM.Tiers:ProgressText())
+        page.tierBtn:Show()
     else
-        page.tierLine:Hide()
+        page.tierBtn:Hide()
     end
+
+    local text = ClickHintText(current)
+    page.hint:SetText(text)
 
     local rows = {}
     for _, key in ipairs(SET_ORDER) do
@@ -955,6 +1056,26 @@ local function RefreshBis(page)
     end
     page.setList.items = rows
     page.setList:Refresh()
+    -- empty: wearing nothing, still loading, or nothing fits these settings
+    local e = page.setEmpty
+    if #rows == 0 then
+        if current then
+            e:SetTitle("You wear nothing in these slots", "Você não usa nada nesses espaços")
+            e:Set("Put your gear on, or pick a set above to see the best items for each slot.",
+                "Vista o seu equipamento, ou escolha um conjunto acima para ver os melhores itens de cada espaço.")
+        elseif loading > 0 then
+            e:SetTitle("Loading items from the game...", "Carregando itens do jogo...")
+            e:Set("The list fills in by itself in a moment.", "A lista se preenche sozinha em instantes.")
+        else
+            e:SetTitle("No items for this set yet", "Nenhum item para este conjunto ainda")
+            e:Set("Nothing in TRC's item lists fits your level and these settings. Try another set, or plan the level 60 set.",
+                "Nada nas listas de itens do TRC serve no seu nível com estes ajustes. Tente outro conjunto, ou planeje o conjunto do nível 60.")
+        end
+        e.buttons[1]:SetShown(not current and not plan60 and loading == 0)
+        e:Show()
+    else
+        e:Hide()
+    end
 end
 
 function TRM:RefreshBisTab()
@@ -962,10 +1083,6 @@ function TRM:RefreshBisTab()
         self:Safe("bis tab", RefreshBis, pages.bis)
     end
 end
-
--------------------------------------------------------------------------------
--- Window
--------------------------------------------------------------------------------
 
 -- what the window and the other tabs call
 BK.BuildBis = BuildBis
