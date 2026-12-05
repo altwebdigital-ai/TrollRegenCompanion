@@ -71,27 +71,6 @@ local function ZoneTip(page, i)
         GameTooltip:AddLine(L2("References", "Referências"), 1, 0.82, 0)
         GameTooltip:AddLine(L2("- KallTorak's guide: every 20 HP5 cuts about 44 Spirit from the goal.",
             "- Guia do KallTorak: cada 20 de HP5 tira cerca de 44 de Espírito da meta."), 0.8, 0.8, 0.8, true)
-        -- (2.5.1) MetaGoblin's level 25 Troll warrior ("I Think I've Broken WoW Forever...", YouTube,
-        -- 19 Nov 2026): his character sheet at 8:28 shows Spirit 61, HP5 183; he pulls 6-8 mobs of his level
-        GameTooltip:AddLine(L2("- MetaGoblin (video, 19 Nov): level 25 Troll warrior, Spirit 61 + HP5 183, pulls 6-8 mobs of his level.",
-            "- MetaGoblin (vídeo, 19 nov): guerreiro Troll nível 25, Espírito 61 + HP5 183, puxa 6-8 mobs do nível dele."), 0.8, 0.8, 0.8, true)
-        local function Match(mg)
-            if not mg then return end
-            GameTooltip:AddDoubleLine(L2("  His combat regen / yours", "  Regen em combate dele / sua"),
-                string.format("%.1f / %.1f hp/s", mg.target, mg.mine), 0.8, 0.8, 0.8,
-                mg.mine >= mg.target and 0.3 or 1, mg.mine >= mg.target and 1 or 0.6, 0.3)
-            if mg.mine < mg.target then
-                GameTooltip:AddDoubleLine(L2("  To match him", "  Para igualar"),
-                    string.format(L2("+%d Spirit or +%d HP5", "+%d Espírito ou +%d HP5"), mg.addSpi or 0, mg.addHP5 or 0),
-                    0.8, 0.8, 0.8, 1, 1, 1)
-            end
-        end
-        Match(page.meta and page.meta.mg)
-        -- (2.5.2) KallTorak: "How I turned my Troll Warrior into a health regen god" (YouTube, c-epowtr3r8):
-        -- at 17:16 his own regen meter shows 37.1 hp/s in combat, 117.6 out of combat (level 60, Alcaz Prison)
-        GameTooltip:AddLine(L2("- KallTorak (video, level 60, Alcaz Prison): his regen meter shows 37.1 hp/s in combat, 117.6 out of combat.",
-            "- KallTorak (vídeo, nível 60, Alcaz Prison): o medidor dele mostra 37,1 hp/s em combate, 117,6 fora de combate."), 0.8, 0.8, 0.8, true)
-        Match(page.meta and page.meta.kt)
         GameTooltip:AddLine(L2("Spirit regen stops in combat for 10 s after Bloodrage; HP5 keeps ticking.",
             "A regen de Espírito para por 10 s depois do Bloodrage; o HP5 continua."), 0.6, 0.6, 0.6, true)
     end
@@ -281,19 +260,6 @@ local function RefreshBuffs(page)
         end
     end
     page.zone = z
-    -- (2.5.1) the reference players in the same formula as yours: MetaGoblin's
-    -- sheet (Spirit 61, HP5 183); KallTorak's measured 37.1 hp/s in combat (his meter, level 60)
-    local mine = m and m.combatHPS
-    local function Ref(rs, rh, measured)
-        local okM, target = true, measured
-        if not measured then okM, target = pcall(function() return TRM:Model(rs, rh).combatHPS end) end
-        if not (okM and TRM.IsNumber(target) and TRM.IsNumber(mine)) then return nil end
-        local needS = TRM:SpiritForHPS(target, hp5)
-        local needH = TRM:HP5ForHPS(target, spirit)
-        return { target = target, mine = mine,
-            addSpi = needS and math.max(0, needS - spirit) or nil, addHP5 = needH and math.max(0, needH - hp5) or nil }
-    end
-    page.meta = { mg = Ref(61, 183), kt = Ref(nil, nil, 37.1) }
     local spiL, hp5L = L2("Spirit", "Espírito"), "HP5"
     if z then
         local okS, okH = spirit >= z.needSpi, hp5 >= (z.needHP5 or 0)

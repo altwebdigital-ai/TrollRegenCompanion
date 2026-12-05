@@ -64,18 +64,11 @@ TRM.WorksWith = {
 }
 
 TRM.Changelog = {
-    { version = "2.5.2", date = "2026-12-05", by = "Azr", itemsPt = {
-        "Referência do KallTorak na dica de Espírito / HP5: agora é a regen que o medidor dele mostra no vídeo \"Como transformei meu Guerreiro Troll em um deus da regeneração\" (nível 60, Alcaz Prison): 37,1 hp/s em combate, 117,6 fora. A dica diz quanto de Espírito ou HP5 falta para chegar nos 37,1.",
+    { version = "2.5.3", date = "2026-12-05", by = "Azr", itemsPt = {
+        "Textos mais limpos: a dica de Espírito / HP5 e o card de Krol'dok mostram só a meta e os seus números.",
         "NÃO TESTADO NO JOGO.",
     }, items = {
-        "KallTorak reference in the Spirit / HP5 tooltip: now the regen his meter shows in \"How I turned my Troll Warrior into a health regen god\" (level 60, Alcaz Prison): 37.1 hp/s in combat, 117.6 out of combat. The tooltip says how much Spirit or HP5 you lack to reach 37.1.",
-        "NOT TESTED IN GAME.",
-    } },
-    { version = "2.5.1", date = "2026-12-05", by = "Azr", itemsPt = {
-        "Aba Buffs, dica de Espírito / HP5: duas referências de jogadores na mesma conta que a sua. MetaGoblin (vídeo de 19 nov, ficha do personagem: nível 25, Espírito 61 + HP5 183, puxa 6-8 mobs) e KallTorak (vídeo do Questioner com 270 de Espírito; o HP5 dele não aparece, conta 0). Para cada um: a regen em combate dele e a sua, e quanto de Espírito ou de HP5 falta para igualar.",
-        "NÃO TESTADO NO JOGO.",
-    }, items = {
-        "Buffs tab, Spirit / HP5 tooltip: two player references in the same formula as yours. MetaGoblin (19 Nov video, character sheet: level 25, Spirit 61 + HP5 183, pulls 6-8 mobs) and KallTorak (the Questioner video with 270 Spirit; his HP5 is not given, counted 0). For each: his combat regen and yours, and how much Spirit or HP5 you lack to match.",
+        "Cleaner texts: the Spirit / HP5 tooltip and the Krol'dok card show only the goal and your own numbers.",
         "NOT TESTED IN GAME.",
     } },
     { version = "2.5.0", date = "2026-12-05", by = "Azr", itemsPt = {
@@ -111,12 +104,12 @@ TRM.Changelog = {
     } },
     { version = "2.4.1", date = "2026-12-04", by = "Azr", itemsPt = {
         "Card \"Conjunto de Krol'dok ou mais Espírito?\" funciona: este cliente não entrega o log de combate aos addons, então o dano recebido nunca era medido. Agora vem do medidor de dano do jogo (ou da vida perdida mais a regen da luta), a parte física pela fração de golpes físicos contados, e os bloqueios contados. A linha de Espírito mostra também o HP5.",
-        "Aba Buffs: embaixo de Espírito e HP5, a \"meta\" (verde quando alcançada) pela meta do guia do KallTorak, 25% da vida máxima por minuto em combate, com a sua vida. Passe o mouse para a conta e as referências (KallTorak: 20 de HP5 ~ 44 de Espírito; Kami: Troll nível 25 com 183 de HP5 puxava 6-8 mobs).",
+        "Aba Buffs: embaixo de Espírito e HP5, a \"meta\" (verde quando alcançada) pela meta do guia do KallTorak, 25% da vida máxima por minuto em combate, com a sua vida. Passe o mouse para a conta (cada 20 de HP5 ~ 44 de Espírito).",
         "Qualidade de vida própria do TRC (nova página nas Opções, cada um liga e desliga): reparo automático e venda de itens cinza no vendedor (Shift pula), loot rápido, aviso de durabilidade baixa (20%), aceitar e entregar missões sozinho (Shift pula; com várias recompensas você escolhe), moeda na recompensa que vende mais caro, preço de venda e nível do item na dica, XP descansado, XP/h e tempo até o nível na barra de XP, ouro/h, XP/h, loot e bolsas livres na sessão do Farm, aviso de bolsas cheias com oferta (sempre pergunta) de apagar o cinza mais barato, coordenadas embaixo do minimapa, esconder erros vermelhos em combate (desligado). Sem ler OneForAll nem Naowh: se eles estiverem ligados, desligue os mesmos recursos lá.",
         "Arquivo novo (QoL.lua): feche o jogo e abra de novo. NADA DISSO FOI TESTADO NO JOGO.",
     }, items = {
         "The \"Krol'dok set or more Spirit?\" card works: this client keeps the combat log from add-ons, so damage taken was never measured. It now comes from the game's damage meter (or health lost plus the fight's regen), the physical part from the share of hits counted physical, and the blocks counted. The Spirit line shows the HP5 too.",
-        "Buffs tab: under Spirit and HP5, the \"goal\" (green when reached) from KallTorak's guide goal, 25% of max HP per minute in combat, at your max HP. Hover for the math and the references (KallTorak: 20 HP5 ~ 44 Spirit; Kami: a level 25 Troll with 183 HP5 pulled 6-8 mobs).",
+        "Buffs tab: under Spirit and HP5, the \"goal\" (green when reached) from KallTorak's guide goal, 25% of max HP per minute in combat, at your max HP. Hover for the math (every 20 HP5 ~ 44 Spirit).",
         "TRC's own quality of life (new Options page, each one can be turned off): auto repair and grey item selling at vendors (Shift skips), quick loot, low durability warning (20%), auto accept and turn in quests (Shift skips; with several rewards you choose), a coin on the reward that sells for most, vendor price and item level in tooltips, rested XP, XP/h and time to level on the XP bar, gold/h, XP/h, loot and free bag slots in the Farm session, bags-full warning with an offer (always asks) to delete the cheapest grey item, coordinates under the minimap, hide red errors in combat (off). Nothing is read from OneForAll or Naowh: if they are on, turn the same features off there.",
         "New file (QoL.lua): close the game and open it again. NONE OF THIS IS TESTED IN GAME.",
     } },
@@ -198,13 +191,13 @@ TRM.Changelog = {
         "Nova aba Alvo de farm: o chefe que você está farmando, o que falta para solar, o item que você quer com a chance de drop (quando o OneForAll informa) e quantas mortes isso dá, um contador de sessão, o loot do chefe e uma fila de próximos alvos. O botão Abrir do card da Início e /trc farm levam até ela.",
         "Melhor conjunto tem dois conjuntos de tanque: Farm de ouro (Espírito, HP5 e Defesa valem em dobro, para puxar sala após sala sozinho) e Raid / Masmorra (seus pesos de tanque, Espírito e HP5 valem um quarto). Eles incluem as peças de tanque das listas do wowsims e do guia do KallTorak, mesmo sem Espírito, e mostram Vigor, Defesa, armadura e bloqueio do conjunto.",
         "A aba Espírito + Tanque agora se chama Achar equipamento. A pontuação continua a mesma: Espírito e HP5 somados aos atributos de tanque.",
-        "Início sem sobreposições: o contador da lista não fica mais em cima do progresso dos Primeiros passos, o card de Krol'dok esconde as linhas vazias e a linha do Kungen cabe inteira.",
+        "Início sem sobreposições: o contador da lista não fica mais em cima do progresso dos Primeiros passos, o card de Krol'dok esconde as linhas vazias.",
         "Comandos lista os addons que funcionam junto com este (Spirit Watch, Auctionator, Questie, OneForAll, Forever Dungeon Journal, NaowhForever BiS, BugGrabber), o que cada um acrescenta e se está ligado.",
     }, items = {
         "New Target farm tab: the boss you farm, what is missing to solo it, the item you want with its drop chance (when OneForAll gives one) and how many kills that means, a session counter, the boss's loot and a queue of next targets. Home's Open button and /trc farm go there.",
         "BiS Set has two tank sets: Gold farm (Spirit, HP5 and Defense count double, to pull room after room solo) and Raid / Dungeon (your Tank weights, Spirit and HP5 count a quarter). They include the tank pieces from wowsims' lists and KallTorak's guide even without Spirit, and show the set's Stamina, Defense, armor and block.",
         "The Spirit + Tank tab is now called Gear finder. The score stays the same: Spirit and HP5 added to the tank stats.",
-        "Home no longer overlaps: the list counter stays off Getting started's progress, the Krol'dok card hides empty rows and the Kungen line fits.",
+        "Home no longer overlaps: the list counter stays off Getting started's progress, the Krol'dok card hides empty rows.",
         "Commands lists the add-ons that work together with this one (Spirit Watch, Auctionator, Questie, OneForAll, Forever Dungeon Journal, NaowhForever BiS, BugGrabber), what each one adds and whether it is on.",
     } },
     { version = "2.0.0", date = "2026-11-30", by = "Azr", itemsPt = {

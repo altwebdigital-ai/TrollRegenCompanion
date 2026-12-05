@@ -675,11 +675,8 @@ local function RefreshSetCard(page)
             sc.rows[4]:SetText(string.format(L2("Each Spirit you give up: -%.2f hp/s in combat, and slower rest between pulls", "Cada ponto de Espírito que você perde: -%.2f hp/s em combate, e descanso mais lento entre lutas"),
                 perSpi))
         end
-        -- what a reference player wears now, as his armory shows it (not a recommendation)
-        -- sources: his armory (27 Nov) and "Kungen's Solo Warrior Gold Farm in WoW Forever, Explained" (Azeroth Autopsy, 25 Nov)
-        -- (2.1.0) shorter: the old line was cut at the card's edge
-        sc.rows[5]:SetText(L2("|cffa09c92Kungen:|r soloed Krol'dok at 60 for gold, sold the pieces; wears 0/5, Heroism 6/8",
-            "|cffa09c92Kungen:|r solou Krol'dok no 60 por ouro e vendia as peças; usa 0/5, Heroism 6/8"))
+        -- (2.5.2) no real player is named in the add-on: the old reference row is gone
+        sc.rows[5]:SetText("")
         sc.foot:SetText(string.format(L2("You wear %d/%d", "Você usa %d/%d"), sum.worn, sum.total) .. "   |cff7e7c77/|r   "
             .. (sum.phys and string.format(L2("from your last %d fights: %.1f physical damage/s taken", "das suas últimas %d lutas: %.1f de dano físico/s recebido"), sum.measured, sum.phys)
                 or L2("fight 3-5 times (with a shield) for your exact numbers", "lute de 3 a 5 vezes (de escudo) para ter os seus números exatos")))
