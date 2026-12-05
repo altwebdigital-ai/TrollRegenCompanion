@@ -1,6 +1,6 @@
 # Troll Regen Companion — handoff
 
-Made by **Azr** (inspired by KallTorak). Current version: **2.5.3** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
+Made by **Azr** (inspired by KallTorak). Current version: **2.5.4** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
 Nothing below has been tested in-game by the assistant: every change was checked with the tools in `tools/` only.
 The work board (what's next, what's waiting for an in-game test) is `docs/ROADMAP.md`; the audit is `docs/TRC-study.md`.
 
@@ -13,6 +13,9 @@ The work board (what's next, what's waiting for an in-game test) is `docs/ROADMA
 - Changelog entries can carry `itemsPt`; `BK.ShowWhatsNew` shows the newest entry once per version (`db.newsSeen`, `/trc news`).
 - Dungeons: Spirit / HP5 loot of your types first, the rest folded ("allloot"); `D:SolosFor` + `DD.solos` / `DD.dungeonSolos` (only numbers the source states) for "Regen to solo it".
 - Pulls headline cards; talent icons masked round (TempPortraitAlphaMask); build list `use` / `usePt` lines.
+
+## (2.5.4) What changed in the code
+- QoL.lua section 13, gear swap: snapshot (Spirit, gear HP5 from LinkStats + buff HP5, Sta/Str/Agi, armor, TRM:Model regen) at login + 2 s and 0.5 s after UNIT_AURA; PLAYER_EQUIPMENT_CHANGED waits 0.6 s, diffs, prints. Setting `qol.swapDiff` (default on).
 
 ## (2.5.3) What changed in the code
 - User rule: real players' numbers (videos, armories) are research only; never name or quote them in the add-on UI or changelog. Removed the Buffs player comparison (2.5.1/2.5.2 entries dropped from TRM.Changelog), the Home Krol'dok "Kungen" row and the Kami/Kungen changelog mentions.

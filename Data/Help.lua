@@ -64,6 +64,13 @@ TRM.WorksWith = {
 }
 
 TRM.Changelog = {
+    { version = "2.5.4", date = "2026-12-05", by = "Azr", itemsPt = {
+        "Troca de equipamento: no momento em que você troca uma peça (ou o conjunto inteiro), uma linha no chat diz o que mudou: Espírito, HP5, Vigor, Força, Agilidade e armadura ganhos ou perdidos, e quanto a sua regen mudou em combate e fora dele. Liga e desliga em Opções -> Qualidade de vida.",
+        "NÃO TESTADO NO JOGO.",
+    }, items = {
+        "Gear swap: the moment you change a piece (or the whole set), a chat line says what changed: Spirit, HP5, Stamina, Strength, Agility and armor gained or lost, and how much your regen moved in and out of combat. On / off in Options -> Quality of life.",
+        "NOT TESTED IN GAME.",
+    } },
     { version = "2.5.3", date = "2026-12-05", by = "Azr", itemsPt = {
         "Textos mais limpos: a dica de Espírito / HP5 e o card de Krol'dok mostram só a meta e os seus números.",
         "NÃO TESTADO NO JOGO.",

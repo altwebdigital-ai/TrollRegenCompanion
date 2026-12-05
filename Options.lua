@@ -755,6 +755,9 @@ local function BuildQoL()
                 "O preço de venda de um item, e da pilha inteira quando há mais de um.") },
         { "itemLevel", L2("Item level", "Nível do item"),
             L2("The item level of gear.", "O nível de item dos equipamentos.") },
+        { "swapDiff", L2("Gear swap: what changed", "Troca de equipamento: o que mudou"),
+            L2("When you change gear, a chat line with the Spirit, HP5, Stamina, Strength, Agility and armor you gained or lost, and the change in your regen.",
+                "Quando você troca de equipamento, uma linha no chat com o Espírito, HP5, Vigor, Força, Agilidade e armadura que você ganhou ou perdeu, e a mudança na sua regen.") },
     })
     Group(L2("Screen", "Tela"), {
         { "durability", L2("Durability warning", "Aviso de durabilidade"),

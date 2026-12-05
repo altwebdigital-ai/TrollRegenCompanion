@@ -22,7 +22,7 @@ TRM.QoL = QoL
 local DEFAULTS = {
     repair = true, sellJunk = true, quickLoot = true, durability = true, durabilityPct = 20,
     autoQuest = true, vendorPrice = true, itemLevel = true, questSellMark = true, bagWarn = true,
-    coords = true, hideErrors = false,
+    coords = true, hideErrors = false, swapDiff = true,
 }
 QoL.DEFAULTS = DEFAULTS
 
@@ -699,6 +699,99 @@ function QoL.Set(key, v)
 end
 
 -------------------------------------------------------------------------------
+-- 13. (2.5.4) Gear swap: what you gained or lost, the moment you change gear.
+-- A snapshot of your stats is kept (login, buffs settling, after each swap);
+-- when gear changes, the new totals are compared with it a moment later
+-- (a set swap fires several events) and printed. Regen uses TRM:Model with
+-- the gear HP5 read again from the items, so the numbers are the addon's own.
+-------------------------------------------------------------------------------
+local swapSnap, swapPending, snapPending
+
+local function StatOf(i)
+    local ok, _, stat = pcall(UnitStat, "player", i)
+    return ok and Num(stat) or nil
+end
+
+local function GearHP5()
+    if not TRM.LinkStats then return nil end
+    local n = 0
+    for slot = 1, 18 do
+        local link = GetInventoryItemLink("player", slot)
+        if link then n = n + (TRM:LinkStats(link).hp5 or 0) end
+    end
+    return n
+end
+
+local function Snapshot()
+    local spi = TRM.GetSpirit and TRM:GetSpirit()
+    local gearHP5 = GearHP5()
+    if not (Num(spi) and gearHP5) then return nil end
+    local hp5 = gearHP5 + (TRM.buffHP5Cache or 0)
+    local armor
+    if UnitArmor then
+        local ok, base, eff = pcall(UnitArmor, "player")
+        armor = ok and (Num(eff) or Num(base)) or nil
+    end
+    local m = TRM.Model and TRM:Model(spi, hp5)
+    return { spi = spi, hp5 = hp5, sta = StatOf(3), str = StatOf(1), agi = StatOf(2), armor = armor,
+        combat = m and Num(m.combatHPS), ooc = m and Num(m.oocHPS) }
+end
+
+local function TakeSnapshot()
+    snapPending = false
+    if swapPending then return end
+    swapSnap = Snapshot() or swapSnap
+end
+
+local function Later(sec, fn)
+    if C_Timer and C_Timer.After then C_Timer.After(sec, fn) else fn() end
+end
+
+local function ReportSwap()
+    swapPending = false
+    local before, after = swapSnap, Snapshot()
+    swapSnap = after or swapSnap
+    if not (QoL.Get("swapDiff") and before and after) then return end
+    local parts = {}
+    local function Add(key, en, pt)
+        local a, b = after[key], before[key]
+        if a and b and math.floor(a - b + 0.5) ~= 0 then
+            local d = math.floor(a - b + 0.5)
+            parts[#parts + 1] = (d > 0 and "|cff7fd99a+" or "|cffe8a080") .. d .. "|r " .. L2(en, pt)
+        end
+    end
+    Add("spi", "Spirit", "Espírito")
+    Add("hp5", "HP5", "HP5")
+    Add("sta", "Stamina", "Vigor")
+    Add("str", "Strength", "Força")
+    Add("agi", "Agility", "Agilidade")
+    Add("armor", "Armor", "Armadura")
+    if #parts == 0 then return end
+    local line = L2("Gear swap: ", "Troca de equipamento: ") .. table.concat(parts, ", ")
+    if after.combat and before.combat then
+        local dc, dooc = after.combat - before.combat, (after.ooc or 0) - (before.ooc or 0)
+        if math.abs(dc) >= 0.05 or math.abs(dooc) >= 0.05 then
+            line = line .. string.format(L2("  ->  regen %s%+.1f|r hp/s in combat, %s%+.1f|r out of combat",
+                "  ->  regen %s%+.1f|r hp/s em combate, %s%+.1f|r fora de combate"),
+                dc >= 0 and "|cff7fd99a" or "|cffe8a080", dc, dooc >= 0 and "|cff7fd99a" or "|cffe8a080", dooc)
+        end
+    end
+    TRM:Print(line)
+end
+
+local function OnGearChanged()
+    if swapPending then return end
+    swapPending = true
+    Later(0.6, function() TRM:Safe("gear swap", ReportSwap) end)
+end
+
+local function OnAura(unit)
+    if unit ~= "player" or swapPending or snapPending then return end
+    snapPending = true
+    Later(0.5, function() TRM:Safe("gear swap", TakeSnapshot) end)
+end
+
+-------------------------------------------------------------------------------
 -- Events
 -------------------------------------------------------------------------------
 local ev = CreateFrame("Frame")
@@ -709,6 +802,7 @@ local EVENTS = {
     "LOOT_READY", "LOOT_OPENED", "LOOT_SLOT_CLEARED", "LOOT_CLOSED", "UPDATE_INVENTORY_DURABILITY",
     "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "QUEST_GREETING", "QUEST_FINISHED", "GOSSIP_SHOW",
     "BAG_UPDATE_DELAYED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
+    "PLAYER_EQUIPMENT_CHANGED", "UNIT_AURA",
 }
 
 local function Start()
@@ -724,6 +818,7 @@ local function Start()
     lastFree = QoL:FreeSlots()
     ApplyCoords()
     TRM:Safe("durability", CheckDurability)
+    Later(2, function() TRM:Safe("gear swap", TakeSnapshot) end)     -- stats settle after login
 end
 
 ev:RegisterEvent("PLAYER_LOGIN")
@@ -768,6 +863,10 @@ ev:SetScript("OnEvent", function(_, event, arg1)
         TRM:Safe("auto quest", OnGossip)
     elseif event == "QUEST_FINISHED" then
         HideMark()
+    elseif event == "PLAYER_EQUIPMENT_CHANGED" then
+        OnGearChanged()
+    elseif event == "UNIT_AURA" then
+        OnAura(arg1)
     elseif event == "BAG_UPDATE_DELAYED" then
         TRM:Safe("bag space", CheckBags)
     elseif event == "PLAYER_REGEN_DISABLED" then
