@@ -1,6 +1,6 @@
 # Troll Regen Companion — handoff
 
-Made by **Azr** (inspired by KallTorak). Current version: **2.4.2** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
+Made by **Azr** (inspired by KallTorak). Current version: **2.4.3** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
 Nothing below has been tested in-game by the assistant: every change was checked with the tools in `tools/` only.
 The work board (what's next, what's waiting for an in-game test) is `docs/ROADMAP.md`; the audit is `docs/TRC-study.md`.
 
@@ -13,6 +13,9 @@ The work board (what's next, what's waiting for an in-game test) is `docs/ROADMA
 - Changelog entries can carry `itemsPt`; `BK.ShowWhatsNew` shows the newest entry once per version (`db.newsSeen`, `/trc news`).
 - Dungeons: Spirit / HP5 loot of your types first, the rest folded ("allloot"); `D:SolosFor` + `DD.solos` / `DD.dungeonSolos` (only numbers the source states) for "Regen to solo it".
 - Pulls headline cards; talent icons masked round (TempPortraitAlphaMask); build list `use` / `usePt` lines.
+
+## (2.4.3) What changed in the code
+- The "MMONerds guide" preset is gone (user: no button for it). Bis.lua layout back to 2.4.1 (two preset rows, `LIST_TOP` -244); a saved `bisPreset == "guide"` becomes "raid". `T.MMONERDS` stays as a TankBis source + tooltip line.
 
 ## (2.4.2) What changed in the code
 - `TankBis.lua` `T.MMONERDS` = the MMONerds Protection Warrior pre-raid list ({ id, rank 1-4, offensive, faction }, ids from the guide's Wowhead Forever links, read 5 Dec 2026). Labels "MMONerds BiS/Great/Good/Option"; `T:GuideKey`, `T:GuideText`; `ForPool` drops the other faction's rep items.

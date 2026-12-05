@@ -28,9 +28,6 @@ local BIS_PRESETS = {
         "Farm de ouro solo, sala após sala: Espírito, HP5 e Defesa contam em dobro sobre os seus pesos de tanque" },
     { "raid", "Raid / Dungeon", "Tanking a group: your Tank weights (Stamina, armor, Defense, avoidance, block); Spirit and HP5 count a quarter",
         "Tanquear em grupo: os seus pesos de tanque (Vigor, armadura, Defesa, esquiva, bloqueio); Espírito e HP5 contam um quarto" },
-    -- (2.4.2) the MMONerds pre-raid list (TankBis.lua): its rank first, your Tank weights break ties
-    { "guide", "MMONerds guide", "MMONerds' Protection Warrior pre-raid BiS: each slot takes the best-ranked item you can use (BiS, then Great, Good); your Tank weights break ties",
-        "Pré-BiS de Guerreiro Proteção do MMONerds: cada espaço pega o item de melhor nota que você pode usar (BiS, depois Great, Good); os seus pesos de tanque desempatam" },
     { "current", "Current gear", "What you are wearing now, to compare against the sets",
         "O que você está usando agora, para comparar com os conjuntos" },
     { "combat", "Combat regen", "Best regen while fighting: HP5 counts at its in-combat worth",
@@ -41,7 +38,7 @@ local BIS_PRESETS = {
         "Melhor regen em combate que ainda chega a 6% de acerto (chefes de masmorra de nível 62)" },
 }
 -- (2.1.0) the tank sets: how much Spirit / HP5 and Defense count against your Tank weights
-local TANK_MODES = { goldfarm = { spi = 2, def = 2 }, raid = { spi = 0.25, def = 1 }, guide = { spi = 0.25, def = 1 } }
+local TANK_MODES = { goldfarm = { spi = 2, def = 2 }, raid = { spi = 0.25, def = 1 } }
 local PAPER_INV = { Head = 1, Neck = 2, Shoulder = 3, Back = 15, Chest = 5, Wrist = 9, Hands = 10,
     Waist = 6, Legs = 7, Feet = 8, Finger0 = 11, Finger1 = 12, Trinket0 = 13, Trinket1 = 14,
     MainHand = 16, OffHand = 17, Ranged = 18 }
@@ -56,6 +53,7 @@ function TRM:BisSettings()
     local g = self:GearSettings()
     g.bisWeapon = g.bisWeapon or "1h"
     g.bisPreset = g.bisPreset or "combat"
+    if g.bisPreset == "guide" then g.bisPreset = "raid" end   -- (2.4.3) the 2.4.2 "MMONerds guide" button is gone
     g.bisMode = TANK_MODES[g.bisPreset] and g.bisPreset or "combat"
     g.bisNoEpic = g.bisPreset == "noepic" or nil
     g.bisHitCap = g.bisPreset == "hit" and 6 or nil
@@ -159,17 +157,7 @@ function TRM:BisCandidates(key)
             out[#out + 1] = it
         end
     end
-    if g.bisMode == "guide" and TRM.TankBis and TRM.TankBis.GuideKey then
-        -- (2.4.2) the guide's rank first (not on the guide: after it), then the value
-        local TB = TRM.TankBis
-        for _, it in ipairs(out) do it.guideKey = TB:GuideKey(it.id) or 99 end
-        table.sort(out, function(a, b)
-            if a.guideKey ~= b.guideKey then return a.guideKey < b.guideKey end
-            return a.bisValue > b.bisValue
-        end)
-    else
-        table.sort(out, function(a, b) return a.bisValue > b.bisValue end)
-    end
+    table.sort(out, function(a, b) return a.bisValue > b.bisValue end)
     return out
 end
 
@@ -514,7 +502,7 @@ end
 --   totals and regen / the set, slot by slot / notes / Reset swaps
 local COL_X = 400                 -- the right column (the character panel is 380 wide)
 local PRESET_W, PRESET_GAP = 138, 6
-local LIST_TOP, LIST_BOTTOM = -268, 92      -- (2.4.2) 24 lower: a third preset row
+local LIST_TOP, LIST_BOTTOM = -244, 92
 
 local function TierProgressTooltip(self)
     local Tiers = TRM.Tiers
@@ -654,7 +642,7 @@ local function BuildBis(page)
         TRM:BisSettings().bisWeapon = key
         TRM:RefreshBisTab()
     end)
-    page.weaponSeg:SetPoint("TOPLEFT", x, -104)
+    page.weaponSeg:SetPoint("TOPLEFT", x, -80)
     -- (2.3.2) no "Include raids": raid loot is never listed (drops not revealed on WoW Forever)
 
     page.lvlBtn = Skin.Button(page, "Level 60", PRESET_W, 20, function()
@@ -665,16 +653,16 @@ local function BuildBis(page)
         TRM:RefreshBisTab()
     end, L2("Plan the level 60 set: items up to level 60 instead of your level. Off: items up to your level",
         "Planejar o conjunto do nível 60: itens até o nível 60 em vez do seu nível. Desligado: itens até o seu nível"))
-    page.lvlBtn:SetPoint("TOPLEFT", x + 2 * (PRESET_W + PRESET_GAP), -104)
+    page.lvlBtn:SetPoint("TOPLEFT", x + 2 * (PRESET_W + PRESET_GAP), -80)
 
     local rule = Skin.Hairline(page, Skin.LINE, 0.9, "BORDER")
-    rule:SetPoint("TOPLEFT", x, -132)
-    rule:SetPoint("TOPRIGHT", -8, -132)
+    rule:SetPoint("TOPLEFT", x, -108)
+    rule:SetPoint("TOPRIGHT", -8, -108)
     rule:SetHeight(1)
 
     -- totals: four lines at most, never wrapped; the full text on mouse-over
     page.stats = Skin.Text(page, "GameFontHighlight")
-    page.stats:SetPoint("TOPLEFT", x, -140)
+    page.stats:SetPoint("TOPLEFT", x, -116)
     page.stats:SetPoint("RIGHT", -10, 0)
     page.stats:SetJustifyV("TOP")
     page.stats:SetSpacing(3)
@@ -684,7 +672,7 @@ local function BuildBis(page)
     -- (2.3.1) the regen lines: a label column and a value column, so the numbers line up
     page.regenLbl, page.regenVal = {}, {}
     for i = 1, 2 do
-        local y = -212 - (i - 1) * 18
+        local y = -188 - (i - 1) * 18
         local lbl = Skin.Text(page, "GameFontHighlight")
         lbl:SetPoint("TOPLEFT", x, y)
         lbl:SetWidth(148)
@@ -935,8 +923,6 @@ local function RefreshBis(page)
         -- (2.1.0) one line each: a second line ran into the list above
         g.bisMode == "goldfarm" and L2("|cffb4ab98Gold farm: Tank weights, Spirit / HP5 / Defense x2.|r",
             "|cffb4ab98Farm de ouro: pesos de tanque, Espírito / HP5 / Defesa x2.|r")
-        or g.bisMode == "guide" and L2("|cffb4ab98MMONerds guide: its rank per slot (BiS > Great > Good), Tank weights break ties.|r",
-            "|cffb4ab98Guia MMONerds: a nota dele por espaço (BiS > Great > Good), pesos de tanque desempatam.|r")
         or g.bisMode == "raid" and L2("|cffb4ab98Raid / Dungeon: Tank weights, Spirit / HP5 x0.25.|r",
             "|cffb4ab98Raide / Masmorra: pesos de tanque, Espírito / HP5 x0,25.|r")
         or L2("|cffb4ab98Ordered by regen (hp/s). Gear finder uses the score.|r",

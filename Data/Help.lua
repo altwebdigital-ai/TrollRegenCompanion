@@ -64,6 +64,13 @@ TRM.WorksWith = {
 }
 
 TRM.Changelog = {
+    { version = "2.4.3", date = "2026-12-05", by = "Azr", itemsPt = {
+        "Sem o botão \"Guia MMONerds\": os botões do Melhor conjunto voltam a duas linhas. A lista do MMONerds continua como fonte de pré-BiS dos conjuntos de tanque (marca \"MMONerds BiS / Great / Good\" e a linha na dica do item).",
+        "NÃO TESTADO NO JOGO.",
+    }, items = {
+        "No \"MMONerds guide\" button: BiS Set's buttons are back to two rows. The MMONerds list stays as a pre-BiS source of the tank sets (\"MMONerds BiS / Great / Good\" tag and the item tooltip line).",
+        "NOT TESTED IN GAME.",
+    } },
     { version = "2.4.2", date = "2026-12-05", by = "Azr", itemsPt = {
         "Pré-BiS do MMONerds (Protection Warrior BiS Gear, WoW Forever, atualizado em 28 nov): os 66 itens da lista, com a nota de cada um (BiS, Great, Good, Option; \"ofensivo\" quando o guia diz), entram nos conjuntos de tanque do Melhor conjunto e aparecem marcados \"MMONerds BiS\" etc.",
         "Novo conjunto \"Guia MMONerds\" no Melhor conjunto: cada espaço pega o item de melhor nota do guia que você pode usar (BiS defensivo, BiS ofensivo, Great, Good), e os seus pesos de tanque desempatam. Os itens de reputação da Aliança (Stormpike, Silverwing) ficam de fora para a Horda.",
