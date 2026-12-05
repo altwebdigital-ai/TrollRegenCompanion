@@ -72,6 +72,7 @@ local EXACT = {
     ["Nothing found for this slot at level 60 yet."] = "Ainda não há nada para este espaço no nível 60.",
     ["Level 60"] = "Nível 60",
     ["Gold farm"] = "Farm de ouro", ["Raid / Dungeon"] = "Raide / Masmorra",   -- (2.3.1)
+    ["MMONerds guide"] = "Guia MMONerds",   -- (2.4.2)
     ["Nothing missing on your numbers."] = "Não falta nada nos seus números.", ["Objective"] = "Objetivo",
     ["Pick a boss"] = "Escolha um chefe", ["Pick a fight on the left."] = "Escolha uma luta à esquerda.",
     ["Recent"] = "Recentes", ["Reset swaps"] = "Desfazer trocas",

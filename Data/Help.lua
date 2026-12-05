@@ -64,6 +64,17 @@ TRM.WorksWith = {
 }
 
 TRM.Changelog = {
+    { version = "2.4.2", date = "2026-12-05", by = "Azr", itemsPt = {
+        "Pré-BiS do MMONerds (Protection Warrior BiS Gear, WoW Forever, atualizado em 28 nov): os 66 itens da lista, com a nota de cada um (BiS, Great, Good, Option; \"ofensivo\" quando o guia diz), entram nos conjuntos de tanque do Melhor conjunto e aparecem marcados \"MMONerds BiS\" etc.",
+        "Novo conjunto \"Guia MMONerds\" no Melhor conjunto: cada espaço pega o item de melhor nota do guia que você pode usar (BiS defensivo, BiS ofensivo, Great, Good), e os seus pesos de tanque desempatam. Os itens de reputação da Aliança (Stormpike, Silverwing) ficam de fora para a Horda.",
+        "A dica de qualquer item da lista mostra \"Pré-BiS: MMONerds BiS\" (ou Great / Good).",
+        "NÃO TESTADO NO JOGO.",
+    }, items = {
+        "MMONerds pre-BiS (Protection Warrior BiS Gear, WoW Forever, updated 28 Nov): the list's 66 items, with each one's rank (BiS, Great, Good, Option; \"offensive\" where the guide says so), join BiS Set's tank sets and show tagged \"MMONerds BiS\" etc.",
+        "New \"MMONerds guide\" set in BiS Set: each slot takes the guide's best-ranked item you can use (defensive BiS, offensive BiS, Great, Good), and your Tank weights break ties. The Alliance reputation items (Stormpike, Silverwing) are left out for the Horde.",
+        "The tooltip of any item on the list shows \"Pre-BiS: MMONerds BiS\" (or Great / Good).",
+        "NOT TESTED IN GAME.",
+    } },
     { version = "2.4.1", date = "2026-12-04", by = "Azr", itemsPt = {
         "Card \"Conjunto de Krol'dok ou mais Espírito?\" funciona: este cliente não entrega o log de combate aos addons, então o dano recebido nunca era medido. Agora vem do medidor de dano do jogo (ou da vida perdida mais a regen da luta), a parte física pela fração de golpes físicos contados, e os bloqueios contados. A linha de Espírito mostra também o HP5.",
         "Aba Buffs: embaixo de Espírito e HP5, a \"meta\" (verde quando alcançada) pela meta do guia do KallTorak, 25% da vida máxima por minuto em combate, com a sua vida. Passe o mouse para a conta e as referências (KallTorak: 20 de HP5 ~ 44 de Espírito; Kami: Troll nível 25 com 183 de HP5 puxava 6-8 mobs).",

@@ -81,6 +81,14 @@ local function OnItemTooltip(tooltip)
     if not ok or type(link) ~= "string" or (issecretvalue and issecretvalue(link)) then return end
     -- (QoL) item level and vendor sell price, right under the game's lines
     local added = false
+    -- (2.4.2) the item's rank on the MMONerds Protection Warrior pre-raid list
+    local TB = TRM.TankBis
+    local gid = TB and TB.GuideText and tonumber(link:match("item:(%d+)"))
+    local gtext = gid and TB:GuideText(gid)
+    if gtext then
+        tooltip:AddLine(L2("Pre-BiS: ", "Pré-BiS: ") .. gtext, 0.56, 0.72, 1)
+        added = true
+    end
     local Q = TRM.QoL
     if Q and (Q.Get("itemLevel") or Q.Get("vendorPrice")) then
         local get = TRM.API.GetItemInfo
