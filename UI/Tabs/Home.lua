@@ -398,12 +398,22 @@ local function BuildRight(page, above)
         r.iconBorder:SetVertexColor(done and 0.35 or 0.30, done and 0.55 or 0.29, done and 0.38 or 0.27, 1)
         local title = L2(s.title, s.titlePt)
         r.left:SetText(done and ("|cffa09c92" .. title .. "|r") or (Skin.HEX.bright .. title .. "|r"))
-        r.sub:SetText(L2(s.text, s.textPt))
+        -- (2.5.5) a done step reads quieter, and its button goes away (the row
+        -- still opens the tab); the next step to do carries the one primary button
+        r.sub:SetText(done and ("|cff8a857a" .. L2(s.text, s.textPt) .. "|r") or L2(s.text, s.textPt))
         r.right:SetText("")
         r.right2:SetText("")
         r.go.tab = s.tab
-        r.go:SetText(done and L2("Again", "De novo") or L2("Open", "Abrir"))
+        r.go:SetText(L2("Open", "Abrir"))
         Skin.FitButton(r.go, 60, 120)
+        r.go:SetShown(not done)
+        -- with no button the text may use the whole row
+        local rightOf = done and r or r.go
+        local rp, gap = done and "RIGHT" or "LEFT", done and -10 or -Skin.GAP
+        r.left:SetPoint("RIGHT", rightOf, rp, gap, 0)
+        r.sub:SetPoint("RIGHT", rightOf, rp, gap, 0)
+        if r.go.SetPrimary then r.go:SetPrimary(not done and s == page.nextStep) end
+        r:SetAlpha(done and 0.78 or 1)
     end)
     page.steps:SetAllPoints(ins.content)
     return ins
@@ -724,7 +734,14 @@ local function RefreshRight(page)
         page.insights:Hide()
         page.insEmpty:Hide()
         page.steps:Show()
-        page.steps.items = STEPS
+        -- (2.5.5) steps still to do first, in their order; done ones after
+        local todo, doneList = {}, {}
+        for _, s in ipairs(STEPS) do
+            if s.done() then doneList[#doneList + 1] = s else todo[#todo + 1] = s end
+        end
+        for _, s in ipairs(doneList) do todo[#todo + 1] = s end
+        page.nextStep = todo[1] and not todo[1].done() and todo[1] or nil
+        page.steps.items = todo
         page.steps:Refresh()
         page.insNoteFull = nil
         ins:SetNote(n >= total and HL("allDone") or string.format(HL("progress"), n, total))

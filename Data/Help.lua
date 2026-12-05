@@ -64,6 +64,13 @@ TRM.WorksWith = {
 }
 
 TRM.Changelog = {
+    { version = "2.5.5", date = "2026-12-05", by = "Azr", itemsPt = {
+        "Primeiros passos mais claros: o que falta fazer vem primeiro, com um botão Abrir em destaque no próximo passo; os passos feitos ficam mais discretos, sem botão (clicar na linha ainda abre a aba) e com o texto inteiro.",
+        "NÃO TESTADO NO JOGO.",
+    }, items = {
+        "Clearer Getting started: what is left comes first, with one highlighted Open button on the next step; done steps read quieter, with no button (clicking the row still opens the tab) and their full text.",
+        "NOT TESTED IN GAME.",
+    } },
     { version = "2.5.4", date = "2026-12-05", by = "Azr", itemsPt = {
         "Troca de equipamento: no momento em que você troca uma peça (ou o conjunto inteiro), uma linha no chat diz o que mudou: Espírito, HP5, Vigor, Força, Agilidade e armadura ganhos ou perdidos, e quanto a sua regen mudou em combate e fora dele. Liga e desliga em Opções -> Qualidade de vida.",
         "NÃO TESTADO NO JOGO.",
