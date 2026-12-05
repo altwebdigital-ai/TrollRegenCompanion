@@ -64,6 +64,13 @@ TRM.WorksWith = {
 }
 
 TRM.Changelog = {
+    { version = "2.5.1", date = "2026-12-05", by = "Azr", itemsPt = {
+        "Aba Buffs, dica de Espírito / HP5: duas referências de jogadores na mesma conta que a sua. MetaGoblin (vídeo de 19 nov, ficha do personagem: nível 25, Espírito 61 + HP5 183, puxa 6-8 mobs) e KallTorak (vídeo do Questioner com 270 de Espírito; o HP5 dele não aparece, conta 0). Para cada um: a regen em combate dele e a sua, e quanto de Espírito ou de HP5 falta para igualar.",
+        "NÃO TESTADO NO JOGO.",
+    }, items = {
+        "Buffs tab, Spirit / HP5 tooltip: two player references in the same formula as yours. MetaGoblin (19 Nov video, character sheet: level 25, Spirit 61 + HP5 183, pulls 6-8 mobs) and KallTorak (the Questioner video with 270 Spirit; his HP5 is not given, counted 0). For each: his combat regen and yours, and how much Spirit or HP5 you lack to match.",
+        "NOT TESTED IN GAME.",
+    } },
     { version = "2.5.0", date = "2026-12-05", by = "Azr", itemsPt = {
         "Layout novo em todo o addon, com um padrão só: cada aba tem o mesmo cabeçalho (título, linha de resumo, botões à direita), barras de ferramentas com os controles agrupados, quadros com título, colunas alinhadas, a mesma tipografia e o mesmo espaçamento, e um aviso claro com botão quando uma lista está vazia. Regras adaptadas das skills de design (impeccable, ui-ux-pro-max).",
         "Achar equipamento: nova visão Pré-BiS com um quadro para cada um dos 15 espaços e as opções do guia MMONerds (nota em cor, \"Off\" nos ofensivos, check se você tem, estrela da lista de desejos, origem na dica); filtros menos usados num menu Filtros; colunas Item / Nível / Origem / Pontuação. Melhorias fáceis: grupo \"Opções pré-BiS (MMONerds)\" com a próxima opção de cada espaço que falta.",
