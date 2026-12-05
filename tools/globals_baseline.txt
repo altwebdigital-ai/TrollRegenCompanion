@@ -245,3 +245,4 @@ PickupInventoryItem
 SLASH_USE1
 UnitCastingInfo
 UnitChannelInfo
+IsAddOnLoaded

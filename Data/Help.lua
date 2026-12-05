@@ -74,7 +74,7 @@ TRM.WorksWith = {
 -- Section keys: regen, gear, dungeons, talents, qol, interface, data (icons in UI/Tabs/Help.lua).
 -- An entry with plain items / itemsPt and no sections still renders.
 TRM.Changelog = {
-    { version = "2.6", range = "2.6.0", date = "2026-12-05", by = "Azr",
+    { version = "2.6", range = "2.6.0 - 2.6.1", date = "2026-12-05", by = "Azr",
         title = "A Home that tells you what to aim for, a Quality of life window, a trinket menu, a minimap button bag and much less memory",
         titlePt = "Um Início que diz o que buscar, uma janela de Qualidade de vida, um menu de berloques, uma bolsa de botões do minimapa e bem menos memória",
         sections = {
@@ -90,12 +90,12 @@ TRM.Changelog = {
             { key = "qol", name = "Quality of life", namePt = "Qualidade de vida", items = {
                 "New Quality of life window (/trc qol) with every comfort option in one place: skip loot warnings and cinematics, block duels or strangers' invites, accept friends' invites, resurrections and summons, max camera zoom, hide zone text and alerts, a loot feed, chat comforts and a volume slider.",
                 "Trinket menu: a bar with both trinkets and their cooldowns; hover for every trinket in your bags and click to swap (queued until combat ends). Ready alert, optional rotation and key bindings.",
-                "Minimap button bag: one button gathers the other add-ons' minimap buttons into a tidy grid (/trc mmb, release puts them back).",
+                "Minimap button bag: one button gathers the other add-ons' minimap buttons into a tidy grid (/trc mmb, release puts them back). If another minimap-button add-on is on, it says which one to disable.",
                 "Fast delete fills in the confirmation word for you; you still click Accept.",
             }, itemsPt = {
                 "Nova janela de Qualidade de vida (/trc qol) com todo conforto num lugar só: pular avisos de saque e cinemáticas, bloquear duelos ou convites de estranhos, aceitar convites de amigos, ressurreições e invocações, zoom máximo da câmera, esconder o nome da zona e os alertas, um feed de saque, confortos no chat e um controle de volume.",
                 "Menu de berloques: uma barra com os dois berloques e o tempo de recarga; passe o mouse para ver todos os berloques da bolsa e clique para trocar (na fila até o combate acabar). Aviso de pronto, rotação opcional e teclas de atalho.",
-                "Bolsa de botões do minimapa: um botão junta os botões dos outros addons numa grade arrumada (/trc mmb; release devolve todos).",
+                "Bolsa de botões do minimapa: um botão junta os botões dos outros addons numa grade arrumada (/trc mmb; release devolve todos). Se outro addon de botões do minimapa estiver ligado, ela diz qual desligar.",
                 "Apagar rápido preenche a palavra de confirmação para você; o clique em Aceitar continua seu.",
             } },
             { key = "gear", name = "Gear", namePt = "Equipamento", items = {

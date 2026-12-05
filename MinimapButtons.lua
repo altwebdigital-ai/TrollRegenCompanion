@@ -145,6 +145,20 @@ local BLIZZARD = {
 local PIN_PREFIX = { "HandyNotes", "TomTom", "HereBeDragons", "Questie", "GatherMate", "Pin", "pin" }
 local LOOKS_LIKE = { "minimap", "libdbicon", "minibutton", "mmbutton", "mapbutton", "mapicon", "launcher" }
 
+-- (2.6.1) another minimap-button collector holds the buttons (it locks their
+-- position and parent), so this one finds nothing it can move: say which
+local OTHER_COLLECTORS = { "MinimapButtonButton", "MinimapButtonFrame", "MBB", "SexyMap", "Bazooka" }
+local function OtherCollector()
+    local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+    if not loaded then return nil end
+    for _, n in ipairs(OTHER_COLLECTORS) do
+        local ok, on = pcall(loaded, n)
+        if ok and on then return n end
+    end
+    return nil
+end
+MMB.OtherCollector = OtherCollector
+
 local function IsPin(name)
     for _, p in ipairs(PIN_PREFIX) do
         if name:sub(1, #p) == p then return true end
@@ -367,7 +381,12 @@ Layout = function()
     local rows = math.max(1, math.ceil(n / per))
     local w = cols * cell + PAD * 2
     local h = rows * cell + PAD * 2
-    if n == 0 then w, h = 190, 40 end
+    if n == 0 then
+        local other = OtherCollector()
+        emptyText:SetText(other and string.format(L2("%s is holding the minimap buttons.\nDisable it, then /reload.", "%s está segurando os botões do minimapa.\nDesligue-o e dê /reload."), other)
+            or L2("No add-on buttons found", "Nenhum botão de addon encontrado"))
+        w, h = math.max(220, emptyText:GetStringWidth() + 32), 64
+    end
     grid:SetSize(w, h)
     local down = dir:sub(1, 1) == "D"
     local right = dir:sub(2, 2) == "R"
@@ -394,7 +413,12 @@ EnsureGrid = function()
     grid:SetClampedToScreen(true)
     grid:EnableMouse(true)
     grid:Hide()
-    emptyText = grid:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    -- (2.6.1) on its own top layer, so the panel's art never covers it
+    local top = CreateFrame("Frame", nil, grid)
+    top:SetAllPoints()
+    top:SetFrameLevel(grid:GetFrameLevel() + 10)
+    emptyText = top:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    emptyText:SetJustifyH("CENTER")
     emptyText:SetPoint("CENTER")
     emptyText:SetText(L2("No add-on buttons found", "Nenhum botão de addon encontrado"))
     grid:SetScript("OnShow", function(self) self.idle = 0 end)
@@ -535,6 +559,13 @@ function MMB.Rescan()
     if not MMB.Get("enabled") or suspended then return end
     if InCombatLockdown() then pending = true; return end
     if not EnsureGrid() then return end
+    -- (2.6.1) say once per session when another collector owns the buttons
+    local other = OtherCollector()
+    if other and not MMB.warnedOther and TRM.Print then
+        MMB.warnedOther = true
+        TRM:Print(string.format(L2("%s is also collecting minimap buttons, so this collector can't take them. Disable %s (or this one in Options > Minimap buttons).",
+            "%s também está juntando os botões do minimapa, então este coletor não consegue pegá-los. Desligue o %s (ou este em Opções > Botões do minimapa)."), other, other))
+    end
     local found = Candidates()
     for name, f in pairs(found) do
         local st = states[name]
