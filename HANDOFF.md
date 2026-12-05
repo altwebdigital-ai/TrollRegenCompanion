@@ -1,6 +1,6 @@
 # Troll Regen Companion — handoff
 
-Made by **Azr** (inspired by KallTorak). Current version: **2.5.1** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
+Made by **Azr** (inspired by KallTorak). Current version: **2.5.2** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
 Nothing below has been tested in-game by the assistant: every change was checked with the tools in `tools/` only.
 The work board (what's next, what's waiting for an in-game test) is `docs/ROADMAP.md`; the audit is `docs/TRC-study.md`.
 
@@ -15,7 +15,7 @@ The work board (what's next, what's waiting for an in-game test) is `docs/ROADMA
 - Pulls headline cards; talent icons masked round (TempPortraitAlphaMask); build list `use` / `usePt` lines.
 
 ## (2.5.1) What changed in the code
-- Buffs Spirit/HP5 tooltip: reference players in `TRM:Model` (MetaGoblin sheet Spirit 61 + HP5 183, YouTube fClAXeLVhEg at 8:28; KallTorak 270 Spirit, HP5 unknown = 0) with "to match" Spirit / HP5 via `SpiritForHPS` / `HP5ForHPS`. The old "Kami" line was really MetaGoblin's own video.
+- Buffs Spirit/HP5 tooltip: reference players in `TRM:Model` (MetaGoblin sheet Spirit 61 + HP5 183, YouTube fClAXeLVhEg at 8:28; KallTorak: (2.5.2) his measured 37.1 hp/s in combat, YouTube c-epowtr3r8 at 17:16) with "to match" Spirit / HP5 via `SpiritForHPS` / `HP5ForHPS`. The old "Kami" line was really MetaGoblin's own video.
 
 ## (2.5.0) What changed in the code
 - Shared layout system at the end of `UI/Skin.lua` (tokens PAD/GAP/ROW/HEADER_H/CONTENT_TOP, `RoleText`, `PageHeader`, `Toolbar`, `Section`, `Columns`, `EmptyState`, `Stat`, `HintLine`, `AddClickHint`, `FitButton`). Spec + design rules + per-tab plan: `docs/LAYOUT.md`. Every tab, Book.lua, Options.lua and Help.lua rebuilt on it.

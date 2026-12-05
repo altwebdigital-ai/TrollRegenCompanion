@@ -64,6 +64,13 @@ TRM.WorksWith = {
 }
 
 TRM.Changelog = {
+    { version = "2.5.2", date = "2026-12-05", by = "Azr", itemsPt = {
+        "Referência do KallTorak na dica de Espírito / HP5: agora é a regen que o medidor dele mostra no vídeo \"Como transformei meu Guerreiro Troll em um deus da regeneração\" (nível 60, Alcaz Prison): 37,1 hp/s em combate, 117,6 fora. A dica diz quanto de Espírito ou HP5 falta para chegar nos 37,1.",
+        "NÃO TESTADO NO JOGO.",
+    }, items = {
+        "KallTorak reference in the Spirit / HP5 tooltip: now the regen his meter shows in \"How I turned my Troll Warrior into a health regen god\" (level 60, Alcaz Prison): 37.1 hp/s in combat, 117.6 out of combat. The tooltip says how much Spirit or HP5 you lack to reach 37.1.",
+        "NOT TESTED IN GAME.",
+    } },
     { version = "2.5.1", date = "2026-12-05", by = "Azr", itemsPt = {
         "Aba Buffs, dica de Espírito / HP5: duas referências de jogadores na mesma conta que a sua. MetaGoblin (vídeo de 19 nov, ficha do personagem: nível 25, Espírito 61 + HP5 183, puxa 6-8 mobs) e KallTorak (vídeo do Questioner com 270 de Espírito; o HP5 dele não aparece, conta 0). Para cada um: a regen em combate dele e a sua, e quanto de Espírito ou de HP5 falta para igualar.",
         "NÃO TESTADO NO JOGO.",
