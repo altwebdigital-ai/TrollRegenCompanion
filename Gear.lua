@@ -323,11 +323,33 @@ end
 
 local BIND_TEXT = { [1] = "BoP", [2] = "BoE", [3] = "BoU", [4] = "Quest" }
 
+-- (2.5.7) Gear entries keep only the stats they have: a stat that is 0 is not
+-- stored and reads as 0 through a shared metatable (twoHand / estimated false
+-- are left out too: nil reads the same). A full entry had 35+ keys, a 64-slot
+-- hash (~2.6 KB); most items carry 3 to 6 stats, so about half that, for every
+-- item in the gear lists, the tank list, tier pieces and tooltips.
+local STAT_KEYS = { "spi", "sta", "str", "agi", "armor", "hp5", "hit", "crit", "def", "hitPct", "critPct",
+    "dps", "ap", "dodgePct", "parryPct", "blockPct", "blockValue" }
+local IS_STAT = {}
+for _, k in ipairs(STAT_KEYS) do IS_STAT[k] = true end
+local DROP_FALSE = { twoHand = true, estimated = true }
+local ITEM_MT = { __index = function(_, k) if IS_STAT[k] then return 0 end end }
+TRM.ITEM_STAT_KEYS = STAT_KEYS
+-- A slim copy of a gear entry (built anew: a Lua table never shrinks).
+function TRM.SlimItem(src)
+    local out = {}
+    for k, v in pairs(src) do
+        if not ((IS_STAT[k] and v == 0) or (DROP_FALSE[k] and v == false)) then out[k] = v end
+    end
+    return setmetatable(out, ITEM_MT)
+end
+
 -- One gear entry from a saved stat record `s`. itemRef is an item ID or link
 -- (an auction's link keeps its random suffix, so its name says "of the Whale").
 -- Returns item, pools; or nil, "notready" while the game hasn't sent the item;
--- or nil when it doesn't belong in the lists.
-function TRM:MakeItem(id, s, itemRef)
+-- or nil when it doesn't belong in the lists. (2.5.7) keepMail: skip the mail
+-- level cap (TankBis: tank staples such as Savage Gladiator Chain are mail).
+function TRM:MakeItem(id, s, itemRef, keepMail)
     local name, link, quality, iLevel, reqLevel, _, _, _, equipLoc, texture, _, classID, subclassID, bind =
         TRM.API.GetItemInfo(itemRef or id)
     if not name or name:find("^Item #?%d+$") or not equipLoc or equipLoc == "" then
@@ -343,7 +365,7 @@ function TRM:MakeItem(id, s, itemRef)
     local g = self:GearSettings()
     if classID == 4 and equipLoc ~= "INVTYPE_CLOAK" then
         -- warriors are in plate by these levels
-        if subclassID == 3 and g.capMail and level > TRM.MAIL_MAX_LEVEL then return nil end
+        if subclassID == 3 and g.capMail and not keepMail and level > TRM.MAIL_MAX_LEVEL then return nil end
         if subclassID == 2 and g.capLeather and level > TRM.LEATHER_MAX_LEVEL then return nil end
     end
     local item = {
@@ -359,6 +381,7 @@ function TRM:MakeItem(id, s, itemRef)
         twoHand = equipLoc == "INVTYPE_2HWEAPON",
         classID = classID, subclassID = subclassID, equipLoc = equipLoc,
     }
+    item = TRM.SlimItem(item)
     item.score = self:ItemScore(item)
     return item, pools
 end
@@ -396,6 +419,29 @@ function TRM:BuildGearIndex()
             end
         end
     end
+    -- (2.5.7) TRC's tank list (Data/TankItems.lua), so Gear finder and Easy
+    -- upgrades offer tank pieces with no Spirit too. TankBis builds them (lazy,
+    -- kept, requests capped) and applies raid, side and mail-cap rules; the
+    -- type switches and level filters apply in GearList / BestForSlot as for
+    -- every item. Spirit + Tank off: only the ones with Spirit or HP5 (and
+    -- the rest is not counted as loading).
+    local TB = self.TankBis
+    if TB and TB.IndexItems then
+        local tankOn = self:ScoreTank()
+        local extra, waiting = TB:IndexItems(TRM.db.items, known)
+        pending = pending + waiting     -- (2.6.0) always: a late item with Spirit / HP5 must rebuild the index
+        for _, item in ipairs(extra) do
+            if not added[item.id] and (tankOn or item.spi > 0 or item.hp5 > 0)
+                and not TRM.IsFakeItem(item.name) and not TRM.IsExcludedItem(item.name)
+                and not item.name:find(otherFaction) then
+                added[item.id] = true
+                for _, pool in ipairs(item.pools) do
+                    index[pool] = index[pool] or {}
+                    table.insert(index[pool], item)
+                end
+            end
+        end
+    end
     -- Known items the game hasn't described yet: show them from our own data.
     local GetIcon = C_Item and C_Item.GetItemIconByID
     for id, k in pairs(known) do
@@ -422,6 +468,7 @@ function TRM:BuildGearIndex()
                 classID = KNOWN_SUB[k.type] and 4 or nil, subclassID = KNOWN_SUB[k.type], equipLoc = k.loc,
                 source = TRM.SourceFor(id, k.bind) or k.source,
             }
+            item = TRM.SlimItem(item)
             item.score = self:ItemScore(item)
             for _, pool in ipairs(pools) do
                 index[pool] = index[pool] or {}
@@ -504,13 +551,18 @@ end
 
 -- An item link's stats never change: read once, kept. The score is worked
 -- out again on every call (your weights can change).
+-- (2.5.7) at most LINK_STATS_MAX links (each entry is a ~20-field table, ~1 KB:
+-- 3000 was up to ~3 MB of item links hovered once)
 local statsCache, statsCount = {}, 0
+local LINK_STATS_MAX = 500
+TRM.memCaches = TRM.memCaches or {}     -- (2.5.7) name -> { get, clear }: TRM:MemReport and Optimize now
+TRM.memCaches["Item link stats (LinkStats)"] = { function() return statsCache end, function() wipe(statsCache) statsCount = 0 end }
 function TRM:LinkStats(link)
     if not link then return self:LinkStatsRaw(link) end
     local it = statsCache[link]
     if not it then
         it = self:LinkStatsRaw(link)
-        if statsCount > 3000 then wipe(statsCache) statsCount = 0 end
+        if statsCount >= LINK_STATS_MAX then wipe(statsCache) statsCount = 0 end
         statsCache[link] = it
         statsCount = statsCount + 1
     end

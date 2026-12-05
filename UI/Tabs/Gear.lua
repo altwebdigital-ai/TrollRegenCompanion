@@ -19,11 +19,19 @@ local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en e
 --          Weapons): 3 captions x 16 + 19 rows x 24 + 2 x 4 extra between groups
 --          = 512 -> the last row ends at y -544 (4 px of its 24 are air)
 --   right  (y from its top, -36 on the page)
---          0 .. -22     toolbar  Sort  [4 buttons]                      [Filters (n)]
---          -30 .. -52   toolbar  From  [6 buttons]                      [Spirit + Tank]
+--          0 .. -22     toolbar  Sort  [Spirit] [BoE first]     [Spirit + Tank] [Filters (n)]
+--          -30 .. -52   toolbar  From  [6 buttons]              (nothing on the right)
 --          -60 .. -82   the slot: name, "n items - worn - +N", "1-8 of 34", [Best for level]
---          -86 .. -98   column labels (Item / Lvl / Source / Score, the rows' own offsets)
+--          -84 .. -100  sort headers (Item / Lvl / Source / Score, the rows' own offsets),
+--                       16 high around the 12 px labels' old place (-86 .. -98)
 --          -102         the list, 8 rows of 36 + 4 = 316 (it is 336 high: 584 - 36 - 102 - 110)
+--   (2.5.7) widths on the 594 px right column, Portuguese, estimated at ~5.5 px a
+--   letter (Alegreya 11 px): toolbar 1 = "Ordenar" 40 + 4 + Espírito 62 + 8 + BoE
+--   primeiro 80 = 194 | Espírito + Tanque 124 + 8 + Filtros 104 = 236 -> 438 + 8,
+--   148 px spare; toolbar 2 = "Fonte" 30 + 4 + 6 buttons (48 51 48 48 63 51 = 309)
+--   + 5 x 8 = 383, 211 px spare (it used to share its row with Spirit + Tank).
+--   Score and Level moved from the Sort buttons into the column headers (click
+--   to sort, again to turn it round); Spirit and BoE first have no column.
 --          foot, from the page's foot: notes 64 (4 lines of 16), 4, the slot's tier
 --          pieces 20 (only for slots that have some), 4, the click hint 14, 4 = 110
 --   (before: the list started at y -152 and 8 rows fit too; a bigger page adds rows)
@@ -82,6 +90,53 @@ local function FlowRow(label, buttons, room, minW)
     return prev
 end
 
+-- (2.5.7) the sorts the column headers own, and their first direction (numbers
+-- high to low, words A to Z); "spirit" and "bind" stay toolbar buttons
+local HEADER_SORTS = {
+    name = { desc = false }, level = { desc = true }, source = { desc = false }, score = { desc = true },
+}
+
+-- a row's source column: the kind (Quest, Drop... or the tier tag) over the place
+local function SourceTexts(item)
+    local tier = TRM.Tiers and TRM.Tiers:TagText(item.id)
+    local kind = TRM.SourceKind(item)
+    local kindText
+    for _, d in ipairs(TRM.GEAR_FROM) do
+        if d[1] == kind then kindText = L2(d[2], d[3]) end
+    end
+    if tier and not item.source then kindText = TRM.Tiers:Tag(item.id) end
+    return kindText or L2("Other", "Outros"), item.source or (tier and TRM.Tiers:SourceShort(item.id))
+        or (TRM.TankBis and TRM.TankBis.SourceText and TRM.TankBis:SourceText(item.id)) or ""
+end
+
+-- (2.5.7) the list in the header's order (root Gear.lua's GearList already
+-- sorted it for "spirit" and "bind"). Ties: score high to low, then level low
+-- to high, then the id, so the order never jumps between redraws.
+local function SortList(list, key, desc)
+    if not HEADER_SORTS[key] then return end
+    for _, it in ipairs(list) do
+        if key == "name" then
+            it.sortVal = (it.name or ""):lower()
+        elseif key == "source" then
+            local a, b = SourceTexts(it)
+            it.sortVal = (a .. "\001" .. b):lower()
+        elseif key == "level" then
+            it.sortVal = it.level or 0
+        else
+            it.sortVal = it.score or 0
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.sortVal ~= b.sortVal then
+            if desc then return a.sortVal > b.sortVal end
+            return a.sortVal < b.sortVal
+        end
+        if (a.score or 0) ~= (b.score or 0) then return (a.score or 0) > (b.score or 0) end
+        if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) < (b.level or 0) end
+        return (a.id or 0) < (b.id or 0)
+    end)
+end
+
 local function GearToggle(page, label, key, tip)
     local b = Skin.Button(page, label, 60, 20, function()
         local g = TRM:GearSettings()
@@ -91,6 +146,31 @@ local function GearToggle(page, label, key, tip)
     end, tip)
     b.key = key
     return b
+end
+
+-- (2.5.7) the pre-BiS list, shown without the name of the site or of anyone
+-- (user rule): a short tag in the rank's colour ("Pre-BiS" for the list's BiS,
+-- then Great / Good / Option), and one dim tooltip line
+local function GuideTagText(id)
+    local TB = TRM.TankBis
+    local e = TB and TB.GuideEntry and TB:GuideEntry(id)
+    if not e then return nil end
+    local name = e[2] == 1 and L2("Pre-BiS", "Pré-BiS") or TB:RankName(e[2])
+    return "|c" .. (TB.RANK_HEX[e[2]] or "ffffffff") .. name .. "|r"
+end
+
+-- the guide's rank (when withRank: the item tooltip hook already adds it to
+-- hyperlink tooltips) and where it comes from
+local function GuideLines(id, withRank)
+    local TB = TRM.TankBis
+    local e = TB and TB.GuideEntry and TB:GuideEntry(id)
+    if not e then return end
+    if withRank then
+        GameTooltip:AddLine(L2("Pre-BiS rank: ", "Classificação pré-BiS: ") .. TB:RankName(e[2])
+            .. (e[3] and L2(" (offensive)", " (ofensiva)") or ""), 0.6, 0.6, 0.6, true)
+    end
+    local src = TB.SourceText and TB:SourceText(id)
+    if src then GameTooltip:AddLine(L2("Where: ", "Onde: ") .. src, 0.86, 0.79, 0.63, true) end
 end
 
 local function GearRowTooltip(self)
@@ -147,8 +227,9 @@ local function GearRowTooltip(self)
     end
     -- (2.4.0) a Tier 0 / 0.5 piece: its set and where it comes from
     if TRM.Tiers then TRM.Tiers:AddTooltip(it.id) end
-    -- (2.4.4) on the MMONerds pre-raid list: its rank and where the guide gets it
-    if TRM.TankBis and TRM.TankBis.AddGuideTooltip then TRM.TankBis:AddGuideTooltip(it.id) end
+    -- (2.4.4) on the pre-raid list: where it comes from ((2.5.7) no site name;
+    -- the rank line comes with the item tooltip, or here for a stored one)
+    GuideLines(it.id, it.static)
     GameTooltip:AddLine(" ")
     Skin.AddClickHint(GameTooltip, "Click: set as the slot's target  -  Shift-click: link  -  Ctrl-click: try on  -  Right-click: "
         .. (it.hidden and "unhide" or "hide"),
@@ -523,7 +604,7 @@ local function GuideEnter(self)
         GameTooltip:SetText(self.name or (L2("Item ", "Item ") .. tostring(self.id)), 1, 1, 1)
         GameTooltip:AddLine(L2("Loading the item...", "Carregando o item..."), 0.6, 0.6, 0.6)
     end
-    TB:AddGuideTooltip(self.id)
+    GuideLines(self.id, true)
     local Tiers = TRM.Tiers
     if Tiers and Tiers:Piece(self.id) then
         Tiers:AddTooltip(self.id)                   -- a Tier 0.5 piece: its stage (and whether you have it)
@@ -614,7 +695,6 @@ local function BuildGuideView(page)
     help:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
         GameTooltip:SetText(L2("Pre-BiS list", "Lista pré-BiS"), 1, 0.82, 0)
-        GameTooltip:AddLine(L2("Source: ", "Fonte: ") .. TB.GUIDE_NAME, 0.8, 0.8, 0.8, true)
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine(L2("Each box is one slot, its options in the guide's order. The edge and the word under an icon give the guide's rank; \"Off\" marks the offensive pick.",
             "Cada caixa é um espaço, com as opções na ordem do guia. A borda e a palavra sob o ícone dão a classificação do guia; \"Off\" marca a escolha ofensiva."), 1, 1, 1, true)
@@ -752,8 +832,8 @@ local function BuildFilterMenu(page, lv)
             BK.book:Hide()             -- the options panel opens underneath otherwise
             TRM:OpenOptions("weapons", cur)
         end
-    end, L2("Choose which weapon and armor types are listed (Options -> Troll Regen Companion -> Weapons and armor)",
-        "Escolha quais tipos de arma e de armadura aparecem (Opções -> Troll Regen Companion -> Armas e armaduras)"))
+    end, L2("Choose which weapon and armor types are listed (Options -> Troll Warrior Companion -> Weapons and armor)",
+        "Escolha quais tipos de arma e de armadura aparecem (Opções -> Troll Warrior Companion -> Armas e armaduras)"))
     menu.typesBtn:SetPoint("TOPLEFT", MENU_PAD + LABEL_W + 4, -MENU_PAD - 3 * MENU_ROW)
 
     -- sizes from the real labels (PT is longer)
@@ -787,8 +867,8 @@ local function BuildGear(page)
         { "list", L2("Item list", "Lista de itens"), L2("Slots, filters and the item list", "Espaços, filtros e a lista de itens") },
         { "tiers", L2("Tier 0 / 0.5", "Tier 0 / 0.5"), L2("The warrior dungeon sets: Tier 0 (Valor) and Tier 0.5 (Heroism, Tank and Damage), with the Tier 0.5 quest chain",
             "Os conjuntos de masmorra do guerreiro: Tier 0 (Valor) e Tier 0.5 (Heroism, Tanque e Dano), com a corrente de missões do Tier 0.5") },
-        { "guide", L2("Pre-BiS", "Pré-BiS"), L2("The MMONerds Protection Warrior pre-raid list: every slot's options, ranked, and what you already have",
-            "A lista pré-raide de Guerreiro Proteção da MMONerds: as opções de cada espaço, classificadas, e o que você já tem") },
+        { "guide", L2("Pre-BiS", "Pré-BiS"), L2("The Protection Warrior pre-raid list: every slot's options, ranked, and what you already have",
+            "A lista pré-raide de Guerreiro Proteção: as opções de cada espaço, classificadas, e o que você já tem") },
     }, 100, function(key)
         gearView = key
         TRM:RefreshGearTab()
@@ -854,18 +934,27 @@ local function BuildGear(page)
         y = y - ROW_PITCH
     end
 
-    -- toolbar 1: Sort ...  [Filters]
+    -- toolbar 1: Sort [Spirit] [BoE first] ...  [Spirit + Tank] [Filters]
+    -- (2.5.7) Score and Level sort from their column headers; the sorts with
+    -- no column stay here
     local tbSort = Skin.Toolbar(rc, 0)
     tbSort:Label("Sort", "Ordenar")
     page.sortBtns = {}
     for _, def in ipairs(TRM.GEAR_SORTS) do
-        local b = Skin.Button(tbSort, def[2], 52, Skin.ROW, function()
-            TRM:GearSettings().sort = def[1]
-            TRM:RefreshGearTab()
-        end)
-        b.key = def[1]
-        page.sortBtns[#page.sortBtns + 1] = b
-        tbSort:Add(b, { min = 52 })
+        if not HEADER_SORTS[def[1]] then
+            local b = Skin.Button(tbSort, def[2], 52, Skin.ROW, function()
+                local g = TRM:GearSettings()
+                g.sort, g.sortDesc = def[1], nil
+                page.items.offset = 0
+                TRM:RefreshGearTab()
+            end, def[1] == "spirit" and L2("Most Spirit first. The column headers sort too: click Item, Lvl, Source or Score.",
+                "Mais Espírito primeiro. Os títulos das colunas também ordenam: clique em Item, Nív, Fonte ou Pontos.")
+                or L2("Bind on equip items first (you can buy them), then by score.",
+                    "Itens vinculados ao equipar primeiro (dá para comprar), depois pela pontuação."))
+            b.key = def[1]
+            page.sortBtns[#page.sortBtns + 1] = b
+            tbSort:Add(b, { min = 52 })
+        end
     end
     page.filterBtn = Skin.Button(tbSort, L2("Filters", "Filtros"), FILTER_W, Skin.ROW, function()
         page.filterMenu:SetShown(not page.filterMenu:IsShown())
@@ -873,7 +962,7 @@ local function BuildGear(page)
         "Esconder acima do nível, equipamento HP5, itens escondidos, tipos de armadura e de arma"))
     tbSort:AddRight(page.filterBtn, { min = FILTER_W })
 
-    -- toolbar 2: From ...  [Spirit + Tank]   ((1.9.9) where the items come from)
+    -- toolbar 2: From ...   ((1.9.9) where the items come from)
     local tbFrom = Skin.Toolbar(rc, tbSort)
     tbFrom:Label("From", "Fonte")
     page.fromBtns = {}
@@ -886,13 +975,14 @@ local function BuildGear(page)
         page.fromBtns[#page.fromBtns + 1] = b
         tbFrom:Add(b, { min = 48 })
     end
-    page.tankBtn = Skin.Button(tbFrom, L2("Spirit + Tank", "Espírito + Tanque"), SIDE_W, Skin.ROW, function()
+    -- (2.5.7) Spirit + Tank moved up beside Filters: the From buttons have the row to themselves
+    page.tankBtn = Skin.Button(tbSort, L2("Spirit + Tank", "Espírito + Tanque"), SIDE_W, Skin.ROW, function()
         TRM.db.scoreTank = not TRM:ScoreTank()
         TRM:InvalidateScores()
         if TRM.RefreshBook then TRM:RefreshBook() else TRM:RefreshGearTab() end
     end, L2("On: the score counts Spirit and HP5 first, then the tank stats (Stamina, armor, Defense, dodge, parry, block) by your Tank weights. Off: your Regen weights only. Used by every list, target and upgrade.",
         "Ligado: a pontuação conta Espírito e HP5 primeiro, depois os atributos de tanque (Vigor, armadura, Defesa, esquiva, aparar, bloqueio) pelos seus pesos de tanque. Desligado: só os seus pesos de regeneração. Vale para todas as listas, alvos e melhorias."))
-    tbFrom:AddRight(page.tankBtn, { min = SIDE_W })
+    tbSort:AddRight(page.tankBtn, { min = SIDE_W })
 
     BuildFilterMenu(page, lv)
 
@@ -913,22 +1003,35 @@ local function BuildGear(page)
     page.slotInfo:SetWordWrap(false)
     Skin.HoverText(page.slotInfo)
 
-    -- column labels, on the rows' own right-hand offsets (12 high, 4 under the heading)
-    local COLS_Y = tbSlot.top - Skin.ROW - Skin.GAP_S           -- -86
+    -- (2.5.7) sort headers, on the rows' own right-hand offsets: 16 high, around
+    -- the 12 px label band 4 under the heading (y -84 .. -100; the list at -102)
+    local COLS_Y = tbSlot.top - Skin.ROW - Skin.GAP_S           -- -86: the labels' top
     local LIST_TOP = COLS_Y - 12 - Skin.GAP_S                   -- -102
-    local function ColLabel(justify, rightX, w)
-        local fs = Skin.RoleText(rc, "label", justify)
-        fs:SetSize(w, 12)
-        fs:SetWordWrap(false)
-        fs:SetPoint("TOPRIGHT", rc, "TOPRIGHT", -(LIST_ROW_R + rightX), COLS_Y)
-        return fs
+    local HEAD_Y = COLS_Y + 2                                   -- -84: the 16 px header's top
+    local function OnSort(key, desc)
+        local g = TRM:GearSettings()
+        if key == nil then key, desc = "score", true end         -- right-click: the default order
+        g.sort, g.sortDesc = key, desc
+        page.items.offset = 0
+        TRM:RefreshGearTab()
     end
-    page.colItem = Skin.RoleText(rc, "label")
-    page.colItem:SetPoint("TOPLEFT", rc, "TOPLEFT", C_TEXT_X, COLS_Y)
-    page.colItem:SetHeight(12)
-    page.colLvl = ColLabel("CENTER", LVL_R, C_LVL_W)
-    page.colSrc = ColLabel("LEFT", SRC_R, C_SRC_W)
-    page.colScore = ColLabel("RIGHT", SCORE_R, C_SCORE_W)
+    local function ColHead(en, pt, key, justify, rightX, w, tipEN, tipPT)
+        local h = Skin.SortHeader(rc, en, pt, key, OnSort, { justify = justify, desc = HEADER_SORTS[key].desc,
+            kind = HEADER_SORTS[key].desc and "number" or "text", tipEN = tipEN, tipPT = tipPT })
+        h:SetWidth(w)
+        h:SetPoint("TOPRIGHT", rc, "TOPRIGHT", -(LIST_ROW_R + rightX), HEAD_Y)
+        return h
+    end
+    page.colItem = Skin.SortHeader(rc, "Item", "Item", "name", OnSort, { justify = "LEFT", kind = "text" })
+    page.colItem:SetPoint("TOPLEFT", rc, "TOPLEFT", C_TEXT_X, HEAD_Y)
+    page.colItem:SetPoint("TOPRIGHT", rc, "TOPRIGHT", -(LIST_ROW_R + TEXT_R), HEAD_Y)
+    page.colLvl = ColHead("Lvl", "Nív", "level", "CENTER", LVL_R, C_LVL_W,
+        "The level you can wear it at (~ = estimated from the item level).", "O nível em que dá para usar (~ = estimado pelo nível do item).")
+    page.colSrc = ColHead("Source", "Fonte", "source", "LEFT", SRC_R, C_SRC_W,
+        "Where it comes from: the kind (Quest, Drop...), then the place.", "De onde vem: o tipo (Missão, Drop...), depois o lugar.")
+    page.colScore = ColHead("Score", "Pontos", "score", "RIGHT", SCORE_R, C_SCORE_W,
+        "The score by your weights, and the gain over what you wear here.", "A pontuação pelos seus pesos, e o ganho sobre o que você usa aqui.")
+    page.colHeads = { page.colItem, page.colLvl, page.colSrc, page.colScore }
 
     page.items = Skin.List(rc, ROW_H, 8, function(parent)
         local r = Skin.ItemRow(parent, ROW_H)
@@ -1021,7 +1124,7 @@ local function BuildGear(page)
         local parts = {}
         local tier = TRM.Tiers and TRM.Tiers:TagText(item.id)
         if tier then parts[#parts + 1] = tier end
-        local guide = TRM.TankBis and TRM.TankBis.GuideTag and TRM.TankBis:GuideTag(item.id)
+        local guide = GuideTagText(item.id)
         if guide then parts[#parts + 1] = guide end
         if (item.dps or 0) > 0 then parts[#parts + 1] = string.format("%.1f dps", item.dps) end
         parts[#parts + 1] = "|cff3fe08a" .. item.spi .. L2(" spi|r", " de Espírito|r")
@@ -1035,15 +1138,9 @@ local function BuildGear(page)
         r.lvl:SetText(string.format("%s%d", item.estimated and "~" or "", item.level))
         if item.level <= lvl then r.lvl:SetTextColor(1, 1, 1) else r.lvl:SetTextColor(1, 0.48, 0.42) end
         -- source column: the kind over the place
-        local kind = TRM.SourceKind(item)
-        local kindText
-        for _, d in ipairs(TRM.GEAR_FROM) do
-            if d[1] == kind then kindText = L2(d[2], d[3]) end
-        end
-        if tier and not item.source then kindText = TRM.Tiers:Tag(item.id) end
-        r.src1:SetText(kindText or L2("Other", "Outros"))
-        r.src2:SetText(item.source or (tier and TRM.Tiers:SourceShort(item.id))
-            or (TRM.TankBis and TRM.TankBis.SourceText and TRM.TankBis:SourceText(item.id)) or "")
+        local src1, src2 = SourceTexts(item)
+        r.src1:SetText(src1)
+        r.src2:SetText(src2)
         -- score column: the score over the gain on what you wear in this slot
         r.right:SetText(string.format("|cffffd100%.0f|r", item.score or 0))
         local d = (item.score or 0) - (page.wornScore or 0)
@@ -1168,7 +1265,10 @@ end
 
 function TRM:RefreshGearTab()
     local page = pages.gear
-    if not page or not page:IsShown() then
+    -- (2.5.7) only a built page on screen: IsShown stayed true with the window
+    -- closed, so the scan rebuilt the whole list every 2 s for nobody (and an
+    -- unbuilt page has nothing to fill). Opening the tab refreshes it.
+    if not page or not page:IsVisible() or not (BK.IsBuilt and BK.IsBuilt("gear")) then
         return
     end
     self:Safe("gear tab", TRM.RefreshGearTabUnsafe, self)
@@ -1260,7 +1360,14 @@ function TRM:RefreshGearTabUnsafe()
         return
     end
 
-    for _, b in ipairs(page.sortBtns) do b:SetSelected(b.key == g.sort) end
+    -- (2.5.7) the sort: a column header (arrow) or a toolbar button (Spirit, BoE first)
+    local sortKey = g.sort or "score"
+    local sortDesc = g.sortDesc
+    if sortDesc == nil then
+        if HEADER_SORTS[sortKey] then sortDesc = HEADER_SORTS[sortKey].desc else sortDesc = true end
+    end
+    for _, b in ipairs(page.sortBtns) do b:SetSelected(b.key == sortKey) end
+    Skin.SetSortState(page.colHeads, HEADER_SORTS[sortKey] and sortKey or nil, sortDesc)
     for _, b in ipairs(page.fromBtns) do b:SetSelected(b.key == (g.from or "all")) end
     page.tankBtn:SetSelected(self:ScoreTank())
     -- the Filters button counts the switches away from their default
@@ -1306,6 +1413,7 @@ function TRM:RefreshGearTabUnsafe()
     page.targetId = best and best.id
     page.wornScore = equipped[slot.key] and equipped[slot.key].score or 0
     local list = self:GearList(slot, true)
+    SortList(list, sortKey, sortDesc)
     local maxScore = 1
     for _, it in ipairs(list) do if (it.score or 0) > maxScore then maxScore = it.score end end
     page.maxScore = maxScore
@@ -1313,10 +1421,10 @@ function TRM:RefreshGearTabUnsafe()
     page.slotTitle:SetText(TRM.Translate(slot.label))
     page.slotInfo:SetText(string.format(L2("%d items  -  worn: %.0f  -  +N = gain over it", "%d itens  -  em uso: %.0f  -  +N = ganho sobre ele"),
         #list, page.wornScore))
-    page.colItem:SetText(L2("Item", "Item"))
-    page.colLvl:SetText(L2("Lvl", "Nív"))
-    page.colSrc:SetText(L2("Source", "Fonte"))
-    page.colScore:SetText(L2("Score", "Pontos"))
+    page.colItem:SetLabel("Item", "Item")
+    page.colLvl:SetLabel("Lvl", "Nív")
+    page.colSrc:SetLabel("Source", "Fonte")
+    page.colScore:SetLabel("Score", "Pontos")
     page.items.items = list
     page.items:Refresh()
     -- (2.3.1)

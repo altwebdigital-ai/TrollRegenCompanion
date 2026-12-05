@@ -303,6 +303,8 @@ end
 
 -- { name, pieces = {names}, bonuses = { {n, text, armor, def, sta, spi, hp5, proc} } } or nil
 local setCache = {}
+TRM.memCaches = TRM.memCaches or {}     -- (2.5.7) name -> { get, clear }: TRM:MemReport and Optimize now
+TRM.memCaches["Item sets (SetInfo)"] = { function() return setCache end, function() wipe(setCache) end }
 function S:SetInfo(link)
     local id = tonumber(link and link:match("item:(%d+)"))
     if not id then return nil end

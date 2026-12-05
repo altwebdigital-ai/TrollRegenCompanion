@@ -1,5 +1,7 @@
 -- Troll Regen Companion - Copyright (c) 2026 Azr. All rights reserved. Inspired by KallTorak. See LICENSE.txt.
 local _, TRM = ...
+TRM.memMarks = TRM.memMarks or {}     -- (2.5.7) Lua memory while the files load (TRM:MemReport)
+TRM.memMarks[#TRM.memMarks + 1] = { "data files before Locale", collectgarbage("count") }
 
 -- Portuguese for the Companion's tabs. Every text a tab shows through the
 -- skin (Skin.Text, Skin.Button) passes through TRM.Translate when the EN/PT

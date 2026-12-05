@@ -140,6 +140,9 @@ local function ShowTab(key)
     if not pages[key] then key = "home" end            -- (2.5.0) an unknown key never blanks the page
     if BK.picker and key ~= "bis" then BK.picker:Hide() end
     if searchResults then searchResults:Hide() end      -- (2.3.1) the results stayed over the new page
+    -- (2.5.7) a tab's page is built the first time it opens (memory: the
+    -- tabs never opened cost nothing)
+    BK.EnsureTab(key)
     for k, p in pairs(pages) do p:SetShown(k == key) end
     for k, t in pairs(tabs) do t:SetSelected(k == key) end
     -- (2.5.0) the open tab's group label at full strength, the others a step back (still >= 0.8: contrast floor)
@@ -165,6 +168,7 @@ local TAB_DEFS = {
     { "dungeons", "Dungeons", "Interface\\Icons\\INV_Misc_Map_01", "play" },
     { "farm", "Target farm", "Interface\\Icons\\INV_Misc_Coin_02", "play" },        -- (2.1.0) its own tab
     { "talents", "Talents", "Interface\\Icons\\Ability_Warrior_DefensiveStance", "play" },
+    { "tips", "Tips & analysis", "Interface\\Icons\\INV_Misc_Book_09", "help" },
     { "commands", "Commands", "Interface\\Icons\\INV_Misc_Book_11", "help" },
     { "changelog", "Changelog", "Interface\\Icons\\INV_Scroll_03", "help" },
 }
@@ -177,8 +181,46 @@ local BUILDS = {
     { "pulls", "BuildPulls" }, { "buffs", "BuildBuffs" }, { "gear", "BuildGear" }, { "bis", "BuildBis" },
     { "dungeons", "BuildDungeons" }, { "upgrades", "BuildUpgrades" }, { "talents", "BuildTalents" },
     { "home", "BuildHome" }, { "wishlist", "BuildWishlist" }, { "calc", "BuildCalculator" },
-    { "commands", "BuildCommands" }, { "changelog", "BuildChangelog" }, { "farm", "BuildFarm" },
+    { "tips", "BuildTips" }, { "commands", "BuildCommands" }, { "changelog", "BuildChangelog" }, { "farm", "BuildFarm" },
 }
+local BUILD_OF = {}
+for _, b in ipairs(BUILDS) do BUILD_OF[b[1]] = b[2] end
+
+-- (2.5.7) Lazy build: a tab's page is built the first time it is shown (or
+-- the first time something asks for it), guarded as before: one tab that
+-- fails (or whose file did not load: a new file needs a full game restart,
+-- a /reload doesn't read it) must not stop the others. BK.buildKB[key] keeps
+-- how much Lua memory the build took (with its garbage: an upper bound), for
+-- TRM:MemReport. Returns true when the page is built and usable.
+BK.built, BK.broken, BK.buildKB = {}, {}, {}
+function BK.EnsureTab(key)
+    if not (BK.book and key) then return false end
+    if BK.built[key] then return not BK.broken[key] end
+    local page = pages[key]
+    if not page then return false end
+    BK.built[key] = true
+    local fn = BUILD_OF[key] and BK[BUILD_OF[key]]
+    local before = collectgarbage("count")
+    if not fn then
+        BK.broken[key] = true
+        local e = Skin.EmptyState(page, "This tab's file didn't load. Close the game and open it again (a /reload doesn't load new files); /trc status lists what is missing.",
+            "O arquivo desta aba não carregou. Feche o jogo e abra de novo (um /reload não carrega arquivos novos); /trc status lista o que falta.")
+        e:SetTitle("Not loaded", "Não carregou")
+    elseif not TRM:Safe(key .. " tab", fn, page) then
+        BK.broken[key] = true
+        local e = Skin.EmptyState(page, "This tab hit an error while it was built (the error is in the chat). /reload tries again; /trc status lists the files that loaded.",
+            "Esta aba deu um erro ao ser montada (o erro está no chat). /reload tenta de novo; /trc status lista os arquivos que carregaram.")
+        e:SetTitle("This tab didn't open", "Esta aba não abriu")
+        e:SetFrameLevel(page:GetFrameLevel() + 20)      -- over whatever the build left half made
+    end
+    BK.buildKB[key] = math.max(0, collectgarbage("count") - before)
+    return not BK.broken[key]
+end
+
+-- true when the tab's page is built and its build did not fail
+function BK.IsBuilt(key)
+    return BK.built[key] and not BK.broken[key] or false
+end
 
 -- Size and position are saved account-wide.
 local function SaveBookLayout()
@@ -592,7 +634,7 @@ local function CreateBook()
     title:SetShadowOffset(1, -1)
     title:SetShadowColor(0, 0, 0, 1)
     title:SetPoint("TOPLEFT", emblem, "TOPRIGHT", 10, -3)
-    title:SetText("Troll Regen Companion")
+    title:SetText("Troll Warrior Companion")
     local tag = Skin.Text(BK.book, "GameFontDisableSmall")
     BK.book.tag = tag
     tag:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 1, -2)
@@ -658,6 +700,37 @@ local function CreateBook()
     bigger:SetPoint("RIGHT", BK.book.search, "LEFT", -10, 0)
     local smaller = SizeButton("A-", -0.1, L2("Smaller text", "Texto menor"))
     smaller:SetPoint("RIGHT", bigger, "LEFT", -4, 0)
+    -- (2.5.7) "?": the How it works guide (UI/Guide.lua), on the open tab's topic
+    do
+        local help = CreateFrame("Button", nil, BK.book, Skin.TEMPLATE)
+        help:SetSize(26, 22)
+        if help.SetBackdrop then
+            Skin.Rounded(help, 6)
+            help:SetBackdropColor(Skin.FIELD[1], Skin.FIELD[2], Skin.FIELD[3], 0.95)
+            help:SetBackdropBorderColor(Skin.FIELD_EDGE[1], Skin.FIELD_EDGE[2], Skin.FIELD_EDGE[3], 1)
+        end
+        help.t = help:CreateFontString(nil, "OVERLAY")
+        help.t:SetFont("Fonts\\FRIZQT__.TTF", 13, "")
+        help.t:SetPoint("CENTER", 0, 0)
+        help.t:SetText("?")
+        help.t:SetTextColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3])
+        help:SetScript("OnClick", function()
+            if TRM.ToggleGuide then TRM:ToggleGuide(BK.book.current) end
+        end)
+        help:SetScript("OnEnter", function(self)
+            if self.SetBackdropBorderColor then self:SetBackdropBorderColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1) end
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+            GameTooltip:SetText(L2("How it works", "Como funciona"), 1, 1, 1)
+            GameTooltip:AddLine(L2("What each tab and feature does", "O que cada aba e função faz"), 0.7, 0.7, 0.7)
+            GameTooltip:Show()
+        end)
+        help:SetScript("OnLeave", function(self)
+            if self.SetBackdropBorderColor then self:SetBackdropBorderColor(Skin.FIELD_EDGE[1], Skin.FIELD_EDGE[2], Skin.FIELD_EDGE[3], 1) end
+            GameTooltip_Hide()
+        end)
+        help:SetPoint("RIGHT", smaller, "LEFT", -10, 0)
+        BK.book.helpBtn = help
+    end
     BK.book.search:HookScript("OnEditFocusGained", function(self)
         if (self.query or "") ~= "" then TRM:UpdateSearch(self.query) end
     end)
@@ -738,6 +811,7 @@ local function CreateBook()
         local page = CreateFrame("Frame", nil, BK.book)
         page:SetPoint("TOPLEFT", SIDEBAR_W + 32, -HEADER_H - 12)
         page:SetPoint("BOTTOMRIGHT", -18, 32)
+        page:Hide()                 -- (2.5.7) built and shown by ShowTab (BK.EnsureTab)
         pages[d[1]] = page
     end
 
@@ -855,30 +929,10 @@ local function CreateBook()
     bottom.hl:Hide()
     Resizer(bottom, false, true)
 
-    -- (2.5.0) every tab is built guarded, in the same order as before: one tab
-    -- that fails (or whose file did not load: a new file needs a full game
-    -- restart, a /reload doesn't read it) must not stop Home and the others.
-    -- (2.1.0) Target farm stays last.
+    -- (2.5.7) the tabs are no longer all built here: BK.EnsureTab builds each
+    -- one, guarded, the first time it is shown. A new window starts with none.
     -- (2.4.0) no Tier 0 / 0.5 tab: the sets live in Gear finder and BiS Set (TierSets.lua)
-    BK.broken = {}
-    for _, b in ipairs(BUILDS) do
-        local key, fn = b[1], BK[b[2]]
-        local page = pages[key]
-        if page then
-            if not fn then
-                BK.broken[key] = true
-                local e = Skin.EmptyState(page, "This tab's file didn't load. Close the game and open it again (a /reload doesn't load new files); /trc status lists what is missing.",
-                    "O arquivo desta aba não carregou. Feche o jogo e abra de novo (um /reload não carrega arquivos novos); /trc status lista o que falta.")
-                e:SetTitle("Not loaded", "Não carregou")
-            elseif not TRM:Safe(key .. " tab", fn, page) then
-                BK.broken[key] = true
-                local e = Skin.EmptyState(page, "This tab hit an error while it was built (the error is in the chat). /reload tries again; /trc status lists the files that loaded.",
-                    "Esta aba deu um erro ao ser montada (o erro está no chat). /reload tenta de novo; /trc status lista os arquivos que carregaram.")
-                e:SetTitle("This tab didn't open", "Esta aba não abriu")
-                e:SetFrameLevel(page:GetFrameLevel() + 20)      -- over whatever the build left half made
-            end
-        end
-    end
+    BK.built, BK.broken, BK.buildKB = {}, {}, {}
 end
 
 -- Text size of the Companion (80% to 150%), saved account-wide.
@@ -934,7 +988,7 @@ end
 TAB_PT = {
     home = "Início", pulls = "Lutas", buffs = "Buffs e comida", gear = "Achar equipamento", bis = "Melhor conjunto",
     dungeons = "Masmorras", farm = "Alvo de farm", upgrades = "Melhorias fáceis", talents = "Talentos", wishlist = "Lista de desejos", calc = "Calculadora",
-    commands = "Comandos", changelog = "Novidades",
+    tips = "Dicas e análises", commands = "Comandos", changelog = "Novidades",
 }
 -- (2.5.0) the sidebar tooltip: what each tab is for, one line
 TAB_TIP = {
@@ -949,6 +1003,7 @@ TAB_TIP = {
     dungeons = { "Dungeons and bosses: loot, tips, and picking a farm target.", "Masmorras e chefes: saque, dicas e a escolha do alvo de farm." },
     farm = { "The boss you farm: its loot, your queue and the session.", "O chefe que você farma: o saque, a sua fila e a sessão." },
     talents = { "Talent builds from named sources and your next point.", "Builds de talentos de fontes citadas e o seu próximo ponto." },
+    tips = { "What your own fights say about your gear: the Krol'dok set and what your stats are worth.", "O que as suas lutas dizem sobre o seu equipamento: o conjunto de Krol'dok e quanto valem seus atributos." },
     commands = { "Every slash command; click one to put it in the chat box.", "Todos os comandos; clique em um para colocá-lo no chat." },
     changelog = { "What changed in each version.", "O que mudou em cada versão." },
     settings = { "The add-on's options: language, look, alerts, quality of life.", "As opções do addon: idioma, aparência, avisos, qualidade de vida." },
@@ -969,7 +1024,8 @@ end
 function TRM:RefreshBookUnsafe()
     ApplyLanguage()
     -- (2.5.0) a tab whose build failed shows its message: its Refresh would only fail again
-    if BK.broken and BK.broken[BK.book.current] then return end
+    -- (2.5.7) and a tab not built yet is built first (BK.EnsureTab says false for both)
+    if not BK.EnsureTab(BK.book.current) then return end
     if BK.book.current == "pulls" then
         BK.RefreshPulls(pages.pulls)
     elseif BK.book.current == "buffs" then
@@ -990,6 +1046,8 @@ function TRM:RefreshBookUnsafe()
         BK.RefreshHome(pages.home)
     elseif BK.book.current == "calc" then
         BK.RefreshCalculator(pages.calc)
+    elseif BK.book.current == "tips" then
+        BK.RefreshTips(pages.tips)
     elseif BK.book.current == "commands" then
         BK.RefreshCommands(pages.commands)
     elseif BK.book.current == "changelog" then
@@ -1035,6 +1093,7 @@ function TRM:RebuildBook()
     BK.book, BK.picker, searchResults, BK.linkPopup = nil, nil, nil, nil
     wipe(tabs)
     wipe(pages)
+    BK.built, BK.broken, BK.buildKB = {}, {}, {}      -- (2.5.7) the new window builds its tabs again, lazily
     if wasShown then self:OpenBook(tab or "home") end
 end
 

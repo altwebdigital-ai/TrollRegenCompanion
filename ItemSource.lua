@@ -1,5 +1,7 @@
 -- Troll Regen Companion - Copyright (c) 2026 Azr. All rights reserved. Inspired by KallTorak. See LICENSE.txt.
 local _, TRM = ...
+TRM.memMarks = TRM.memMarks or {}     -- (2.5.7) Lua memory while the files load (TRM:MemReport)
+TRM.memMarks[#TRM.memMarks + 1] = { "Locale + ItemDB + TankItems", collectgarbage("count") }
 
 -------------------------------------------------------------------------------
 -- (2.2.0) Where an item comes from, read from TRC's own item database
@@ -98,6 +100,10 @@ IS.PROF_PT = {
 -- Parsing: the flat list of one item into entries, kept once parsed
 -------------------------------------------------------------------------------
 local cache = {}
+local index
+TRM.memCaches = TRM.memCaches or {}     -- (2.5.7) name -> { get, clear }: TRM:MemReport and Optimize now
+TRM.memCaches["Item sources (parsed)"] = { function() return cache end, function() wipe(cache) end }
+TRM.memCaches["Item sources (indexes)"] = { function() return index end, function() index = nil end }
 
 function IS:Get(id)
     if type(id) ~= "number" then return {} end
@@ -239,7 +245,6 @@ end
 -------------------------------------------------------------------------------
 -- Indexes over the whole database, built once on first use
 -------------------------------------------------------------------------------
-local index
 function IS:Index()
     if index then return index end
     local db = DB()

@@ -148,7 +148,9 @@ function TRM:BisCandidates(key)
         if not g.hidden[it.id] and it.level <= level
             and not (g.bisNoEpic and (it.quality or 0) >= 4)
             and not self:RaidHidden(it)
-            and not (level >= 40 and it.armorType == "Mail")   -- plate from 40 on
+            -- plate from 40 on for the regen sets; (2.5.7) the tank sets keep mail
+            -- (tank staples such as Savage Gladiator Chain are mail)
+            and not (level >= 40 and it.armorType == "Mail" and not TANK_MODES[g.bisMode])
             and not (level >= TRM.LEATHER_MAX_LEVEL and it.armorType == "Leather" and g.capLeather)
             and self:ItemTypeAllowed(it)
             and not (it.name or ""):find(otherFaction)
@@ -332,12 +334,219 @@ function TRM:SetBisPick(key, id)
 end
 
 -------------------------------------------------------------------------------
+-- (2.5.7) The pre-BiS list without the name of the site or of anyone (user
+-- rule): one short tag in the rank's colour after an item's name.
+-------------------------------------------------------------------------------
+local function GuideTagText(id)
+    local TB = TRM.TankBis
+    local e = TB and TB.GuideEntry and TB:GuideEntry(id)
+    if not e then return nil end
+    local name = e[2] == 1 and L2("Pre-BiS", "Pré-BiS") or TB:RankName(e[2])
+    return "|c" .. (TB.RANK_HEX[e[2]] or "ffffffff") .. name .. "|r"
+end
+
+-------------------------------------------------------------------------------
+-- (2.5.7) Set bonuses over the PLANNED set (not what you wear). Each refresh
+-- counts the pieces of every item set in the built set (TRM.Smart:SetInfo
+-- reads the set's name, size and bonuses from the item's tooltip; Krol'dok
+-- also from Smart.KNOWN), then adds the flat bonuses active at that count
+-- (armor, Defense, Stamina, Spirit, HP5, Strength, Agility) to the totals.
+-- Proc bonuses are listed, not counted, except Krol'dok's heal on block when
+-- your own fights measured it (Smart:MeasuredProc). Nothing else is guessed.
+-------------------------------------------------------------------------------
+local FLAT_KEYS = { "armor", "def", "sta", "spi", "hp5", "str", "agi" }
+
+-- the set an item belongs to, or nil. Only for items the game has sent: Smart
+-- remembers "no set" for an item asked too early.
+local function SetInfoOf(it)
+    local S = TRM.Smart
+    if not (S and it and it.id) then return nil end
+    local name, link = TRM.API.GetItemInfo(it.link or it.id)
+    if not name then return nil end
+    local ok, si = pcall(S.SetInfo, S, it.link or link)
+    if ok and si and si.name then return si end
+    for _, k in pairs(S.KNOWN or {}) do
+        for _, pn in ipairs(k.pieces or {}) do
+            if pn == name then return k end
+        end
+    end
+    return nil
+end
+
+-- a bonus's flat stats, or nil (a proc, or a bonus the totals don't hold)
+local function FlatOf(b)
+    if not b or b.proc then return nil end
+    local l = (b.text or ""):lower()
+    local f = { armor = b.armor, def = b.def, sta = b.sta, spi = b.spi, hp5 = b.hp5,
+        str = tonumber(l:match("%+(%d+) strength") or l:match("strength by (%d+)")),
+        agi = tonumber(l:match("%+(%d+) agility") or l:match("agility by (%d+)")) }
+    for _, k in ipairs(FLAT_KEYS) do
+        if f[k] then return f end
+    end
+    return nil
+end
+
+-- "Battlegear of Heroism" -> "Heroism", "Krol'dok Battlegear" -> "Krol'dok"
+local function ShortSet(name)
+    local n = (name or ""):gsub("^Battlegear of ", ""):gsub("^Armor of ", ""):gsub(" Battlegear$", ""):gsub(" Armor$", "")
+    return n ~= "" and n or (name or "")
+end
+
+-- { by = { [name] = p }, list = { p... }, flat = { armor, def, ... }, procHPS, curProcHPS }
+-- p = { name, total, n, keys = { [paperKey] = true }, active = { bonus... }, next = bonus, healHPS }
+local function PlanSets(set)
+    local by, list = {}, {}
+    for key, it in pairs(set or {}) do
+        local si = SetInfoOf(it)
+        if si then
+            local p = by[si.name]
+            if not p then
+                p = { name = si.name, si = si, total = si.total or 0, n = 0, keys = {} }
+                by[si.name] = p
+                list[#list + 1] = p
+            end
+            p.n = p.n + 1
+            p.keys[key] = true
+        end
+    end
+    local flat = {}
+    for _, k in ipairs(FLAT_KEYS) do flat[k] = 0 end
+    local plan = { by = by, list = list, flat = flat, procHPS = 0, curProcHPS = 0 }
+    local S = TRM.Smart
+    for _, p in ipairs(list) do
+        p.active = {}
+        for _, b in ipairs(p.si.bonuses or {}) do
+            if (b.n or 99) <= p.n then
+                p.active[#p.active + 1] = b
+                local f = FlatOf(b)
+                if f then
+                    for _, k in ipairs(FLAT_KEYS) do flat[k] = flat[k] + (f[k] or 0) end
+                end
+                -- Krol'dok's heal on block: only what your own fights measured
+                if b.healAvg and b.onBlock and b.healLo and S and S.MeasuredProc then
+                    local ok, m = pcall(S.MeasuredProc, S, b.healLo, b.healHi)
+                    if ok and m and m.effHps then
+                        p.healHPS = m.effHps
+                        plan.procHPS = plan.procHPS + m.effHps
+                        -- the same heal counts for "now" when you already wear enough pieces
+                        local okW, worn = pcall(S.SetWorn, S, p.name)
+                        if okW and (worn or 0) >= b.n then plan.curProcHPS = plan.curProcHPS + m.effHps end
+                    end
+                end
+            elseif not p.next then
+                p.next = b
+            end
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.n ~= b.n then return a.n > b.n end
+        return a.name < b.name
+    end)
+    return plan
+end
+
+-- "+15 HP5, +100 armor" for the counted part of a bonus
+local function FlatText(f)
+    local names = { armor = L2("armor", "armadura"), def = L2("Defense", "Defesa"), sta = L2("Stamina", "Vigor"),
+        spi = L2("Spirit", "Espírito"), hp5 = "HP5", str = L2("Strength", "Força"), agi = L2("Agility", "Agilidade") }
+    local parts = {}
+    for _, k in ipairs(FLAT_KEYS) do
+        if (f[k] or 0) ~= 0 then parts[#parts + 1] = string.format("%+d %s", f[k], names[k]) end
+    end
+    return table.concat(parts, ", ")
+end
+
+-- the bonuses of the plan that the totals hold, as tooltip lines (GameTooltip)
+local function AddCountedLines(plan)
+    if not plan then return end
+    local any = false
+    for _, p in ipairs(plan.list) do
+        for _, b in ipairs(p.active or {}) do
+            local f = FlatOf(b)
+            if f or (p.healHPS and b.healAvg) then
+                if not any then
+                    GameTooltip:AddLine(" ")
+                    GameTooltip:AddLine(L2("Includes this plan's set bonuses:", "Inclui os bônus de conjunto deste plano:"), 1, 0.82, 0)
+                    any = true
+                end
+                local what = f and FlatText(f) or string.format(L2("heal on block %.2f hp/s (measured in your fights)", "cura ao bloquear %.2f hp/s (medida nas suas lutas)"), p.healHPS)
+                GameTooltip:AddLine(string.format("  %s (%d): %s", ShortSet(p.name), b.n, what), 0.85, 0.85, 0.85, true)
+            end
+        end
+    end
+end
+
+-- "In this plan: Battlegear of Heroism 5 of 8 (active: (2) (3) (4) (5))" for a slot of the plan
+local function AddPlanSetLine(plan, key)
+    if not (plan and key) then return end
+    for _, p in ipairs(plan.list) do
+        if p.keys[key] then
+            local act = {}
+            for _, b in ipairs(p.active or {}) do act[#act + 1] = "(" .. b.n .. ")" end
+            local tail = #act > 0 and string.format(L2("  (active: %s)", "  (ativos: %s)"), table.concat(act, " "))
+                or (p.next and string.format(L2("  (first bonus at %d)", "  (primeiro bônus com %d)"), p.next.n) or "")
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(string.format(L2("In this plan: %s %d of %d%s", "Neste plano: %s %d de %d%s"), p.name, p.n, p.total, tail),
+                0.86, 0.79, 0.63, true)
+            GameTooltip:AddLine(L2("(The Troll Warrior Companion lines above compare with what you wear now.)",
+                "(As linhas do Troll Warrior Companion acima comparam com o que você usa agora.)"), 0.6, 0.6, 0.6, true)
+            return
+        end
+    end
+end
+
+-------------------------------------------------------------------------------
 -- Slot picker: click a slot on the BiS panel to try other items in it
 -------------------------------------------------------------------------------
 local PICK_ROWS = 12
 -- (2.5.0) picker window: title band 28, column header 16 + 2, rows 12 x 19,
 -- 8 above the Auto button (20), 10 under it -> 28 + 18 + 228 + 8 + 20 + 10 = 312
+-- (2.5.7) 420 wide (was 360): sort headers over real columns. The list is
+-- 420 - 2 x 8 = 404, a row 399 (Skin.List keeps 5 px): Columns { 24 level,
+-- "*" item, 112 Spi HP5, 84 vs pick } gap 6, inset 6 -> the item column is
+-- 399 - 12 - 24 - 112 - 84 - 18 = 149. Headers 16 high at y -28 .. -44, the
+-- list at -46 (where the one-line column label was).
 local PICK_HEAD, PICK_LIST_TOP = 28, -46
+local PICK_W = 420
+local PICK_ROW_W = PICK_W - 2 * Skin.GAP - 5
+local pickCols = Skin.Columns(nil, { 24, "*", 112, 84, gap = 6, inset = 6 })
+pickCols:Layout(PICK_ROW_W)
+-- the sorts of the picker's headers and their first direction (nil key = the set's own ranking)
+local PICK_SORTS = { level = true, name = false, spi = true, hps = true }
+
+-- hp/s of an item against the slot's pick: in combat, out of combat
+local function PickDelta(p, it)
+    local cur, m = p.current, p.model
+    local dSpi = (it.spi or 0) - (cur and cur.spi or 0)
+    local dHp5 = (it.hp5 or 0) - (cur and cur.hp5 or 0)
+    return dSpi * m.hpsPerSpiritCombat * p.spiritMult + dHp5 / 5, dSpi * m.hpsPerSpiritOOC * p.spiritMult + dHp5 / 5
+end
+
+-- the candidates in the chosen header's order (ties keep the set's ranking)
+local function SortPicker(p, list)
+    local key, desc = Skin.GetSort("bisPick", nil, nil)
+    if key == nil or PICK_SORTS[key] == nil then return nil end
+    for i, it in ipairs(list) do
+        it.pickRank = i
+        if key == "level" then
+            it.pickVal = it.level or 0
+        elseif key == "name" then
+            it.pickVal = (it.name or ""):lower()
+        elseif key == "spi" then
+            it.pickVal = (it.spi or 0) * 1000 + (it.hp5 or 0)        -- Spirit, then HP5
+        else
+            it.pickVal = (PickDelta(p, it))
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.pickVal ~= b.pickVal then
+            if desc then return a.pickVal > b.pickVal end
+            return a.pickVal < b.pickVal
+        end
+        return a.pickRank < b.pickRank
+    end)
+    return key, desc
+end
 
 -- (2.5.0) Shift-click: link it in the chat; Ctrl-click: try it on. True when
 -- the click was one of those (the row's own click is skipped).
@@ -358,7 +567,7 @@ local function ItemModifiedClick(it)
 end
 
 local function CreatePicker()
-    local p = Skin.Panel("TrollRegenCompanionBisPicker", UIParent, 360, -PICK_LIST_TOP + PICK_ROWS * 22 - 4 + Skin.GAP + Skin.ROW_S + 10, 0.97)
+    local p = Skin.Panel("TrollRegenCompanionBisPicker", UIParent, PICK_W, -PICK_LIST_TOP + PICK_ROWS * 22 - 4 + Skin.GAP + Skin.ROW_S + 10, 0.97)
     BK.picker = p
     p:SetFrameStrata("DIALOG")
     p:SetClampedToScreen(true)
@@ -374,12 +583,29 @@ local function CreatePicker()
     p.title:SetPoint("LEFT", p, "TOPLEFT", Skin.PAD, -PICK_HEAD / 2)
     p.title:SetPoint("RIGHT", close, "LEFT", -Skin.GAP, 0)
     p.title:SetWordWrap(false)
-    -- (1.9.4) column header: level / item / Spirit HP5 / hp/s vs your pick
-    p.hint = Skin.RoleText(p, "label")
-    p.hint:SetPoint("TOPLEFT", Skin.PAD, -PICK_HEAD - 2)
-    p.hint:SetPoint("TOPRIGHT", -Skin.PAD, -PICK_HEAD - 2)
-    p.hint:SetWordWrap(false)
-    p.hint:SetText(L2("Level / Item / Spi HP5 / hp/s vs pick: combat / out", "Nível / Item / Esp HP5 / hp/s vs escolha: combate / fora"))
+    -- (1.9.4) column header: level / item / Spi HP5 / hp/s vs your pick
+    -- (2.5.7) sort headers over the row's columns; right-click: the set's ranking
+    local function OnSort(key, desc)
+        Skin.SaveSort("bisPick", key, desc)
+        p.list.offset = 0
+        if p.Fill then p:Fill() end
+    end
+    local function Head(en, pt, key, i, justify, tipEN, tipPT)
+        local h = Skin.SortHeader(p, en, pt, key, OnSort, { justify = justify, desc = PICK_SORTS[key],
+            kind = PICK_SORTS[key] and "number" or "text", tipEN = tipEN, tipPT = tipPT })
+        h:SetPoint("TOPLEFT", p, "TOPLEFT", Skin.GAP + pickCols:X(i), -PICK_HEAD)
+        h:SetWidth(pickCols:W(i))
+        return h
+    end
+    p.heads = {
+        Head("Lvl", "Nív", "level", 1, "CENTER", "The level you can wear it at.", "O nível em que dá para usar."),
+        Head("Item", "Item", "name", 2, "LEFT", "The item and where it comes from. Default order (right-click): best for this set first.",
+            "O item e de onde vem. Ordem padrão (botão direito): o melhor para este conjunto primeiro."),
+        Head("Spi  HP5", "Esp  HP5", "spi", 3, "RIGHT", "Spirit, then HP5 (the tank sets also show Stamina and Defense).",
+            "Espírito, depois HP5 (os conjuntos de tanque também mostram Vigor e Defesa)."),
+        Head("vs pick", "vs escolha", "hps", 4, "RIGHT", "hp/s against the item now in this slot: in combat / out of combat.",
+            "hp/s contra o item agora neste espaço: em combate / fora de combate."),
+    }
     p.list = Skin.List(p, 18, PICK_ROWS, function(parent)
         local r = Skin.BarRow(parent, 18)
         r:SetScript("OnEnter", function(self)
@@ -394,6 +620,38 @@ local function CreatePicker()
                 GameTooltip:AddDoubleLine(L2("Source", "Fonte"), TRM.Translate(self.item.source), 1, 0.82, 0, 1, 1, 1)
             end
             if TRM.Tiers then TRM.Tiers:AddTooltip(self.item.id) end     -- (2.4.0)
+            -- (2.5.7) its set, counted over the plan with this item in the slot
+            local plan = pages.bis and pages.bis.plan
+            local si = SetInfoOf(self.item)
+            local cur = p.current
+            local curSi = cur and cur.id ~= self.item.id and SetInfoOf(cur)
+            if si then
+                local q = plan and plan.by[si.name]
+                local now = q and q.n or 0
+                local after = now + 1 - ((curSi and curSi.name == si.name) and 1 or 0)
+                if cur and cur.id == self.item.id then after = now end
+                local gained = {}
+                for _, b in ipairs(si.bonuses or {}) do
+                    if b.n > now and b.n <= after then gained[#gained + 1] = "(" .. b.n .. ") " .. (b.text or "") end
+                end
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine(string.format(L2("In this plan with it: %s %d -> %d of %d", "Neste plano com ele: %s %d -> %d de %d"),
+                    si.name, now, after, si.total or 0), 0.86, 0.79, 0.63, true)
+                if #gained > 0 then
+                    GameTooltip:AddLine(L2("  switches on: ", "  ativa: ") .. table.concat(gained, "  "), 0.85, 0.85, 0.85, true)
+                end
+            end
+            if curSi and not (si and si.name == curSi.name) then
+                local q = plan and plan.by[curSi.name]
+                if q then
+                    GameTooltip:AddLine(string.format(L2("In this plan: %s %d -> %d of %d (it replaces one of its pieces)",
+                        "Neste plano: %s %d -> %d de %d (ele substitui uma peça)"), curSi.name, q.n, q.n - 1, q.total), 0.86, 0.79, 0.63, true)
+                end
+            end
+            if si or curSi then
+                GameTooltip:AddLine(L2("(The Troll Warrior Companion lines above compare with what you wear now.)",
+                    "(As linhas do Troll Warrior Companion acima comparam com o que você usa agora.)"), 0.6, 0.6, 0.6, true)
+            end
             GameTooltip:AddLine(" ")
             Skin.AddClickHint(GameTooltip, "Click: use this item  -  Shift-click: link  -  Ctrl-click: try on",
                 "Clique: usar este item  -  Shift + clique: link  -  Ctrl + clique: provar")
@@ -406,15 +664,28 @@ local function CreatePicker()
             TRM:SetBisPick(p.key, self.item.id)
             p:Hide()
         end)
+        -- (2.5.7) the columns under the sort headers: level, item, Spi HP5, vs pick
+        -- (offsets from the row's right edge: the row is PICK_ROW_W wide)
+        r.lvl = Skin.Text(r.bar, "GameFontHighlightSmall", nil, "CENTER")
+        r.lvl:SetPoint("LEFT", r, "LEFT", pickCols:X(1), 0)
+        r.lvl:SetWidth(pickCols:W(1))
+        r.lvl:SetWordWrap(false)
+        r.stats = Skin.Text(r.bar, "GameFontHighlightSmall", nil, "RIGHT")
+        r.stats:SetPoint("RIGHT", r, "RIGHT", -pickCols:R(3), 0)
+        r.stats:SetWidth(pickCols:W(3))
+        r.stats:SetWordWrap(false)
+        r.right:ClearAllPoints()
+        r.right:SetPoint("RIGHT", r, "RIGHT", -pickCols:R(4), 0)
+        r.right:SetWidth(pickCols:W(4))
+        r.right:SetWordWrap(false)
+        r.left:ClearAllPoints()
+        r.left:SetPoint("LEFT", r, "LEFT", pickCols:X(2), 0)
+        r.left:SetPoint("RIGHT", r, "RIGHT", -pickCols:R(2), 0)
         return r
     end, function(r, it)
         r.item = it
         local cur = p.current
-        local m = p.model
-        local dSpi = it.spi - (cur and cur.spi or 0)
-        local dHp5 = it.hp5 - (cur and cur.hp5 or 0)
-        local dc = dSpi * m.hpsPerSpiritCombat * p.spiritMult + dHp5 / 5
-        local dr = dSpi * m.hpsPerSpiritOOC * p.spiritMult + dHp5 / 5
+        local dc, dr = PickDelta(p, it)
         local function fmt(v)
             if math.abs(v) < 0.05 then return "|cff9c9c9c0.0|r" end
             return string.format(v > 0 and "|cff3fe08a+%.1f|r" or "|cffff6d6d%.1f|r", v)
@@ -435,7 +706,9 @@ local function CreatePicker()
             if src == "" then src = " |cffc8a060" .. (TRM.Tiers:SourceShort(it.id) or "") .. "|r" end
             src = " " .. tier .. src
         end
-        r.left:SetText(string.format("%s|cff9c9c9c%d|r %s|c%s%s|r%s", mark, it.level, icon, hex, it.name, src))
+        local tag = GuideTagText(it.id)
+        r.lvl:SetText(string.format("|cff9c9c9c%s%d|r", it.estimated and "~" or "", it.level or 0))
+        r.left:SetText(string.format("%s%s|c%s%s|r%s%s", mark, icon, hex, it.name, tag and (" " .. tag) or "", src))
         local st = {}
         -- (1.9.4) readable units instead of "12s 5h"
         if it.spi > 0 then st[#st + 1] = it.spi .. L2(" Spi", " Esp") end
@@ -444,7 +717,8 @@ local function CreatePicker()
             if (it.sta or 0) > 0 then st[#st + 1] = "|cffd0c8b0" .. it.sta .. L2(" Sta", " Vig") .. "|r" end
             if (it.def or 0) > 0 then st[#st + 1] = "|cffd0c8b0" .. it.def .. L2(" Def", " Def") .. "|r" end
         end
-        r.right:SetText(string.format("|cff3fe08a%s|r  %s / %s", table.concat(st, "  "), fmt(dc), fmt(dr)))
+        r.stats:SetText("|cff3fe08a" .. table.concat(st, "  ") .. "|r")
+        r.right:SetText(fmt(dc) .. " / " .. fmt(dr))
         r.bar:SetValue((it.bisValue or 0) / (p.maxValue or 1))
         r.bar:SetStatusBarColor(Skin.ACCENT[1], Skin.ACCENT[2], Skin.ACCENT[3], (cur and cur.id == it.id) and 0.7 or 0.35)
     end)
@@ -459,22 +733,36 @@ local function CreatePicker()
     p.auto:SetPoint("BOTTOMLEFT", Skin.GAP, 10)
 end
 
+-- (2.5.7) fill the open picker: candidates, the header's order, the headers' state
+local function FillPicker(p)
+    local list = TRM:BisCandidates(p.key)
+    p.model = TRM:Model(100, 0)
+    p.spiritMult = 1
+    local maxV = 0
+    for _, it in ipairs(list) do
+        if (it.bisValue or 0) > maxV then maxV = it.bisValue end
+    end
+    p.maxValue = maxV > 0 and maxV or 1
+    local key, desc = SortPicker(p, list)
+    Skin.SetSortState(p.heads, key, desc)
+    for _, h in ipairs(p.heads) do h:Layout() end
+    p.list.items = list
+    p.list:Refresh()
+end
+
 local function OpenPicker(button)
     if not BK.picker then CreatePicker() end
     if BK.picker:IsShown() and BK.picker.key == button.key then
         BK.picker:Hide()
         return
     end
-    local list = TRM:BisCandidates(button.key)
-    BK.picker.key = button.key
-    BK.picker.current = button.item
-    BK.picker.model = TRM:Model(100, 0)
-    BK.picker.spiritMult = 1
-    BK.picker.maxValue = list[1] and list[1].bisValue or 1
-    BK.picker.title:SetText(TRM.Translate(button.label or button.key) .. L2(": pick an item", ": escolha um item"))
-    BK.picker.list.items = list
-    BK.picker.list.offset = 0
-    BK.picker.list:Refresh()
+    local p = BK.picker
+    p.key = button.key
+    p.current = button.item
+    p.Fill = FillPicker
+    p.title:SetText(TRM.Translate(button.label or button.key) .. L2(": pick an item", ": escolha um item"))
+    p.list.offset = 0
+    FillPicker(p)
     BK.picker:ClearAllPoints()
     BK.picker:SetPoint("TOPLEFT", button, "TOPRIGHT", 6, 0)
     BK.picker:Show()
@@ -535,6 +823,8 @@ local function PaperTooltip(owner, b)
     if TRM.Tiers and TRM.Tiers:Piece(it.id) then
         TRM.Tiers:AddTooltip(it.id)
     end
+    -- (2.5.7) its item set counted over this plan (the lines above are vs what you wear)
+    AddPlanSetLine(pages.bis and pages.bis.plan, b.key)
     AddSuffixLine(b.key)
     -- (1.9.4) with Current gear a plain click does nothing: the hint says why
     GameTooltip:AddLine(" ")
@@ -579,8 +869,11 @@ end
 --   right column, y from its top (page y -36):
 --     presets   C { "*", "*", "*" } gap 8 -> 3 x 142 + 16 = 442; 2 rows x 22, 4 apart   0 .. -48
 --     weapons (columns 1-2, 292) + Level 60 (column 3)   22                           -52 .. -74
---     totals    3 lines x 17 + 1, 2 regen lines x 18 (C { 148, "*" }), 1 meta line 16 = 104   -82 .. -186
---     Section "The set, slot by slot"   -194 .. 22 above the foot = 332; content 292 -> (292 + 4) / 40 = 7 rows of 36
+--     totals    3 lines x 17 + 1, 2 regen lines x 18 (C { 148, "*" })                   -82 .. -170
+--     (2.5.7) "Set bonuses: Heroism 5/8 - Krol'dok 2/5" 16                               -170 .. -186
+--     rank note (meta) 16                                                                -186 .. -202
+--     Section "The set, slot by slot"   -210 .. 22 above the foot = 316; content 316 - 28 - 12 = 276
+--       -> (276 + 4) / 40 = 7 rows of 36 (it had 16 px to spare: still 7 rows)
 --     hint line 14 at the foot, 8 under the section                                   -534 .. -548
 -------------------------------------------------------------------------------
 local ROW_STEP = Skin.ROW + Skin.GAP_S                      -- 26
@@ -588,8 +881,9 @@ local SWITCH_Y = -2 * ROW_STEP                              -- -52: the third co
 local TOT_TOP = SWITCH_Y - Skin.ROW - Skin.GAP              -- -82
 local STAT_H, REGEN_H = 17, 18                              -- body text (13 px) with its line spacing
 local REGEN_TOP = TOT_TOP - 3 * STAT_H - 1                  -- -134
-local NOTE_TOP = REGEN_TOP - 2 * REGEN_H                    -- -170
-local LIST_TOP = NOTE_TOP - Skin.LINE_H - Skin.GAP          -- -194
+local SETS_TOP = REGEN_TOP - 2 * REGEN_H                    -- -170: (2.5.7) the set bonus line
+local NOTE_TOP = SETS_TOP - Skin.LINE_H                     -- -186
+local LIST_TOP = NOTE_TOP - Skin.LINE_H - Skin.GAP          -- -210
 local HINT_H = 14
 local LIST_BOTTOM = HINT_H + Skin.GAP                       -- 22
 local DOLL_W, ICON = 380, 34
@@ -750,7 +1044,16 @@ local function BuildBis(page)
         fs:SetPoint("TOPLEFT", right, "TOPLEFT", 0, TOT_TOP - (i - 1) * STAT_H)
         fs:SetPoint("TOPRIGHT", right, "TOPRIGHT", 0, TOT_TOP - (i - 1) * STAT_H)
         fs:SetWordWrap(false)
-        Skin.HoverText(fs)
+        -- (2.5.7) the hover says which set bonuses of the plan the line holds
+        local hov = Skin.HoverText(fs)
+        hov:SetScript("OnEnter", function(self)
+            local t = fs:GetText()
+            if not t or t == "" then return end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(t, 1, 1, 1, 1, true)
+            AddCountedLines(page.plan)
+            GameTooltip:Show()
+        end)
         page.statLines[i] = fs
     end
     -- (2.3.1) the regen lines: a label column and a value column, so the numbers line up
@@ -764,9 +1067,58 @@ local function BuildBis(page)
         local val = Skin.RoleText(right, "body")
         val:SetWordWrap(false)
         rc:Place(val, 2, y)
-        Skin.HoverText(val)
+        local hov = Skin.HoverText(val)
+        hov:SetScript("OnEnter", function(self)
+            local t = val:GetText()
+            if not t or t == "" then return end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(t, 1, 1, 1, 1, true)
+            GameTooltip:AddLine(L2("With this set, your current buffs and base Spirit.", "Com este conjunto, seus buffs e Espírito base atuais."), 0.8, 0.8, 0.8, true)
+            AddCountedLines(page.plan)
+            GameTooltip:Show()
+        end)
         page.regenLbl[i], page.regenVal[i] = lbl, val
     end
+    -- (2.5.7) the item sets of this plan, one line; the hover lists the bonuses
+    page.setLine = Skin.RoleText(right, "body")
+    page.setLine:SetPoint("TOPLEFT", right, "TOPLEFT", 0, SETS_TOP)
+    page.setLine:SetPoint("TOPRIGHT", right, "TOPRIGHT", 0, SETS_TOP)
+    page.setLine:SetWordWrap(false)
+    local setHover = Skin.HoverText(page.setLine)
+    setHover:SetScript("OnEnter", function(self)
+        local plan = page.plan
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(L2("Set bonuses in this plan", "Bônus de conjunto neste plano"), 1, 0.82, 0)
+        if not plan or #plan.list == 0 then
+            GameTooltip:AddLine(L2("No piece of an item set in this plan.", "Nenhuma peça de conjunto neste plano."), 0.8, 0.8, 0.8, true)
+        end
+        for _, q in ipairs(plan and plan.list or {}) do
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddDoubleLine(q.name, string.format("%d / %d", q.n, q.total), 1, 0.82, 0, 1, 1, 1)
+            for _, b in ipairs(q.active or {}) do
+                local f = FlatOf(b)
+                local how
+                if f then
+                    how = L2("  - counted", "  - contado")
+                elseif b.healAvg and q.healHPS then
+                    how = string.format(L2("  - counted: %.2f hp/s, measured in your fights", "  - contado: %.2f hp/s, medido nas suas lutas"), q.healHPS)
+                elseif b.proc then
+                    how = L2("  - listed, not counted (chance not published)", "  - listado, não contado (chance não publicada)")
+                else
+                    how = L2("  - not in the totals", "  - fora dos totais")
+                end
+                GameTooltip:AddLine(string.format("(%d) %s|cffa09c92%s|r", b.n, b.text or "", how), 1, 1, 1, true)
+            end
+            if q.next then
+                GameTooltip:AddLine(string.format(L2("next: (%d) %s", "próximo: (%d) %s"), q.next.n, q.next.text or ""), 0.6, 0.6, 0.6, true)
+            end
+        end
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(L2("Counted over the planned set, not what you wear. Flat bonuses (armor, Defense, Stamina, Spirit, HP5) are in the totals and regen above; procs are listed only, except Krol'dok's heal on block once your own fights measured it.",
+            "Contado sobre o conjunto planejado, não o que você usa. Bônus fixos (armadura, Defesa, Vigor, Espírito, HP5) estão nos totais e na regen acima; procs só aparecem listados, exceto a cura ao bloquear de Krol'dok quando suas lutas já a mediram."),
+            0.6, 0.6, 0.6, true)
+        GameTooltip:Show()
+    end)
     -- how this set ranks its items (one quiet line)
     page.rankNote = Skin.RoleText(right, "meta")
     page.rankNote:SetPoint("TOPLEFT", right, "TOPLEFT", 0, NOTE_TOP)
@@ -827,8 +1179,10 @@ local function BuildBis(page)
         r.iconBorder:SetVertexColor(qr, qg, qb, 1)
         -- (2.4.0) a Tier 0 / 0.5 piece carries its tag after the name
         local tier = TRM.Tiers and TRM.Tiers:TagText(it.id)
-        r.left:SetText(string.format("|c%s%s|r%s%s", hex, it.name or "?", tier and ("  " .. tier) or "",
-            e.mine and "  |TInterface\\Buttons\\UI-CheckBox-Check:12|t" or ""))
+        -- (2.5.7) one short pre-BiS tag in the rank's colour (no site or person named)
+        local tag = GuideTagText(it.id)
+        r.left:SetText(string.format("|c%s%s|r%s%s%s", hex, it.name or "?", tier and ("  " .. tier) or "",
+            tag and ("  " .. tag) or "", e.mine and "  |TInterface\\Buttons\\UI-CheckBox-Check:12|t" or ""))
         local parts = { "|cffffd100" .. TRM.Translate(e.label) .. "|r" }
         if it.level then parts[#parts + 1] = string.format(L2("lvl %s%d", "nível %s%d"), it.estimated and "~" or "", it.level) end
         if it.source then
@@ -836,8 +1190,7 @@ local function BuildBis(page)
         elseif tier then
             parts[#parts + 1] = "|cffc8a060" .. (TRM.Tiers:SourceShort(it.id) or "") .. "|r"
         end
-        local listed = TRM.TankBis and TRM.TankBis:LabelFor(it.id)      -- (2.1.0) wowsims, KallTorak, MMONerds...
-        if listed then parts[#parts + 1] = "|cff8fb8ff" .. listed .. "|r" end
+        -- (2.5.7) no list / guide / player names here (user rule): slot - level - where
         r.sub:SetText(table.concat(parts, "  -  "))
         local st = {}
         if (it.spi or 0) > 0 then st[#st + 1] = it.spi .. L2(" spi", " de Espírito") end
@@ -901,6 +1254,11 @@ local function RefreshBis(page)
     page.header:SetTitle("BiS Set", "Melhor conjunto")
 
     local set, spi, hp5, mine, hit = TRM:BuildBisSet()
+    -- (2.5.7) set bonuses over the planned set, worked out again on every refresh
+    local plan = PlanSets(set)
+    page.plan = plan
+    local fb = plan.flat
+    spi, hp5 = spi + fb.spi, hp5 + fb.hp5
     local qColor = TRM.API.GetItemQualityColor
     for key, b in pairs(page.paper) do
         local it = set[key]
@@ -969,7 +1327,10 @@ local function RefreshBis(page)
     local cur = TRM:Current()
     local _, gearSpi = TRM:EquippedSpirit()
     local _, gearHP5, buffHP5 = TRM:GetHP5()
-    local nonGear = math.max(0, (cur.spirit or 0) - (gearSpi or 0))
+    -- (2.5.7) your total Spirit holds the bonuses of the sets you wear: take them
+    -- out of the base, the plan adds its own
+    local wornPlan = current and plan or PlanSets((TRM:CurrentGearSet()))
+    local nonGear = math.max(0, (cur.spirit or 0) - (gearSpi or 0) - wornPlan.flat.spi)
     -- level 60 plan: the formula is measured at 60, so leave out the
     -- calibration from your resting ticks at your current level
     local m = TRM:Model(nonGear + spi, (buffHP5 or 0) + hp5, plan60)
@@ -997,15 +1358,25 @@ local function RefreshBis(page)
         for _, it in pairs(set) do
             sta, def, armor, bv = sta + (it.sta or 0), def + (it.def or 0), armor + (it.armor or 0), bv + (it.blockValue or 0)
         end
+        sta, def, armor = sta + fb.sta, def + fb.def, armor + fb.armor      -- (2.5.7) the plan's set bonuses
         lines[#lines + 1] = string.format(L2("Tank: |cffffffff%d Stamina|r, |cffffffff%d Defense|r, |cffffffff%d armor|r, |cffffffff%d block value|r",
             "Tanque: |cffffffff%d Vigor|r, |cffffffff%d Defesa|r, |cffffffff%d armadura|r, |cffffffff%d bloqueio|r"), sta, def, armor, bv)
     end
     for i, fs in ipairs(page.statLines) do fs:SetText(lines[i] or "") end
+    -- (2.5.7) "Set bonuses: Heroism 5/8  -  Krol'dok 2/5" (green count = a bonus is on)
+    local sp = {}
+    for _, q in ipairs(plan.list) do
+        sp[#sp + 1] = ShortSet(q.name) .. " " .. ((#q.active > 0) and "|cff6fdc8c" or "|cffa09c92") .. q.n .. "/" .. q.total .. "|r"
+    end
+    page.setLine:SetText(L2("|cffffd100Set bonuses:|r ", "|cffffd100Bônus de conjunto:|r ")
+        .. (#sp > 0 and table.concat(sp, "  -  ") or ("|cffa09c92" .. L2("none in this plan", "nenhum neste plano") .. "|r")))
     -- (2.4.0) no head line: the labels say it ("vs now" in the values)
     page.regenLbl[1]:SetText(L2("Regen in combat:", "Regen em combate:"))
     page.regenLbl[2]:SetText(L2("Regen out of combat:", "Regen fora de combate:"))
     local vsNow = L2("|cffffffff%.1f HP/s|r  (%s vs now)", "|cffffffff%.1f HP/s|r  (%s vs agora)")
-    page.regenVal[1]:SetText(string.format(vsNow, m.combatHPS, diff(m.combatHPS, cur.combatHPS)))
+    -- (2.5.7) Krol'dok's heal on block only when measured (in "now" too when you wear enough pieces)
+    local planCombat, nowCombat = m.combatHPS + plan.procHPS, cur.combatHPS + plan.curProcHPS
+    page.regenVal[1]:SetText(string.format(vsNow, planCombat, diff(planCombat, nowCombat)))
     page.regenVal[2]:SetText(string.format(vsNow, m.oocHPS, diff(m.oocHPS, cur.oocHPS)))
     -- (1.9.4) one fixed line: two different rulers
     page.rankNote:SetText(g.bisMode == "goldfarm" and L2("Gold farm: Tank weights, Spirit / HP5 / Defense x2.",

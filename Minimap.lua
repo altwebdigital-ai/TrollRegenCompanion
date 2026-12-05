@@ -34,7 +34,7 @@ end
 
 local function Tooltip(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:AddLine("Troll Regen Companion")
+    GameTooltip:AddLine("Troll Warrior Companion")
     local ok, m = pcall(TRM.Current, TRM)
     if ok and m then
         GameTooltip:AddDoubleLine(L2("In combat", "Em combate"), string.format("%.1f hp/s", m.combatHPS), 1, 0.4, 0.35, 1, 1, 1)

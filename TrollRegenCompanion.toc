@@ -1,8 +1,8 @@
 ## Interface: 16001
-## Title: Troll Regen Companion
+## Title: Troll Warrior Companion
 ## Notes: Spirit-stacking Troll warrior companion: in and out of combat regen, pull log, Spirit buffs, Spirit gear, best-in-slot set, crafting and dungeons (the auction house is in Spirit Watch).
 ## Author: Azr (inspired by KallTorak)
-## Version: 2.5.6
+## Version: 2.6.0
 ## IconTexture: Interface\AddOns\TrollRegenCompanion\Art\Logo
 ## SavedVariables: TrollRegenCompanionDB
 ## SavedVariablesPerCharacter: TrollRegenCompanionCharDB
@@ -18,6 +18,7 @@ Data\Talents.lua
 Data\Help.lua
 Data\Locale.lua
 Data\ItemDB.lua
+Data\TankItems.lua
 ItemSource.lua
 DropLog.lua
 Core.lua
@@ -36,14 +37,19 @@ QuestSource.lua
 Craft.lua
 CharacterPanel.lua
 Minimap.lua
+MinimapButtons.lua
 Optimize.lua
 Insights.lua
 TierSets.lua
 QoL.lua
+QoL2.lua
 UI\Skin.lua
+UI\QoL2Panel.lua
 Markers.lua
+TrinketMenu.lua
 QuestXP.lua
 UI\HUD.lua
+UI\Guide.lua
 UI\Book.lua
 UI\Tabs\Pulls.lua
 UI\Tabs\Buffs.lua
@@ -53,6 +59,7 @@ UI\Tabs\Dungeons.lua
 UI\Tabs\Farm.lua
 UI\Tabs\Upgrades.lua
 UI\Tabs\Talents.lua
+UI\Tabs\Tips.lua
 UI\Tabs\Help.lua
 UI\Tabs\Home.lua
 UI\Tabs\Wishlist.lua

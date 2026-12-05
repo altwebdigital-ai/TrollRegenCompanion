@@ -3,7 +3,7 @@ local ADDON_NAME, TRM = ...
 _G.TrollRegenCompanion = TRM
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
-TRM.version = "2.5.6"
+TRM.version = "2.6.0"
 TRM.color = "|cff3fe08a"
 TRM.MAX_PULLS = 100     -- pull history keeps only the most recent 100
 
@@ -105,6 +105,8 @@ local classesPattern
 -- Cached per item once its tooltip has loaded: the gear index rebuilds often
 -- during the scan, and each rebuild would otherwise parse every item tooltip.
 local warriorCache = {}
+TRM.memCaches = TRM.memCaches or {}
+TRM.memCaches["Warrior class check"] = { function() return warriorCache end, function() wipe(warriorCache) end }
 function TRM.WarriorAllowed(id)
     if not (C_TooltipInfo and C_TooltipInfo.GetItemByID) then
         return true
@@ -181,7 +183,7 @@ local DEFAULTS = {
 local HP5_BUFFS = { [3219] = 2, [3222] = 6, [3223] = 12, [24361] = 20 }
 
 function TRM:Print(...)
-    print(TRM.color .. "Troll Regen Companion|r:", ...)
+    print(TRM.color .. "Troll Warrior Companion|r:", ...)
 end
 
 local function CopyDefaults(dst, src)
@@ -1006,7 +1008,7 @@ ev:SetScript("OnEvent", function(_, event, arg1, ...)
 end)
 
 -- Files that mark themselves loaded on their last line (TRM.loadedFiles).
-local CHECKED_FILES = { "AH.lua", "Tooltip.lua", "Dungeons.lua", "Data/Dungeons.lua", "Wishlist.lua", "Craft.lua", "Optimize.lua", "Insights.lua", "UI/Book.lua", "Options.lua", "Markers.lua", "QuestXP.lua", "Data/ItemDB.lua", "ItemSource.lua", "DropLog.lua", "QoL.lua" }
+local CHECKED_FILES = { "AH.lua", "Tooltip.lua", "Dungeons.lua", "Data/Dungeons.lua", "Wishlist.lua", "Craft.lua", "Optimize.lua", "Insights.lua", "UI/Book.lua", "Options.lua", "Markers.lua", "QuestXP.lua", "Data/ItemDB.lua", "ItemSource.lua", "DropLog.lua", "QoL.lua", "Data/TankItems.lua", "UI/Guide.lua", "QoL2.lua", "UI/QoL2Panel.lua", "TrinketMenu.lua", "MinimapButtons.lua" }
 function TRM:MissingFiles()
     local out = {}
     for _, f in ipairs(CHECKED_FILES) do
@@ -1083,6 +1085,9 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
         TRM:OpenBook()
     elseif cmd == "tabcheck" then
         if TRM.CharTabCheck then TRM:CharTabCheck() end
+    elseif cmd == "mem" or cmd == "memory" or cmd == "memoria" then
+        -- (2.6.0) where the add-on's memory is (Optimize.lua)
+        if TRM.MemReport then TRM:MemReport() end
     elseif cmd == "optimize" or cmd == "otimizar" then
         TRM:Optimize()
     elseif cmd == "marks" or cmd == "mark" or cmd == "marcas" then
@@ -1130,6 +1135,9 @@ SlashCmdList["TROLLREGENCOMPANION"] = function(msg)
         local tab = cmd
         if cmd == "log" then tab = "pulls" elseif cmd == "dungeon" then tab = "dungeons" elseif cmd == "target" then tab = "farm" elseif cmd == "wish" then tab = "wishlist" elseif cmd == "talent" then tab = "talents" elseif cmd == "help" then tab = "commands" end
         TRM:OpenBook(tab)
+    elseif cmd == "guide" or cmd == "guia" then
+        -- (2.6.0) the "How it works" window (UI/Guide.lua)
+        if TRM.ShowGuide then TRM:ShowGuide(rest ~= "" and rest or nil) end
     elseif cmd == "status" or cmd == "debug" then
         local missing = TRM:MissingFiles()
         TRM:Print(L2("version ", "versão ") .. TRM.version .. " - " .. (#missing == 0 and L2("|cff3fe08aevery file loaded|r", "|cff3fe08atodos os arquivos carregaram|r")

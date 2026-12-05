@@ -50,19 +50,24 @@ local ARMOR_SLOTS = {
     INVTYPE_LEGS = true, INVTYPE_FEET = true, INVTYPE_WRIST = true, INVTYPE_HAND = true,
 }
 
-local statCache = {}
+local statCache, statCount = {}, 0
+TRM.memCaches = TRM.memCaches or {}     -- (2.5.7) name -> { get, clear }: TRM:MemReport and Optimize now
+TRM.memCaches["Tank/Regen tooltip stats"] = { function() return statCache end, function() wipe(statCache) statCount = 0 end }
 local function Stats(link)
     local s = statCache[link]
     if not s then
         s = TRM:LinkStats(link)
+        -- (2.5.7) bounded: every hovered link stayed until the gear changed
+        if statCount >= 300 then wipe(statCache) statCount = 0 end
         statCache[link] = s
+        statCount = statCount + 1
     end
     return s
 end
 -- gear changes: equipped items are read again
 local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
-f:SetScript("OnEvent", function() wipe(statCache) end)
+f:SetScript("OnEvent", function() wipe(statCache) statCount = 0 end)
 
 -- Every stat a Tank weight can be set for (Options -> Tank weights, or
 -- /trm specweight prot str 1.2).

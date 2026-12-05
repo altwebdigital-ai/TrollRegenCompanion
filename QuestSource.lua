@@ -12,6 +12,8 @@ local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en e
 TRM.Quest = Q
 
 local cache = {}
+TRM.memCaches = TRM.memCaches or {}     -- (2.5.7) name -> { get, clear }: TRM:MemReport and Optimize now
+TRM.memCaches["Quest rewards"] = { function() return cache end, function() wipe(cache) end }
 
 function Q:Available()
     return TRM.ItemSource ~= nil and TRM.ItemSource:Available()
@@ -204,6 +206,7 @@ end
 
 -- itemID -> { faction, factionID, rank (game standing 1-8 needed), vendors = { {name, zone, zoneId} } } or nil
 local repCache = {}
+TRM.memCaches["Reputation rewards"] = { function() return repCache end, function() wipe(repCache) end }
 function Rep:ForItem(id)
     if not id or not self:Available() then return nil end
     local hit = repCache[id]

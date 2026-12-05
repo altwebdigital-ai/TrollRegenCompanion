@@ -1,7 +1,7 @@
 -- Troll Regen Companion - Copyright (c) 2026 Azr. All rights reserved. Inspired by KallTorak. See LICENSE.txt.
 local _, TRM = ...
 
--- Options -> AddOns -> Troll Regen Companion. Pages: General, Appearance, Gear
+-- Options -> AddOns -> Troll Warrior Companion. Pages: General, Appearance, Gear
 -- list, Weapons and armor, Stat weights, Tank weights, Display, Quality of
 -- life. (1.9.5: the Auction house page is gone, it is Spirit Watch's.) Each
 -- page reads its values when shown, so the slash commands and the windows
@@ -30,7 +30,8 @@ local _, TRM = ...
 local Options = {}
 TRM.Options = Options
 local pages = {}
-local ORDER = { "general", "appearance", "gearlist", "weapons", "weights", "specweights", "display", "qol" }
+Options.pages = pages          -- (2.5.7) TRM:MemReport counts their frames
+local ORDER = { "general", "appearance", "gearlist", "weapons", "weights", "specweights", "display", "qol", "trinkets", "mmbuttons" }
 local category
 
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
@@ -106,7 +107,7 @@ local Relayout
 local function NewPage(key, name, desc, isChild)
     local p = CreateFrame("Frame")
     p.name = name
-    p.parent = isChild and "Troll Regen Companion" or nil
+    p.parent = isChild and "Troll Warrior Companion" or nil
     p.controls = {}
     p.items = {}
     p.roleTexts = {}
@@ -153,7 +154,7 @@ local function NewPage(key, name, desc, isChild)
     logo:SetTexture("Interface\\AddOns\\TrollRegenCompanion\\Art\\Logo")
     local title = body:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
     title:SetPoint("LEFT", logo, "RIGHT", 8, 0)
-    title:SetText(isChild and ("Troll Regen Companion  |cffa99b82>|r  " .. name) or name)
+    title:SetText(isChild and ("Troll Warrior Companion  |cffa99b82>|r  " .. name) or name)
     -- the description: measured on each layout (it wraps in Portuguese)
     p.sub = RoleFS(body, "meta", "GameFontHighlightSmall", "LEFT")
     p.sub:SetPoint("TOPLEFT", logo, "BOTTOMLEFT", 2, -8)
@@ -437,8 +438,8 @@ end
 -- Pages
 -------------------------------------------------------------------------------
 local function BuildGeneral()
-    local p = NewPage("general", "Troll Regen Companion", L2("Your companion for Spirit-stacking Troll warriors on WoW Forever.", "Seu companheiro para guerreiros Troll que acumulam Espírito no WoW Forever."))
-    Button(p, L2("Open the Troll Regen Companion window", "Abrir a janela do Troll Regen Companion"), 240, function()
+    local p = NewPage("general", "Troll Warrior Companion", L2("Your companion for Spirit-stacking Troll warriors on WoW Forever.", "Seu companheiro para guerreiros Troll que acumulam Espírito no WoW Forever."))
+    Button(p, L2("Open the Troll Warrior Companion window", "Abrir a janela do Troll Warrior Companion"), 240, function()
         Options.reopenTab = nil            -- (1.9.5) we are going to the Companion ourselves
         if SettingsPanel and SettingsPanel:IsShown() then pcall(HideUIPanel, SettingsPanel) end
         TRM:OpenBook(nil, true)            -- (2.5.0) on the tab you used last
@@ -626,7 +627,7 @@ local function BuildSpecWeights()
 end
 
 local function BuildDisplay()
-    local p = NewPage("display", L2("Display", "Exibição"), L2("Where Troll Regen Companion shows its numbers.", "Onde o Troll Regen Companion mostra os seus números."), true)
+    local p = NewPage("display", L2("Display", "Exibição"), L2("Where Troll Warrior Companion shows its numbers.", "Onde o Troll Warrior Companion mostra os seus números."), true)
     -- (2.5.0) the same switches as before, in four groups
     Header(p, L2("Item tooltips", "Dicas de item"))
     Check(p, L2("Item tooltips: regen value and upgrade", "Dicas de item: valor de regeneração e melhoria"),
@@ -727,6 +728,11 @@ local function BuildQoL()
             return MakeCheck(p, d[2], d[3], function() return QGet(d[1]) end, function(v) QSet(d[1], v) end)
         end)
     end
+    -- (2.6.0) the Quality of life window is the main place for these settings now
+    Button(p, L2("Open the Quality of life window", "Abrir a janela de Qualidade de vida"), 220, function()
+        if TRM.ShowQoLPanel then TRM:ShowQoLPanel() end
+    end, L2("The window with every quality of life setting. The checks below stay too.",
+        "A janela com todas as opções de qualidade de vida. As opções abaixo continuam aqui."))
     Group(L2("Vendor, loot and bags", "Vendedor, saque e bolsas"), {
         { "repair", L2("Auto repair at a vendor", "Reparar sozinho no vendedor"),
             L2("Repairs everything when you open a vendor that repairs, with the cost in chat. Shift skips it.",
@@ -776,6 +782,56 @@ local function BuildQoL()
         function() return QGet("durabilityPct") end,
         function(v) QSet("durabilityPct", Clamp(math.floor(v + 0.5), 0, 100)) end,
         { enabled = function() return QGet("durability") end })     -- (2.5.0) greyed while the warning is off
+end
+
+-------------------------------------------------------------------------------
+-- (2.6.0) Trinket menu and Minimap buttons: the rows are built by their own
+-- files (BuildOptions(parent, y) -> the y under the last row) into a plain
+-- container frame, which Relayout places under the description. A container
+-- keeps the rows right when the description wraps to another line count.
+-------------------------------------------------------------------------------
+local function BuildHosted(key, name, desc, build, indent)
+    local p = NewPage(key, name, desc, true)
+    local f = CreateFrame("Frame", nil, p.body)
+    f:SetSize(FALLBACK_W, 40)
+    local ok, y, list = pcall(build, f, 0)
+    if not ok then
+        TRM:Print("options page " .. key .. ": " .. tostring(y))
+        y, list = -24, nil
+    end
+    local top = y or -24
+    local function Height()
+        local h = -top
+        if list and list.GetHeight then
+            -- the list sits 10 rows (220) above the returned y: it may be taller
+            h = math.max(h, -(top + 220) + (list:GetHeight() or 0))
+        end
+        return math.ceil(h) + 8
+    end
+    f:HookScript("OnShow", function() Relayout(p) end)
+    Custom(p, function(W, y0)
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", p.body, "TOPLEFT", indent or 0, y0)
+        f:SetWidth(math.max(40, W - (indent or 0) - X))
+        local h = Height()
+        f:SetHeight(h)
+        return y0 - h
+    end)
+    return p
+end
+
+local function BuildTrinketMenu()
+    if not (TRM.Trinkets and TRM.Trinkets.BuildOptions) then return end
+    BuildHosted("trinkets", L2("Trinket menu", "Menu de berloques"),
+        L2("The two trinket buttons and the menu that swaps them.", "Os dois botões de berloque e o menu que os troca."),
+        TRM.Trinkets.BuildOptions, 0)
+end
+
+local function BuildMinimapButtons()
+    if not (TRM.MMB and TRM.MMB.BuildOptions) then return end
+    BuildHosted("mmbuttons", L2("Minimap buttons", "Botões do minimapa"),
+        L2("Gathers the other add-ons' minimap buttons into one.", "Junta os botões de minimapa de outros addons em um só."),
+        TRM.MMB.BuildOptions, X)
 end
 
 -------------------------------------------------------------------------------
@@ -934,6 +990,7 @@ end
 function TRM:InitOptions()
     if Options.ready then return end
     Options.ready = true
+    local memStart = collectgarbage("count")      -- (2.5.7) TRM:MemReport: what building the pages took
     BuildGeneral()
     BuildAppearance()
     BuildGearList()
@@ -942,14 +999,20 @@ function TRM:InitOptions()
     BuildSpecWeights()
     BuildDisplay()
     BuildQoL()
+    BuildTrinketMenu()
+    BuildMinimapButtons()
     -- a first layout at the fallback width; each page lays out again when shown
-    for _, key in ipairs(ORDER) do Relayout(pages[key]) end
+    for _, key in ipairs(ORDER) do
+        if pages[key] then Relayout(pages[key]) end
+    end
+    TRM.memBuild = TRM.memBuild or {}
+    TRM.memBuild.options = math.max(0, collectgarbage("count") - memStart)
     Options.sub = {}
     if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
-        category = Settings.RegisterCanvasLayoutCategory(pages.general, "Troll Regen Companion")
+        category = Settings.RegisterCanvasLayoutCategory(pages.general, "Troll Warrior Companion")
         if Settings.RegisterCanvasLayoutSubcategory then
             for _, key in ipairs(ORDER) do
-                if key ~= "general" then
+                if key ~= "general" and pages[key] then
                     Options.sub[key] = Settings.RegisterCanvasLayoutSubcategory(category, pages[key], pages[key].name)
                 end
             end
@@ -957,7 +1020,7 @@ function TRM:InitOptions()
         Settings.RegisterAddOnCategory(category)
     elseif InterfaceOptions_AddCategory then
         for _, key in ipairs(ORDER) do
-            InterfaceOptions_AddCategory(pages[key])
+            if pages[key] then InterfaceOptions_AddCategory(pages[key]) end
         end
     end
 end
@@ -1001,6 +1064,9 @@ function TRM:OpenOptions(key, fromTab)
         end)
     end
 end
+
+TRM.memMarks = TRM.memMarks or {}     -- (2.5.7) see Data/Guide.lua
+TRM.memMarks[#TRM.memMarks + 1] = { "Optimize.lua to Options.lua (UI files)", collectgarbage("count") }
 
 TRM.loadedFiles = TRM.loadedFiles or {}
 TRM.loadedFiles["Options.lua"] = true

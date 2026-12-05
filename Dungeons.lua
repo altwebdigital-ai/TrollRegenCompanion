@@ -751,6 +751,9 @@ end
 -- per boss; items only the drop log saw are added by D:LootTable.
 -------------------------------------------------------------------------------
 local bossItems = {}
+TRM.memCaches = TRM.memCaches or {}     -- (2.5.7) name -> { get, clear }: TRM:MemReport and Optimize now
+TRM.memCaches["Dungeon boss loot"] = { function() return bossItems end, function() wipe(bossItems) end }
+TRM.memCaches["Dungeon boss index"] = { function() return D.index end, function() D.index = nil end }
 
 local function BossItemIds(dungeon, boss)
     local key = D.BossKey(dungeon.key, boss.name)
@@ -802,6 +805,7 @@ end
 -- (2.2.0) TRM.Sources ("Boss, Dungeon") by lowercase boss name, built once:
 -- the Wishlist asks every boss of every dungeon, so no full scan per boss.
 local sourcesByBoss
+TRM.memCaches["Dungeon sources by boss"] = { function() return sourcesByBoss end, function() sourcesByBoss = nil end }
 local function SourceIdsFor(name)
     if not sourcesByBoss then
         sourcesByBoss = {}
@@ -875,6 +879,7 @@ end
 -- gets a bag, scroll or box; nothing known, a skull. Returns the icon and,
 -- when the client has not sent that item yet, its id (ask for it and redraw).
 local bossIcons = {}
+TRM.memCaches["Dungeon boss icons"] = { function() return bossIcons end, function() wipe(bossIcons) end }
 local QUESTION_FILE = 134400        -- INV_Misc_QuestionMark: an item not loaded yet
 local function ItemIcon(id)
     local get = (C_Item and C_Item.GetItemIconByID) or GetItemIcon

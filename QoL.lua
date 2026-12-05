@@ -11,7 +11,7 @@ local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en e
 --   bags     free slots, a warning at 0 free and an offer (Yes / No) to
 --            delete the cheapest grey item
 --   screen   coordinates under the minimap, red error spam hidden in combat
--- Settings: TRM.db.qol (Options -> Troll Regen Companion -> Quality of life).
+-- Settings: TRM.db.qol (Options -> Troll Warrior Companion -> Quality of life).
 -- Nothing here calls a protected function; vendor actions and deleting are
 -- skipped while InCombatLockdown() (LootSlot is not protected).
 -------------------------------------------------------------------------------

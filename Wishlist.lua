@@ -52,6 +52,8 @@ end
 -- (2.2.0) The list hides raids unless the gear settings include them: the
 -- cache is kept for one setting and starts over when "Include raids" changes.
 local dropCache, cacheRaids = {}, nil
+TRM.memCaches = TRM.memCaches or {}     -- (2.5.7) name -> { get, clear }: TRM:MemReport and Optimize now
+TRM.memCaches["Wishlist drop sources"] = { function() return dropCache end, function() dropCache, cacheRaids = {}, nil end }
 function W:DropFor(id)
     local D = TRM.Dungeon
     local raids = D and D.RaidsOn and D.RaidsOn() or false

@@ -139,7 +139,7 @@ local function LB(en, pt)
 end
 
 local function SetBindingLabels()
-    BINDING_HEADER_TROLLREGEN = "Troll Regen Companion"
+    BINDING_HEADER_TROLLREGEN = "Troll Warrior Companion"
     _G["BINDING_NAME_" .. BindingOf(KEY_WHEEL)] = LB("Marker wheel (hold)", "Roda de marcas (segure)")
     _G["BINDING_NAME_" .. BindingOf(KEY_GROUND_WHEEL)] = LB("Ground marker wheel", "Roda de marcas no chão")
     _G["BINDING_NAME_" .. BindingOf(KEY_TOGGLE)] = LB("Show / hide the marker bar", "Mostrar / esconder a barra de marcas")
@@ -209,8 +209,8 @@ local function KeyLine(binding, label)
         local text = (GetBindingText and GetBindingText(key)) or key
         return { (label or L2("Key: ", "Tecla: ")) .. text, Colour("ACCENT", { 0.42, 0.88, 0.54 }) }
     end
-    return { L2("No key yet: set one in Key Bindings > Troll Regen Companion.",
-        "Sem tecla ainda: defina em Teclas de atalho > Troll Regen Companion."), dim }
+    return { L2("No key yet: set one in Key Bindings > Troll Warrior Companion.",
+        "Sem tecla ainda: defina em Teclas de atalho > Troll Warrior Companion."), dim }
 end
 
 -- self.tip() returns { title, line, line, ... }; a line is { text, colour }
@@ -246,8 +246,8 @@ local function WheelHint()
     if hinted then return end
     if GetBindingKey and GetBindingKey(BindingOf(KEY_WHEEL)) then return end
     hinted = true
-    Say('Tip: double-click a mob to open the mark ring (Ctrl + double-click: pings). For combat, bind a key: Key Bindings > Troll Regen Companion > "Marker wheel (hold)".',
-        'Dica: clique duas vezes num mob para abrir o anel de marcas (Ctrl + duplo clique: pings). Para o combate, defina uma tecla: Teclas de atalho > Troll Regen Companion > "Roda de marcas (segure)".')
+    Say('Tip: double-click a mob to open the mark ring (Ctrl + double-click: pings). For combat, bind a key: Key Bindings > Troll Warrior Companion > "Marker wheel (hold)".',
+        'Dica: clique duas vezes num mob para abrir o anel de marcas (Ctrl + duplo clique: pings). Para o combate, defina uma tecla: Teclas de atalho > Troll Warrior Companion > "Roda de marcas (segure)".')
 end
 
 -------------------------------------------------------------------------------
@@ -1310,8 +1310,8 @@ local function OnMouseUp(button)
         if InCombatLockdown() then
             if not combatHinted then
                 combatHinted = true
-                Say('In combat Blizzard lets only a key open the mark ring: hold "Marker wheel (hold)" (Key Bindings > Troll Regen Companion).',
-                    'Em combate a Blizzard só deixa uma tecla abrir o anel de marcas: segure "Roda de marcas (segure)" (Teclas de atalho > Troll Regen Companion).')
+                Say('In combat Blizzard lets only a key open the mark ring: hold "Marker wheel (hold)" (Key Bindings > Troll Warrior Companion).',
+                    'Em combate a Blizzard só deixa uma tecla abrir o anel de marcas: segure "Roda de marcas (segure)" (Teclas de atalho > Troll Warrior Companion).')
             end
             return
         end
@@ -1382,8 +1382,8 @@ function Markers:Toggle()
         end
     end
     if InCombatLockdown() then
-        Say("In combat the marker bar opens and closes with its key (Key Bindings > Troll Regen Companion).",
-            "Em combate a barra de marcas abre e fecha pela tecla (Teclas de atalho > Troll Regen Companion).")
+        Say("In combat the marker bar opens and closes with its key (Key Bindings > Troll Warrior Companion).",
+            "Em combate a barra de marcas abre e fecha pela tecla (Teclas de atalho > Troll Warrior Companion).")
         return
     end
     if ringBuilt then WheelHint() end
@@ -1432,8 +1432,8 @@ function Markers:Wheel(keystate)
         end
     end
     if InCombatLockdown() then
-        Say('In combat the mark ring opens with its key: "Marker wheel (hold)" (Key Bindings > Troll Regen Companion).',
-            'Em combate o anel de marcas abre pela tecla: "Roda de marcas (segure)" (Teclas de atalho > Troll Regen Companion).')
+        Say('In combat the mark ring opens with its key: "Marker wheel (hold)" (Key Bindings > Troll Warrior Companion).',
+            'Em combate o anel de marcas abre pela tecla: "Roda de marcas (segure)" (Teclas de atalho > Troll Warrior Companion).')
         return false
     end
     return OpenRing("mark")

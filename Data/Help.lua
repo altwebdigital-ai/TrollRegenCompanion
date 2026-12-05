@@ -13,7 +13,7 @@ TRM.Commands = {
     { "/trc pulls | buffs | gear | bis | ah | dungeons | farm | talents | wishlist", "Open the Companion on that tab", "Abre o Companion nessa aba" },
     { "/trc upgrades", "Easy upgrades: quest rewards (guaranteed) and boss drops near your level", "Melhorias fáceis: recompensas de missão (garantidas) e itens que chefes deixam cair perto do seu nível" },
     { "/trc search <text>", "Search the whole add-on: bosses, enemies, items, buffs, talents", "Busca no addon inteiro: chefes, inimigos, itens, buffs, talentos" },
-    { "/trm options", "Settings (also Options -> AddOns -> Troll Regen Companion)", "Opções (também em Opções -> AddOns -> Troll Regen Companion)" },
+    { "/trm options", "Settings (also Options -> AddOns -> Troll Warrior Companion)", "Opções (também em Opções -> AddOns -> Troll Warrior Companion)" },
     { "/trm lock | unlock", "Lock the floating window in place", "Trava a janela flutuante no lugar" },
     { "/trm scale <0.5-2>", "Size of the floating window", "Tamanho da janela flutuante" },
     { "/trm fold", "Preview how the window folds in combat", "Mostra como a janela recolhe em combate" },
@@ -49,9 +49,14 @@ TRM.Commands = {
     { "/trc optimize", "Trim old saved data and free memory", "Limpa dados antigos e libera memória" },
     { "/trc light", "Light mode: slower refresh out of combat", "Modo leve: atualiza mais devagar fora de combate" },
     { "/trc questxp", "Quest XP on the XP bar: on / off (questxp all = also unfinished quests, dimmer)", "XP de missões na barra de XP: liga / desliga (questxp all = também as não concluídas, mais fraca)" },
-    { "/trc marks", "Marks: double-click a mob for the mark ring (Ctrl = pings); in combat hold the Marker wheel key (Key Bindings > Troll Regen Companion): in combat it marks your TARGET, and letting go in the middle only closes the ring (clear with the Clear the mark key, or click the centre of a ring opened by double-click). marks = the bar, marks ring = open the ring now, marks dclick = double-click on/off, marks reset = bar back to the middle", "Marcas: dois cliques num mob abrem o anel de marcas (Ctrl = pings); em combate segure a tecla Roda de marcas (Teclas de atalho > Troll Regen Companion): em combate ela marca o seu ALVO, e soltar no meio só fecha o anel (tire a marca com a tecla Tirar a marca, ou clique no centro do anel aberto com dois cliques). marks = a barra, marks ring = abre o anel agora, marks dclick = liga/desliga os dois cliques, marks reset = barra volta ao meio" },
+    { "/trc marks", "Marks: double-click a mob for the mark ring (Ctrl = pings); in combat hold the Marker wheel key (Key Bindings > Troll Warrior Companion): in combat it marks your TARGET, and letting go in the middle only closes the ring (clear with the Clear the mark key, or click the centre of a ring opened by double-click). marks = the bar, marks ring = open the ring now, marks dclick = double-click on/off, marks reset = bar back to the middle", "Marcas: dois cliques num mob abrem o anel de marcas (Ctrl = pings); em combate segure a tecla Roda de marcas (Teclas de atalho > Troll Warrior Companion): em combate ela marca o seu ALVO, e soltar no meio só fecha o anel (tire a marca com a tecla Tirar a marca, ou clique no centro do anel aberto com dois cliques). marks = a barra, marks ring = abre o anel agora, marks dclick = liga/desliga os dois cliques, marks reset = barra volta ao meio" },
     { "/trm status", "Which parts of the add-on loaded (for bug reports)", "Quais partes do addon carregaram (para relatar erro)" },
     { "/trc news", "What's new in this version, again", "As novidades desta versão, de novo" },
+    { "/trc guide", "How it works: every tab and feature explained", "Como funciona: cada aba e recurso explicado" },
+    { "/trc qol", "Quality of life window: every automation and comfort option", "Janela de Qualidade de vida: todas as automações e confortos" },
+    { "/trc trinket", "Trinket bar: show / hide (lock, unlock, reset, help)", "Barra de berloques: mostrar / esconder (lock, unlock, reset, help)" },
+    { "/trc mmb", "Minimap buttons grid (release, rescan, list)", "Grade dos botões do minimapa (release, rescan, list)" },
+    { "/trc mem", "Where the add-on's memory goes", "Onde está a memória do addon" },
     { "/trc lang en|pt", "Switch the language", "Trocar o idioma" },
 }
 
@@ -63,493 +68,565 @@ TRM.WorksWith = {
         "Mesmo autor. Casa de leilões: melhorias de Espírito e de tanque à venda, vendedores, preços. Nossos botões de leilão e a linha de preço da descrição abrem ele." },
 }
 
+-- (2.6.0) Release notes, one entry per minor version (newest first), grouped by module:
+-- { version, range = "first - last patch", date (newest in the range), by, title / titlePt,
+--   sections = { { key, name, namePt, items = {...}, itemsPt = {...} }, ... } }.
+-- Section keys: regen, gear, dungeons, talents, qol, interface, data (icons in UI/Tabs/Help.lua).
+-- An entry with plain items / itemsPt and no sections still renders.
 TRM.Changelog = {
-    { version = "2.5.6", date = "2026-12-05", by = "Azr", itemsPt = {
-        "Cura do conjunto de Krol'dok na conta: em cada luta com 4 peças ou mais, o addon conta as curas que caem em você (o jogo esconde o valor) e estima ~18 cada (14-22 no tooltip), x2 em Stronghold. Entra no veredito do card \"Krol'dok ou mais Espírito?\" e na dica das peças.",
-        "Lutas: o detalhe mostra os bloqueios (inteiros e em parte), as curas do Krol'dok da luta (quantas, ~quanto, ~por segundo) e quantas peças você usava. Os recordes voltaram a ter ícones.",
-        "NÃO TESTADO NO JOGO. Lutas antigas não têm as curas contadas: valem as novas.",
-    }, items = {
-        "Krol'dok set heal in the math: in every fight with 4+ pieces the add-on counts the heals landing on you (the game hides the amount) and estimates ~18 each (14-22 on the tooltip), x2 in a Stronghold. It goes into the \"Krol'dok set or more Spirit?\" verdict and the pieces' tooltip.",
-        "Pulls: the detail shows the blocks (full and partial), the fight's Krol'dok heals (how many, ~how much, ~per second) and how many pieces you wore. The records have their icons back.",
-        "NOT TESTED IN GAME. Older fights have no heal count: new ones do.",
-    } },
-    { version = "2.5.5", date = "2026-12-05", by = "Azr", itemsPt = {
-        "Primeiros passos mais claros: o que falta fazer vem primeiro, com um botão Abrir em destaque no próximo passo; os passos feitos ficam mais discretos, sem botão (clicar na linha ainda abre a aba) e com o texto inteiro.",
-        "NÃO TESTADO NO JOGO.",
-    }, items = {
-        "Clearer Getting started: what is left comes first, with one highlighted Open button on the next step; done steps read quieter, with no button (clicking the row still opens the tab) and their full text.",
-        "NOT TESTED IN GAME.",
-    } },
-    { version = "2.5.4", date = "2026-12-05", by = "Azr", itemsPt = {
-        "Troca de equipamento: no momento em que você troca uma peça (ou o conjunto inteiro), uma linha no chat diz o que mudou: Espírito, HP5, Vigor, Força, Agilidade e armadura ganhos ou perdidos, e quanto a sua regen mudou em combate e fora dele. Liga e desliga em Opções -> Qualidade de vida.",
-        "NÃO TESTADO NO JOGO.",
-    }, items = {
-        "Gear swap: the moment you change a piece (or the whole set), a chat line says what changed: Spirit, HP5, Stamina, Strength, Agility and armor gained or lost, and how much your regen moved in and out of combat. On / off in Options -> Quality of life.",
-        "NOT TESTED IN GAME.",
-    } },
-    { version = "2.5.3", date = "2026-12-05", by = "Azr", itemsPt = {
-        "Textos mais limpos: a dica de Espírito / HP5 e o card de Krol'dok mostram só a meta e os seus números.",
-        "NÃO TESTADO NO JOGO.",
-    }, items = {
-        "Cleaner texts: the Spirit / HP5 tooltip and the Krol'dok card show only the goal and your own numbers.",
-        "NOT TESTED IN GAME.",
-    } },
-    { version = "2.5.0", date = "2026-12-05", by = "Azr", itemsPt = {
-        "Layout novo em todo o addon, com um padrão só: cada aba tem o mesmo cabeçalho (título, linha de resumo, botões à direita), barras de ferramentas com os controles agrupados, quadros com título, colunas alinhadas, a mesma tipografia e o mesmo espaçamento, e um aviso claro com botão quando uma lista está vazia. Regras adaptadas das skills de design (impeccable, ui-ux-pro-max).",
-        "Achar equipamento: nova visão Pré-BiS com um quadro para cada um dos 15 espaços e as opções do guia MMONerds (nota em cor, \"Off\" nos ofensivos, check se você tem, estrela da lista de desejos, origem na dica); filtros menos usados num menu Filtros; colunas Item / Nível / Origem / Pontuação. Melhorias fáceis: grupo \"Opções pré-BiS (MMONerds)\" com a próxima opção de cada espaço que falta.",
-        "Qualidade de vida: o addon lembra a última aba aberta (/trc abre nela), a masmorra e o chefe escolhidos, Saque / Detalhes, a visão e a ordem das Lutas e o modo da Calculadora. Busca: Enter abre o resultado, setas e Tab escolhem. Clicar num item do saque de um chefe já o coloca como alvo de farm. Toda dica termina com o que cada clique faz.",
-        "Lutas: os recordes viraram uma lista (Recordes) e os totais de hoje ficam no cabeçalho. Buffs: lista com rolagem, nenhum buff some. Início: quadros que dobram, Sugestões / Passos num botão só. Opções: páginas em colunas, com rolagem quando não cabem.",
-        "NADA DISSO FOI TESTADO NO JOGO.",
-    }, items = {
-        "New layout across the whole add-on, one pattern: every tab has the same header (title, summary line, buttons on the right), toolbars with grouped controls, titled boxes, aligned columns, the same type and spacing, and a clear message with a button when a list is empty. Rules adapted from the design skills (impeccable, ui-ux-pro-max).",
-        "Gear finder: new Pre-BiS view with a box for each of the 15 slots and the MMONerds guide's options (rank colour, \"Off\" on offensive picks, a check when you have it, wishlist star, source in the tooltip); less-used filters in a Filters menu; Item / Level / Source / Score columns. Easy upgrades: a \"Pre-BiS options (MMONerds)\" group with each missing slot's next option.",
-        "Quality of life: the add-on remembers the last tab (/trc opens it), the chosen dungeon and boss, Loot / Details, the Pulls view and sort and the Calculator mode. Search: Enter opens the result, arrows and Tab pick. Clicking an item in a boss's loot makes it your farm target. Every tooltip ends with what each click does.",
-        "Pulls: the records became a list (Records) and today's totals sit in the header. Buffs: a scrolling list, no buff is dropped. Home: folding boxes, Insights / Steps in one switch. Options: pages in columns, scrolling when they don't fit.",
-        "NONE OF THIS IS TESTED IN GAME.",
-    } },
-    { version = "2.4.3", date = "2026-12-05", by = "Azr", itemsPt = {
-        "Sem o botão \"Guia MMONerds\": os botões do Melhor conjunto voltam a duas linhas. A lista do MMONerds continua como fonte de pré-BiS dos conjuntos de tanque (marca \"MMONerds BiS / Great / Good\" e a linha na dica do item).",
-        "NÃO TESTADO NO JOGO.",
-    }, items = {
-        "No \"MMONerds guide\" button: BiS Set's buttons are back to two rows. The MMONerds list stays as a pre-BiS source of the tank sets (\"MMONerds BiS / Great / Good\" tag and the item tooltip line).",
-        "NOT TESTED IN GAME.",
-    } },
-    { version = "2.4.2", date = "2026-12-05", by = "Azr", itemsPt = {
-        "Pré-BiS do MMONerds (Protection Warrior BiS Gear, WoW Forever, atualizado em 28 nov): os 66 itens da lista, com a nota de cada um (BiS, Great, Good, Option; \"ofensivo\" quando o guia diz), entram nos conjuntos de tanque do Melhor conjunto e aparecem marcados \"MMONerds BiS\" etc.",
-        "Novo conjunto \"Guia MMONerds\" no Melhor conjunto: cada espaço pega o item de melhor nota do guia que você pode usar (BiS defensivo, BiS ofensivo, Great, Good), e os seus pesos de tanque desempatam. Os itens de reputação da Aliança (Stormpike, Silverwing) ficam de fora para a Horda.",
-        "A dica de qualquer item da lista mostra \"Pré-BiS: MMONerds BiS\" (ou Great / Good).",
-        "NÃO TESTADO NO JOGO.",
-    }, items = {
-        "MMONerds pre-BiS (Protection Warrior BiS Gear, WoW Forever, updated 28 Nov): the list's 66 items, with each one's rank (BiS, Great, Good, Option; \"offensive\" where the guide says so), join BiS Set's tank sets and show tagged \"MMONerds BiS\" etc.",
-        "New \"MMONerds guide\" set in BiS Set: each slot takes the guide's best-ranked item you can use (defensive BiS, offensive BiS, Great, Good), and your Tank weights break ties. The Alliance reputation items (Stormpike, Silverwing) are left out for the Horde.",
-        "The tooltip of any item on the list shows \"Pre-BiS: MMONerds BiS\" (or Great / Good).",
-        "NOT TESTED IN GAME.",
-    } },
-    { version = "2.4.1", date = "2026-12-04", by = "Azr", itemsPt = {
-        "Card \"Conjunto de Krol'dok ou mais Espírito?\" funciona: este cliente não entrega o log de combate aos addons, então o dano recebido nunca era medido. Agora vem do medidor de dano do jogo (ou da vida perdida mais a regen da luta), a parte física pela fração de golpes físicos contados, e os bloqueios contados. A linha de Espírito mostra também o HP5.",
-        "Aba Buffs: embaixo de Espírito e HP5, a \"meta\" (verde quando alcançada) pela meta do guia do KallTorak, 25% da vida máxima por minuto em combate, com a sua vida. Passe o mouse para a conta (cada 20 de HP5 ~ 44 de Espírito).",
-        "Qualidade de vida própria do TRC (nova página nas Opções, cada um liga e desliga): reparo automático e venda de itens cinza no vendedor (Shift pula), loot rápido, aviso de durabilidade baixa (20%), aceitar e entregar missões sozinho (Shift pula; com várias recompensas você escolhe), moeda na recompensa que vende mais caro, preço de venda e nível do item na dica, XP descansado, XP/h e tempo até o nível na barra de XP, ouro/h, XP/h, loot e bolsas livres na sessão do Farm, aviso de bolsas cheias com oferta (sempre pergunta) de apagar o cinza mais barato, coordenadas embaixo do minimapa, esconder erros vermelhos em combate (desligado). Sem ler OneForAll nem Naowh: se eles estiverem ligados, desligue os mesmos recursos lá.",
-        "Arquivo novo (QoL.lua): feche o jogo e abra de novo. NADA DISSO FOI TESTADO NO JOGO.",
-    }, items = {
-        "The \"Krol'dok set or more Spirit?\" card works: this client keeps the combat log from add-ons, so damage taken was never measured. It now comes from the game's damage meter (or health lost plus the fight's regen), the physical part from the share of hits counted physical, and the blocks counted. The Spirit line shows the HP5 too.",
-        "Buffs tab: under Spirit and HP5, the \"goal\" (green when reached) from KallTorak's guide goal, 25% of max HP per minute in combat, at your max HP. Hover for the math (every 20 HP5 ~ 44 Spirit).",
-        "TRC's own quality of life (new Options page, each one can be turned off): auto repair and grey item selling at vendors (Shift skips), quick loot, low durability warning (20%), auto accept and turn in quests (Shift skips; with several rewards you choose), a coin on the reward that sells for most, vendor price and item level in tooltips, rested XP, XP/h and time to level on the XP bar, gold/h, XP/h, loot and free bag slots in the Farm session, bags-full warning with an offer (always asks) to delete the cheapest grey item, coordinates under the minimap, hide red errors in combat (off). Nothing is read from OneForAll or Naowh: if they are on, turn the same features off there.",
-        "New file (QoL.lua): close the game and open it again. NONE OF THIS IS TESTED IN GAME.",
-    } },
-    { version = "2.4.0", date = "2026-12-04", by = "Azr", itemsPt = {
-        "Tier 0 / 0.5 sem aba própria: as peças aparecem no Gear Finder (marca T0 / T0.5 Tanque / T0.5 Dano na lista, uma linha \"Tier:\" em cada espaço de armadura e a visão \"Tier 0 / 0.5\" com a grade dos 3 conjuntos e a corrente de missões) e no Melhor conjunto (entram como candidatas nos conjuntos de tanque, com marca, e uma linha de progresso x/8 de cada conjunto). Arquivo novo: feche o jogo e abra de novo.",
-        "Gear Finder e Melhor conjunto com layout novo: controles agrupados em linhas com rótulo, botões no tamanho do texto em português, mais linhas na lista.",
-        "Lista de desejos dinâmica: atualiza sozinha quando você saqueia ou equipa, barra \"x de y obtidos\", grupo Obtidos que dobra, agrupar por espaço ou por origem, botão Farmar / Parar em cada item.",
-        "Melhorias fáceis: colunas Espaço / Ganho / ação alinhadas. Buffs: três números grandes no topo e \"N de M ativos\". Lutas: controles agrupados, detalhes em blocos com título e um aviso quando nenhuma luta está escolhida.",
-        "NADA DISSO FOI TESTADO NO JOGO.",
-    }, items = {
-        "Tier 0 / 0.5 has no tab of its own: the pieces show in Gear finder (T0 / T0.5 Tank / T0.5 Dmg tag in the list, a \"Tier:\" line on each armor slot and a \"Tier 0 / 0.5\" view with the 3-set grid and the quest chain) and in BiS Set (candidates in the tank sets, tagged, and an x/8 progress line per set). New file: close the game and open it again.",
-        "Gear finder and BiS Set re-laid out: controls grouped in labelled rows, buttons sized for the Portuguese text, more list rows.",
-        "Dynamic wishlist: updates by itself when you loot or equip, \"x of y obtained\" bar, a foldable Obtained group, group by slot or by source, Farm / Stop button on each item.",
-        "Easy upgrades: Slot / Gain / action columns aligned. Buffs: three big numbers on top and \"N of M active\". Pulls: grouped controls, details in titled blocks and a note when no fight is picked.",
-        "NONE OF THIS IS TESTED IN GAME.",
-    } },
-    { version = "2.3.2", date = "2026-12-04", by = "Azr", itemsPt = {
-        "Sem raides em lugar nenhum: a opção \"Incluir raides\" saiu do Melhor conjunto, do Gear Finder e das Opções, e o loot de raide nunca aparece nas listas (os drops ainda não foram revelados no WoW Forever).",
-        "Os conjuntos de tanque não usam mais a lista \"wowsims P1\" (equipamento de raide da fase 1); ficam a Pre-raid, as duas Pre-BiS e o guia do KallTorak.",
-        "NÃO TESTADO NO JOGO.",
-    }, items = {
-        "No raids anywhere: the \"Include raids\" setting is gone from BiS Set, Gear finder and Options, and raid loot never shows in the lists (the drops are not revealed on WoW Forever yet).",
-        "The tank sets no longer use the \"wowsims P1\" list (phase 1 raid gear); Pre-raid, both Pre-BiS lists and KallTorak's guide stay.",
-        "NOT TESTED IN GAME.",
-    } },
-    { version = "2.3.1", date = "2026-12-04", by = "Azr", itemsPt = {
-        "Revisão de UI/UX em todas as abas: textos que cortavam ou se sobrepunham agora cabem numa linha e mostram o texto inteiro ao passar o mouse; botões largos o bastante para o texto em português.",
-        "Ctrl+clique abre o provador nos itens de Gear, Upgrades, Lista de desejos, BiS, Masmorras e Farm; Upgrades também aceita shift+clique para colar o link no chat.",
-        "Busca: os resultados ficam abaixo da caixa até você sair dela, mostram o nome da aba em português, a lista de itens vem ordenada (até 25) e o chefe de trash aparece como \"Drop de trash\".",
-        "Início: \"Primeiros passos\" se esconde quando não cabe, em vez de passar por cima dos destaques. Buffs: resumo dividido em uma linha principal e uma de detalhes.",
-        "Masmorras: \"Ler dicas\" abre direto nas dicas; Talentos: o painel \"Fúria ou Proteção?\" não cobre mais as árvores e elas se ajustam ao mudar o tamanho da janela.",
-        "Farm: iniciar uma sessão nova pede confirmação se a anterior tinha contagem. Calculadora: o histórico mostra a hora. Gear: aviso quando os filtros não deixam nenhum item.",
-        "Escala da janela limitada ao tamanho da tela; textos apagados um pouco mais legíveis.",
-        "NADA DISSO FOI TESTADO NO JOGO.",
-    }, items = {
-        "UI/UX pass on every tab: text that was cut off or overlapping now fits on one line and shows in full on hover; buttons are wide enough for the Portuguese text.",
-        "Ctrl-click opens the dressing room on items in Gear, Upgrades, Wishlist, BiS, Dungeons and Farm; Upgrades also takes shift-click to link the item in chat.",
-        "Search: results stay under the box until you leave it, show the tab name in your language, item results are sorted (up to 25) and the trash boss shows as \"Trash drops\".",
-        "Home: \"Getting started\" hides when it does not fit, instead of covering the insights. Buffs: summary split into a main line and a detail line.",
-        "Dungeons: \"Read tips\" opens straight on the tips; Talents: the \"Fury or Protection?\" panel no longer covers the trees, and the trees follow window resizes.",
-        "Farm: starting a new session asks first if the last one had counts. Calculator: history shows the time. Gear: a note when the filters leave no item.",
-        "Window scale is capped to the screen size; dim text is a little easier to read.",
-        "NONE OF THIS IS TESTED IN GAME.",
-    } },
-    { version = "2.3.0", date = "2026-12-04", by = "Azr", itemsPt = {
-        "Nova aba Tier 0 / 0.5 (grupo Equipamento): o Tier 0 (Valor) e as duas versões do Tier 0.5 que o WoW Forever dá ao guerreiro (Heroism Tanque e Dano), peça por peça. Cada peça mostra se você tem (usando, bolsas ou banco), de onde sai (chefe do Tier 0, etapa do Tier 0.5) e quanto muda o seu Tanque contra o que você usa. Clique marca na lista de desejos, clique direito numa peça Tier 0 torna o chefe seu alvo de farm, Ctrl + clique prova. Embaixo, as 4 etapas da corrente do Tier 0.5, com o que cada uma pede e quais você já fez. Fontes: guias de Tier 0.5 do WoW Forever (warcrafttavern.com, guided.news) e o banco de itens do TRC. Arquivo novo: feche o jogo e abra de novo.",
-        "Barra de XP: passar o mouse lista cada missão pronta para entregar, com o nível e o XP que ela dá, as que dão mais XP primeiro (até 15, depois \"+N outras\").",
-        "Barra lateral um pouco mais justa, para caber a aba nova na janela no tamanho mínimo.",
-        "NADA DISSO FOI TESTADO NO JOGO.",
-    }, items = {
-        "New Tier 0 / 0.5 tab (Gear group): Tier 0 (Valor) and both Tier 0.5 versions WoW Forever gives a warrior (Heroism Tank and Damage), piece by piece. Each piece shows whether you have it (worn, bags or bank), where it comes from (Tier 0 boss, Tier 0.5 stage) and how it changes your Tank score against what you wear. Click stars it on the wishlist, right-click a Tier 0 piece to make its boss your farm target, Ctrl-click tries it on. Below: the 4 stages of the Tier 0.5 chain, what each asks and which you have done. Sources: the WoW Forever Tier 0.5 guides (warcrafttavern.com, guided.news) and TRC's item database. New file: close the game and open it again.",
-        "XP bar: hovering lists each quest ready to turn in, with its level and the XP it gives, most XP first (up to 15, then \"+N more\").",
-        "Sidebar a little tighter so the new tab fits the window at its smallest size.",
-        "NONE OF THIS IS TESTED IN GAME.",
-    } },
-    { version = "2.2.1", date = "2026-12-04", by = "Azr", itemsPt = {
-        "A aba Masmorras não tem mais as raides (Zul'Gurub, Molten Core, Onyxia, Blackwing Lair, Ruínas de Ahn'Qiraj, Ahn'Qiraj, Naxxramas): os drops delas ainda não foram revelados no WoW Forever. Só as masmorras aparecem. A opção Incluir raides continua valendo para as listas de equipamento. NÃO TESTADO NO JOGO.",
-    }, items = {
-        "The Dungeons tab no longer lists the raids (Zul'Gurub, Molten Core, Onyxia, Blackwing Lair, Ruins of Ahn'Qiraj, Ahn'Qiraj, Naxxramas): their drops are not revealed on WoW Forever yet. Only the dungeons show. The Include raids setting still applies to the gear lists. NOT TESTED IN GAME.",
-    } },
-    { version = "2.2.0", date = "2026-12-04", by = "Azr", itemsPt = {
-        "O TRC funciona sozinho: não lê mais nada do OneForAll, Questie, Naowh, DungeonJournal nem Auctionator. De onde vem cada item (missão, craft, reputação, drop, vendedor) vem do banco de itens do próprio TRC, feito com os dados do wowsims (licença MIT, crédito em THIRD_PARTY_LICENSES.txt).",
-        "As chances de drop agora são medidas por você: o TRC conta os corpos que você saqueia e o que cada um deu, e mostra por exemplo 15% (3/20). Antes de qualquer abate aparece \"nenhuma morte registrada ainda\". Cadeias de missão, coordenadas e retratos dos chefes saíram, porque o banco não tem esses dados.",
-        "Anel de marcas: dois cliques num mob abrem um anel com os 8 ícones no cursor; clique num para marcar. Ctrl + dois cliques abre os pings e uma aba traz as marcas no chão. Em combate, segure a tecla Roda de marcas (Teclas de atalho > Troll Regen Companion), aponte e solte: em combate ela marca o seu ALVO. Soltar no meio só fecha o anel; para tirar uma marca use a tecla Tirar a marca ou clique no centro do anel aberto com dois cliques. A barra de antes continua em /trc marks, e /trc marks ring abre o anel.",
-        "Lutas: novo bloco Levando golpes, com golpes levados, % evitada, dano levado (medidor do jogo ou vida antes e depois) e o Espírito ou HP5 que a sua regen precisava naquela luta. Uma linha de média sobre a lista faz o mesmo para todas as lutas, por inimigo ou por zona.",
-        "A aba Masmorras tem duas colunas: uma lista com todas as masmorras clássicas e do Forever (Shaper's Terrace, Blackmaw Hold e Alcaz Prison inclusive; LBRS e UBRS, as alas de Scarlet Monastery e Dire Maul separadas), com busca e Meu nível, e um card do chefe com nota, o que falta e o seu loot de Espírito primeiro. O resto fica em Detalhes. Os níveis vêm dos dados do TRC ou do localizador de grupos do jogo, nunca chutados.",
-        "A aba Alvo de farm ganhou ícones em tudo: chefe, item, sessão, loot e fila.",
-        "XP das missões na barra de XP: uma parte dourada mostra a XP das missões prontas para entregar, e o mouse na barra mostra o total e o nível que você alcança. Liga e desliga em Opções ou com /trc questxp.",
-    }, items = {
-        "TRC works alone: it no longer reads anything from OneForAll, Questie, Naowh, DungeonJournal or Auctionator. Where each item comes from (quest, craft, reputation, drop, vendor) comes from TRC's own item database, built from wowsims' data (MIT license, credit in THIRD_PARTY_LICENSES.txt).",
-        "Drop chances are now measured by you: TRC counts the corpses you loot and what each one gave, and shows e.g. 15% (3/20). Before any kill it says \"no kills logged yet\". Quest chains, coordinates and boss portraits are gone, as the database doesn't have them.",
-        "Mark ring: double-click a mob to open a ring of the 8 raid icons at the cursor; click one to mark it. Ctrl + double-click opens the pings and a tab holds the ground markers. In combat, hold the Marker wheel key (Key Bindings > Troll Regen Companion), aim and release: in combat it marks your TARGET. Letting go in the middle only closes the ring; to clear a mark use the Clear the mark key or click the centre of a ring opened by double-click. The old bar is still at /trc marks, and /trc marks ring opens the ring.",
-        "Pulls: new Getting hit block with hits taken, avoided %, damage taken (the game's damage meter or health before and after) and the Spirit or HP5 your regen needed for that fight. An average line over the list does the same for all fights, by enemy or by zone.",
-        "The Dungeons tab is two columns: a list of every classic and Forever dungeon (Shaper's Terrace, Blackmaw Hold and Alcaz Prison included; LBRS and UBRS, the Scarlet Monastery and Dire Maul wings apart), with search and My level, and a boss card with grade, what's missing and your Spirit loot first. The rest is under Details. Levels come from TRC's data or the game's group finder, never guessed.",
-        "The Target farm tab has icons everywhere: boss, item, session, loot and queue.",
-        "Quest XP on the XP bar: a gold part shows the XP of the quests ready to turn in, and the mouse over the bar shows the total and the level you reach. On and off in Options or with /trc questxp.",
-    } },
-    { version = "2.1.0", date = "2026-12-04", by = "Azr", itemsPt = {
-        "Nova aba Alvo de farm: o chefe que você está farmando, o que falta para solar, o item que você quer com a chance de drop (quando o OneForAll informa) e quantas mortes isso dá, um contador de sessão, o loot do chefe e uma fila de próximos alvos. O botão Abrir do card da Início e /trc farm levam até ela.",
-        "Melhor conjunto tem dois conjuntos de tanque: Farm de ouro (Espírito, HP5 e Defesa valem em dobro, para puxar sala após sala sozinho) e Raid / Masmorra (seus pesos de tanque, Espírito e HP5 valem um quarto). Eles incluem as peças de tanque das listas do wowsims e do guia do KallTorak, mesmo sem Espírito, e mostram Vigor, Defesa, armadura e bloqueio do conjunto.",
-        "A aba Espírito + Tanque agora se chama Achar equipamento. A pontuação continua a mesma: Espírito e HP5 somados aos atributos de tanque.",
-        "Início sem sobreposições: o contador da lista não fica mais em cima do progresso dos Primeiros passos, o card de Krol'dok esconde as linhas vazias.",
-        "Comandos lista os addons que funcionam junto com este (Spirit Watch, Auctionator, Questie, OneForAll, Forever Dungeon Journal, NaowhForever BiS, BugGrabber), o que cada um acrescenta e se está ligado.",
-    }, items = {
-        "New Target farm tab: the boss you farm, what is missing to solo it, the item you want with its drop chance (when OneForAll gives one) and how many kills that means, a session counter, the boss's loot and a queue of next targets. Home's Open button and /trc farm go there.",
-        "BiS Set has two tank sets: Gold farm (Spirit, HP5 and Defense count double, to pull room after room solo) and Raid / Dungeon (your Tank weights, Spirit and HP5 count a quarter). They include the tank pieces from wowsims' lists and KallTorak's guide even without Spirit, and show the set's Stamina, Defense, armor and block.",
-        "The Spirit + Tank tab is now called Gear finder. The score stays the same: Spirit and HP5 added to the tank stats.",
-        "Home no longer overlaps: the list counter stays off Getting started's progress, the Krol'dok card hides empty rows.",
-        "Commands lists the add-ons that work together with this one (Spirit Watch, Auctionator, Questie, OneForAll, Forever Dungeon Journal, NaowhForever BiS, BugGrabber), what each one adds and whether it is on.",
-    } },
-    { version = "2.0.0", date = "2026-11-30", by = "Azr", itemsPt = {
-        "A aba Equipamento de Espírito agora se chama Espírito + Tanque, como a pontuação dela: Espírito e HP5 primeiro, depois os atributos de tanque. O nome muda também no menu do ícone do minimapa, nas Opções e no Melhor conjunto.",
-    }, items = {
-        "The Spirit Gear tab is now called Spirit + Tank, like its score: Spirit and HP5 first, then the tank stats. The name changes in the minimap button's menu, the Options and BiS Set too.",
-    } },
-    { version = "1.9.9", date = "2026-11-30", by = "Azr", itemsPt = {
-        "A pontuação do equipamento agora é Espírito + Tanque: Espírito e HP5 primeiro, depois Vigor, armadura, Defesa, esquiva, aparar e bloqueio pelos seus pesos de tanque. Vale para a aba Equipamento de Espírito, os alvos de cada espaço, as Melhorias fáceis, o BiS e a dica do item. O botão \"Espírito + Tanque\" (ou Opções -> Pesos de tanque) volta para só regeneração.",
-        "Novo filtro \"Fonte\" na aba Equipamento de Espírito: Todos, Missão, Craft, Drop, BoE / AH ou Outros (PvP e reputação). A lista, o alvo do espaço e a próxima melhoria seguem a fonte escolhida. Missões vêm da nossa lista e do Questie; craft e reputação, do OneForAll.",
-        "A leitura dos itens agora guarda também poder de ataque, esquiva, aparar, chance e valor de bloqueio. A lista é conferida de novo em segundo plano, sem sumir da tela.",
-    }, items = {
-        "The gear score is now Spirit + Tank: Spirit and HP5 first, then Stamina, armor, Defense, dodge, parry and block by your Tank weights. It ranks the Spirit Gear tab, each slot's target, Easy upgrades, BiS and the item tooltip. The \"Spirit + Tank\" button (or Options -> Tank weights) goes back to regen only.",
-        "New \"From\" filter on the Spirit Gear tab: All, Quest, Craft, Drop, BoE / AH or Other (PvP and reputation). The list, the slot's target and the next upgrade follow the source you pick. Quests come from our list and Questie; crafts and reputation from OneForAll.",
-        "The item reader now also keeps attack power, dodge, parry, block chance and block value. The list is re-checked in the background without leaving the screen.",
-    } },
-    { version = "1.9.8", date = "2026-11-30", by = "Azr", itemsPt = {
-        "A dica do item agora compara só como você joga: Tanque em cima, depois Regeneração. A linha de Fúria saiu, e os pesos dela também (Opções -> Pesos de tanque, ou /trm specweight prot).",
-        "Na página da masmorra, o loot de Espírito / HP5 volta a ficar em cima. As peças do Krol'dok Battlegear descem para logo abaixo, numa seção \"Set de tanque\", e cada peça que falta mostra quanto ela muda o seu Tanque contra o que você usa.",
-    }, items = {
-        "Item tooltips now compare only the way you play: Tank on top, then Regen. The Fury line is gone, and so are its weights (Options -> Tank weights, or /trm specweight prot).",
-        "On the dungeon page, the Spirit / HP5 loot is back on top. The Krol'dok Battlegear pieces move just below it, in a \"Tank set\" section, and each piece you lack shows how much it changes your Tank score over what you wear.",
-    } },
-    { version = "1.9.7", date = "2026-11-29", by = "Azr", itemsPt = {
-        "As peças do Krol'dok Battlegear agora aparecem com destaque na página da masmorra: no Trash Drops e no Nar'gurk, uma seção própria mostra cada peça que cai ali, se você tem ou falta, se é BoE (dá para comprar na AH) ou vincula ao pegar (farme aqui), e quantas você usa. Antes elas ficavam escondidas porque não têm Espírito.",
-        "Com o Spirit Watch ligado, cada peça BoE que falta mostra o preço na AH agora, se está barata ou cara contra o normal e quem vende; os vendedores, os depósitos que perderam e uma oferta ficam na aba Krol'dok do Spirit Watch. A dica do item também mostra \"Na AH agora\" para essas peças quando o Spirit Watch já tem o preço e o preço normal para comparar.",
-    }, items = {
-        "The Krol'dok Battlegear pieces now stand out on the dungeon page: on Trash Drops and Nar'gurk, a section of their own shows each piece that drops there, whether you have it or lack it, whether it is BoE (buy it on the AH) or bind on pickup (farm it here), and how many you wear. They were hidden before because they have no Spirit.",
-        "With Spirit Watch on, each BoE piece you lack shows its AH price now, whether it is cheap or pricey against the usual price, and who sells it; the sellers, the deposits they lost and an offer are on Spirit Watch's Krol'dok tab. The item tooltip shows \"On the AH now\" for these pieces too once Spirit Watch has a price and a usual price to compare.",
-    } },
-    { version = "1.9.6", date = "2026-11-29", by = "Azr", itemsPt = {
-        "As masmorras do Companion agora mostram também o que cai dos inimigos comuns (trash), além dos chefes - por exemplo as peças vincula-ao-equipar do Krol'dok Battlegear (ombreiras, calça e manoplas) na Krol'dok Stronghold. Vem do DungeonJournal, como as listas de receitas e baús quando a masmorra tem.",
-    }, items = {
-        "The Companion's dungeons now show what the regular enemies drop (trash), not only the bosses - for example the bind-on-equip Krol'dok Battlegear pieces (pauldrons, legplates, gauntlets) in Krol'dok Stronghold. It comes from DungeonJournal, like the recipe and chest lists where a dungeon has them.",
-    } },
-    { version = "1.9.5", date = "2026-11-28", by = "Azr", itemsPt = {
-        "As dicas de masmorra, as mecânicas dos chefes e o básico de regen de Troll agora aparecem em português (os nomes do jogo continuam em inglês, como no cliente). A busca acha uma dica pela palavra em português ou em inglês.",
-        "Em combate a janela de regen mostra só a regen e a vida com o número grande; a luta, as estatísticas, a linha de solo, os buffs e os atalhos se recolhem (dá para mudar nas Opções). Ao fechar as Opções do jogo ou o \"Tipos...\", o Companion volta na aba em que você estava.",
-        "Botões maiores na janela de regen, o texto completo de cada comando ao passar o mouse, a dica da Lista de desejos não sai mais da página, e os últimos textos em inglês (contagem das listas, \"Luta em\", \"Desconhecido\") agora em português. NÃO TESTADA NO JOGO.",
-    }, items = {
-        "Dungeon tips, boss mechanics and the Troll regen basics now show in Portuguese when the add-on is in Portuguese (game names stay in English, as on the client). Search finds a tip by a Portuguese or an English word.",
-        "In combat the regen window shows only regen and health with the big number; the fight, stats, solo line, buffs and shortcuts fold away (change it in Options). Closing the game's Settings or \"Types...\" brings the Companion back on the tab you were on.",
-        "Bigger buttons on the regen window, every command's full text on hover, a Wishlist hint that no longer runs off the page, and the last English bits (list counts, \"Pull in\", \"Unknown\") now in Portuguese. NOT TESTED IN GAME.",
-    } },
-    { version = "1.9.4", date = "2026-11-28", by = "Azr", itemsPt = {
-        "Nada que você construiu some sem perguntar: Restaurar trocas, Restaurar valores e os pesos de Fúria/Proteção pedem confirmação. Um item \"Conseguido\" na lista de desejos volta com Shift + clique direito.",
-        "As abas dizem o que falta em vez de parecerem vazias: Questie, OneForAll, DungeonJournal e Spirit Watch aparecem pelo nome quando estão desligados, e Talentos diz o que enviar se o jogo não entregar as árvores. Cliques que não fazem nada explicam o motivo.",
-        "Os pesos ficam entre 0 e 10 (e o /trm set com os limites das Opções), o Melhor conjunto mostra unidades legíveis com cabeçalho e diz que ordena por regen, e os atalhos da janela de regen não fecham uma aba já aberta. NÃO TESTADA NO JOGO.",
-    }, items = {
-        "Nothing you built disappears without asking: Reset swaps, Reset values and the Fury/Protection weights ask first. A wishlist item marked \"Got it\" comes back with Shift+right-click.",
-        "Tabs say what is missing instead of looking empty: Questie, OneForAll, DungeonJournal and Spirit Watch are named when they are off, and Talents says what to send if the game gives no trees. Clicks that do nothing explain why.",
-        "Weights stay between 0 and 10 (and /trm set keeps the Options limits), the BiS set shows readable units with a header and says it is ordered by regen, and the regen window's shortcuts no longer close a tab that is already open. NOT TESTED IN GAME.",
-    } },
-    { version = "1.9.3", date = "2026-11-28", by = "Azr", itemsPt = {
-        "O número de regen em combate agora avisa quando é estimativa (\"~\") e passa a \"calibrado\" quando os seus próprios ticks em descanso o ajustam. O rótulo da janela de regen fica fixo (\"REGEN EM COMBATE\") e o cronômetro da luta só aparece durante a luta, sem vermelho.",
-        "Mais fácil de ler: textos do pergaminho, botões desativados, e o \"+N\" das melhorias em Equipamento agora em dourado (vermelho só para acima do seu nível). Lutas esconde os números vazios quando nenhuma luta está escolhida.",
-        "Pequenos acertos: saiu das Opções um aviso errado (\"também na aba Início\") e os temas \"Aliança\" e \"Clássico\" ganharam os acentos. NÃO TESTADA NO JOGO.",
-    }, items = {
-        "The in-combat regen number now says when it is an estimate (\"~\") and switches to \"calibrated\" once your own resting ticks have tuned it. The regen window's label stays put (\"IN-COMBAT REGEN\") and the fight timer only shows during a fight, never in red.",
-        "Easier to read: parchment text, disabled buttons, and Spirit Gear's upgrade \"+N\" now in gold (red only for above your level). Pulls hides empty numbers when no fight is selected.",
-        "Small fixes: a wrong \"also on the Home tab\" note left Options, and the \"Aliança\" and \"Clássico\" themes got their accents. NOT TESTED IN GAME.",
-    } },
-    { version = "1.9.2", date = "2026-11-28", by = "Azr", itemsPt = {
-        "Regen para solar: na página de um chefe que alguém já solou (The Questioner, Withermaw, Princess Theradras, os chefes de Alcaz Prison), você vê a sua regen em combate ao lado da de quem solou - nível, Espírito, hp/s, com o link da fonte - e quanto falta para igualar em HP5 ou em Espírito.",
-        "Só números que o vídeo ou post da pessoa diz; a conta para chegar lá usa a fórmula do addon (1 HP5 = 0,2 hp/s). É uma referência, não uma promessa. NÃO TESTADA NO JOGO.",
-    }, items = {
-        "Regen to solo it: on a boss someone has soloed (The Questioner, Withermaw, Princess Theradras, the Alcaz Prison bosses), you see your in-combat regen next to theirs - level, Spirit, hp/s, with the source link - and how much HP5 or Spirit you'd need to match it.",
-        "Only the numbers their own video or post states; the math to get there is the add-on's formula (1 HP5 = 0.2 hp/s). A reference, not a promise. NOT TESTED IN GAME.",
-    } },
-    { version = "1.9.1", date = "2026-11-28", by = "Azr", itemsPt = {
-        "Ao abrir o Companion depois de uma atualização, um quadro mostra as novidades daquela versão em poucas frases, em português ou inglês. \"Ver tudo\" abre esta aba; \"Entendi\" fecha até a próxima versão.",
-        "As novidades da 1.8.6 em diante também estão em português aqui. NÃO TESTADA NO JOGO.",
-    }, items = {
-        "When you open the Companion after an update, a card tells you what's new in that version in a few lines, in your language. \"See all\" opens this tab; \"Got it\" closes it until the next version.",
-        "The changes from 1.8.6 on are in Portuguese here too. NOT TESTED IN GAME.",
-    } },
-    { version = "1.9.0", date = "2026-11-28", by = "Azr", itemsPt = {
-        "Um guia de craft para a subida inteira: Melhorias fáceis > \"Craft por nível\" lista cada peça de Espírito / HP5 fabricável dos tipos de armadura e arma que você usa, do nível 1 ao 60, em faixas de dez. Cada uma é comparada com o melhor item não fabricado daquele espaço até o nível dela, então as que valem a pena fazer ganham estrela (20% ou mais acima de tudo, ou a única) - como uma peça de Ferraria de nível baixo que segura vários níveis.",
-        "Cada linha diz a profissão e a perícia, se você já pode fazer e de onde vem a receita, com um botão Mapa até o vendedor. Receitas lidas ao vivo do OneForAll. NÃO TESTADA NO JOGO.",
-    }, items = {
-        "A crafting guide for the whole climb: Easy upgrades > \"Crafting by level\" lists every crafted Spirit / HP5 piece of the armor and weapons you use, level 1 to 60, in bands of ten. Each one is measured against the best item that isn't crafted for that slot up to its level, so the pieces worth making stand out with a star (20% or more above anything else, or the only one) - like a low-level Blacksmithing piece that carries you for levels.",
-        "Every row says the profession and skill, whether you can make it now, and where the recipe comes from, with a Map button to its vendor. Recipes read live from OneForAll. NOT TESTED IN GAME.",
-    } },
-    { version = "1.8.9", date = "2026-11-28", by = "Azr", itemsPt = {
-        "Equipamento de reputação no seu radar: um item vendido pelo intendente de uma facção diz o nível de reputação que pede, onde você está agora e onde fica o vendedor - \"Honrado com Darkspear Raiders (você: Amigável) - Creeg Bothunk, The Barrens (65.0, 34.4)\". Aparece nas dicas de item, na Lista de desejos, em Equipamento de Espírito e como grupo próprio em Melhorias fáceis, com botão Mapa. Dados lidos ao vivo do OneForAll.",
-        "Cadeias de missões: quando a recompensa fica no fim de uma cadeia, a dica diz quantas missões são e onde ela começa, para você começar pela certa (dados do Questie). NÃO TESTADA NO JOGO.",
-    }, items = {
-        "Reputation gear is on your radar: an item a faction's quartermaster sells tells you the standing it needs, where you stand now and where the vendor is - \"Honored with Darkspear Raiders (you: Friendly) - Creeg Bothunk, The Barrens (65.0, 34.4)\". It shows in item tooltips, the Wishlist, Spirit Gear, and as its own group in Easy upgrades with a Map button. Data read live from OneForAll.",
-        "Quest chains: when a reward sits at the end of a chain, the tooltip says how long the chain is and where it begins, so you start at the right quest (Questie's data). NOT TESTED IN GAME.",
-    } },
-    { version = "1.8.8", date = "2026-11-28", by = "Azr", itemsPt = {
-        "O Troll Regen e o Spirit Watch agora conversam: quando o Spirit Watch tem um bom negócio para um item, a dica dele diz - \"Na AH agora: 42 de prata (COMPRAR, -29% do normal) · o vendedor, há 4 dias\" - em qualquer lugar que você passar o mouse (Equipamento, BiS, Melhorias, Lista de desejos).",
-        "Lista de desejos: um item que um vendedor real tem barato agora diz \"Barato na AH agora\" com o preço dele, e um clique abre o negócio no Spirit Watch, pronto para sussurrar. Sem o Spirit Watch nada muda; a linha da dica pode ser desligada em Opções > Exibição. NÃO TESTADA NO JOGO.",
-    }, items = {
-        "Troll Regen and Spirit Watch now talk to each other: when Spirit Watch has a good deal for an item, its tooltip says so - \"On the AH now: 42 silver (BUY, -29% vs usual) · the seller, 4 days\" - everywhere you hover it (Spirit Gear, BiS, Upgrades, Wishlist).",
-        "Wishlist: an item a real seller has cheap right now says \"Cheap on the AH now\" with their price, and a click opens that deal in Spirit Watch, ready to whisper. Without Spirit Watch nothing changes; the tooltip line can be turned off in Options > Display. NOT TESTED IN GAME.",
-    } },
-    { version = "1.8.7", date = "2026-11-28", by = "Azr", itemsPt = {
-        "Masmorras: a página do chefe abre no que importa para você - os drops de Espírito / HP5 dos tipos que você usa, melhorias primeiro e quanto superam o seu. A tabela inteira fica recolhida em \"Todos os drops\".",
-        "Lutas: quatro cartões no topo respondem o principal de relance - sua luta mais longa, onde a regen mais curou, sua melhor regen e o inimigo que você mais enfrenta. Um clique abre a luta.",
-        "Talentos: ícones redondos como os do jogo, e a lista de builds diz para que serve cada uma e de quem é (as duas Protection 1-60 não parecem mais iguais). NÃO TESTADA NO JOGO.",
-    }, items = {
-        "Dungeons: a boss page opens on what matters to you - its Spirit / HP5 drops of the armor and weapons you use, upgrades first with how much they beat yours. The whole loot table waits folded under \"All drops\".",
-        "Pulls: four cards on top answer the big questions at a glance - your longest fight, where regen healed most, your best regen and the enemy you fight most. A click opens that fight.",
-        "Talents: round icons like the game's own, and the build list says what each build is for and whose it is (the two Protection 1-60 builds no longer look the same). NOT TESTED IN GAME.",
-    } },
-    { version = "1.8.6", date = "2026-11-28", by = "Azr", itemsPt = {
-        "Preços mais fáceis de ler: o número com a moeda do jogo, então 42 de prata não parece mais \"4200\" (Lista de desejos).",
-        "Nada sem volta acontece sem querer: apagar uma luta, /trm wipe e trocar um plano de talentos agora perguntam antes.",
-        "Troque o idioma de onde estiver: a pílula EN/PT, /trm lang, ou Opções > Geral.",
-        "Equipamento de Espírito: o clique direito só esconde o item (a estrela fica no botão dela), e a linha da pontuação mostra os pesos que você usa de verdade, com \"seus pesos\" quando você mudou algum.",
-        "O Início cabe na página: o cartão do Krol'dok começa recolhido até você usar uma peça, e os Primeiros passos voltam a aparecer. \"Farmando\" só fica enquanto o alvo é o chefe que dropa o item. O botão da Calculadora liga a janela quando ela estava desligada. NÃO TESTADA NO JOGO.",
-    }, items = {
-        "Prices are easier to read: the number with the game's own coin, so 42 silver no longer reads like \"4200\" (Wishlist).",
-        "Nothing you can't undo happens by accident: deleting a pull, /trm wipe and replacing a talent plan now ask first.",
-        "Change the language wherever you are: the EN/PT pill, /trm lang, or Options > General.",
-        "Spirit Gear: right-click hides an item and nothing else (the star stays on its own button), and the score line shows the weights you really use, with \"your weights\" when you changed them.",
-        "Home fits the page: the Krol'dok card starts folded until you wear a piece, so First steps shows again. \"Farming\" only stays on while your target is the boss that drops that item. The Calculator's button turns the window back on when it was off. NOT TESTED IN GAME.",
-    } },
-    { version = "1.8.5", date = "2026-11-28", by = "Azr", items = {
-        "Character window side tab: it now finds the column of mode tabs on its own and sits under the last one, with the same parent, strata and level, so it isn't drawn under them. A second tab under it opens Spirit Watch (auction house) when that add-on is loaded. /trc tabcheck prints where the tabs are. NOT TESTED IN GAME yet.",
-    } },
-    { version = "1.8.4", date = "2026-11-28", by = "Azr", items = {
-        "Item tooltips say what the Regen / Fury / Protection percents were measured against (\"Compared with: Aegis of the Scarlet Commander (off hand)\"): a one-hander is put against the weaker of your two hands, which can be your shield. When the swap costs armor, a red line says how much (Regen and Fury don't count armor). Double-checked.",
-    } },
-    { version = "1.8.3", date = "2026-11-28", by = "Azr", items = {
-        "Wishlist: items the game hadn't sent yet no longer stay as \"item 12345\" with a \"?\": the icon shows at once and the page redraws with the name as soon as the item arrives (the dungeon loot lines too).",
-        "Dungeons: Trash Drops, Recipes & Patterns and loot chests get DungeonJournal's own icons (no more yellow dots) and say what they are instead of a solo grade; bosses without a portrait get a skull.",
-        "Dungeons: boss levels now come from DungeonJournal (Library: Houndmaster Loksey 34...), so \"Level ?\" is gone where it knows them and the solo estimate uses the real level.",
-        "Dungeons: Blueprints (and Plans / Pattern / Formula... by name) go in the folded Recipes section, not the loot table; loot lines no longer overlap.",
-    } },
-    { version = "1.8.2", date = "2026-11-28", by = "Azr", items = {
-        "A Troll Regen tab with the troll icon on the character window (C), in the column of round tabs at its right, made from the game's own side-tab template; click opens the Companion, hover shows your regen now. It goes under the last tab of the column, never moves in combat, and Options -> Display turns it off.",
-    } },
-    { version = "1.8.1", date = "2026-11-28", by = "Azr", items = {
-        "Double-checked: crafting now counts neutral recipe vendors (Booty Bay, Gadgetzan...: Map works for them), quest recipes, your profession skill as this client lists it, and says \"learn the recipe\" when you have the skill but not the recipe. Dungeons: recipes only OneForAll knows go in the folded Recipes section too. Easy upgrades: the numbers move to the row's edge when there is no Map button; +0 reads \"at your level\". Old auction house texts updated.",
-    } },
-    { version = "1.8.0", date = "2026-11-28", by = "Azr", items = {
-        "The auction house is all in Spirit Watch now: the Auction House tab, its options page, the Spirit Scan button, the floating window's coin, the Home card and the tooltip's auction price leave Troll Regen Companion. Your scans, price history and auction settings move to Spirit Watch by themselves the first time it loads. /trm ah and /trm ahscan open Spirit Watch.",
-        "Troll Regen Companion keeps the base: regen, Spirit / HP5 score, gear, BiS, Easy upgrades, crafting, dungeons, talents and the wishlist (Spirit Watch still sends its for-sale and cheap alerts there).",
-    } },
-    { version = "1.7.0", date = "2026-11-28", by = "Azr", items = {
-        "Crafting: every recipe of the game read live from OneForAll (what it makes, profession, skill, where the recipe comes from). Easy upgrades gets a Crafted group - crafted Spirit / HP5 upgrades for you, with your skill, the recipe's vendor or drop, and Map to mark the vendor.",
-        "Easy upgrades: a level range button (up to +0, +2, +5 or +10 levels above you) and an icon on every group.",
-        "Dungeons: recipes leave the loot table for a Recipes section of their own, folded behind its [+]. Each recipe shows its icon, the item it makes, the profession and skill, and +score when that item beats what you wear.",
-    } },
-    { version = "1.6.1", date = "2026-11-28", by = "Azr", items = {
-        "Auction house upgrades move to Spirit Watch, its own add-on: with it on, the Auction House tab, the floating window's coin, the Home card and /trm ah open Spirit Watch - upgrades as cards, who sells each one, how long they have had it, what it cost them, and an offer ready to whisper. The scan and the Spirit / HP5 scores stay here.",
-        "The Spirit Scan button no longer sits on Auctionator's tabs: with Spirit Watch it is replaced by a round icon in the auction house title bar; without it, it moves to the title bar, next to the close button.",
-    } },
-    { version = "1.6.0", date = "2026-11-28", by = "Azr", items = {
-        "Portuguese everywhere: with PT on, every tab, button, tooltip, the floating window, search, options and prints are in Brazilian Portuguese with accents and no abbreviations (about 900 texts). Item, boss, zone, talent and addon names stay as the game shows them.",
-        "Sidebar grouped by what it does - Regen (Home, Pulls, Buffs), Gear (Spirit Gear, BiS, Easy upgrades, Wishlist, Auction House, Calculator), Dungeons & talents, Help (Commands, Changelog) - with a new Settings entry at the end that opens the options.",
-        "Appearance (the theme picker) left Home: it lives in Settings, with the fonts. Target farm moves up.",
-        "Fewer colours: the dozen near-identical greens, reds, golds and greys fold into one each - green good, red bad, gold labels, a dim shade for secondary text - so the information stands out.",
-        "More room: the window's content sits further from the frame, the corner ornaments are smaller and sit on the frame, the pane flourishes sit above the edge; Home's Optimize box no longer has its buttons under the emblem.",
-    } },
-    { version = "1.5.9", date = "2026-11-28", by = "Azr", items = {
-        "Five full design concepts (Appearance on Home or Options; new art, needs a full game restart once), each with its own ornaments, surface texture, title font and vivid palette: Gold & Wine (filigree, wood and leather), Troll (bone tusks with voodoo marks, jungle wood, purple and orange, Morpheus titles), Horde (iron brackets with spikes and bronze rivets, iron plate, blood red, Skurri titles), Alliance (gold filigree with sapphires, white stone and marble, royal blue) and Pirate (rope and brass, an anchor, ship planks, sea green and crimson, Morpheus titles). Iron & Parchment stays as the plain option.",
-        "Rare blue and epic purple item names are a lighter shade of their colour on dark backgrounds, so they read clearly (they still turn dark on parchment).",
-    } },
-    { version = "1.5.8", date = "2026-11-28", by = "Azr", items = {
-        "Dungeons, after OneForAll's and DungeonJournal's journals: each dungeon's icon and each boss's portrait sit in a round gold ring; bosses are numbered (1. Houndmaster Loksey) with their level under the name; shorter lines (tips only when there are some).",
-        "Dungeons: the boss header has a big ringed portrait with a level badge, the name in gold, Set as farm target as the red main action, and a gold rule; the boss page scrolls with a slim gold bar (no grey arrows); each drop of the loot table stays on one line.",
-        "Fixed: the note at the foot of Dungeons ran into the list's count - it is gone (the grade already says \"estimate\" and the loot names its sources).",
-        "Gold & Wine: a switch that is on no longer turns red - it keeps its brown tile with a gold edge and gold letters; wine red is kept for each screen's main action (Set as farm target, Shopping list, Open the calculator).",
-    } },
-    { version = "1.5.7", date = "2026-11-28", by = "Azr", items = {
-        "Dungeons: the boss page is an accordion - each part (What you need, Why this grade, The boss, How players beat it, Spirit / HP5 loot, Loot table, Your tries, Watch) has its own icon, a count and a [+]/[-] to fold it; what you fold stays folded. The long parts (why, tips, tries, videos) start folded.",
-        "Dungeons: every dungeon in the list shows its own icon (from DungeonJournal); Spirit / HP5 loot lines show the item icon; shorter texts.",
-        "Gold & Wine buttons in relief: warmer brown, a crisper bronze edge, a gold-lit top line and a shadowed bottom one; brighter letters.",
-        "Home: the Target farm box has room so its lines never touch the buttons; the version number sits clear of the gold corner.",
-    } },
-    { version = "1.5.6", date = "2026-11-28", by = "Azr", items = {
-        "Contrast checked against the new brown backgrounds: 88 fixed text colours that read below 4.5:1 (greys like 888888 / 77736a, reds like d06050 / ff6060, the dark green of \"measured\") are brighter now; separators stay softer at 3:1. On parchment they still turn into dark inks.",
-        "More air between lines: wrapped text has 2 px between lines, the Dungeons boss page leaves 5 px between lines and more room under each heading (headings in the theme's gold), Spirit Gear's notes, BiS's swap lines and Home's \"What your fights say\" cards are spaced out, and those cards no longer cut their second line.",
-    } },
-    { version = "1.5.5", date = "2026-11-28", by = "Azr", items = {
-        "Gold & Wine depth (new art, needs a full game restart once): wood grain on the window frame, a soft leather mottle on window bodies, panes, sidebar tabs, list rows and buttons, and edges that darken inward on windows and panes - no flat colour left.",
-    } },
-    { version = "1.5.4", date = "2026-11-28", by = "Azr", items = {
-        "Gold & Wine recoloured to warm wood and leather browns, measured from the reference: a thick wood frame lit along the top, warm brown tiles and panes instead of black, gold kept for the corner ornaments, the thin inner line and the titles.",
-    } },
-    { version = "1.5.3", date = "2026-11-28", by = "Azr", items = {
-        "Gold & Wine details (new art, needs a full game restart once): gilded corner brackets on the window's four corners, a gold flourish centred on top of the bigger panes, and the sidebar icons cut round inside a metal ring - gold on the open tab, silver on the others.",
-        "Gold & Wine: the scenery shows faintly at the foot of the sidebar, fading out toward the tabs.",
-    } },
-    { version = "1.5.2", date = "2026-11-28", by = "Azr", items = {
-        "Gold & Wine retuned from colours measured on the reference windows: warm near-black body, tab tiles darker than the window with grey-bronze edges, the open tab black-red with a gold edge and gold letters, buttons with light beige letters, and \"on\" buttons in deep lacquer red (darker at the top) with peach-gold letters.",
-        "Gold & Wine: content panes are a lighter warm brown so the dark rows stand out on them; fields and edges use the measured metal tones.",
-    } },
-    { version = "1.5.1", date = "2026-11-28", by = "Azr", items = {
-        "New default look, Gold & Wine: warm black windows with a gold frame and a fine gilded line inside, light from the top fading to black.",
-        "Gold & Wine: the sidebar tabs are dark tiles with the icon in a gold frame; the open tab gets a gold edge, a warm glow and gold letters.",
-        "Gold & Wine: buttons are bevelled tiles with gold letters and a lit top; a switch that is on turns wine red with a gold edge. The close button is a small wine-red square.",
-        "Gold & Wine: list rows are lit from the top with bronze edges. Turned on once for everyone; Appearance on Home or Options can switch back to any other theme.",
-    } },
-    { version = "1.5.0", date = "2026-11-28", by = "Azr", items = {
-        "New look for every button: pills with fully round ends, so switches and filters read as chips; the sheen stays inside the round ends.",
-        "The \"Show:\" label of the Cloth / Leather / Mail / Plate switches is gold like Sort: and Filter:.",
-    } },
-    { version = "1.4.9", date = "2026-11-28", by = "Azr", items = {
-        "Spirit Gear: the three filter rows line up in one column - Sort:, Filter: and Show: - so they read as a set.",
-        "Lines cut with \"...\" can be read whole: mouse over them (Home's Krol'dok box and its footer, the \"What your fights say\" note, the Auction House scan line).",
-    } },
-    { version = "1.4.8", date = "2026-11-28", by = "Azr", items = {
-        "More contrast: secondary text is brighter and warmer instead of the game's grey, and row outlines stand out a bit more, in every theme.",
-        "More room: lists have more space between rows, and wrapped text has a little air between lines.",
-        "Dungeons: the boss's name and dungeon line get the whole width (Set as farm target and Loot table moved under them), and a long recipe list shows 6 with \"+N more\" (all of them are in the Loot table window).",
-        "Lists: Shift + mouse wheel scrolls a whole page.",
-    } },
-    { version = "1.4.7", date = "2026-11-28", by = "Azr", items = {
-        "Fixed broken text: Home's \"What your fights say\" note no longer sits on the [-] button; Buffs & Food names stay on one line; the boss header in Dungeons keeps the dungeon line clear of the buttons and the grade on one line; BiS's \"The set, slot by slot\" no longer touches the regen lines.",
-    } },
-    { version = "1.4.6", date = "2026-11-28", by = "Azr", items = {
-        "Fixed: Spirit Gear's Cloth / Leather / Mail / Plate switches ran past the window's edge. They have their own line now, under the filters.",
-    } },
-    { version = "1.4.5", date = "2026-11-28", by = "Azr", items = {
-        "Dungeons: every dungeon DungeonJournal knows is now in the list (Gnomeregan, Scarlet Monastery, Uldaman, Stratholme, Dire Maul, Blackrock and more), each boss with its portrait, loot table and OneForAll drop chances. Their bosses have no level there yet, so they show level ? and no solo estimate.",
-    } },
-    { version = "1.4.4", date = "2026-11-27", by = "Azr", items = {
-        "Dungeons: bosses show their portraits (DungeonJournal's), in the boss list and next to the boss's name.",
-        "Dungeons: new Loot table button on each boss: a window with every drop, its real item icon in its quality colour, slot, drop chance and +score when it is an upgrade. Mouse over for the tooltip, shift-click to link, star for the wishlist. The loot lines in the boss page show the icons too.",
-        "Fixed: drop chances missing. OneForAll's chances are now matched by boss name loosely (case, punctuation, a leading \"The\"), and found even when the dungeon is named differently.",
-    } },
-    { version = "1.4.3", date = "2026-11-27", by = "Azr", items = {
-        "Cheap alerts: the item is added by itself to an Auctionator shopping list called \"Troll Regen - Cheap\" (exact name), and the alert says so. The list is kept apart from the cart's \"Troll Regen Companion\" list.",
-    } },
-    { version = "1.4.2", date = "2026-11-27", by = "Azr", items = {
-        "Dungeons: every boss of every dungeon now shows its whole loot table, each drop with its chance, its slot and type, and +score when it is an upgrade for you; recipes listed below. Mouse over for the tooltip, shift-click to link.",
-        "The drops come from DungeonJournal (Exehn) and the chances from OneForAll (Smoergi), read live when those add-ons are installed (either one is enough).",
-    } },
-    { version = "1.4.1", date = "2026-11-27", by = "Azr", items = {
-        "Auction House: real prices from Auctionator. Every Auctionator search (Shopping list too) now updates the items on our list by their exact name, suffix included; an item the search no longer finds is taken off as sold. The full auction list can be minutes old and still hold auctions already bought, the search is what is really there.",
-        "Auction House: with no newer search this session, Auctionator's price from today replaces a scan of ours from an earlier day.",
-    } },
-    { version = "1.4.0", date = "2026-11-27", by = "Azr", items = {
-        "New look, after GuildOS's Salao: windows, cards, buttons, rows and fields have truly round corners (the add-on's own art, no more tooltip borders), windows sit on a soft shadow inside a metal frame, and the parchment cards have grain, a shadow and a darker edge like a sheet of paper.",
-        "New fonts: titles in Cinzel, text in Alegreya Sans (both free fonts, SIL Open Font License). Options -> Appearance -> Use the game's font switches back. Close and reopen the game once so the new fonts load.",
-        "Spacing: one scale for paddings, gaps and row heights (Skin.SP); joined buttons now keep a small gap so each keeps its round corners.",
-    } },
-    { version = "1.3.7", date = "2026-11-27", by = "Azr", items = {
-        "Auction House: prices follow Auctionator. When Auctionator's scan or a search sees an item after our last scan, its price shows (tagged \"Auctionator price\"), so a sold item shows what the next copy costs.",
-        "Cheap alerts: Ankh of Life, Lifestone and the items of your BiS set pop up an alert when one is for sale far under its usual price (the same rule as DEAL).",
-        "Auction House: the weapons sit in two rows (Main Hand, Off Hand, Shield, Ranged) so names and prices fit; Cloth / Leather / Mail / Plate moved to the top row so they stay inside the window; the Sort buttons now sort Deals too.",
-        "Off Hand and Shield compare with what is in your off hand (or your two-hander), in the Auction House and Easy upgrades: no more every-shield-is-an-upgrade with a two-hander on.",
-        "BiS Set: the 3D character is dressed only when the set changes (it reloaded every refresh and came out half drawn), with the weapons in their own hands.",
-        "BiS Set: right-click on a line undoes a swap without adding the item to the wishlist.",
-        "Dungeons: mouse over a loot item to see its tooltip (shift-click links it). The loot list shows only upgrades over what you wear, of the types switched on.",
-        "Dungeons: boss kills in a group are no longer logged as solos.",
-        "Talents: the three trees get their real width, and the build description has room for three lines.",
-        "Calculator: armor that can't be weighed yet says so, instead of showing +0.00.",
-        "Fixed: an error every 20 seconds after switching EN/PT or the theme with the Companion closed.",
-        "Portuguese: one-word translations no longer change parts of longer words or names; the loading note in the Auction House is translated.",
-        "Off Warriors the item scanner stays idle too.",
-    } },
-    { version = "1.3.6", date = "2026-11-27", by = "Azr", items = {
-        "The Companion comes on top when you open it or click it (another addon's window, like GuildOS's \"Since your last login\", could sit over it).",
-        "BiS Set: the set buttons are wider, so \"Combat regen\" is no longer cut.",
-        "Fixed: Spirit Scan closed the Companion when the Auction House tab was already open.",
-    } },
-    { version = "1.3.5", date = "2026-11-27", by = "Azr", items = {
-        "Spirit Scan button on the auction house window now runs the scan too (it only opened the tab before). Shift-click: scan anyway.",
-    } },
-    { version = "1.3.4", date = "2026-11-27", by = "Azr", items = {
-        "Auction House: Shopping list button makes an Auctionator shopping list with the checked upgrades (shown only when Auctionator is installed).",
-    } },
-    { version = "1.3.3", date = "2026-11-27", by = "Azr", items = {
-        "Auction House: Off Hand is weapons only now, and Shield has its own button (shields were mixed in with the weapons).",
-    } },
-    { version = "1.3.2", date = "2026-11-27", by = "Azr", items = {
-        "BiS Set: Level 60 while on Current gear switches to Combat regen, so the level 60 set shows. The button only lights up when a set is being built.",
-    } },
-    { version = "1.3.1", date = "2026-11-27", by = "Azr", items = {
-        "BiS Set: new Level 60 button plans the level 60 set from the items you've scanned (plate, no mail or leather), before you get there. Off: items up to your level, as before.",
-        "The level 60 plan's regen uses the level 60 formula, without the calibration from your current level.",
-    } },
-    { version = "1.3.0", date = "2026-11-27", by = "Azr", items = {
-        "Portuguese across the Companion's tabs (buttons, titles, lists); switching EN/PT redraws the Companion. Item, boss and talent names stay as in the game.",
-        "Home: fold any box with the [-] next to its title (regen, Appearance, Target farm, Krol'dok, Optimize, What your fights say); what's below moves up.",
-        "Krol'dok heal on block measured: with 4+ pieces on, your real proc heals in fights replace the unknown chance.",
-        "Your own heals (item and set procs) are recorded per fight.",
-    } },
-    { version = "1.2.1", date = "2026-11-27", by = "Azr", items = {
-        "New Worth swapping? window: drag the new item in and your item in that slot fills in by itself; a big YOU GAIN / YOU LOSE in hp/s.",
-        "Or type the numbers: Spirit, Strength, Stamina, Agility and HP5 for each item (Agility counts as 2 armor a point; Strength shows in the score line).",
-        "Open it with /trc calc, the coin button on the regen window, or the Calculator tab (which now lists your last comparisons).",
-        "Options -> Display: turn the calculator window on or off.",
-        "Fixed: the Auction House shopping total was squeezed into a corner.",
-        "Easy upgrades has its own tab (under Dungeons, or /trc upgrades): it no longer covers the dungeon lists.",
-        "Map: always tells you where the quest giver is, and marks it even when Questie hasn't finished loading.",
-    } },
-    { version = "1.2.0", date = "2026-11-27", by = "Azr", items = {
-        "Calculator tab: is it worth swapping? Your item vs the new one (shift-click or type Spirit, HP5, Stamina, armor): UPGRADE or not in hp/s, with a list of your last comparisons.",
-        "Auction House: check the slots you'd buy and see the total cost, items, score and Spirit (prices from your last scan).",
-        "Show Cloth / Leather / Mail / Plate in any mix: switches in Spirit Gear, Auction House and Easy upgrades (one setting for all).",
-        "Regen calibrated at your level: your real resting ticks correct the formula (it is measured at 60).",
-        "Faster: item stats are read once and kept; light mode is on by default (1 refresh/s out of combat, 4/s in combat); old saved data is cleaned by itself once a week.",
-        "Language follows your game client the first time; tab names and the header follow the EN/PT switch.",
-        "First time you open the Companion: three short steps to get started.",
-    } },
-    { version = "1.1.1", date = "2026-11-27", by = "Azr", items = {
-        "Fixed: Home was half empty (Krol'dok card, Optimize, suggestions and Target farm didn't fill in).",
-        "Fixed: Easy upgrades suggested items you already have; rings and trinkets now compare with the weaker of your two.",
-        "Fixed: Easy upgrades boss drops never showed.",
-        "Map now sets the game's waypoint (map pin and arrow): on the quest giver, or on the dungeon entrance when the quest starts inside.",
-        "Easy upgrades only shows quests your race and class can take.",
-        "Wishlist: the Farming label sits next to its button.",
-        "Under the hood: the Companion's code is split into one file per tab.",
-    } },
-    { version = "1.1.0", date = "2026-11-27", by = "Azr", items = {
-        "New look, \"Iron & Parchment\": rounded windows, corner details, gradients, a faint WoW Forever scene and a new emblem.",
-        "Five colour themes (Appearance on Home and in Options), switched at once without /reload.",
-        "/trc opens the Companion on Home: the live regen panel, Optimize add-on, Appearance and \"What your fights say\".",
-        "Search box for the whole add-on; A- / A+ text size.",
-        "Pulls: each fight, by enemy or by zone, with a filter.",
-        "Dungeons: tips show at once; every known boss you fight is logged with your real numbers; Easy upgrades (quest rewards and boss drops).",
-        "Talents tab: your real WoW Forever trees, sourced builds (KallTorak, Ahlaundoh, Kungen's armory), Fury or Prot? and My build planner.",
-        "Item tooltips: Tank / Regen vs what you wear (your weights), armor type warning, the quest that rewards an item (Questie).",
-        "Worth it?: Spirit, armor, Defense, set bonuses and procs in health per second, from the damage you take in your fights.",
-        "Krol'dok set or more Spirit? card on Home.",
-        "Wishlist: grouped by slot, right-click to star, Map and Wowhead for quest items.",
-        "Wishlist alerts: on screen with a sound when an item drops, is up for a roll, goes to someone else, is on the auction house or reaches your bags.",
-        "Commands and Changelog tabs.",
-        "Made by Azr, inspired by KallTorak.",
-    } },
-    { version = "1.0.0", date = "2026-11", items = {
-        "First version: floating regen window, pull log, Spirit buffs and food, Spirit gear, best-in-slot set, auction house upgrades, dungeons and wishlist.",
-    } },
+    { version = "2.6", range = "2.6.0", date = "2026-12-05", by = "Azr",
+        title = "A Home that tells you what to aim for, a Quality of life window, a trinket menu, a minimap button bag and much less memory",
+        titlePt = "Um Início que diz o que buscar, uma janela de Qualidade de vida, um menu de berloques, uma bolsa de botões do minimapa e bem menos memória",
+        sections = {
+            { key = "regen", name = "Regen", namePt = "Regen", items = {
+                "Home: \"Your goal to solo\" says in plain sentences what your farm target, the bosses near your level and the guide's goal need from you (hp/s, Spirit or HP5), with a button to go get it.",
+                "Home: \"Swap these items\" lists the few upgrades that make the biggest difference right now, with where to get them.",
+                "Home scrolls when it doesn't fit, so no box is hidden. The Krol'dok card moved to the new Tips & analysis tab.",
+            }, itemsPt = {
+                "Início: \"Sua meta para solar\" diz em frases o que o seu alvo de farm, os chefes do seu nível e a meta do guia pedem de você (hp/s, Espírito ou HP5), com um botão para ir buscar.",
+                "Início: \"Troque estes itens\" mostra as poucas trocas que mais fazem diferença agora, com onde conseguir cada uma.",
+                "O Início rola quando não cabe, então nenhum quadro some. O cartão do Krol'dok foi para a nova aba Dicas e análises.",
+            } },
+            { key = "qol", name = "Quality of life", namePt = "Qualidade de vida", items = {
+                "New Quality of life window (/trc qol) with every comfort option in one place: skip loot warnings and cinematics, block duels or strangers' invites, accept friends' invites, resurrections and summons, max camera zoom, hide zone text and alerts, a loot feed, chat comforts and a volume slider.",
+                "Trinket menu: a bar with both trinkets and their cooldowns; hover for every trinket in your bags and click to swap (queued until combat ends). Ready alert, optional rotation and key bindings.",
+                "Minimap button bag: one button gathers the other add-ons' minimap buttons into a tidy grid (/trc mmb, release puts them back).",
+                "Fast delete fills in the confirmation word for you; you still click Accept.",
+            }, itemsPt = {
+                "Nova janela de Qualidade de vida (/trc qol) com todo conforto num lugar só: pular avisos de saque e cinemáticas, bloquear duelos ou convites de estranhos, aceitar convites de amigos, ressurreições e invocações, zoom máximo da câmera, esconder o nome da zona e os alertas, um feed de saque, confortos no chat e um controle de volume.",
+                "Menu de berloques: uma barra com os dois berloques e o tempo de recarga; passe o mouse para ver todos os berloques da bolsa e clique para trocar (na fila até o combate acabar). Aviso de pronto, rotação opcional e teclas de atalho.",
+                "Bolsa de botões do minimapa: um botão junta os botões dos outros addons numa grade arrumada (/trc mmb; release devolve todos).",
+                "Apagar rápido preenche a palavra de confirmação para você; o clique em Aceitar continua seu.",
+            } },
+            { key = "gear", name = "Gear", namePt = "Equipamento", items = {
+                "Gear finder, BiS Set and Easy upgrades: click a column header (Item / Level / Source / Score) to sort; an arrow shows the order.",
+                "A larger warrior tank item list feeds BiS Set, Gear finder and Easy upgrades, including warrior-only items such as Diamond Flask.",
+                "BiS Set: counts the set bonuses of the planned set (for example \"Heroism 5/8\") and adds their flat bonuses to the totals.",
+                "Easy upgrades is grouped by slot, and the gear rows are cleaner: no source lists, only a small pre-BiS rank tag.",
+                "Mail is allowed again in the tank sets (for example Savage Gladiator Chain).",
+            }, itemsPt = {
+                "Achar equipamento, Melhor conjunto e Melhorias fáceis: clique no título de uma coluna (Item / Nível / Origem / Pontuação) para ordenar; uma seta mostra a ordem.",
+                "Uma lista maior de itens de tanque de guerreiro alimenta o Melhor conjunto, o Achar equipamento e as Melhorias fáceis, incluindo itens só de guerreiro como o Diamond Flask.",
+                "Melhor conjunto: conta os bônus de conjunto do plano (por exemplo \"Heroism 5/8\") e soma os bônus fixos deles aos totais.",
+                "Melhorias fáceis agrupadas por espaço, e as linhas de equipamento mais limpas: sem listas de origem, só uma pequena marca de nota pré-BiS.",
+                "Malha volta a valer nos conjuntos de tanque (por exemplo Savage Gladiator Chain).",
+            } },
+            { key = "dungeons", name = "Dungeons and farm", namePt = "Masmorras e farm", items = {
+                "Regen to solo it shows the numbers only (level, Spirit, regen), with no names or links.",
+            }, itemsPt = {
+                "Regen para solar mostra só os números (nível, Espírito, regen), sem nomes nem links.",
+            } },
+            { key = "interface", name = "Interface", namePt = "Interface", items = {
+                "New \"How it works\" guide window (the \"?\" button or /trc guide) explains every tab and feature.",
+                "Every tab has real icons on its section titles: the boss portrait for your farm target, a real Krol'dok piece, the farmed item itself.",
+                "Dungeons: a light gold highlight marks your farm target.",
+                "The changelog is grouped by module now, one entry per version.",
+                "The add-on's visible name is now \"Troll Warrior Companion\".",
+                "New Tips & analysis tab: the Krol'dok set against more Spirit, and what 100 armor, 10 Defense and 10 Spirit are worth to you.",
+                "Much less memory: each tab is built the first time you open it, shared pieces are reused and the caches have limits. /trc mem shows where the memory goes.",
+            }, itemsPt = {
+                "Nova janela de guia \"Como funciona\" (botão \"?\" ou /trc guide) explica cada aba e cada recurso.",
+                "Cada aba tem ícones reais nos títulos das seções: o retrato do chefe no alvo de farm, uma peça real do Krol'dok, o próprio item farmado.",
+                "Masmorras: um leve destaque dourado marca o seu alvo de farm.",
+                "As novidades agora ficam agrupadas por módulo, uma entrada por versão.",
+                "O nome visível do addon agora é \"Troll Warrior Companion\".",
+                "Nova aba Dicas e análises: o conjunto de Krol'dok contra mais Espírito, e quanto valem para você 100 de armadura, 10 de Defesa e 10 de Espírito.",
+                "Bem menos memória: cada aba só é montada quando você a abre, as peças repetidas são reaproveitadas e os caches têm limite. /trc mem mostra onde está a memória.",
+            } },
+        },
+    },
+    { version = "2.5", range = "2.5.0 - 2.5.6", date = "2026-12-05", by = "Azr",
+        title = "New layout across the whole add-on, the Krol'dok heal in the math and a gear swap line in chat",
+        titlePt = "Layout novo em todo o addon, a cura do Krol'dok na conta e uma linha de troca de equipamento no chat",
+        sections = {
+            { key = "regen", name = "Regen", namePt = "Regen", items = {
+                "Krol'dok set heal in the math: in fights with 4+ pieces the add-on counts the heals landing on you and estimates each one (doubled in a Stronghold). It feeds the \"Krol'dok set or more Spirit?\" verdict and the pieces' tooltip. Older fights have no heal count.",
+                "Pulls: the detail shows blocks, Krol'dok heals (how many, how much, per second) and how many pieces you wore. The records became a list with their icons, and today's totals sit in the header.",
+                "Home, Getting started: what is left comes first, with one highlighted Open button on the next step; finished steps look quieter.",
+                "Spirit / HP5 tooltip and Krol'dok card: only the goal and your own numbers.",
+            }, itemsPt = {
+                "Cura do conjunto de Krol'dok na conta: nas lutas com 4 peças ou mais, o addon conta as curas que caem em você e estima o valor de cada uma (dobrado em Stronghold). Isso entra no veredito \"Krol'dok ou mais Espírito?\" e na dica das peças. Lutas antigas não têm as curas contadas.",
+                "Lutas: o detalhe mostra os bloqueios, as curas do Krol'dok (quantas, quanto e por segundo) e quantas peças você usava. Os recordes viraram uma lista com ícones, e os totais de hoje ficam no cabeçalho.",
+                "Início, Primeiros passos: o que falta vem primeiro, com um botão Abrir em destaque no próximo passo; os passos feitos ficam mais discretos.",
+                "Dica de Espírito / HP5 e card de Krol'dok: só a meta e os seus números.",
+            } },
+            { key = "gear", name = "Gear", namePt = "Equipamento", items = {
+                "Gear finder: new Pre-BiS view with a box for each slot, less-used filters in a Filters menu and Item / Level / Source / Score columns.",
+                "Easy upgrades shows the next pre-BiS option for each missing slot.",
+            }, itemsPt = {
+                "Achar equipamento: nova visão Pré-BiS com um quadro para cada espaço, filtros menos usados num menu Filtros e colunas Item / Nível / Origem / Pontuação.",
+                "Melhorias fáceis mostra a próxima opção pré-BiS de cada espaço que falta.",
+            } },
+            { key = "dungeons", name = "Dungeons and farm", namePt = "Masmorras e farm", items = {
+                "Clicking an item in a boss's loot makes it your farm target.",
+            }, itemsPt = {
+                "Clicar num item do saque de um chefe o coloca como alvo de farm.",
+            } },
+            { key = "qol", name = "Quality of life", namePt = "Qualidade de vida", items = {
+                "Gear swap line in chat: change a piece (or the whole set) and see what changed in Spirit, HP5, Stamina, Strength, Agility, armor and regen. On / off in Options, Quality of life.",
+                "The add-on remembers the last tab, the chosen dungeon and boss and your Pulls and Calculator preferences.",
+            }, itemsPt = {
+                "Linha de troca de equipamento no chat: troque uma peça (ou o conjunto todo) e veja o que mudou em Espírito, HP5, Vigor, Força, Agilidade, armadura e regen. Liga e desliga em Opções, Qualidade de vida.",
+                "O addon lembra a última aba, a masmorra e o chefe escolhidos e as suas preferências de Lutas e Calculadora.",
+            } },
+            { key = "interface", name = "Interface", namePt = "Interface", items = {
+                "New layout everywhere: the same header on every tab, grouped toolbars, titled boxes, aligned columns and a clear message when a list is empty.",
+                "Search: Enter opens the result. Buffs and Options scroll when they do not fit.",
+            }, itemsPt = {
+                "Layout novo em tudo: o mesmo cabeçalho em todas as abas, barras de ferramentas agrupadas, quadros com título, colunas alinhadas e um aviso claro quando uma lista está vazia.",
+                "Busca: Enter abre o resultado. Buffs e Opções passam a ter rolagem quando não cabem.",
+            } },
+        },
+    },
+    { version = "2.4", range = "2.4.0 - 2.4.3", date = "2026-12-05", by = "Azr",
+        title = "Built-in quality of life, Tier 0 / 0.5 inside the gear tabs, a pre-BiS list and a live Wishlist",
+        titlePt = "Qualidade de vida própria, Tier 0 / 0.5 dentro das abas de equipamento, uma lista pré-BiS e uma Lista de desejos dinâmica",
+        sections = {
+            { key = "regen", name = "Regen", namePt = "Regen", items = {
+                "The \"Krol'dok set or more Spirit?\" card works: damage taken is measured from the game's damage meter, together with the blocks. The Spirit line shows the HP5 too.",
+                "Buffs: under Spirit and HP5 there is a goal (green when reached), 25% of max HP per minute in combat; hover for the math. Three big numbers on top.",
+                "Pulls: grouped controls and the details in blocks.",
+            }, itemsPt = {
+                "O card \"Conjunto de Krol'dok ou mais Espírito?\" funciona: o dano recebido é medido pelo medidor do jogo, junto com os bloqueios. A linha de Espírito mostra também o HP5.",
+                "Buffs: abaixo de Espírito e HP5 aparece a meta (verde quando alcançada), 25% da vida máxima por minuto em combate; passe o mouse para ver a conta. Três números grandes no topo.",
+                "Lutas: controles agrupados e detalhes em blocos.",
+            } },
+            { key = "gear", name = "Gear", namePt = "Equipamento", items = {
+                "Tier 0 / 0.5 has no tab of its own: the pieces show in Gear finder (a tag in the list and a view with the 3 sets and the quest chain) and in BiS Set (an x/8 progress per set).",
+                "Pre-BiS list for Protection warriors: 66 items ranked BiS, Great, Good or Option join the tank sets in BiS Set, show tagged and show their rank in item tooltips. The other faction's reputation items are left out.",
+                "Wishlist updates by itself when you loot or equip, with an \"x of y obtained\" bar, foldable groups and a Farm / Stop button on each item.",
+                "Gear finder and BiS Set re-laid out: grouped controls, buttons sized to their text and more list rows.",
+            }, itemsPt = {
+                "Tier 0 / 0.5 sem aba própria: as peças aparecem no Achar equipamento (marca na lista e uma visão com os 3 conjuntos e a corrente de missões) e no Melhor conjunto (progresso x/8 de cada conjunto).",
+                "Lista pré-BiS de guerreiro Proteção: 66 itens com nota BiS, Great, Good ou Option entram nos conjuntos de tanque do Melhor conjunto, aparecem marcados e mostram a nota na dica do item. Itens de reputação da outra facção ficam de fora.",
+                "Lista de desejos atualiza sozinha quando você saqueia ou equipa, com barra \"x de y obtidos\", grupos que dobram e botão Farmar / Parar em cada item.",
+                "Achar equipamento e Melhor conjunto com layout novo: controles agrupados, botões do tamanho do texto e mais linhas na lista.",
+            } },
+            { key = "qol", name = "Quality of life", namePt = "Qualidade de vida", items = {
+                "Built-in quality of life with its own Options page (each item can be turned off): auto repair and grey selling at vendors, quick loot, low durability warning, auto accept and turn in quests, vendor price in tooltips, bags-full warning and minimap coordinates.",
+                "XP bar: rested XP, XP/h and time to level. Target farm: gold/h and free bag space.",
+            }, itemsPt = {
+                "Qualidade de vida própria, com página nas Opções (cada item liga e desliga): reparo e venda de cinza no vendedor, loot rápido, aviso de durabilidade, aceitar e entregar missões sozinho, preço de venda na dica, aviso de bolsas cheias e coordenadas no minimapa.",
+                "Barra de XP: XP descansado, XP/h e tempo até o nível. Alvo de farm: ouro/h e espaço livre nas bolsas.",
+            } },
+        },
+    },
+    { version = "2.3", range = "2.3.0 - 2.3.2", date = "2026-12-04", by = "Azr",
+        title = "A Tier 0 / 0.5 tab, quests ready on the XP bar, no raid loot and a review of every tab",
+        titlePt = "Uma aba de Tier 0 / 0.5, missões prontas na barra de XP, nada de loot de raide e uma revisão de todas as abas",
+        sections = {
+            { key = "gear", name = "Gear", namePt = "Equipamento", items = {
+                "New Tier 0 / 0.5 tab: Tier 0 and both Tier 0.5 versions (Tank and Damage), piece by piece, with what you have, where each one comes from, how it changes your Tank score and the 4 stages of the Tier 0.5 chain.",
+                "Ctrl-click opens the dressing room on items in several tabs; in Easy upgrades, Shift-click links the item in chat.",
+            }, itemsPt = {
+                "Nova aba Tier 0 / 0.5: o Tier 0 e as duas versões do Tier 0.5 (Tanque e Dano), peça por peça, com o que você já tem, de onde cada uma sai, quanto muda o seu Tanque e as 4 etapas da corrente do Tier 0.5.",
+                "Ctrl+clique abre o provador nos itens de várias abas; em Melhorias fáceis, Shift+clique cola o link no chat.",
+            } },
+            { key = "data", name = "Item and drop data", namePt = "Dados de itens e drops", items = {
+                "No raid loot anywhere: the \"Include raids\" setting is gone and raid drops no longer show in the lists, because they are not revealed yet. The tank sets no longer use the phase 1 raid gear list.",
+            }, itemsPt = {
+                "Sem loot de raide em lugar nenhum: a opção \"Incluir raides\" saiu e os drops de raide não aparecem mais nas listas, porque ainda não foram revelados. Os conjuntos de tanque não usam mais a lista de equipamento de raide da fase 1.",
+            } },
+            { key = "dungeons", name = "Dungeons and farm", namePt = "Masmorras e farm", items = {
+                "\"Read tips\" opens straight on the tips, and starting a new Farm session asks first.",
+            }, itemsPt = {
+                "\"Ler dicas\" abre direto nas dicas, e iniciar uma sessão de Farm nova pede confirmação.",
+            } },
+            { key = "qol", name = "Quality of life", namePt = "Qualidade de vida", items = {
+                "XP bar: hovering lists the quests ready to turn in, with each one's level and XP.",
+            }, itemsPt = {
+                "Barra de XP: passar o mouse lista as missões prontas para entregar, com o nível e a XP de cada uma.",
+            } },
+            { key = "interface", name = "Interface", namePt = "Interface", items = {
+                "Review of every tab: text that was cut off or overlapping now fits and shows in full on hover; buttons are wide enough for the Portuguese text.",
+                "Search results stay under the box and show the tab name in your language.",
+                "Getting started hides when it does not fit, and the window scale respects the screen size.",
+            }, itemsPt = {
+                "Revisão de todas as abas: textos que cortavam ou se sobrepunham agora cabem e aparecem inteiros ao passar o mouse; botões largos o bastante para o texto em português.",
+                "Os resultados da busca ficam abaixo da caixa e mostram o nome da aba no seu idioma.",
+                "Primeiros passos se esconde quando não cabe, e a escala da janela respeita o tamanho da tela.",
+            } },
+        },
+    },
+    { version = "2.2", range = "2.2.0 - 2.2.1", date = "2026-12-04", by = "Azr",
+        title = "The add-on works alone: its own item database, drop chances you measure, a mark ring and quest XP on the XP bar",
+        titlePt = "O addon funciona sozinho: banco de itens próprio, chances de drop medidas por você, anel de marcas e XP de missões na barra de XP",
+        sections = {
+            { key = "data", name = "Item and drop data", namePt = "Dados de itens e drops", items = {
+                "The add-on works alone, without reading any other add-on: where each item comes from (quest, craft, reputation, drop, vendor) comes from its own item database.",
+                "Drop chances are measured by you: the add-on counts the corpses you loot and shows, for example, 15% (3/20). Quest chains, coordinates and boss portraits are gone.",
+            }, itemsPt = {
+                "O addon funciona sozinho, sem ler nenhum outro addon: a origem de cada item (missão, craft, reputação, drop, vendedor) vem do banco de itens dele.",
+                "As chances de drop são medidas por você: o addon conta os corpos que você saqueia e mostra, por exemplo, 15% (3/20). Cadeias de missão, coordenadas e retratos de chefes saíram.",
+            } },
+            { key = "dungeons", name = "Dungeons and farm", namePt = "Masmorras e farm", items = {
+                "Dungeons in two columns: a list of every dungeon and a boss card with grade, what is missing and your Spirit loot first. Raids are not listed, because their drops are not revealed yet.",
+                "Target farm has icons everywhere.",
+            }, itemsPt = {
+                "Masmorras em duas colunas: lista com todas as masmorras e card do chefe com nota, o que falta e o seu loot de Espírito primeiro. As raides não aparecem, porque os drops delas ainda não foram revelados.",
+                "Alvo de farm com ícones em tudo.",
+            } },
+            { key = "regen", name = "Regen", namePt = "Regen", items = {
+                "Pulls: new \"Getting hit\" block with hits taken, avoided %, damage taken and the Spirit or HP5 your regen needed for that fight.",
+            }, itemsPt = {
+                "Lutas: novo bloco \"Levando golpes\", com golpes levados, % evitada, dano levado e o Espírito ou HP5 que a sua regen precisava naquela luta.",
+            } },
+            { key = "qol", name = "Quality of life", namePt = "Qualidade de vida", items = {
+                "Mark ring: double-click a mob to open a ring with the 8 raid icons and click one to mark it. A key marks your target in combat (Key Bindings); see also /trc marks ring.",
+                "Quest XP on the XP bar: a gold part shows the XP of quests ready to turn in and the level you reach. On / off in Options or with /trc questxp.",
+            }, itemsPt = {
+                "Anel de marcas: dois cliques num mob abrem um anel com os 8 ícones; clique num para marcar. Uma tecla marca o alvo em combate (Teclas de atalho); veja também /trc marks ring.",
+                "XP das missões na barra de XP: uma parte dourada mostra a XP das missões prontas para entregar e o nível que você alcança. Liga e desliga em Opções ou com /trc questxp.",
+            } },
+        },
+    },
+    { version = "2.1", range = "2.1.0", date = "2026-12-04", by = "Azr",
+        title = "A Target farm tab and two tank sets in BiS Set",
+        titlePt = "Uma aba Alvo de farm e dois conjuntos de tanque no Melhor conjunto",
+        sections = {
+            { key = "dungeons", name = "Dungeons and farm", namePt = "Masmorras e farm", items = {
+                "New Target farm tab: the boss you farm, what is missing to solo it, the item you want with its drop chance, a session counter, the boss's loot and a queue of next targets. Open it from the Home card or with /trc farm.",
+            }, itemsPt = {
+                "Nova aba Alvo de farm: o chefe que você farma, o que falta para solar, o item que você quer com a chance de drop, um contador de sessão, o loot do chefe e uma fila de próximos alvos. Abre pelo card da Início ou com /trc farm.",
+            } },
+            { key = "gear", name = "Gear", namePt = "Equipamento", items = {
+                "BiS Set has two tank sets: Gold farm (Spirit, HP5 and Defense count double, to pull room after room solo) and Raid / Dungeon. Both show the set's Stamina, Defense, armor and block.",
+                "The Spirit + Tank tab is now called Gear finder; the score stays the same.",
+            }, itemsPt = {
+                "Melhor conjunto com dois conjuntos de tanque: Farm de ouro (Espírito, HP5 e Defesa valem em dobro, para puxar sala após sala sozinho) e Raid / Masmorra. Os dois mostram Vigor, Defesa, armadura e bloqueio do conjunto.",
+                "A aba Espírito + Tanque agora se chama Achar equipamento; a pontuação continua a mesma.",
+            } },
+            { key = "interface", name = "Interface", namePt = "Interface", items = {
+                "Home no longer overlaps, and Commands lists the add-ons that work together with this one.",
+            }, itemsPt = {
+                "Início sem sobreposições, e Comandos lista os addons que funcionam junto com este.",
+            } },
+        },
+    },
+    { version = "2.0", range = "2.0.0", date = "2026-11-30", by = "Azr",
+        title = "Spirit Gear becomes Spirit + Tank",
+        titlePt = "Equipamento de Espírito vira Espírito + Tanque",
+        sections = {
+            { key = "gear", name = "Gear", namePt = "Equipamento", items = {
+                "The Spirit Gear tab is now called Spirit + Tank, like its score; the name changes in the minimap menu, Options and BiS Set too.",
+            }, itemsPt = {
+                "A aba Equipamento de Espírito agora se chama Espírito + Tanque, como a pontuação dela; o nome muda também no menu do minimapa, nas Opções e no Melhor conjunto.",
+            } },
+        },
+    },
+    { version = "1.9", range = "1.9.0 - 1.9.9", date = "2026-11-30", by = "Azr",
+        title = "The gear score becomes Spirit + Tank, a crafting guide for the whole climb and Krol'dok pieces on the dungeon page",
+        titlePt = "A pontuação vira Espírito + Tanque, um guia de craft para a subida inteira e as peças do Krol'dok na página da masmorra",
+        sections = {
+            { key = "gear", name = "Gear", namePt = "Equipamento", items = {
+                "The gear score is Spirit + Tank: Spirit and HP5 first, then Stamina, armor, Defense, dodge, parry and block by your Tank weights. Item tooltips compare Tank first, then Regen; the Fury line is gone.",
+                "New \"From\" filter: All, Quest, Craft, Drop, BoE / AH or Other. The list and the next upgrade follow it.",
+                "Easy upgrades, \"Crafting by level\": every craftable Spirit / HP5 piece from level 1 to 60 in bands of ten, a star on the ones worth making, with the profession, the skill, whether you can make it now and a Map button to the recipe vendor.",
+                "Weights stay between 0 and 10, and BiS Set shows readable units and says it is ordered by regen.",
+            }, itemsPt = {
+                "A pontuação do equipamento é Espírito + Tanque: Espírito e HP5 primeiro, depois Vigor, armadura, Defesa, esquiva, aparar e bloqueio pelos seus pesos de tanque. A dica do item compara Tanque primeiro, depois Regen; a linha de Fúria saiu.",
+                "Novo filtro \"Fonte\": Todos, Missão, Craft, Drop, BoE / AH ou Outros. A lista e a próxima melhoria seguem a fonte escolhida.",
+                "Melhorias fáceis, \"Craft por nível\": cada peça de Espírito / HP5 fabricável do nível 1 ao 60, em faixas de dez, com estrela nas que valem a pena, a profissão, a perícia, se você já pode fazer e um botão Mapa até o vendedor da receita.",
+                "Os pesos ficam entre 0 e 10, e o Melhor conjunto mostra unidades legíveis e diz que ordena por regen.",
+            } },
+            { key = "dungeons", name = "Dungeons and farm", namePt = "Masmorras e farm", items = {
+                "The dungeon page shows what regular enemies drop too, such as the BoE Krol'dok Battlegear pieces in Krol'dok Stronghold.",
+                "Spirit / HP5 loot on top, then the Krol'dok Battlegear pieces: have or missing, BoE (buy it) or bind on pickup (farm it), how many you wear and how each changes your Tank score. With Spirit Watch on, a missing BoE piece shows its AH price and seller.",
+                "Regen to solo it: on a boss that has been soloed, your in-combat regen next to the soloer's (level, Spirit, hp/s) and how much HP5 or Spirit you need to match it. A reference, not a promise.",
+            }, itemsPt = {
+                "A página da masmorra mostra também o que cai dos inimigos comuns, como as peças BoE do Krol'dok Battlegear na Krol'dok Stronghold.",
+                "Loot de Espírito / HP5 em cima, depois as peças do Krol'dok Battlegear: se você tem ou falta, se é BoE (compre) ou vincula ao pegar (farme), quantas você usa e quanto cada uma muda o seu Tanque. Com o Spirit Watch ligado, uma peça BoE que falta mostra o preço na AH e quem vende.",
+                "Regen para solar: num chefe que já foi solado, a sua regen em combate ao lado da de quem solou (nível, Espírito, hp/s) e quanto falta em HP5 ou Espírito para igualar. É uma referência, não uma promessa.",
+            } },
+            { key = "regen", name = "Regen", namePt = "Regen", items = {
+                "The in-combat regen number shows \"~\" while it is an estimate and \"calibrated\" once your own resting ticks have tuned it. The fight timer only shows during a fight.",
+                "In combat the regen window shows only regen and health with the big number; the rest folds away (change it in Options). Bigger buttons on the window.",
+            }, itemsPt = {
+                "O número de regen em combate mostra \"~\" enquanto é estimativa e \"calibrado\" quando os seus próprios ticks em descanso o ajustam. O cronômetro da luta só aparece durante a luta.",
+                "Em combate, a janela de regen mostra só a regen e a vida com o número grande; o resto se recolhe (dá para mudar nas Opções). Botões maiores na janela.",
+            } },
+            { key = "interface", name = "Interface", namePt = "Interface", items = {
+                "What's new card: after an update the add-on tells you in a few lines what changed. \"See all\" opens the Changelog; \"Got it\" closes it until the next version.",
+                "Nothing you built disappears without asking: resets and weights ask first, and a wishlist item marked \"Got it\" comes back with Shift + right-click.",
+                "Tabs say what is missing instead of looking empty, and clicks that do nothing explain why.",
+                "Dungeon tips, boss mechanics and the Troll regen basics in Portuguese (search finds a tip in either language), and every command's full text on hover.",
+                "Easier to read: parchment text, disabled buttons and the upgrade \"+N\" in gold.",
+            }, itemsPt = {
+                "Quadro de novidades: depois de uma atualização, o addon conta em poucas linhas o que mudou. \"Ver tudo\" abre as Novidades; \"Entendi\" fecha até a próxima versão.",
+                "Nada que você construiu some sem perguntar: restaurar e os pesos pedem confirmação, e um item \"Conseguido\" na lista de desejos volta com Shift + clique direito.",
+                "As abas dizem o que falta em vez de parecerem vazias, e cliques que não fazem nada explicam o motivo.",
+                "Dicas de masmorra, mecânicas dos chefes e o básico de regen de Troll em português (a busca acha uma dica nas duas línguas), e o texto completo de cada comando ao passar o mouse.",
+                "Mais fácil de ler: textos do pergaminho, botões desativados e o \"+N\" das melhorias em dourado.",
+            } },
+        },
+    },
+    { version = "1.8", range = "1.8.0 - 1.8.9", date = "2026-11-28", by = "Azr",
+        title = "The auction house moves to Spirit Watch, reputation gear on your radar and a troll tab on the character window",
+        titlePt = "A casa de leilões vai para o Spirit Watch, equipamento de reputação no radar e uma aba troll na janela do personagem",
+        sections = {
+            { key = "gear", name = "Gear", namePt = "Equipamento", items = {
+                "Reputation gear: an item sold by a faction says the standing it needs, where you stand now and where the vendor is, in tooltips, the Wishlist, gear lists and Easy upgrades, with a Map button. A reward at the end of a quest chain says how long the chain is and where it begins.",
+                "Item tooltips say what they were compared with (for example \"Compared with: shield\"), and a red line shows the armor a swap costs.",
+                "More accurate crafting: neutral recipe vendors, quest recipes and your skill count, and \"learn the recipe\" shows when you have the skill but not the recipe. In Easy upgrades, +0 reads \"at your level\".",
+                "Wishlist: prices with the game's coin, and items the game had not sent yet show their icon at once and their name as soon as it arrives.",
+            }, itemsPt = {
+                "Equipamento de reputação: um item vendido por uma facção diz a reputação que pede, onde você está agora e onde fica o vendedor, nas dicas, na Lista de desejos, no equipamento e em Melhorias fáceis, com botão Mapa. Uma recompensa no fim de uma cadeia de missões diz quantas missões são e onde ela começa.",
+                "As dicas de item dizem com o que foram comparadas (por exemplo \"Comparado com: escudo\"), e uma linha vermelha mostra a armadura que a troca custa.",
+                "Craft mais preciso: conta vendedores neutros de receitas, receitas de missão e a sua perícia, e diz \"aprenda a receita\" quando você tem a perícia mas não a receita. Em Melhorias fáceis, +0 aparece como \"no seu nível\".",
+                "Lista de desejos: preços com a moeda do jogo, e itens que o jogo ainda não tinha enviado mostram o ícone na hora e o nome assim que chega.",
+            } },
+            { key = "regen", name = "Regen", namePt = "Regen", items = {
+                "Pulls: four cards on top with your longest fight, where regen healed most, your best regen and the enemy you fight most.",
+            }, itemsPt = {
+                "Lutas: quatro cartões no topo com a sua luta mais longa, onde a regen mais curou, a sua melhor regen e o inimigo que você mais enfrenta.",
+            } },
+            { key = "dungeons", name = "Dungeons and farm", namePt = "Masmorras e farm", items = {
+                "The boss page opens on the Spirit / HP5 drops of the types you use, upgrades first; the whole loot table waits folded under \"All drops\".",
+                "Trash, recipes and chests get their own icons, bosses without a portrait get a skull, and boss levels show where they are known.",
+            }, itemsPt = {
+                "A página do chefe abre nos drops de Espírito / HP5 dos tipos que você usa, melhorias primeiro; a tabela inteira fica recolhida em \"Todos os drops\".",
+                "Lixo, receitas e baús ganham ícones próprios, chefes sem retrato ganham uma caveira, e os níveis dos chefes aparecem onde são conhecidos.",
+            } },
+            { key = "talents", name = "Talents", namePt = "Talentos", items = {
+                "Round icons like the game's own, and the build list says what each build is for.",
+            }, itemsPt = {
+                "Ícones redondos como os do jogo, e a lista de builds diz para que serve cada uma.",
+            } },
+            { key = "qol", name = "Quality of life", namePt = "Qualidade de vida", items = {
+                "The auction house lives in Spirit Watch now; your auction data and settings move there by themselves. With Spirit Watch on, item tooltips show a good AH deal (price, how far below normal, seller), and the Wishlist says \"Cheap on the AH now\" with a click that opens the deal.",
+                "A troll tab on the character window (C): click opens the add-on, hover shows your regen now. It fits itself under the other tabs, and a second tab opens Spirit Watch.",
+            }, itemsPt = {
+                "A casa de leilões agora fica no Spirit Watch; seus dados e configurações de leilão passam para lá sozinhos. Com o Spirit Watch ligado, a dica do item mostra um bom negócio na AH (preço, quanto abaixo do normal, quem vende), e a Lista de desejos diz \"Barato na AH agora\" com um clique que abre o negócio.",
+                "Uma aba troll na janela do personagem (C): o clique abre o addon, passar o mouse mostra a sua regen agora. Ela se encaixa sozinha embaixo das outras abas, e uma segunda aba abre o Spirit Watch.",
+            } },
+            { key = "interface", name = "Interface", namePt = "Interface", items = {
+                "Nothing you cannot undo happens by accident: deleting a pull and replacing a talent plan ask first.",
+                "Change the language wherever you are: the EN/PT pill, a command or Options. Home fits the page, and the Calculator's button turns its window back on.",
+            }, itemsPt = {
+                "Nada sem volta acontece sem querer: apagar uma luta e trocar um plano de talentos perguntam antes.",
+                "Troque o idioma de onde estiver: pela pílula EN/PT, por comando ou em Opções. A Início cabe na página, e o botão da Calculadora liga a janela de novo.",
+            } },
+        },
+    },
+    { version = "1.7", range = "1.7.0", date = "2026-11-28", by = "Azr",
+        title = "Crafting: every recipe in the game, and crafted upgrades in Easy upgrades",
+        titlePt = "Craft: todas as receitas do jogo e melhorias fabricadas em Melhorias fáceis",
+        sections = {
+            { key = "gear", name = "Gear", namePt = "Equipamento", items = {
+                "Crafting: every recipe in the game, with what it makes, the profession, the skill and where the recipe comes from.",
+                "Easy upgrades: a Crafted group with Spirit / HP5 upgrades for you and a Map button to the vendor, a level range button (up to +0, +2, +5 or +10 levels above you) and an icon on every group.",
+            }, itemsPt = {
+                "Craft: todas as receitas do jogo, com o que fazem, a profissão, a perícia e de onde vem a receita.",
+                "Melhorias fáceis: grupo \"Fabricados\" com melhorias de Espírito / HP5 para você e botão Mapa até o vendedor, botão de faixa de nível (até +0, +2, +5 ou +10 níveis acima de você) e ícone em cada grupo.",
+            } },
+            { key = "dungeons", name = "Dungeons and farm", namePt = "Masmorras e farm", items = {
+                "Recipes get a folded section of their own, with icon, the item they make, the profession and +score.",
+            }, itemsPt = {
+                "As receitas ganham uma seção própria, recolhida, com ícone, o item que fazem, a profissão e o +pontuação.",
+            } },
+        },
+    },
+    { version = "1.6", range = "1.6.0 - 1.6.1", date = "2026-11-28", by = "Azr",
+        title = "Portuguese everywhere, a grouped sidebar and auction upgrades in Spirit Watch",
+        titlePt = "Português em tudo, barra lateral agrupada e melhorias do leilão no Spirit Watch",
+        sections = {
+            { key = "interface", name = "Interface", namePt = "Interface", items = {
+                "Portuguese everywhere: with PT on, every tab, button, tooltip, the floating window, search, options and messages are in Brazilian Portuguese (about 900 texts). Item, boss, zone and talent names stay as the game shows them.",
+                "Sidebar grouped by what each tab does (Regen, Gear, Dungeons & talents, Help), with Settings at the end.",
+                "Fewer colors: green good, red bad, gold labels and a dimmer shade for secondary text, so the information stands out. More room inside the window.",
+            }, itemsPt = {
+                "Português em tudo: com PT ligado, cada aba, botão, dica, a janela flutuante, a busca, as opções e as mensagens ficam em português do Brasil (cerca de 900 textos). Nomes de itens, chefes, zonas e talentos seguem como no jogo.",
+                "Barra lateral agrupada pelo que cada aba faz (Regen, Equipamento, Masmorras e talentos, Ajuda), com Configurações no fim.",
+                "Menos cores: verde bom, vermelho ruim, dourado nos rótulos e um tom mais fraco para o texto secundário, para a informação se destacar. Mais espaço dentro da janela.",
+            } },
+            { key = "qol", name = "Quality of life", namePt = "Qualidade de vida", items = {
+                "Auction house upgrades move to Spirit Watch: cards with who sells each item, for how long, and an offer ready to whisper. The Spirit Scan button moves to the auction house title bar.",
+            }, itemsPt = {
+                "As melhorias da casa de leilões passam para o Spirit Watch: cartões com quem vende cada item, há quanto tempo e uma oferta pronta para sussurrar. O botão de varredura de Espírito vai para a barra de título do leilão.",
+            } },
+        },
+    },
+    { version = "1.5", range = "1.5.0 - 1.5.9", date = "2026-11-28", by = "Azr",
+        title = "Gold & Wine becomes the default look, five visual concepts and a Dungeons accordion",
+        titlePt = "Ouro e Vinho vira o visual padrão, cinco conceitos de visual e um acordeão em Masmorras",
+        sections = {
+            { key = "interface", name = "Interface", namePt = "Interface", items = {
+                "New default look, Gold & Wine: warm wood and leather browns, a thick wood frame with grain, gilded corners, a gold flourish on the bigger panes and round sidebar icons. Wine red is kept for each screen's main action.",
+                "Five full visual concepts in Appearance, each with its own ornaments, texture, title font and palette: Gold & Wine, Troll, Horde, Alliance and Pirate. Iron & Parchment stays as the plain option.",
+                "Pill buttons with round ends, in relief with gold letters; the open sidebar tab gets a gold edge, a warm glow and gold letters.",
+                "Contrast reviewed on the brown backgrounds, more air between lines, and rare and epic item names a lighter shade on dark backgrounds.",
+            }, itemsPt = {
+                "Novo visual padrão, Ouro e Vinho: tons quentes de madeira e couro, moldura grossa de madeira com veio, cantos dourados, um floreio dourado nos painéis maiores e ícones redondos na barra lateral. O vermelho vinho fica para a ação principal de cada tela.",
+                "Cinco conceitos de visual completos em Aparência, cada um com seus enfeites, textura, fonte de título e paleta: Ouro e Vinho, Troll, Horda, Aliança e Pirata. Iron & Parchment continua como opção simples.",
+                "Botões em pílula com pontas redondas, em relevo e com letras douradas; a aba aberta da barra lateral ganha borda dourada, brilho quente e letras douradas.",
+                "Contraste revisto nos fundos marrons, mais ar entre as linhas, e nomes de itens raros e épicos num tom mais claro em fundo escuro.",
+            } },
+            { key = "dungeons", name = "Dungeons and farm", namePt = "Masmorras e farm", items = {
+                "The boss page is an accordion: each part (what you need, grade, the boss, how to beat it, loot, tries, videos) has an icon and a [+]/[-] to fold it, and stays as you left it.",
+                "Dungeon icons and boss portraits in gold rings, numbered bosses with their level under the name, a boss header with a big portrait and item icons on loot lines.",
+                "Fixed: the note at the foot of Dungeons ran into the list count.",
+            }, itemsPt = {
+                "A página do chefe virou um acordeão: cada parte (o que você precisa, nota, o chefe, como vencer, loot, tentativas, vídeos) tem ícone e [+]/[-] para dobrar, e fica como você deixou.",
+                "Ícones de masmorra e retratos de chefe em anel dourado, chefes numerados com o nível embaixo do nome, cabeçalho do chefe com retrato grande e ícone do item nas linhas de loot.",
+                "Corrigido: a nota no pé de Masmorras invadia a contagem da lista.",
+            } },
+        },
+    },
+    { version = "1.4", range = "1.4.0 - 1.4.9", date = "2026-11-28", by = "Azr",
+        title = "A rounded new look with new fonts, and full loot tables for every dungeon",
+        titlePt = "Visual novo arredondado com fontes novas, e tabelas de loot completas em todas as masmorras",
+        sections = {
+            { key = "interface", name = "Interface", namePt = "Interface", items = {
+                "New look: truly round corners on windows, cards, buttons, rows and fields, windows on a soft shadow inside a metal frame, and parchment cards.",
+                "New fonts: Cinzel for titles and Alegreya Sans for text. Options, Appearance, \"Use the game's font\" switches back.",
+                "More contrast in every theme, more space between rows and lines, and text cut with \"...\" reads in full on hover. In lists, Shift + mouse wheel scrolls a whole page.",
+                "Broken text fixed on Home, Buffs, the Dungeons boss header and BiS Set: nothing sits over buttons or other lines.",
+            }, itemsPt = {
+                "Visual novo: cantos realmente arredondados em janelas, cards, botões, linhas e campos, janelas sobre uma sombra suave dentro de uma moldura de metal, e cards de pergaminho.",
+                "Fontes novas: Cinzel nos títulos e Alegreya Sans no texto. Opções, Aparência, \"Usar a fonte do jogo\" volta ao padrão.",
+                "Mais contraste em todos os temas, mais espaço entre linhas, e textos cortados com \"...\" aparecem inteiros ao passar o mouse. Nas listas, Shift + roda do mouse rola uma página inteira.",
+                "Textos quebrados corrigidos na Início, em Buffs, no cabeçalho do chefe de Masmorras e no Melhor conjunto: nada fica por cima de botões ou de outras linhas.",
+            } },
+            { key = "dungeons", name = "Dungeons and farm", namePt = "Masmorras e farm", items = {
+                "Every known dungeon in the list (Gnomeregan, Scarlet Monastery, Uldaman, Stratholme, Dire Maul, Blackrock and more), each boss with a portrait and its whole loot table: chance, slot, type and +score when it is an upgrade, recipes below.",
+                "Loot table window on each boss: every drop with icon, slot, drop chance and +score; hover for the tooltip, Shift-click to link, star for the wishlist.",
+                "The boss name gets the whole width, and long recipe lists show 6 with \"+N more\".",
+            }, itemsPt = {
+                "Todas as masmorras conhecidas na lista (Gnomeregan, Scarlet Monastery, Uldaman, Stratholme, Dire Maul, Blackrock e outras), cada chefe com retrato e a tabela de loot inteira: chance, espaço, tipo e +pontuação quando é melhoria, receitas abaixo.",
+                "Janela Tabela de loot em cada chefe: todos os drops com ícone, espaço, chance de drop e +pontuação; passe o mouse para a dica, Shift + clique para linkar, estrela para a lista de desejos.",
+                "O nome do chefe ocupa a largura toda, e listas longas de receitas mostram 6 com \"+N outras\".",
+            } },
+            { key = "gear", name = "Gear", namePt = "Equipamento", items = {
+                "Gear: the Sort, Filter and Show rows line up in one column, and the Cloth / Leather / Mail / Plate switches have a line of their own.",
+            }, itemsPt = {
+                "Equipamento: as linhas Ordenar, Filtrar e Mostrar ficam alinhadas numa coluna, e os botões de tecido, couro, malha e placa têm uma linha própria.",
+            } },
+            { key = "qol", name = "Quality of life", namePt = "Qualidade de vida", items = {
+                "Auction house: every search you make updates the listed items' prices by exact name, and an item the search no longer finds is taken off as sold. Cheap alerts put the item on a shopping list of its own.",
+            }, itemsPt = {
+                "Casa de leilões: cada busca que você faz atualiza os preços dos itens da lista pelo nome exato, e um item que a busca não acha mais sai como vendido. Os alertas de barato colocam o item numa lista de compras própria.",
+            } },
+        },
+    },
+    { version = "1.3", range = "1.3.0 - 1.3.7", date = "2026-11-27", by = "Azr",
+        title = "Portuguese tabs, a Level 60 plan in BiS Set and measured Krol'dok heals",
+        titlePt = "Abas em português, plano de nível 60 no Melhor conjunto e curas do Krol'dok medidas",
+        sections = {
+            { key = "regen", name = "Regen", namePt = "Regen", items = {
+                "Krol'dok heal on block measured: with 4+ pieces on, the real heals from your fights replace the unknown chance. Your own heals (items and sets) are recorded per fight.",
+                "Home: fold any box with the [-] next to its title, and what is below moves up.",
+            }, itemsPt = {
+                "Cura do Krol'dok ao bloquear medida: com 4 ou mais peças, as curas reais das suas lutas substituem a chance desconhecida. As suas próprias curas (itens e conjuntos) são registradas por luta.",
+                "Início: dobre qualquer quadro com o [-] ao lado do título, e o que está embaixo sobe.",
+            } },
+            { key = "gear", name = "Gear", namePt = "Equipamento", items = {
+                "BiS Set: a Level 60 button plans the level 60 set from the items you have scanned, with the level 60 regen formula. Turning it on while on Current gear switches to Combat regen.",
+                "BiS Set: the 3D character is dressed only when the set changes, and right-click on a line undoes the swap without adding the item to the wishlist.",
+                "Off Hand and Shield compare with what is in your off hand (or your two-hander): no more \"every shield is an upgrade\". Calculator says when armor cannot be weighed yet, instead of +0.00.",
+            }, itemsPt = {
+                "Melhor conjunto: o botão Nível 60 planeja o conjunto de nível 60 com os itens que você já escaneou, com a fórmula de regen do nível 60. Ligá-lo com Equipamento atual muda para Regen em combate.",
+                "Melhor conjunto: o personagem 3D só é vestido quando o conjunto muda, e clique direito numa linha desfaz a troca sem entrar na lista de desejos.",
+                "Mão secundária e Escudo comparam com o que está na sua mão secundária (ou com a arma de duas mãos): acabou o \"todo escudo é melhoria\". A Calculadora diz quando a armadura ainda não pode ser pesada, em vez de +0.00.",
+            } },
+            { key = "dungeons", name = "Dungeons and farm", namePt = "Masmorras e farm", items = {
+                "Hover a loot item to see its tooltip. Boss kills in a group are no longer logged as solos.",
+            }, itemsPt = {
+                "Passe o mouse num item do loot para ver a dica. Mortes de chefe em grupo não entram mais como solos.",
+            } },
+            { key = "talents", name = "Talents", namePt = "Talentos", items = {
+                "Talents get their real width.",
+            }, itemsPt = {
+                "Talentos com a largura certa.",
+            } },
+            { key = "qol", name = "Quality of life", namePt = "Qualidade de vida", items = {
+                "Auction house: prices follow your searches, a Shopping list button for the checked upgrades, Shield with its own button, and the Spirit scan button runs the scan. Cheap alerts when Ankh of Life, Lifestone or an item of your BiS set sells far under its usual price.",
+            }, itemsPt = {
+                "Casa de leilões: os preços seguem as suas buscas, um botão Lista de compras para as melhorias marcadas, Escudo com botão próprio, e o botão de varredura de Espírito faz a varredura. Alertas de barato quando Ankh of Life, Lifestone ou um item do seu conjunto BiS está bem abaixo do preço normal.",
+            } },
+            { key = "interface", name = "Interface", namePt = "Interface", items = {
+                "Portuguese across the tabs (buttons, titles, lists); switching EN/PT redraws everything. Item, boss and talent names stay as in the game.",
+                "The add-on comes to the front when you open or click it.",
+                "Fixed: an error every 20 seconds after switching EN/PT or the theme with the add-on closed. One-word translations no longer change parts of longer words.",
+            }, itemsPt = {
+                "Português nas abas (botões, títulos, listas); trocar EN/PT redesenha tudo. Nomes de itens, chefes e talentos seguem como no jogo.",
+                "O addon vem para a frente quando você o abre ou clica nele.",
+                "Corrigido: um erro a cada 20 segundos depois de trocar EN/PT ou o tema com o addon fechado. Traduções de uma palavra não alteram mais partes de palavras maiores.",
+            } },
+        },
+    },
+    { version = "1.2", range = "1.2.0 - 1.2.1", date = "2026-11-27", by = "Azr",
+        title = "The \"Worth swapping?\" calculator, regen calibrated at your level and Easy upgrades on its own tab",
+        titlePt = "A calculadora \"Vale a troca?\", regen calibrada no seu nível e Melhorias fáceis com aba própria",
+        sections = {
+            { key = "gear", name = "Gear", namePt = "Equipamento", items = {
+                "\"Worth swapping?\" window: drag the new item in and your item in that slot fills in, with a big YOU GAIN / YOU LOSE in hp/s; or type the numbers. Open it with /trc calc, the coin button on the regen window or the Calculator tab, which lists your last comparisons.",
+                "Easy upgrades has its own tab (/trc upgrades), and Map always tells you where the quest giver is.",
+                "Show cloth, leather, mail and plate in any mix, with one setting for all tabs.",
+            }, itemsPt = {
+                "Janela \"Vale a troca?\": arraste o item novo e o seu item no mesmo espaço entra sozinho, com um grande VOCÊ GANHA / VOCÊ PERDE em hp/s; ou digite os números. Abra com /trc calc, pelo botão da moeda na janela de regen ou pela aba Calculadora, que lista as últimas comparações.",
+                "Melhorias fáceis ganhou aba própria (/trc upgrades), e o Mapa sempre diz onde está quem dá a missão.",
+                "Mostre tecido, couro, malha e placa em qualquer combinação, com uma configuração só para todas as abas.",
+            } },
+            { key = "regen", name = "Regen", namePt = "Regen", items = {
+                "Regen calibrated at your level: your real resting ticks correct the formula.",
+            }, itemsPt = {
+                "Regen calibrada no seu nível: os seus ticks reais em descanso corrigem a fórmula.",
+            } },
+            { key = "qol", name = "Quality of life", namePt = "Qualidade de vida", items = {
+                "Auction house: check the slots you would buy and see the total cost, items, score and Spirit.",
+            }, itemsPt = {
+                "Casa de leilões: marque os espaços que compraria e veja o custo total, os itens, a pontuação e o Espírito.",
+            } },
+            { key = "interface", name = "Interface", namePt = "Interface", items = {
+                "Faster: item stats are read once and kept, and old data is cleaned by itself.",
+                "The language follows your game the first time, and the first time you open the add-on, three short steps help you start.",
+            }, itemsPt = {
+                "Mais rápido: os atributos dos itens são lidos uma vez e guardados, e dados antigos são limpos sozinhos.",
+                "O idioma segue o do seu jogo na primeira vez, e na primeira abertura três passos curtos ajudam a começar.",
+            } },
+        },
+    },
+    { version = "1.0 - 1.1", range = "1.0.0 - 1.1.1", date = "2026-11-27", by = "Azr",
+        title = "The first versions: regen window, pull log, gear, dungeons, talents and the Wishlist",
+        titlePt = "As primeiras versões: janela de regen, registro de lutas, equipamento, masmorras, talentos e Lista de desejos",
+        sections = {
+            { key = "regen", name = "Regen", namePt = "Regen", items = {
+                "Floating regen window, pull log, and Spirit buffs and food.",
+                "/trc opens on Home: the live regen panel, \"What your fights say\" and the \"Krol'dok set or more Spirit?\" card.",
+                "Pulls: each fight by enemy or by zone, with a filter.",
+            }, itemsPt = {
+                "Janela flutuante de regen, registro de lutas, e buffs e comidas de Espírito.",
+                "/trc abre na Início: o painel de regen ao vivo, \"O que as suas lutas dizem\" e o card \"Conjunto de Krol'dok ou mais Espírito?\".",
+                "Lutas: cada luta por inimigo ou por zona, com filtro.",
+            } },
+            { key = "gear", name = "Gear", namePt = "Equipamento", items = {
+                "Item tooltips: Tank / Regen against what you wear, an armor type warning and the quest that gives the item. \"Worth it?\" turns Spirit, armor, Defense, set bonuses and procs into health per second.",
+                "Spirit gear, a best-in-slot set and auction house upgrades.",
+                "Easy upgrades: quest rewards and boss drops, only quests your race and class can take; rings and trinkets compare with the weaker of your two. Map sets the game's waypoint on the quest giver or the dungeon entrance.",
+                "Wishlist grouped by slot, with on-screen alerts and a sound when an item drops, is up for a roll, goes to someone else, shows up on the auction house or reaches your bags.",
+            }, itemsPt = {
+                "Dicas de item: Tanque / Regen contra o que você usa, aviso de tipo de armadura e a missão que dá o item. \"Vale a pena?\" calcula Espírito, armadura, Defesa, bônus de conjunto e procs em vida por segundo.",
+                "Equipamento de Espírito, melhor conjunto e melhorias da casa de leilões.",
+                "Melhorias fáceis: recompensas de missão e drops de chefe, só missões que a sua raça e classe podem pegar; anéis e berloques comparam com o mais fraco dos seus dois. O Mapa marca o ponto no mapa do jogo, em quem dá a missão ou na entrada da masmorra.",
+                "Lista de desejos agrupada por espaço, com alertas na tela e som quando um item cai, é rolado, vai para outra pessoa, aparece no leilão ou chega às suas bolsas.",
+            } },
+            { key = "dungeons", name = "Dungeons and farm", namePt = "Masmorras e farm", items = {
+                "Dungeon tips at once, and the bosses you fight logged with your numbers.",
+            }, itemsPt = {
+                "Dicas de masmorra na hora, e os chefes que você enfrenta registrados com os seus números.",
+            } },
+            { key = "talents", name = "Talents", namePt = "Talentos", items = {
+                "The game's real trees, builds from guides, \"Fury or Prot?\" and a build planner.",
+            }, itemsPt = {
+                "As árvores reais do jogo, builds de guias, \"Fúria ou Prot?\" e um planejador de build.",
+            } },
+            { key = "interface", name = "Interface", namePt = "Interface", items = {
+                "\"Iron & Parchment\" look with five color themes in Appearance, search across the whole add-on, A- / A+ text size, and the Commands and Changelog tabs.",
+            }, itemsPt = {
+                "Visual \"Iron & Parchment\" com cinco temas de cor em Aparência, busca em todo o addon, tamanho de texto A- / A+ e as abas Comandos e Novidades.",
+            } },
+        },
+    },
 }
 
 TRM.loadedFiles = TRM.loadedFiles or {}

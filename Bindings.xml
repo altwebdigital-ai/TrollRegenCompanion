@@ -43,4 +43,8 @@
 	</Binding>
 	<Binding name="CLICK TrollRegenWorldMarkClear:LeftButton" category="BINDING_HEADER_TROLLREGEN">
 	</Binding>
+	<Binding name="CLICK TrollRegenTrinketSlot1:LeftButton" category="BINDING_HEADER_TROLLREGEN">
+	</Binding>
+	<Binding name="CLICK TrollRegenTrinketSlot2:LeftButton" category="BINDING_HEADER_TROLLREGEN">
+	</Binding>
 </Bindings>

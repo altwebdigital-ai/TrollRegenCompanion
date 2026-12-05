@@ -117,7 +117,7 @@ local function Evaluate(id, linkOverride)
     if not WarriorSlotOK(equipLoc, classID, subclassID) then
         return nil
     end
-    if TRM.IsFakeItem(name) or TRM.IsExcludedItem(name) or not TRM.WarriorAllowed(id) then
+    if TRM.IsFakeItem(name) or TRM.IsExcludedItem(name) then
         return nil
     end
     local GetItemStats = TRM.API.GetItemStats
@@ -143,6 +143,12 @@ local function Evaluate(id, linkOverride)
     local int = stats.ITEM_MOD_INTELLECT_SHORT or 0
     if int > str + agi + sta or tip.spells or (stats.ITEM_MOD_RANGED_ATTACK_POWER_SHORT or 0) > 0 then
         return nil       -- caster piece
+    end
+    -- (2.5.7) the class check last: it reads the tooltip again and keeps its
+    -- answer for the session (Core's cache), so only items that already
+    -- qualify are asked, not every armor and weapon piece the scan walks
+    if not TRM.WarriorAllowed(id) then
+        return nil
     end
     local armor = stats.RESISTANCE0_NAME or 0
     local hit = (stats.ITEM_MOD_HIT_RATING_SHORT or stats.ITEM_MOD_HIT_SHORT or 0)
@@ -494,6 +500,8 @@ end
 -- Forever items get in as soon as anyone shows them to you.
 -------------------------------------------------------------------------------
 local learned = {}
+TRM.memCaches = TRM.memCaches or {}     -- (2.5.7) name -> { get, clear }: TRM:MemReport and Optimize now
+TRM.memCaches["Items seen (scanner)"] = { function() return learned end, function() wipe(learned) end }
 local MAX_ITEM_ID = 400000      -- above every real item ID; anything higher is junk
 function Scanner:Learn(id)
     -- the addon stays idle off Warriors (Core.lua): no scanning there either

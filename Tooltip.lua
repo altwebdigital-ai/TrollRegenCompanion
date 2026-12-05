@@ -1,7 +1,7 @@
 -- Troll Regen Companion - Copyright (c) 2026 Azr. All rights reserved. Inspired by KallTorak. See LICENSE.txt.
 local _, TRM = ...
 
--- Item tooltips and bag alerts (Options -> Troll Regen Companion -> Display):
+-- Item tooltips and bag alerts (Options -> Troll Warrior Companion -> Display):
 --  - regen line: the item's Spirit / HP5 as in-combat hp/s, and its score over
 --    what you wear in that slot
 --  - the lowest price from the last auction scan
@@ -9,6 +9,11 @@ local _, TRM = ...
 
 local cache = {}            -- link -> { item, pools } or false (not regen gear)
 TRM.tooltipCache = cache
+-- (2.5.7) bounded: every link hovered (each random suffix is its own link) kept
+-- a full gear entry (~2 KB) for the whole session. Emptied past TIP_CACHE_MAX.
+local TIP_CACHE_MAX, cacheCount = 400, 0
+TRM.memCaches = TRM.memCaches or {}     -- (2.5.7) name -> { get, clear }: TRM:MemReport and Optimize now
+TRM.memCaches["Tooltip items"] = { function() return cache end, function() wipe(cache) cacheCount = 0 end }
 
 local function Equipped()
     if not TRM.equippedCache then
@@ -21,6 +26,11 @@ end
 local function ItemFor(link)
     local c = cache[link]
     if c ~= nil then return c end
+    if cacheCount >= TIP_CACHE_MAX then
+        wipe(cache)
+        cacheCount = 0
+    end
+    cacheCount = cacheCount + 1
     local record, why = TRM.Scanner.EvaluateLink(link)
     if not record then
         if why ~= "notready" then cache[link] = false end
@@ -81,12 +91,14 @@ local function OnItemTooltip(tooltip)
     if not ok or type(link) ~= "string" or (issecretvalue and issecretvalue(link)) then return end
     -- (QoL) item level and vendor sell price, right under the game's lines
     local added = false
-    -- (2.4.2) the item's rank on the MMONerds Protection Warrior pre-raid list
+    -- (2.4.2) the item's rank on the Protection Warrior pre-raid list
+    -- ((2.5.7) one dim line, no site or person named: user rule)
     local TB = TRM.TankBis
-    local gid = TB and TB.GuideText and tonumber(link:match("item:(%d+)"))
-    local gtext = gid and TB:GuideText(gid)
-    if gtext then
-        tooltip:AddLine(L2("Pre-BiS: ", "Pré-BiS: ") .. gtext, 0.56, 0.72, 1)
+    local gid = TB and TB.GuideEntry and tonumber(link:match("item:(%d+)"))
+    local ge = gid and TB:GuideEntry(gid)
+    if ge and TB.RankName then
+        tooltip:AddLine(L2("Pre-BiS rank: ", "Classificação pré-BiS: ") .. TB:RankName(ge[2])
+            .. (ge[3] and L2(" (offensive)", " (ofensiva)") or ""), 0.6, 0.6, 0.6)
         added = true
     end
     local Q = TRM.QoL
@@ -121,7 +133,7 @@ local function OnItemTooltip(tooltip)
         if not header then
             header = true
             tooltip:AddLine(" ")
-            tooltip:AddLine("Troll Regen Companion", 0.25, 0.88, 0.54)
+            tooltip:AddLine("Troll Warrior Companion", 0.25, 0.88, 0.54)
         end
     end
 

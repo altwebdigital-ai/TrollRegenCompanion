@@ -2,11 +2,10 @@
 local _, TRM = ...
 local Skin = TRM.Skin
 local BK = TRM.BookUI
-local NewFlow = BK.NewFlow
 
 -------------------------------------------------------------------------------
 -- Commands: every slash command, grouped; click one to put it in the chat box.
--- Changelog: what changed in each version.
+-- Changelog: what changed in each version, grouped by module.
 -------------------------------------------------------------------------------
 local function HelpPT() return TRM.db and TRM.db.lang == "pt" end
 local function L2(en, pt) return HelpPT() and pt or en end
@@ -122,6 +121,150 @@ local function RefreshCommands(page)
     page.list:Refresh()
 end
 
+-------------------------------------------------------------------------------
+-- (2.6.0) Changelog: release notes, one block per minor version, grouped by
+-- module (TRM.Changelog in Data/Help.lua). Layout, top to bottom, in the scroll:
+--   band 26 (light gold fill + gold rule): "v2.5" (section) and, dim,
+--        "2.5.0 - 2.5.6  -  2026-12-05  -  Azr" (meta); text inside at PAD_S
+--   GAP 8, the headline (body)
+--   per module: GAP 8, icon 16 + GAP 8 + its name (section), then the bullets
+--        (body, a gold "-" hanging at x 24, text at 36), GAP_S 4 apart
+--   GAP_L 16 before the next release; PAD 12 under the last one.
+-- An old entry (items / itemsPt, no sections) shows its bullets under the band.
+-------------------------------------------------------------------------------
+local MODULE_ICON = {
+    regen = "Interface\\Icons\\Spell_Nature_Regenerate",
+    gear = "Interface\\Icons\\INV_Chest_Plate06",
+    dungeons = "Interface\\Icons\\INV_Misc_Map_01",
+    talents = "Interface\\Icons\\Ability_Warrior_DefensiveStance",
+    qol = "Interface\\Icons\\INV_Misc_Bag_10",
+    interface = "Interface\\Icons\\INV_Misc_Note_01",
+    data = "Interface\\Icons\\INV_Misc_Book_09",
+}
+local ICON_FALLBACK = "Interface\\Icons\\INV_Misc_QuestionMark"
+local BAND_H = 26
+local ICON_S = 16
+local INDENT = ICON_S + Skin.GAP        -- 24: bullets line up with the module name
+local DASH_W = 12                       -- the hanging "-" before a bullet's text
+
+-- the text of an entry or section in the chosen language (the other one when missing)
+local function Pick(pt, en, ptText)
+    if pt then return ptText or en end
+    return en or ptText
+end
+
+-- A font string of one role from a pool. Changelog text is already in the
+-- chosen language, so the word translator Skin.Text puts on SetText is
+-- skipped (removing the field brings back the widget's own SetText).
+local function NewNotes(content)
+    local N = { pools = {}, used = {}, bands = {}, icons = {}, nband = 0, nicon = 0 }
+    function N:Reset()
+        for _, pool in pairs(self.pools) do
+            for _, fs in ipairs(pool) do fs:Hide() end
+        end
+        for _, b in ipairs(self.bands) do b:Hide() end
+        for _, t in ipairs(self.icons) do t:Hide() end
+        self.used, self.nband, self.nicon = {}, 0, 0
+    end
+    function N:Width()
+        return math.max(200, (content:GetWidth() or 600) - 4)
+    end
+    -- a wrapped text block at (x, y), w wide; returns the font string
+    function N:Text(role, text, x, y, w)
+        local pool = self.pools[role]
+        if not pool then
+            pool = {}
+            self.pools[role] = pool
+        end
+        local i = (self.used[role] or 0) + 1
+        self.used[role] = i
+        local fs = pool[i]
+        if not fs then
+            fs = Skin.RoleText(content, role)
+            fs.SetText = nil
+            if fs.SetJustifyV then fs:SetJustifyV("TOP") end
+            pool[i] = fs
+        end
+        local c = Skin[(Skin.ROLES[role] or Skin.ROLES.body)[2]]       -- themes switch live
+        fs:SetTextColor(c[1], c[2], c[3])
+        fs:ClearAllPoints()
+        fs:SetPoint("TOPLEFT", x, y)
+        fs:SetWidth(w)
+        fs:SetWordWrap(true)
+        fs:SetText(text)
+        fs:Show()
+        return fs
+    end
+    -- the release band: version, then the dim range, date and author
+    function N:Band(y, w, version, meta)
+        self.nband = self.nband + 1
+        local b = self.bands[self.nband]
+        if not b then
+            b = CreateFrame("Frame", nil, content)
+            b:SetHeight(BAND_H)
+            b.bg = b:CreateTexture(nil, "BACKGROUND")
+            b.bg:SetTexture(Skin.FLAT)
+            b.bg:SetAllPoints()
+            b.line = b:CreateTexture(nil, "ARTWORK")
+            b.line:SetTexture(Skin.FLAT)
+            b.line:SetHeight(1)
+            b.line:SetPoint("BOTTOMLEFT", 0, 0)
+            b.line:SetPoint("BOTTOMRIGHT", 0, 0)
+            b.ver = Skin.RoleText(b, "section")
+            b.ver.SetText = nil
+            b.ver:SetPoint("LEFT", Skin.PAD_S, 0)
+            b.ver:SetWordWrap(false)
+            b.meta = Skin.RoleText(b, "meta")
+            b.meta.SetText = nil
+            b.meta:SetPoint("LEFT", b.ver, "RIGHT", Skin.GAP, 0)
+            b.meta:SetPoint("RIGHT", b, "RIGHT", -Skin.PAD_S, 0)
+            b.meta:SetWordWrap(false)
+            self.bands[self.nband] = b
+        end
+        b.bg:SetVertexColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3], 0.06)
+        b.line:SetVertexColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3], 0.45)
+        b.ver:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
+        b.meta:SetTextColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3])
+        b.ver:SetText(version)
+        b.ver:SetWidth(math.ceil(Skin.TextWidth(b.ver)) + 2)
+        b.meta:SetText(meta)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", content, "TOPLEFT", 0, y)
+        b:SetWidth(w)
+        b:Show()
+    end
+    -- a module's icon at (x, y)
+    function N:Icon(tex, x, y)
+        self.nicon = self.nicon + 1
+        local t = self.icons[self.nicon]
+        if not t then
+            t = content:CreateTexture(nil, "ARTWORK")
+            t:SetSize(ICON_S, ICON_S)
+            t:SetTexCoord(0.08, 0.92, 0.08, 0.92)          -- trims the icon's own border
+            self.icons[self.nicon] = t
+        end
+        t:SetTexture(tex or ICON_FALLBACK)
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", content, "TOPLEFT", x, y)
+        t:Show()
+        return t
+    end
+    -- bullets from x: a gold "-" hanging, the text beside it; returns the new y
+    function N:Bullets(list, x, y, w)
+        local gold = Hex(Skin.GOLD)
+        for _, text in ipairs(list or {}) do
+            y = y - Skin.GAP_S
+            self:Text("body", gold .. "-|r", x, y, DASH_W)
+            local fs = self:Text("body", text, x + DASH_W, y, w - x - DASH_W)
+            y = y - math.max(Skin.LINE_H, fs:GetStringHeight())
+        end
+        return y
+    end
+    return N
+end
+
+local RefreshChangelog
+
 local function BuildChangelog(page)
     page.header = Skin.PageHeader(page, "Changelog", "Novidades", function()
         return string.format(L2("v%s - the version you have", "v%s - a versão que você tem"), tostring(TRM.version or "?"))
@@ -132,24 +275,53 @@ local function BuildChangelog(page)
     local content = CreateFrame("Frame", nil, scroll)
     content:SetSize(600, 10)
     scroll:SetScrollChild(content)
-    scroll:SetScript("OnSizeChanged", function(_, w) content:SetWidth(w) end)
-    page.flow = NewFlow(content)
+    -- a new width re-wraps the notes (only when shown and the width really changed)
+    scroll:SetScript("OnSizeChanged", function(_, w)
+        content:SetWidth(w)
+        local rounded = math.floor(w + 0.5)
+        if page.notesW and page.notesW ~= rounded and page:IsVisible() then RefreshChangelog(page) end
+    end)
+    page.notes = NewNotes(content)
+    page.content = content
 end
 
-local function RefreshChangelog(page)
+RefreshChangelog = function(page)
     page.header:SetTitle("Changelog", "Novidades")
     page.header:Refresh()
-    local flow = page.flow
-    flow:Reset()
-    local dim = Hex(Skin.BEIGE_DIM)
-    for _, v in ipairs(TRM.Changelog or {}) do
-        flow:Header("v" .. v.version .. "  " .. dim .. v.date .. (v.by and ("  -  " .. v.by) or "") .. "|r")
-        -- (1.9.1) in Portuguese where the version has it
-        for _, item in ipairs(HelpPT() and v.itemsPt or v.items) do
-            flow:Text("-  " .. item, "GameFontHighlight", nil, 4, 6)
+    local N = page.notes
+    N:Reset()
+    local pt = HelpPT()
+    local w = N:Width()
+    page.notesW = math.floor((page.content:GetWidth() or 0) + 0.5)
+    local y = 0
+    for i, v in ipairs(TRM.Changelog or {}) do
+        if i > 1 then y = y - Skin.GAP_L end
+        local meta = {}
+        if v.range and v.range ~= v.version then meta[#meta + 1] = v.range end
+        if v.date then meta[#meta + 1] = v.date end
+        if v.by then meta[#meta + 1] = v.by end
+        N:Band(y, w, "v" .. tostring(v.version), table.concat(meta, "  -  "))
+        y = y - BAND_H
+        local title = Pick(pt, v.title, v.titlePt)
+        if title then
+            y = y - Skin.GAP
+            local fs = N:Text("body", title, 0, y, w)
+            y = y - math.max(Skin.LINE_H, fs:GetStringHeight())
+        end
+        if v.sections then
+            for _, s in ipairs(v.sections) do
+                y = y - Skin.GAP
+                N:Icon(MODULE_ICON[s.key], 0, y)
+                local name = N:Text("section", Pick(pt, s.name, s.namePt) or tostring(s.key), INDENT, y - 1, w - INDENT)
+                y = y - math.max(ICON_S, name:GetStringHeight())
+                y = N:Bullets(Pick(pt, s.items, s.itemsPt), INDENT, y, w)
+            end
+        else
+            -- an entry from before the release notes: its plain list
+            y = N:Bullets(Pick(pt, v.items, v.itemsPt), 0, y - Skin.GAP_S, w)
         end
     end
-    flow:Finish()
+    page.content:SetHeight(math.max(1, -y + Skin.PAD))
 end
 
 -------------------------------------------------------------------------------
@@ -157,7 +329,58 @@ end
 -- card over it says what changed for you in that version (its own lines, in
 -- your language) and how many versions you skipped. "See all" opens the
 -- Changelog tab, "Got it" closes it until the next version.
+-- (2.6.0) The notes cover a minor version ("2.6" for 2.6.0, 2.6.1...): the card
+-- shows that entry's headline, then the first bullet of each module with the
+-- module's icon in front (5 at most).
 -------------------------------------------------------------------------------
+-- "2.5.6" -> { 2, 5, 6 }; two versions compared part by part (a missing part is 0)
+local function VerParts(s)
+    local t = {}
+    for n in tostring(s or ""):gmatch("%d+") do t[#t + 1] = tonumber(n) end
+    return t
+end
+local function VerCmp(a, b)
+    local x, y = VerParts(a), VerParts(b)
+    for i = 1, math.max(#x, #y) do
+        local p, q = x[i] or 0, y[i] or 0
+        if p ~= q then return p < q and -1 or 1 end
+    end
+    return 0
+end
+
+-- the index of the changelog entry that covers a version: the same version,
+-- its minor ("2.6" for "2.6.1") or a patch range ("2.5.0 - 2.5.6") holding it
+local function EntryIndex(ver)
+    if not (ver and TRM.Changelog) then return nil end
+    ver = tostring(ver)
+    local minor = ver:match("^(%d+%.%d+)")
+    for i, v in ipairs(TRM.Changelog) do
+        if v.version == ver or (minor and v.version == minor) then return i end
+        local lo, hi = tostring(v.range or ""):match("^%s*([%d%.]+)%s*%-%s*([%d%.]+)")
+        if lo and VerCmp(ver, lo) >= 0 and VerCmp(ver, hi) <= 0 then return i end
+    end
+    return nil
+end
+
+-- the card's lines for an entry: the headline, then the bullets
+local function NewsLines(v, pt)
+    local lines = {}
+    if v.sections then
+        for _, s in ipairs(v.sections) do
+            local list = Pick(pt, s.items, s.itemsPt)
+            if list and list[1] then
+                lines[#lines + 1] = "|T" .. (MODULE_ICON[s.key] or ICON_FALLBACK) .. ":14:14:0:0:64:64:5:59:5:59|t  " .. list[1]
+                if #lines >= 5 then break end
+            end
+        end
+    else
+        for _, text in ipairs(Pick(pt, v.items, v.itemsPt) or {}) do
+            lines[#lines + 1] = Hex(Skin.GOLD) .. "-|r  " .. text
+        end
+    end
+    return Pick(pt, v.title, v.titlePt), lines
+end
+
 local card
 local function NewsCard()
     -- a rebuilt Companion (theme or language switch) gets a new card
@@ -177,6 +400,10 @@ local function NewsCard()
     card.title:SetPoint("TOPLEFT", card.icon, "TOPRIGHT", 12, -2)
     card.sub = Skin.Text(card, "GameFontDisableSmall")
     card.sub:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 0, -4)
+    -- (2.6.0) the headline; like the lines, already in your language (no word translator)
+    card.head = Skin.RoleText(card, "body")
+    card.head.SetText = nil
+    card.head:SetWidth(512)
     card.lines = {}
     card.ok = Skin.Button(card, "", 110, 24, function()
         TRM.db.newsSeen = TRM.version
@@ -197,32 +424,37 @@ function BK.ShowWhatsNew()
     if not (BK.book and TRM.Changelog and TRM.Changelog[1]) then return end
     local seen = TRM.db.newsSeen
     if seen == TRM.version then return end
-    local v = TRM.Changelog[1]
-    if v.version ~= TRM.version then return end     -- no entry for this version: nothing to say
+    local idx = EntryIndex(TRM.version)
+    if not idx then return end      -- no entry for this version: nothing to say
+    local v = TRM.Changelog[idx]
     local pt = HelpPT()
     local c = NewsCard()
     c.title:SetText(string.format(pt and "Novidades da %s" or "What's new in %s", v.version))
-    -- versions between your last look and now
+    -- versions between your last look and now (a version seen that isn't listed: say nothing)
     local skipped = 0
-    if seen then
-        for i = 2, #TRM.Changelog do
-            if TRM.Changelog[i].version == seen then break end
-            skipped = skipped + 1
-        end
-        if skipped >= #TRM.Changelog - 1 then skipped = 0 end    -- the version seen isn't listed: say nothing
-    end
+    local sidx = seen and EntryIndex(seen)
+    if sidx and sidx > idx + 1 then skipped = sidx - idx - 1 end
     c.sub:SetText(skipped > 0 and string.format(pt and "+%d versões desde a sua última olhada - veja todas em Novidades" or "+%d more versions since your last look - all in the Changelog", skipped)
         or (pt and "O que mudou para você nesta versão" or "What changed for you in this version"))
     c.ok:SetText(pt and "Entendi" or "Got it")
     c.all:SetText(pt and "Ver tudo" or "See all")
-    local items = pt and v.itemsPt or v.items
+    local title, items = NewsLines(v, pt)
     local y = -70
+    if title then
+        c.head:ClearAllPoints()
+        c.head:SetPoint("TOPLEFT", 24, y)
+        c.head:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
+        c.head:SetText(Skin.HEX.bright .. title .. "|r")
+        c.head:Show()
+        y = y - math.max(16, c.head:GetStringHeight()) - 12
+    else
+        c.head:Hide()
+    end
     for i, text in ipairs(items) do
         local fs = c.lines[i]
         if not fs then
             fs = Skin.Text(c, "GameFontHighlight")
-            fs:SetPoint("LEFT", c, "LEFT", 24, 0)
-            fs:SetWidth(512)
+            fs.SetText = nil
             fs:SetJustifyH("LEFT")
             fs:SetSpacing(2)
             c.lines[i] = fs
@@ -230,7 +462,7 @@ function BK.ShowWhatsNew()
         fs:ClearAllPoints()
         fs:SetPoint("TOPLEFT", 24, y)
         fs:SetWidth(512)
-        fs:SetText("|cffd9b95a-|r  " .. text)
+        fs:SetText(text)
         fs:Show()
         y = y - math.max(16, fs:GetStringHeight()) - 8
     end

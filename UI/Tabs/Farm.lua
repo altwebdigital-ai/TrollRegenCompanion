@@ -11,6 +11,20 @@ local BK = TRM.BookUI
 -------------------------------------------------------------------------------
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
+-- (2.6.0) an icon in front of a section title (the cards had icons before the 2.5.0 layout)
+local function SectionIcon(s, tex)
+    if not (s and s.title and tex) then return end
+    local p, rel, rp, x, y = s.title:GetPoint(1)
+    local ic = s:CreateTexture(nil, "ARTWORK")
+    ic:SetSize(16, 16)
+    ic:SetPoint("LEFT", rel or s, rp or "TOPLEFT", x or Skin.PAD, y or 0)
+    ic:SetTexture(tex)
+    if type(tex) == "string" and tex:find("Icons", 1, true) then ic:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    s.title:ClearAllPoints()
+    s.title:SetPoint("LEFT", ic, "RIGHT", 6, 0)
+    s.titleIcon = ic
+end
+
 -- (2.5.0) Layout (docs/LAYOUT.md), on the smallest page 834 x 584:
 --   header 28 + GAP 8: "Target farm", subtitle "Boss, Dungeon - grade",
 --     actions [Pick a boss] [Clear]                       y 0 .. -36
@@ -337,6 +351,7 @@ local function BuildFarm(page)
 
     -- 1. the target
     local tc = Skin.Section(page, "Target", "Alvo")
+    SectionIcon(tc, "Interface\\Icons\\INV_Misc_Map_01")
     page.cols:Place(tc, 1, TOP)
     tc:SetHeight(TARGET_H)
     tc.read = Skin.Button(tc, "Read tips", 76, Skin.ROW_S, function()
@@ -378,6 +393,7 @@ local function BuildFarm(page)
 
     -- 2. the farmed item and its odds
     local ic = Skin.Section(page, "Farmed item", "Item farmado")
+    SectionIcon(ic, "Interface\\Icons\\INV_Misc_Bag_10")
     page.cols:Place(ic, 1, TOP - TARGET_H - Skin.GAP)
     ic:SetHeight(ITEM_H)
     ic.wish = Skin.Button(ic, "Wishlist", 100, Skin.ROW_S, function() TRM:OpenBook("wishlist", true) end)
@@ -447,6 +463,7 @@ local function BuildFarm(page)
 
     -- 3. the session
     local sc = Skin.Section(page, "Session", "Sessão")
+    SectionIcon(sc, "Interface\\Icons\\INV_Misc_PocketWatch_01")
     page.cols:Place(sc, 1, TOP - TARGET_H - Skin.GAP - ITEM_H - Skin.GAP, 0)
     sc.go = Skin.Button(sc, "Start session", 110, Skin.ROW_S, function()
         local s = TRM.char.farmSession
@@ -517,6 +534,7 @@ local function BuildFarm(page)
 
     -- 4. the boss loot (right column; it takes the height a taller window adds)
     local ls = Skin.Section(page, "Boss loot", "Loot do chefe")
+    SectionIcon(ls, "Interface\\Icons\\INV_Box_01")
     page.cols:Place(ls, 2, TOP, QUEUE_H + Skin.GAP)
     page.lootSec = ls
     page.lootList = Skin.List(ls.content, ROW_H, LOOT_ROWS, function(parent)
@@ -585,6 +603,7 @@ local function BuildFarm(page)
 
     -- 5. the queue (right column, at the foot)
     local qs = Skin.Section(page, "Farm queue", "Fila de farm")
+    SectionIcon(qs, "Interface\\Icons\\INV_Misc_Note_01")
     qs:SetPoint("TOPLEFT", ls, "BOTTOMLEFT", 0, -Skin.GAP)
     qs:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
     page.queueSec = qs
@@ -730,6 +749,11 @@ end
 
 local function RefreshItem(page, boss)
     local ic, fi, f = page.ic, TRM.char.farmItem, page.farmOdds
+    -- (2.6.0) real icon: the farmed item itself
+    if ic.titleIcon then
+        local tex = fi and select(10, TRM.API.GetItemInfo(fi))
+        ic.titleIcon:SetTexture(tex or "Interface\\Icons\\INV_Misc_Bag_10")
+    end
     ic.clear:SetText(L2("Clear item", "Limpar item"))
     ic.wish:SetText(L2("Wishlist", "Lista de desejos"))
     if not fi then

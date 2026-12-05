@@ -241,8 +241,6 @@ local function BuildWishlist(page)
                 GameTooltip:AddLine(string.format(L2("Quest: %s", "Missão: %s"), q.name), 1, 0.82, 0)
                 local where = TRM.Quest.Where(q)
                 if where then GameTooltip:AddLine(L2("Zone: ", "Zona: ") .. where, 1, 1, 1, true) end
-                GameTooltip:AddLine(" ")
-                GameTooltip:AddLine(L2("Quest data: TRC's item database (wowsims)", "Dados de missões: banco de itens do TRC (wowsims)"), 0.5, 0.5, 0.5)
             end
             -- what a click does, in the shared order
             local hint = {}

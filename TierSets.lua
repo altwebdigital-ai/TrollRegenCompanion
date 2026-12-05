@@ -298,6 +298,8 @@ end
 -- all). Built like TankBis.lua: names and stats come from the game itself.
 -------------------------------------------------------------------------------
 local built = {}
+TRM.memCaches = TRM.memCaches or {}     -- (2.5.7) name -> { get, clear }: TRM:MemReport and Optimize now
+TRM.memCaches["Tier set items"] = { function() return built end, function() wipe(built) end }
 
 local function Build(id)
     local b = built[id]
@@ -317,6 +319,7 @@ local function Build(id)
         "dps", "ap", "dodgePct", "parryPct", "blockPct", "blockValue" }) do
         it[k] = st[k] or 0
     end
+    if TRM.SlimItem then it = TRM.SlimItem(it) end      -- (2.5.7) zero stats not stored (Gear.lua)
     it.source = TRM.SourceFor and TRM.SourceFor(id, it.bind) or nil
     it.pools = pools
     built[id] = it

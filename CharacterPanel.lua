@@ -15,7 +15,7 @@ local function AddRegenLines(tooltip)
     local _, maxHP = TRM.Health()
     maxHP = maxHP or 0
     tooltip:AddLine(" ")
-    tooltip:AddLine(TRM.color .. "Troll Regen Companion|r")
+    tooltip:AddLine(TRM.color .. "Troll Warrior Companion|r")
     tooltip:AddDoubleLine(L2("Spirit", "Espírito"), string.format(L2("%d  |cff9c9c9c(base %d, gear %d, buffs %d)|r", "%d  |cff9c9c9c(base %d, equipamento %d, buffs %d)|r"),
         spirit, base, math.max(0, spirit - base - pos), pos), 1, 1, 1, 1, 1, 1)
     tooltip:AddDoubleLine(L2("Out of combat", "Fora de combate"), string.format("%.1f hp/s  -  %.0f /5s  -  %.0f /min", m.oocHPS, m.oocHPS * 5, m.oocPerMin),
@@ -87,7 +87,7 @@ local function FindSpiritFrames()
 end
 
 -------------------------------------------------------------------------------
--- (1.8.2) A Troll Regen Companion tab in the character window's side column
+-- (1.8.2) A Troll Warrior Companion tab in the character window's side column
 -- (the round tabs outside its right edge), made from the game's own side-tab
 -- template so it looks like the others. Click: open the Companion. Hover:
 -- your regen now. Placed under the last tab of the column, found by where it
@@ -187,7 +187,7 @@ end
 local function TabTooltip(self)
     if not GameTooltip:IsOwned(self) then
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Troll Regen Companion", 1, 0.82, 0)
+        GameTooltip:AddLine("Troll Warrior Companion", 1, 0.82, 0)
     end
     GameTooltip:AddLine(L2("Click: open the Companion", "Clique: abrir o Companion"), 0.8, 0.8, 0.8)
     if TRM.ready then
@@ -267,7 +267,7 @@ local function PlaceTab()
     end
     if not charTab then
         charTab = MakeTab("TrollRegenCompanionCharTab", cf, "Interface\\AddOns\\TrollRegenCompanion\\Art\\Logo",
-            "Troll Regen Companion", function() TRM:OpenBook(nil, true) end, TabTooltip)
+            "Troll Warrior Companion", function() TRM:OpenBook(nil, true) end, TabTooltip)
         if not charTab then return end
     end
     if not swTab and SpiritWatchUI() then

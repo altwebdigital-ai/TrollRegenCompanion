@@ -19,6 +19,11 @@ local _, TRM = ...
 --    Legplates, Toy Soldier, Bloodsport Band).
 --  (2.2.0) No other add-on is read any more: the live NaowhForever and
 --  OneForAll lists are gone, TRC works alone on the two lists above.
+--  * (2.5.7) TRC tank list (Data/TankItems.lua, made by tools/gen_tankitems.py
+--    from wowsims' item database): a few hundred plate / mail / jewelry /
+--    one-hand / shield / ranged pieces with tank stats, the best per slot and
+--    5-level band, plus every warrior-only item (Diamond Flask...). It also
+--    feeds the Gear finder index (Gear.lua BuildGearIndex, via T:IndexItems).
 -------------------------------------------------------------------------------
 local T = {}
 TRM.TankBis = T
@@ -89,11 +94,13 @@ function T:GuideText(id)
     return "MMONerds " .. GUIDE_RANK[e[2]] .. (e[3] and " (offensive)" or "")
 end
 
--- The guide's Alliance-only items are left out for the Horde (and back).
+-- The guide's Alliance-only items are left out for the Horde (and back);
+-- (2.5.7) so are the TRC tank list's one-side items (TRM.TankItemsSide).
 local function WrongFaction(id)
     local e = Guide()[id]
+    local side = (e and e[4]) or (TRM.TankItemsSide and TRM.TankItemsSide[id])
     local mine = UnitFactionGroup and UnitFactionGroup("player")
-    return e and e[4] and mine and e[4] ~= mine or false
+    return side and mine and side ~= mine or false
 end
 T.WrongFaction = function(_, id) return WrongFaction(id) end
 
@@ -254,7 +261,7 @@ function T:AddGuideTooltip(id)
     GameTooltip:AddLine(L2("Source: ", "Fonte: ") .. T.GUIDE_NAME, 0.6, 0.6, 0.6, true)
 end
 
--- id -> { "wowsims Pre-raid", "KallTorak", ... }: built once
+-- id -> { "wowsims Pre-raid", "KallTorak", ..., "TRC tank list" }: built once
 local labels
 
 local function Add(map, id, label)
@@ -274,6 +281,8 @@ function T:Labels()
     end
     for _, id in ipairs(T.KALLTORAK) do Add(map, id, "KallTorak") end
     for _, e in ipairs(T.MMONERDS) do Add(map, e[1], "MMONerds " .. GUIDE_RANK[e[2]]) end
+    -- (2.5.7) TRC's own tank list (Data/TankItems.lua)
+    for _, id in ipairs(TRM.TankItems or {}) do Add(map, id, "TRC tank list") end
     labels = map
     return map
 end
@@ -287,13 +296,48 @@ end
 -- Built items, kept: an item's stats never change. Score is worked out by
 -- whoever ranks them (weights can change).
 local built = {}
+TRM.memCaches = TRM.memCaches or {}     -- (2.5.7) name -> { get, clear }: TRM:MemReport and Optimize now
+TRM.memCaches["Tank list items (TankBis)"] = { function() return built end, function() T:Reset() end }
+-- (2.5.7) ids that never list for this character (raid loot, the other
+-- side's items, IDs the game doesn't know): decided once, not every refresh
+local skipped = {}
+
+-- (2.5.7) Asking the game for items, capped: the tank list is a few hundred
+-- IDs, so at most REQ_MAX new requests a second, and an ID already asked for
+-- is not asked again for REQ_RETRY seconds (BK.WaitItem redraws the open page
+-- when one arrives, and the next refresh asks for the next batch).
+local REQ_MAX, REQ_RETRY = 25, 10
+local asked, reqStart, reqCount = {}, 0, 0
+local function Request(id)
+    local BK = TRM.BookUI
+    if not (BK and BK.WaitItem) then return end
+    local now = GetTime()
+    if asked[id] and now - asked[id] < REQ_RETRY then return end
+    if now - reqStart >= 1 then reqStart, reqCount = now, 0 end
+    if reqCount >= REQ_MAX then return end
+    reqCount = reqCount + 1
+    asked[id] = now
+    BK.WaitItem(id)
+end
+
+-- true while the game has not sent the item yet (asked without calling
+-- GetItemInfo, which would send its own request past the cap above)
+local function NotCached(id)
+    local f = C_Item and C_Item.IsItemDataCachedByID
+    if not f then return false end
+    local ok, cached = pcall(f, id)
+    return ok and cached == false
+end
 
 local function Build(id)
     local b = built[id]
     if b ~= nil then return b end
+    if NotCached(id) then return nil, "notready" end
     local _, link = TRM.API.GetItemInfo(id)
     if not link then return nil, "notready" end
-    local it, pools = TRM:MakeItem(id, {})
+    -- (2.5.7) keepMail: tank staples such as Savage Gladiator Chain are mail
+    -- past the mail cap; the Gear finder index applies the cap itself (IndexItems)
+    local it, pools = TRM:MakeItem(id, {}, nil, true)
     if not it then
         if pools == "notready" then return nil, "notready" end
         built[id] = false           -- not for a warrior: don't ask again
@@ -304,6 +348,7 @@ local function Build(id)
         "dps", "ap", "dodgePct", "parryPct", "blockPct", "blockValue" }) do
         it[k] = st[k] or 0
     end
+    if TRM.SlimItem then it = TRM.SlimItem(it) end      -- (2.5.7) zero stats not stored (Gear.lua)
     local kn = TRM.KnownItems and TRM.KnownItems[id]
     it.source = TRM.SourceFor(id, it.bind) or (kn and kn.source) or nil
     it.pools = pools
@@ -312,22 +357,34 @@ local function Build(id)
     return it
 end
 
+-- One listed id: its built item; or nil, "notready" while the game hasn't
+-- sent it (asked for, capped); or nil when it never lists for you.
+local function Get(id)
+    local b = built[id]
+    if b then return b end                -- built: the checks below already passed
+    if b == false or skipped[id] then return nil end
+    local BK = TRM.BookUI
+    if TRM:RaidHidden({ source = TRM.SourceFor and TRM.SourceFor(id) or nil }) then
+        skipped[id] = true                -- (2.3.2) raid loot is never listed
+        return nil
+    elseif WrongFaction(id) then
+        skipped[id] = true                -- (2.4.2) the other side's item
+        return nil
+    elseif BK and BK.ItemFailed and BK.ItemFailed(id) then
+        skipped[id] = true                -- the game doesn't know this ID: stop waiting for it
+        return nil
+    end
+    local it, why = Build(id)
+    if why == "notready" then Request(id) end    -- redraws when it arrives
+    return it, why
+end
+
 -- Every listed tank item for a gear pool ("Head", "Finger", "OneHand"...),
 -- plus how many are still on their way from the game.
 function T:ForPool(pool)
     local out, pending = {}, 0
-    local BK = TRM.BookUI
     for id in pairs(self:Labels()) do
-        local it, why
-        if TRM:RaidHidden({ source = TRM.SourceFor and TRM.SourceFor(id) or nil }) then
-            it = nil                      -- (2.3.2) raid loot is never listed
-        elseif WrongFaction(id) then
-            it = nil                      -- (2.4.2) the other side's reputation item
-        elseif BK and BK.ItemFailed and BK.ItemFailed(id) then
-            it = nil                      -- the game doesn't know this ID: stop waiting for it
-        else
-            it, why = Build(id)
-        end
+        local it, why = Get(id)
         if it then
             for _, p in ipairs(it.pools) do
                 if p == pool then
@@ -337,7 +394,29 @@ function T:ForPool(pool)
             end
         elseif why == "notready" then
             pending = pending + 1
-            if BK and BK.WaitItem then BK.WaitItem(id) end    -- redraws when it arrives
+        end
+    end
+    return out, pending
+end
+
+-- (2.5.7) The TRC tank list for the Gear finder index (Gear.lua
+-- BuildGearIndex), so Gear finder and Easy upgrades offer them too: built
+-- items with the mail cap applied, and how many are still loading. skip[id]:
+-- already handled by the index (the Spirit list); known[id]: the index shows
+-- it from its own data while loading, so it isn't counted as loading.
+function T:IndexItems(skip, known)
+    local out, pending = {}, 0
+    local g = TRM:GearSettings()
+    for _, id in ipairs(TRM.TankItems or {}) do
+        if not (skip and skip[id]) then
+            local it, why = Get(id)
+            if it then
+                if not (g.capMail and it.armorType == "Mail" and it.level > TRM.MAIL_MAX_LEVEL) then
+                    out[#out + 1] = it
+                end
+            elseif why == "notready" and not (known and known[id]) then
+                pending = pending + 1
+            end
         end
     end
     return out, pending
@@ -346,5 +425,6 @@ end
 -- After the gear settings change (mail / leather caps): build again.
 function T:Reset()
     wipe(built)
+    wipe(skipped)
     labels = nil
 end

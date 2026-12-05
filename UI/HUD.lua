@@ -13,7 +13,7 @@ local Skin = TRM.Skin
 -- so the same panel lives in the floating window and on the Companion's Home
 -- page. Parts picked in Options fold away by themselves in combat.
 
-TRM.NAME = "Troll Regen Companion"
+TRM.NAME = "Troll Warrior Companion"
 
 local W = 300
 local PAD = 10
@@ -454,6 +454,7 @@ end
 -- Window
 -------------------------------------------------------------------------------
 function TRM:InitHUD()
+    local memStart = collectgarbage("count")      -- (2.5.7) TRM:MemReport: what building the window took
     hud = Skin.Panel("TrollRegenCompanionHUD", UIParent, W, 300)
     TRM.hud = hud
     hud:SetFrameStrata("MEDIUM")
@@ -520,6 +521,8 @@ function TRM:InitHUD()
     self:ScanBuffs()
     self:BuildStrip()
     self:RefreshHUD()
+    TRM.memBuild = TRM.memBuild or {}
+    TRM.memBuild.hud = math.max(0, collectgarbage("count") - memStart)
     if self.db.point and self.db.point ~= "TOPLEFT" and C_Timer then
         C_Timer.After(0, function()
             SavePosition()

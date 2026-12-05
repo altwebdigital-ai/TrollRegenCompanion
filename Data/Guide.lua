@@ -2,6 +2,8 @@
 -- Reference data from KallTorak's "Regen Troll Warrior - A Guide To Spirit Stacking"
 -- (mobalytics.gg, WoW Forever). Levels are required levels unless noted.
 local _, TRM = ...
+TRM.memMarks = TRM.memMarks or {}     -- (2.5.7) Lua memory while the files load (TRM:MemReport)
+TRM.memMarks[#TRM.memMarks + 1] = { "start", collectgarbage("count") }
 
 TRM.Guide = {}
 

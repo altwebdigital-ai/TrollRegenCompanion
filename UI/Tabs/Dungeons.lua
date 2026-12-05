@@ -439,7 +439,7 @@ local function RefreshDetails(page)
         end
 
         -- (1.9.2) Regen to solo it: you against players who soloed it, with
-        -- the numbers their source states
+        -- the numbers their source states. (2.6.0) numbers only: no name, no link
         local list = D:SolosFor(boss.name, dungeon.key)
         if #list > 0 and flow:Section("solo", L2("Regen to solo it", "Regen para solar"), ICON.solo, #list) then
             local perSpi = p.model and p.model.hpsPerSpiritCombat
@@ -447,7 +447,7 @@ local function RefreshDetails(page)
                 p.combatHPS or 0, p.spirit or 0, p.hp5 or 0), "GameFontHighlight", nil, 4)
             for _, s in ipairs(list) do
                 local hps = s.hps or (s.perMin and s.perMin / 60) or nil
-                local parts = { s.source.author }
+                local parts = { L2("A player who soloed it", "Um jogador que solou") }
                 if s.level then parts[#parts + 1] = string.format(L2("level %s", "nível %s"), tostring(s.level)) end
                 if s.spirit then
                     parts[#parts + 1] = string.format(L2("%d%s%s Spirit", "%d%s%s de Espírito"), s.spirit,
@@ -456,8 +456,7 @@ local function RefreshDetails(page)
                 if s.hps then parts[#parts + 1] = string.format(L2("%.1f hp/s in combat", "%.1f hp/s em combate"), s.hps) end
                 if s.perMin then parts[#parts + 1] = string.format(L2("%s%d HP per minute in combat", "%s%d de vida por minuto em combate"), s.plus and L2("over ", "mais de ") or "", s.perMin) end
                 local note = s.note and ("  |cff9c9c9c" .. L2(s.note, s.notePt or s.note) .. "|r") or ""
-                local line = flow:Text(table.concat(parts, ", ") .. note, "GameFontHighlightSmall", { 0.85, 0.78, 0.62 }, 3)
-                flow:LinkButton(line, s.source.url)
+                flow:Text(table.concat(parts, ", ") .. note, "GameFontHighlightSmall", { 0.85, 0.78, 0.62 }, 3)
                 local gapHps = hps and (hps - (p.combatHPS or 0)) or nil
                 local gapSpi = s.spirit and (s.spirit - (p.spirit or 0)) or nil
                 if gapHps and gapHps > 0.05 then
@@ -1039,6 +1038,20 @@ local function BuildDungeons(page)
             end
         end
         local lvl = UnitLevel("player")
+        -- (2.6.0) a light gold wash on your farm target (and, fainter, on its dungeon)
+        if not r.tglow then
+            r.tglow = r:CreateTexture(nil, "BORDER", nil, 2)
+            r.tglow:SetPoint("TOPLEFT", 2, -2)
+            r.tglow:SetPoint("BOTTOMRIGHT", -2, 2)
+            r.tglow:SetTexture(Skin.FLAT or "Interface\\Buttons\\WHITE8X8")
+            r.tglow:SetBlendMode("ADD")
+        end
+        local ft = TRM.char and TRM.char.farmTarget
+        local glow = 0
+        if ft and not isBoss and e.d and ft.dungeon == e.d.key then glow = 0.05 end
+        if ft and isBoss and e.d and e.b and ft.dungeon == e.d.key and ft.boss == e.b.name then glow = 0.12 end
+        r.tglow:SetVertexColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3], glow)
+        r.tglow:SetShown(glow > 0)
         if not isBoss then
             local d = e.d
             local open = e.open

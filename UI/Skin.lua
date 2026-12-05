@@ -412,6 +412,16 @@ Skin.ART = ART
 
 local NINE = { "TL", "T", "TR", "L", "C", "R", "BL", "B", "BR" }
 
+-- (2.5.7) what every Nine box can do (shared, see Skin.Nine)
+local NineBox = {}
+NineBox.__index = NineBox
+function NineBox:SetRGBA(rr, gg, bb, aa)
+    for _, t in ipairs(self.pieces) do t:SetVertexColor(rr, gg, bb, aa or 1) end
+end
+function NineBox:SetShown(v)
+    for _, t in ipairs(self.pieces) do t:SetShown(v and true or false) end
+end
+
 -- A box of `name` with corners of `size` px inside `frame`. inset = {l, t, r, b}
 -- (negative hangs outside). Returns the box: box:SetRGBA(r, g, b, a), box:SetShown(v).
 function Skin.Nine(frame, name, size, layer, sub, inset)
@@ -433,31 +443,44 @@ function Skin.Nine(frame, name, size, layer, sub, inset)
     p.L:SetPoint("TOPLEFT", p.TL, "BOTTOMLEFT"); p.L:SetPoint("BOTTOMRIGHT", p.BL, "TOPRIGHT"); p.L:SetTexCoord(0, q, q, 1 - q)
     p.R:SetPoint("TOPLEFT", p.TR, "BOTTOMLEFT"); p.R:SetPoint("BOTTOMRIGHT", p.BR, "TOPRIGHT"); p.R:SetTexCoord(1 - q, 1, q, 1 - q)
     p.C:SetPoint("TOPLEFT", p.TL, "BOTTOMRIGHT"); p.C:SetPoint("BOTTOMRIGHT", p.BR, "TOPLEFT"); p.C:SetTexCoord(q, 1 - q, q, 1 - q)
-    local box = { pieces = p }
-    function box:SetRGBA(rr, gg, bb, aa)
-        for _, t in pairs(p) do t:SetVertexColor(rr, gg, bb, aa or 1) end
-    end
-    function box:SetShown(v)
-        for _, t in pairs(p) do t:SetShown(v and true or false) end
-    end
-    return box
+    -- (2.5.7) the nine pieces in a plain list and the methods shared through a
+    -- metatable: thousands of boxes no longer carry a table of 9 keys and two
+    -- closures each
+    return setmetatable({ pieces = { p.TL, p.T, p.TR, p.L, p.C, p.R, p.BL, p.B, p.BR } }, NineBox)
 end
 
 -- Hand a frame's backdrop calls to the rounded art: every screen that sets a
 -- frame's colour with SetBackdropColor / SetBackdropBorderColor keeps doing so.
+-- (2.5.7) Shared functions instead of five new closures per frame, and the
+-- colour kept in the same small table (rows repaint often: no new table each time).
+local function HandNoBackdrop() end
+local function KeepColour(self, key, r, g, b, a)
+    local c = self[key]
+    if c then
+        c[1], c[2], c[3], c[4] = r, g, b, a or 1
+    else
+        self[key] = { r, g, b, a or 1 }
+    end
+end
+local function HandSetBackdropColor(self, r, g, b, a)
+    KeepColour(self, "lookBg", r, g, b, a)
+    local fill = self.look and self.look.fill
+    if fill then fill:SetRGBA(r, g, b, a or 1) end
+end
+local function HandSetBackdropBorderColor(self, r, g, b, a)
+    KeepColour(self, "lookEdge", r, g, b, a)
+    local line = self.look and self.look.line
+    if line then line:SetRGBA(r, g, b, a or 1) end
+end
+local function HandGetBackdropColor(self) if self.lookBg then return unpack(self.lookBg) end end
+local function HandGetBackdropBorderColor(self) if self.lookEdge then return unpack(self.lookEdge) end end
 function Skin.Hand(f, fill, line)
     f.look = { fill = fill, line = line }
-    function f:SetBackdrop() end
-    function f:SetBackdropColor(r, g, b, a)
-        self.lookBg = { r, g, b, a or 1 }
-        if fill then fill:SetRGBA(r, g, b, a or 1) end
-    end
-    function f:SetBackdropBorderColor(r, g, b, a)
-        self.lookEdge = { r, g, b, a or 1 }
-        if line then line:SetRGBA(r, g, b, a or 1) end
-    end
-    function f:GetBackdropColor() if self.lookBg then return unpack(self.lookBg) end end
-    function f:GetBackdropBorderColor() if self.lookEdge then return unpack(self.lookEdge) end end
+    f.SetBackdrop = HandNoBackdrop
+    f.SetBackdropColor = HandSetBackdropColor
+    f.SetBackdropBorderColor = HandSetBackdropBorderColor
+    f.GetBackdropColor = HandGetBackdropColor
+    f.GetBackdropBorderColor = HandGetBackdropBorderColor
     return f
 end
 
@@ -858,6 +881,13 @@ Skin.Brighten = Brighten
 
 local function Translated(set)
     return function(self, t, ...)
+        -- (2.5.7) English text without colour codes is shown as it is: when it
+        -- is already the text on screen (refreshes run up to 4 times a second)
+        -- there is nothing to do. Nothing is stored per text for this.
+        if type(t) == "string" and not (TRM.db and TRM.db.lang == "pt") and not t:find("|c", 1, true)
+            and self:GetText() == t then
+            return
+        end
         if TRM.Translate then t = TRM.Translate(t) end
         return set(self, Brighten(t), ...)
     end
@@ -2226,4 +2256,186 @@ end
 -- The last line of a row's tooltip: what a click does, in one quiet colour.
 function Skin.AddClickHint(tooltip, en, pt)
     tooltip:AddLine(LL(en, pt), 0.70, 0.70, 0.70, true)
+end
+
+-------------------------------------------------------------------------------
+-- (2.5.7) Sort header: a list's column label that sorts the list. The active
+-- column shows a small arrow (up = low to high / A to Z, down = high to low /
+-- Z to A); every other sortable column a faint double arrow. Click: sort by
+-- this column in its natural direction (opts.desc = true: high to low first),
+-- click again: the other way; right-click: the list's default order
+-- (onClick(nil, nil)). The tooltip names the column and what a click does.
+--   local h = Skin.SortHeader(parent, "Score", "Pontos", "score", function(key, desc) ... end,
+--       { justify = "RIGHT", desc = true, kind = "number", tipEN = "...", tipPT = "...",
+--         words = { ascEN, ascPT, descEN, descPT }, noReset = true, height = 16 })
+--   h:SetState(activeKey, desc)  h:SetLabel(en, pt)  h.label  h.key
+--   Skin.SetSortState(headers, activeKey, desc)       every header of one list
+--   Skin.GetSort(name, defKey, defDesc) -> key, desc  Skin.SaveSort(name, key, desc)
+--     (TRM.db.sorts[name] = { key, desc }; nil-safe, nil key = the default order)
+-- The arrows are drawn from 1-pixel lines (Skin.FLAT): no game texture to
+-- miss on this client, and they point the same way everywhere.
+-- Size: the arrow box is 9 x 9, 3 px after (or before, RIGHT) the text; give
+-- the header the column's width and 16 px of height (the label is 11 px).
+-------------------------------------------------------------------------------
+local SORT_ARROW, SORT_ARROW_GAP = 9, 3
+
+-- n one-pixel rows drawn as a triangle in box f: x, yTop from f's top left;
+-- up = the point at the top
+local function ArrowRows(f, n)
+    local rows = {}
+    for i = 1, n do
+        local t = f:CreateTexture(nil, "ARTWORK")
+        t:SetTexture(Skin.FLAT)
+        rows[i] = t
+    end
+    return rows
+end
+local function PlaceArrow(rows, f, x, yTop, up)
+    local n = #rows
+    for i, t in ipairs(rows) do
+        local w = up and (2 * i - 1) or (2 * (n - i) + 1)
+        t:ClearAllPoints()
+        t:SetSize(w, 1)
+        t:SetPoint("TOPLEFT", f, "TOPLEFT", x + n - (w + 1) / 2, yTop - (i - 1))
+    end
+end
+local function TintRows(rows, c, a, shown)
+    for _, t in ipairs(rows) do
+        t:SetVertexColor(c[1], c[2], c[3], a)
+        t:SetShown(shown)
+    end
+end
+
+function Skin.SortHeader(parent, labelEN, labelPT, key, onClick, opts)
+    opts = opts or {}
+    local h = CreateFrame("Button", nil, parent)
+    h:SetHeight(opts.height or 16)
+    h.key, h.onClick, h.opts = key, onClick, opts
+    h.desc = opts.desc and true or false               -- the column's first direction
+    h.kind = opts.kind or (h.desc and "number" or "text")
+    h.justify = opts.justify or "LEFT"
+    h.label = Skin.RoleText(h, "label", h.justify)
+    h.label:SetWordWrap(false)
+    h.arrow = CreateFrame("Frame", nil, h)
+    h.arrow:SetSize(SORT_ARROW, SORT_ARROW)
+    h.one = ArrowRows(h.arrow, 5)                      -- the active arrow, 9 x 5
+    h.up, h.down = ArrowRows(h.arrow, 3), ArrowRows(h.arrow, 3)   -- the faint pair, 5 x 3 each, 1 apart
+    PlaceArrow(h.up, h.arrow, 2, -1, true)
+    PlaceArrow(h.down, h.arrow, 2, -5, false)
+    h.hl = h:CreateTexture(nil, "HIGHLIGHT")
+    h.hl:SetTexture(Skin.FLAT)
+    h.hl:SetVertexColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 0.08)
+    h.hl:SetAllPoints()
+    h:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+
+    function h:Layout()
+        local W = self:GetWidth() or 0
+        local tw = math.ceil(Skin.TextWidth(self.label))
+        if W < 1 then W = tw + SORT_ARROW_GAP + SORT_ARROW end
+        local room = math.max(8, W - SORT_ARROW_GAP - SORT_ARROW)
+        if tw > room then tw = room end
+        self.label:ClearAllPoints()
+        self.label:SetWidth(math.max(1, tw))
+        self.arrow:ClearAllPoints()
+        if self.justify == "RIGHT" then
+            self.label:SetPoint("RIGHT", self, "RIGHT", 0, 0)
+            self.arrow:SetPoint("RIGHT", self.label, "LEFT", -SORT_ARROW_GAP, 0)
+        elseif self.justify == "CENTER" then
+            local x = math.max(0, math.floor((W - tw - SORT_ARROW_GAP - SORT_ARROW) / 2))
+            self.label:SetPoint("LEFT", self, "LEFT", x, 0)
+            self.arrow:SetPoint("LEFT", self.label, "RIGHT", SORT_ARROW_GAP, 0)
+        else
+            self.label:SetPoint("LEFT", self, "LEFT", 0, 0)
+            self.arrow:SetPoint("LEFT", self.label, "RIGHT", SORT_ARROW_GAP, 0)
+        end
+    end
+    function h:Paint()
+        if self.active then
+            PlaceArrow(self.one, self.arrow, 0, -2, not self.curDesc)
+            TintRows(self.one, Skin.GOLD, 1, true)
+            TintRows(self.up, Skin.BEIGE_DIM, 0, false)
+            TintRows(self.down, Skin.BEIGE_DIM, 0, false)
+        else
+            TintRows(self.one, Skin.GOLD, 0, false)
+            local a = self.over and 0.95 or 0.55
+            TintRows(self.up, Skin.BEIGE_DIM, a, true)
+            TintRows(self.down, Skin.BEIGE_DIM, a, true)
+        end
+    end
+    function h:SetLabel(en, pt)
+        self.label:SetText(LL(en, pt))
+        self:Layout()
+    end
+    function h:SetState(activeKey, desc)
+        self.active = activeKey ~= nil and activeKey == self.key
+        self.curDesc = desc and true or false
+        self:Paint()
+    end
+    -- "high to low" / "A to Z" ... for a direction
+    function h:Words(desc)
+        local w = self.opts.words
+        if w then return desc and LL(w[3], w[4]) or LL(w[1], w[2]) end
+        if self.kind == "number" then
+            return desc and LL("high to low", "do maior para o menor") or LL("low to high", "do menor para o maior")
+        end
+        return desc and LL("Z to A", "de Z a A") or LL("A to Z", "de A a Z")
+    end
+    local function Enter(self)
+        self.over = true
+        self:Paint()
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(self.label:GetText() or "", Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
+        if self.opts.tipEN then GameTooltip:AddLine(LL(self.opts.tipEN, self.opts.tipPT), 1, 1, 1, true) end
+        if self.active then
+            GameTooltip:AddLine(LL("Sorted by this column: ", "Ordenado por esta coluna: ") .. self:Words(self.curDesc),
+                Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3], true)
+        end
+        local click = self.active and (LL("Click: sort ", "Clique: ordenar ") .. self:Words(not self.curDesc))
+            or (LL("Click: sort by this column, ", "Clique: ordenar por esta coluna, ") .. self:Words(self.desc))
+        if not self.opts.noReset then
+            click = click .. LL("  -  Right-click: default order", "  -  Botão direito: ordem padrão")
+        end
+        Skin.AddClickHint(GameTooltip, click, click)
+        GameTooltip:Show()
+    end
+    h:SetScript("OnEnter", Enter)
+    h:SetScript("OnLeave", function(self)
+        self.over = false
+        self:Paint()
+        GameTooltip_Hide()
+    end)
+    h:SetScript("OnClick", function(self, button)
+        if not self.onClick then return end
+        if button == "RightButton" then
+            if self.opts.noReset then return end
+            self.onClick(nil, nil, self)
+        else
+            local desc
+            if self.active then desc = not self.curDesc else desc = self.desc end
+            self.onClick(self.key, desc, self)
+        end
+        local okO, owner = pcall(GameTooltip.GetOwner, GameTooltip)
+        if okO and owner == self then Enter(self) end      -- the tooltip follows the new state
+    end)
+    h:SetScript("OnSizeChanged", function(self) self:Layout() end)
+    h:SetLabel(labelEN or "", labelPT)
+    h:SetState(nil, false)
+    return h
+end
+
+function Skin.SetSortState(headers, activeKey, desc)
+    for _, h in pairs(headers or {}) do h:SetState(activeKey, desc) end
+end
+
+function Skin.GetSort(name, defKey, defDesc)
+    local all = TRM.db and TRM.db.sorts
+    local s = type(all) == "table" and all[name]
+    if type(s) == "table" and s.key ~= nil then return s.key, s.desc and true or false end
+    return defKey, defDesc
+end
+
+function Skin.SaveSort(name, key, desc)
+    if not TRM.db then return end
+    if type(TRM.db.sorts) ~= "table" then TRM.db.sorts = {} end
+    TRM.db.sorts[name] = key ~= nil and { key = key, desc = desc and true or false } or nil
 end
