@@ -392,6 +392,7 @@ local function BuildFarmCard(page, parent)
         { "Wishlist", "Lista de desejos", function() TRM:OpenBook("wishlist", true) end,
           "Press Farm on a wishlist item: its boss becomes the target", "Clique em Farmar num item da lista: o chefe dele vira o alvo" },
     })
+    if fc.empty.SetIcon and TRM.Dungeon and TRM.Dungeon.MAP_ICON then fc.empty:SetIcon(TRM.Dungeon.MAP_ICON) end   -- (2.6.1)
     fc.empty:Hide()
     return fc
 end
@@ -791,6 +792,24 @@ local function BuildScroll(page, head)
     end
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", function(_, delta) page.ScrollBy(delta) end)
+    -- (2.6.1) lists inside Home (the swaps, the HUD body...) take the wheel for
+    -- their own paging and swallowed it: hand it to the page instead. The
+    -- insights list keeps its own handler (it pages, then passes at its ends).
+    local passed = setmetatable({}, { __mode = "k" })
+    function page.PassWheel(f)
+        f = f or body
+        if not f or not f.GetChildren then return end
+        for _, k in ipairs({ f:GetChildren() }) do
+            if k ~= page.insights and not passed[k] then
+                local okW, on = pcall(k.IsMouseWheelEnabled, k)
+                if okW and on then
+                    passed[k] = true
+                    k:SetScript("OnMouseWheel", function(_, delta) page.ScrollBy(delta) end)
+                end
+            end
+            if k ~= page.insights then page.PassWheel(k) end
+        end
+    end
 
     -- the two columns, as pure math on the scroll child's width less the marker's lane
     local cols = Skin.Columns(nil, { LEFT_W, "*", gap = 12, width = 834 - GUTTER })
@@ -822,6 +841,7 @@ local function BuildScroll(page, head)
             end
             local h = math.max(Column(1, page.leftCol), Column(2, page.rightCol))
             body:SetHeight(math.max(h, scroll:GetHeight() or 0, 1))
+            page.PassWheel()
         end
         if scroll.UpdateScrollChildRect then scroll:UpdateScrollChildRect() end
         local range = scroll:GetVerticalScrollRange() or 0
@@ -1108,7 +1128,7 @@ local function TargetRows(rows, p, D)
 
     local _, _, needs = D:Estimate(boss, p)
     if measured and grade == D.SOLO then
-        rows[#rows + 1] = { icon = D.DOT.solo, btn = nil,
+        rows[#rows + 1] = { icon = "Interface\\Icons\\Spell_Nature_Regenerate", btn = nil,
             text = Lead("Regen:", "Regen:") .. GOOD .. L2("you already solo it", "você já sola ele") .. "|r"
                 .. L2(": your last tries all ended alive. Keep farming it.", ": as suas últimas tentativas terminaram vivas. Continue farmando.") }
         return
@@ -1134,22 +1154,22 @@ local function TargetRows(rows, p, D)
         or L2("a player's solo", "o solo de um jogador") .. lvlTag
     if goalHPS then
         if have + 0.05 >= goalHPS then
-            rows[#rows + 1] = { icon = D.DOT.solo, btn = BTN.buffs,
+            rows[#rows + 1] = { icon = "Interface\\Icons\\Spell_Nature_Regenerate", btn = BTN.buffs,
                 text = Lead("Regen:", "Regen:") .. string.format(L2("%.1f hp/s in combat did it (%s). You have %s%.1f|r: you're there - buffs and food give room.",
                     "%.1f hp/s em combate bastaram (%s). Você tem %s%.1f|r: você chegou lá - buffs e comida dão folga."), goalHPS, srcText, GOOD, have) }
         else
-            rows[#rows + 1] = { icon = D.DOT[grade], btn = BTN.upgrades,
+            rows[#rows + 1] = { icon = "Interface\\Icons\\Spell_Nature_Regenerate", btn = BTN.upgrades,
                 text = Lead("Regen:", "Regen:") .. string.format(L2("%.1f hp/s in combat did it (%s). You have %.1f: missing %s+%.1f hp/s|r = %s.",
                     "%.1f hp/s em combate bastaram (%s). Você tem %.1f: faltam %s+%.1f hp/s|r = %s."), goalHPS, srcText, have, BAD, goalHPS - have, GapText(goalHPS, p)) }
         end
     elseif refSpi then
         local refTag = refLvl and string.format(L2(" (level %s)", " (nível %s)"), tostring(refLvl)) or ""
         if p.spirit >= refSpi then
-            rows[#rows + 1] = { icon = D.DOT.solo, btn = BTN.buffs,
+            rows[#rows + 1] = { icon = "Interface\\Icons\\Spell_Nature_Regenerate", btn = BTN.buffs,
                 text = Lead("Regen:", "Regen:") .. string.format(L2("a player soloed it with %d Spirit%s. You have %s%d|r: you're there.",
                     "um jogador solou com %d de Espírito%s. Você tem %s%d|r: você chegou lá."), refSpi, refTag, GOOD, p.spirit) }
         else
-            rows[#rows + 1] = { icon = D.DOT[grade], btn = BTN.upgrades,
+            rows[#rows + 1] = { icon = "Interface\\Icons\\Spell_Nature_Regenerate", btn = BTN.upgrades,
                 text = Lead("Regen:", "Regen:") .. string.format(L2("a player soloed it with %d Spirit%s. You have %d: missing %s+%d Spirit|r.",
                     "um jogador solou com %d de Espírito%s. Você tem %d: faltam %s+%d de Espírito|r."), refSpi, refTag, p.spirit, BAD, refSpi - p.spirit) }
         end
@@ -1158,11 +1178,11 @@ local function TargetRows(rows, p, D)
         local pct = (TRM.Guide.Formula.targetPctPerMin or 0) * 100
         local spi = SpiritNeed(needs)
         if spi then
-            rows[#rows + 1] = { icon = D.DOT[grade], btn = BTN.upgrades,
+            rows[#rows + 1] = { icon = "Interface\\Icons\\Spell_Nature_Regenerate", btn = BTN.upgrades,
                 text = Lead("Regen:", "Regen:") .. string.format(L2("no solo of this boss is known yet. For the guide's %.0f%%/min goal you're missing %s+%.0f Spirit|r.",
                     "nenhum solo deste chefe é conhecido ainda. Para a meta de %.0f%%/min do guia faltam %s+%.0f de Espírito|r."), pct, BAD, spi) }
         else
-            rows[#rows + 1] = { icon = D.DOT[grade], btn = nil,
+            rows[#rows + 1] = { icon = "Interface\\Icons\\Spell_Nature_Regenerate", btn = nil,
                 text = Lead("Regen:", "Regen:") .. string.format(L2("no solo of this boss is known yet, and your regen meets the guide's %.0f%%/min goal. Fight it alone once: the try logs itself and grades it.",
                     "nenhum solo deste chefe é conhecido ainda, e a sua regen cumpre a meta de %.0f%%/min do guia. Lute com ele sozinho uma vez: a tentativa fica salva e dá a nota."), pct) }
         end
@@ -1170,13 +1190,25 @@ local function TargetRows(rows, p, D)
     -- what the estimate says beyond regen (levels, hit)
     local parts, hit = OtherNeeds(needs)
     if #parts > 0 then
-        rows[#rows + 1] = { icon = D.DOT.tight, btn = hit and BTN.bis or nil,
+        rows[#rows + 1] = { icon = "Interface\\Icons\\Ability_Warrior_Revenge", btn = hit and BTN.bis or nil,
             text = Lead("Also:", "Também:") .. BAD .. table.concat(parts, ", ") .. "|r." }
     end
 end
 
 -- the bosses near your level (the Easy upgrades window: from 3 levels under a
 -- dungeon's range to 5 over it), graded as the Dungeons tab grades them
+-- (2.6.1) real icons for the goal sentences: the boss portrait, the dungeon icon
+local function BossIconOf(D, d, b)
+    if not (D.BossIcon and d and b) then return nil end
+    local ok, ic = pcall(D.BossIcon, D, d, b)
+    return ok and ic or nil
+end
+local function DungeonIconOf(D, d)
+    if not (D.Icon and d) then return D.MAP_ICON end
+    local ok, ic = pcall(D.Icon, D, d)
+    return ok and ic or D.MAP_ICON
+end
+
 local function NearRows(rows, p, D)
     local level = p.level or UnitLevel("player")
     local near, dungeons = {}, 0
@@ -1217,21 +1249,22 @@ local function NearRows(rows, p, D)
         return table.concat(out, ", ")
     end
     -- solo now: the highest-level ones are the most useful to name
-    rows[#rows + 1] = { icon = D.DOT.solo, btn = BTN.dungeons,
+    local nearIcon = DungeonIconOf(D, (solo[#solo] or near[1]).d)
+    rows[#rows + 1] = { icon = nearIcon, btn = BTN.dungeons,
         text = Lead("Near your level:", "Perto do seu nível:") .. string.format(L2("%d bosses in %d dungeons. Solo now: %s%d|r", "%d chefes em %d masmorras. Solo agora: %s%d|r"),
             #near, dungeons, GOOD, #solo) .. (#solo > 0 and (L2(", such as ", ", como ") .. Names(solo, true)) or "") .. "." }
     if #tight > 0 then
-        rows[#rows + 1] = { icon = D.DOT.tight,
+        rows[#rows + 1] = { icon = BossIconOf(D, tight[1].d, tight[1].b) or D.DOT.tight,
             text = Lead("Close:", "Quase:") .. string.format(L2("%d tight, such as %s.", "%d apertados, como %s."), #tight, Names(tight, false))
                 .. (#notYet > 0 and string.format(L2(" %d more are not yet.", " Mais %d ainda não."), #notYet) or "") }
     elseif #notYet > 0 then
-        rows[#rows + 1] = { icon = D.DOT["not"],
+        rows[#rows + 1] = { icon = BossIconOf(D, notYet[1].d, notYet[1].b) or D.DOT["not"],
             text = Lead("Close:", "Quase:") .. string.format(L2("none tight; %d are not yet.", "nenhum apertado; %d ainda não."), #notYet) }
     end
     -- the next one: the lowest tight boss, else the lowest not-yet one
     local nx = tight[1] or notYet[1]
     if not nx then
-        rows[#rows + 1] = { icon = D.DOT.solo,
+        rows[#rows + 1] = { icon = (solo[#solo] and BossIconOf(D, solo[#solo].d, solo[#solo].b)) or D.DOT.solo,
             text = Lead("Next:", "Próximo:") .. L2("every boss near your level reads solo. Pick one to farm, or look a few levels higher in Dungeons.",
                 "todo chefe perto do seu nível dá para solar. Escolha um para farmar, ou olhe alguns níveis acima em Masmorras.") }
         return
@@ -1241,18 +1274,19 @@ local function NearRows(rows, p, D)
     for _, n in ipairs(needs or {}) do
         if not n.info then parts[#parts + 1] = (n.text:gsub(" %(.-%)$", "")) end
     end
+    local nxIcon = BossIconOf(D, nx.d, nx.b) or D.DOT[nx.g]
     local name = string.format("%s (%s%s)", BossName(D, nx.b), nx.d.name or "?",
         nx.b.level and string.format(L2(", lvl %d", ", nível %d"), nx.b.level) or "")
     if #parts > 0 then
-        rows[#rows + 1] = { icon = D.DOT[nx.g], btn = SpiritNeed(needs) and BTN.upgrades or BTN.dungeons,
+        rows[#rows + 1] = { icon = nxIcon, btn = SpiritNeed(needs) and BTN.upgrades or BTN.dungeons,
             text = Lead("Next:", "Próximo:") .. string.format(L2("%s needs %s%s|r.", "%s precisa de %s%s|r."), name, BAD, table.concat(parts, ", ")) }
     elseif nx.m then
         local _, s, dd = D:Measured(D.BossKey(nx.d.key, nx.b.name))
-        rows[#rows + 1] = { icon = D.DOT[nx.g], btn = BTN.buffs,
+        rows[#rows + 1] = { icon = nxIcon, btn = BTN.buffs,
             text = Lead("Next:", "Próximo:") .. string.format(L2("%s: your tries are mixed (%d solo, %d died) and nothing is missing on your numbers - buffs and food give room.",
                 "%s: as suas tentativas estão divididas (%d solo, %d morte(s)) e nada falta nos seus números - buffs e comida dão folga."), name, s or 0, dd or 0) }
     else
-        rows[#rows + 1] = { icon = D.DOT[nx.g], btn = BTN.dungeons,
+        rows[#rows + 1] = { icon = nxIcon, btn = BTN.dungeons,
             text = Lead("Next:", "Próximo:") .. string.format(L2("%s: nothing is missing on your numbers. Fight it alone once and the try logs itself.",
                 "%s: nada falta nos seus números. Lute com ele sozinho uma vez e a tentativa fica salva."), name) }
     end

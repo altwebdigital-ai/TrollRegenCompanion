@@ -74,18 +74,18 @@ TRM.WorksWith = {
 -- Section keys: regen, gear, dungeons, talents, qol, interface, data (icons in UI/Tabs/Help.lua).
 -- An entry with plain items / itemsPt and no sections still renders.
 TRM.Changelog = {
-    { version = "2.6", range = "2.6.0 - 2.6.1", date = "2026-12-05", by = "Azr",
+    { version = "2.6", range = "2.6.0 - 2.6.2", date = "2026-12-05", by = "Azr",
         title = "A Home that tells you what to aim for, a Quality of life window, a trinket menu, a minimap button bag and much less memory",
         titlePt = "Um Início que diz o que buscar, uma janela de Qualidade de vida, um menu de berloques, uma bolsa de botões do minimapa e bem menos memória",
         sections = {
             { key = "regen", name = "Regen", namePt = "Regen", items = {
                 "Home: \"Your goal to solo\" says in plain sentences what your farm target, the bosses near your level and the guide's goal need from you (hp/s, Spirit or HP5), with a button to go get it.",
                 "Home: \"Swap these items\" lists the few upgrades that make the biggest difference right now, with where to get them.",
-                "Home scrolls when it doesn't fit, so no box is hidden. The Krol'dok card moved to the new Tips & analysis tab.",
+                "Home scrolls with the mouse wheel when it doesn't fit, anywhere on the page, so no box is hidden. The goal sentences carry real icons (the boss, the dungeon). The Krol'dok card moved to the new Tips & analysis tab.",
             }, itemsPt = {
                 "Início: \"Sua meta para solar\" diz em frases o que o seu alvo de farm, os chefes do seu nível e a meta do guia pedem de você (hp/s, Espírito ou HP5), com um botão para ir buscar.",
                 "Início: \"Troque estes itens\" mostra as poucas trocas que mais fazem diferença agora, com onde conseguir cada uma.",
-                "O Início rola quando não cabe, então nenhum quadro some. O cartão do Krol'dok foi para a nova aba Dicas e análises.",
+                "O Início rola com a rodinha do mouse quando não cabe, em qualquer lugar da página, então nenhum quadro some. As frases da meta têm ícones reais (o chefe, a masmorra). O cartão do Krol'dok foi para a nova aba Dicas e análises.",
             } },
             { key = "qol", name = "Quality of life", namePt = "Qualidade de vida", items = {
                 "New Quality of life window (/trc qol) with every comfort option in one place: skip loot warnings and cinematics, block duels or strangers' invites, accept friends' invites, resurrections and summons, max camera zoom, hide zone text and alerts, a loot feed, chat comforts and a volume slider.",
