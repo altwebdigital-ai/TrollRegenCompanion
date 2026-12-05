@@ -3,7 +3,7 @@ local ADDON_NAME, TRM = ...
 _G.TrollRegenCompanion = TRM
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
-TRM.version = "2.5.5"
+TRM.version = "2.5.6"
 TRM.color = "|cff3fe08a"
 TRM.MAX_PULLS = 100     -- pull history keeps only the most recent 100
 
@@ -478,6 +478,12 @@ end
 function TRM:OnUnitCombat(unit, action, flag, _, school)
     if unit ~= "player" then return end
     action = PlainString(action)
+    -- (2.5.6) heals landing on you in a fight are counted (the amount stays
+    -- secret): with 4+ Krol'dok pieces they are mostly its heal on block
+    if action == "HEAL" and self.pull then
+        self.pull.healsSeen = (self.pull.healsSeen or 0) + 1
+        return
+    end
     if not action or action == "HEAL" or action == "ENERGIZE" then return end
     flag = PlainString(flag) or ""
     local h
@@ -667,6 +673,13 @@ function TRM:StartPull()
     end
     self.hpPre = nil
     self.lastSample = GetTime()
+    -- (2.5.6) Krol'dok pieces worn and whether this is a Stronghold (its heal doubles there)
+    if self.Smart and self.Smart.SetWorn then
+        local okW, n = pcall(self.Smart.SetWorn, self.Smart, "Krol'dok Battlegear")
+        if okW and type(n) == "number" and n > 0 then self.pull.kdWorn = n end
+    end
+    local zoneName = (GetRealZoneText and GetRealZoneText() or "") .. " " .. (GetSubZoneText and GetSubZoneText() or "")
+    if zoneName:find("Stronghold", 1, true) then self.pull.strong = true end
     self:TrackTarget(self.pull)
     if self.OnPullStart then
         self:OnPullStart()

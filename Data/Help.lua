@@ -64,6 +64,15 @@ TRM.WorksWith = {
 }
 
 TRM.Changelog = {
+    { version = "2.5.6", date = "2026-12-05", by = "Azr", itemsPt = {
+        "Cura do conjunto de Krol'dok na conta: em cada luta com 4 peças ou mais, o addon conta as curas que caem em você (o jogo esconde o valor) e estima ~18 cada (14-22 no tooltip), x2 em Stronghold. Entra no veredito do card \"Krol'dok ou mais Espírito?\" e na dica das peças.",
+        "Lutas: o detalhe mostra os bloqueios (inteiros e em parte), as curas do Krol'dok da luta (quantas, ~quanto, ~por segundo) e quantas peças você usava. Os recordes voltaram a ter ícones.",
+        "NÃO TESTADO NO JOGO. Lutas antigas não têm as curas contadas: valem as novas.",
+    }, items = {
+        "Krol'dok set heal in the math: in every fight with 4+ pieces the add-on counts the heals landing on you (the game hides the amount) and estimates ~18 each (14-22 on the tooltip), x2 in a Stronghold. It goes into the \"Krol'dok set or more Spirit?\" verdict and the pieces' tooltip.",
+        "Pulls: the detail shows the blocks (full and partial), the fight's Krol'dok heals (how many, ~how much, ~per second) and how many pieces you wore. The records have their icons back.",
+        "NOT TESTED IN GAME. Older fights have no heal count: new ones do.",
+    } },
     { version = "2.5.5", date = "2026-12-05", by = "Azr", itemsPt = {
         "Primeiros passos mais claros: o que falta fazer vem primeiro, com um botão Abrir em destaque no próximo passo; os passos feitos ficam mais discretos, sem botão (clicar na linha ainda abre a aba) e com o texto inteiro.",
         "NÃO TESTADO NO JOGO.",

@@ -182,6 +182,29 @@ end
 
 -- The measured value of a "heal for lo to hi" proc: the self-heal whose
 -- average fits that range (or twice it, where it is doubled), seen 3+ times.
+-- (2.5.6) Krol'dok's heal on block, from what this client gives: heals
+-- counted on you (UNIT_COMBAT "HEAL", amount secret) in fights with 4+
+-- pieces, each worth the tooltip's average 18 (14-22), x2 in a Stronghold.
+-- Other heals in those fights (a potion, a healer) count too: an upper bound.
+-- Returns { effHps, n, name, blocks, perBlock, fights, estimated = true } or nil.
+function S:KrolHeal()
+    local heals, amount, time, blocks, fights = 0, 0, 0, 0, 0
+    for i, p in ipairs(TRM.char.pulls or {}) do
+        if i > 40 then break end
+        if (p.kdWorn or 0) >= 4 and (p.duration or 0) > 0 and p.healsSeen then
+            heals = heals + p.healsSeen
+            amount = amount + p.healsSeen * 18 * (p.strong and 2 or 1)
+            time = time + p.duration
+            local h = p.hit or {}
+            blocks = blocks + (h.block or 0) + (h.blockPart or 0)
+            fights = fights + 1
+        end
+    end
+    if fights == 0 or time <= 0 then return nil end
+    return { effHps = amount / time, n = heals, name = "Krol'dok", blocks = blocks, fights = fights,
+        perBlock = blocks > 0 and heals / blocks or nil, estimated = true }
+end
+
 function S:MeasuredProc(lo, hi)
     local best
     for name, o in pairs(self:SelfHeals()) do
@@ -189,6 +212,8 @@ function S:MeasuredProc(lo, hi)
             if not best or o.n > best.n then best = o best.name = name end
         end
     end
+    -- no combat log on this client: Krol'dok's heal (14-22) from the heals counted
+    if not best and lo == 14 and hi == 22 then best = self:KrolHeal() end
     return best
 end
 
@@ -620,7 +645,13 @@ function S:SetPlan(anyLink)
         plan.dSta = plan.dSta + (b.sta or 0)
         plan.dSpi = plan.dSpi + (b.spi or 0)
         plan.dHp5 = plan.dHp5 + (b.hp5 or 0)
-        if b.healAvg and b.onBlock and bps and A.procChance then plan.procHPS = plan.procHPS + bps * A.procChance * b.healAvg end
+        if b.healAvg and b.onBlock and bps and A.procChance then
+            plan.procHPS = plan.procHPS + bps * A.procChance * b.healAvg
+        elseif b.healAvg and b.onBlock and b.healLo then
+            -- (2.5.6) what it healed you in your own 4-piece fights, when known
+            local m = self:MeasuredProc(b.healLo, b.healHi)
+            if m then plan.procHPS = plan.procHPS + m.effHps end
+        end
         if b.staStack then plan.staBuffer = plan.staBuffer + b.staStack * 10 end
         if b.armorProc and A.armorUptime then plan.procHPS = plan.procHPS + (self:ArmorHPS(b.armorProc * A.armorUptime, phys) or 0) end
     end
@@ -679,7 +710,7 @@ function S:SetSummary(setName)
             r.heal = { avg = b.healAvg, n = b.n, hps = (bps and A.procChance) and bps * A.procChance * b.healAvg or nil, bps = bps }
             if r.worn >= b.n and b.healLo then
                 local m = self:MeasuredProc(b.healLo, b.healHi)
-                if m then r.heal.measured, r.heal.procs, r.heal.name = m.effHps, m.n, m.name end
+                if m then r.heal.measured, r.heal.procs, r.heal.name, r.heal.est = m.effHps, m.n, m.name, m.estimated end
             end
         end
         if b.staStack then r.staHP, r.staN = b.staStack * 10, b.n end

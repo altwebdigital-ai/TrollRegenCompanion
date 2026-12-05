@@ -291,13 +291,13 @@ local function RecordItems(pulls)
         if not foe or g.n > foe.n then foe, foeName = g, name end
     end
     return {
-        { record = true, head = L2("Longest fight", "Luta mais longa"), pull = longest,
+        { record = true, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", head = L2("Longest fight", "Luta mais longa"), pull = longest,
           value = longest and (TRM.FormatTime(longest.duration or 0) .. "  |cffa09c92" .. (longest.name or "?") .. "|r") },
-        { record = true, head = L2("Most healed by regen", "A regen que mais curou"), pull = most,
+        { record = true, icon = "Interface\\Icons\\Spell_Nature_Rejuvenation", head = L2("Most healed by regen", "A regen que mais curou"), pull = most,
           value = most and ("|cff7fd99a" .. TRM.FormatNumber(most.effective or 0) .. "|r  |cffa09c92" .. (most.name or "?") .. "|r") },
-        { record = true, head = L2("Best regen (10 s+ fights)", "Melhor regen (lutas 10 s+)"), pull = best,
+        { record = true, icon = "Interface\\Icons\\Spell_Holy_DivineSpirit", head = L2("Best regen (10 s+ fights)", "Melhor regen (lutas 10 s+)"), pull = best,
           value = best and (string.format("%.1f hp/s", PullRate(best)) .. "  |cffa09c92" .. (best.name or "?") .. "|r") },
-        { record = true, head = L2("Enemy you fight most", "Inimigo mais enfrentado"), pull = foe and foe.pull,
+        { record = true, icon = "Interface\\Icons\\Ability_Warrior_BattleShout", head = L2("Enemy you fight most", "Inimigo mais enfrentado"), pull = foe and foe.pull,
           value = foe and (foeName .. "  |cffa09c92" .. string.format(L2("%d fights", "%d lutas"), foe.n) .. "|r") },
     }
 end
@@ -386,9 +386,9 @@ local function BuildDetail(page, cols, top)
         y = y - BLOCK_HEAD - n * LINE_H - BLOCK_GAP
         return lines, top
     end
-    d.regen = Block("Regen", "Regen", 4)
+    d.regen = Block("Regen", "Regen", 5)        -- (2.5.6) + heals on you (Krol'dok)
     -- (2.2.0) Spirit and HP5 share a line, to make room for "Getting hit"
-    d.you = Block("You at the pull", "Você no início da luta", 2)
+    d.you = Block("You at the pull", "Você no início da luta", 3)    -- (2.5.6) + Krol'dok pieces
     local yHit
     d.hit, yHit = Block("Getting hit", "Levando golpes", 4)
     d.hitHover = CreateFrame("Frame", nil, b)
@@ -526,7 +526,8 @@ local function BuildList(page, cols, top)
             r.record, r.group, r.pull = e, nil, nil
             r.bar:SetValue(0)
             r.bar:SetStatusBarColor(Skin.ACCENT[1], Skin.ACCENT[2], Skin.ACCENT[3], 0.45)
-            r.left:SetText(Skin.HEX.accent .. e.head .. "|r")
+            -- (2.5.6) the records keep their icons (they were on the old headline cards)
+            r.left:SetText((e.icon and ("|T" .. e.icon .. ":16:16:0:0:64:64:5:59:5:59|t  ") or "") .. Skin.HEX.accent .. e.head .. "|r")
             r.when:SetText(e.pull and Ago(e.pull.date) or "")
             r.right:SetText(e.value or L2("|cffa09c92no fight yet|r", "|cffa09c92nenhuma luta ainda|r"))
             return
@@ -789,14 +790,34 @@ local function RefreshPulls(page)
     else
         SetLine(d.regen, 4, "Bloodrage", L2("|cffa09c92none|r", "|cffa09c92nenhum|r"))
     end
+    -- (2.5.6) heals that landed on you (amount hidden by the game); with 4+
+    -- Krol'dok pieces each is its heal on block: ~18 (14-22), x2 in a Stronghold
+    if p.healsSeen then
+        local kd = (p.kdWorn or 0) >= 4
+        SetLine(d.regen, 5, kd and L2("Krol'dok heals", "Curas do Krol'dok") or L2("Heals on you", "Curas em você"),
+            kd and string.format(L2("%d  " .. DIM .. "(~%s, ~%.1f/s)|r", "%d  " .. DIM .. "(~%s, ~%.1f/s)|r"), p.healsSeen,
+                TRM.FormatNumber(p.healsSeen * 18 * (p.strong and 2 or 1)),
+                (p.duration or 0) > 0 and p.healsSeen * 18 * (p.strong and 2 or 1) / p.duration or 0)
+            or tostring(p.healsSeen))
+    else
+        SetLine(d.regen, 5, L2("Heals on you", "Curas em você"), L2("|cffa09c92not counted (older fight)|r", "|cffa09c92não contado (luta antiga)|r"))
+    end
     SetLine(d.you, 1, L2("Spirit / HP5", "Espírito / HP5"), string.format("%d / %d", math.floor(p.spirit or 0), math.floor(p.hp5 or 0)))
     SetLine(d.you, 2, L2("Spirit buffs", "Buffs de Espírito"), string.format("%d", p.buffCount or 0))
+    SetLine(d.you, 3, L2("Krol'dok pieces", "Peças de Krol'dok"), p.kdWorn and string.format("%d / 5%s", p.kdWorn, p.strong and L2("  (Stronghold: x2)", "  (Stronghold: x2)") or "")
+        or L2("|cffa09c92none or not saved|r", "|cffa09c92nenhuma ou não salvo|r"))
     -- (2.2.0) getting hit; "-" where this fight has no number (older saves)
     local hs = TRM.HitSummary and TRM:HitSummary(p)
     if hs and hs.hits then
         SetLine(d.hit, 1, L2("Hits taken", "Golpes levados"), string.format("%d  " .. DIM .. L2("(%.1f/min)|r", "(%.1f/min)|r"), hs.hits, hs.hitsPerMin or 0))
-        SetLine(d.hit, 2, L2("Avoided", "Evitados"), hs.attacks > 0
+        -- (2.5.6) the blocks, in the open (they were only in the tooltip)
+        local hh = hs.h or {}
+        local blocks = (hh.block or 0) + (hh.blockPart or 0)
+        local blockText = string.format(L2("  /  blocked %d", "  /  bloqueou %d"), blocks)
+            .. ((hh.blockPart or 0) > 0 and (DIM .. string.format(L2(" (%d partly)", " (%d em parte)"), hh.blockPart) .. "|r") or "")
+        SetLine(d.hit, 2, L2("Avoided / blocked", "Evitados / bloqueios"), (hs.attacks > 0
             and string.format(L2("%d%%  " .. DIM .. "(%d of %d)|r", "%d%%  " .. DIM .. "(%d de %d)|r"), math.floor(hs.avoided / hs.attacks * 100 + 0.5), hs.avoided, hs.attacks) or "-")
+            .. blockText)
     else
         SetLine(d.hit, 1, L2("Hits taken", "Golpes levados"), "-")
         SetLine(d.hit, 2, L2("Avoided", "Evitados"), "-")

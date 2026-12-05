@@ -662,7 +662,11 @@ local function RefreshSetCard(page)
             sum.armorPct and string.format(L2("  ->  about %.0f%% less physical damage", "  ->  cerca de %.0f%% menos dano físico"), sum.armorPct) or ""))
         sc.rows[2]:SetText("")      -- (2.1.0) set again below only when there is something to say
         sc.rows[3]:SetText("")
-        if sum.heal and sum.heal.measured then
+        if sum.heal and sum.heal.measured and sum.heal.est then
+            -- (2.5.6) counted heals x the tooltip's average (this client hides the amount)
+            sc.rows[2]:SetText(string.format(L2("Heal on block (%d pieces): |cff7ba884~%+.1f hp/s|r - %d heals counted in your fights (~18 each)",
+                "Cura ao bloquear (%d peças): |cff7ba884~%+.1f hp/s|r - %d curas contadas nas suas lutas (~18 cada)"), sum.heal.n, sum.heal.measured, sum.heal.procs))
+        elseif sum.heal and sum.heal.measured then
             sc.rows[2]:SetText(string.format(L2("Heal on block (%d pieces): |cff7ba884measured %+.2f hp/s|r from %d procs in your fights",
                 "Cura ao bloquear (%d peças): |cff7ba884medido %+.2f hp/s|r em %d procs nas suas lutas"), sum.heal.n, sum.heal.measured, sum.heal.procs))
         elseif sum.heal then

@@ -188,3 +188,4 @@ RepairAllItems
 SelectActiveQuest
 SelectAvailableQuest
 UseContainerItem
+GetSubZoneText

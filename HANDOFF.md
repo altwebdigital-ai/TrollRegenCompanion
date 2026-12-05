@@ -1,6 +1,6 @@
 # Troll Regen Companion — handoff
 
-Made by **Azr** (inspired by KallTorak). Current version: **2.5.5** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
+Made by **Azr** (inspired by KallTorak). Current version: **2.5.6** (see `Data/Help.lua` → `TRM.Changelog`, and `git log`).
 Nothing below has been tested in-game by the assistant: every change was checked with the tools in `tools/` only.
 The work board (what's next, what's waiting for an in-game test) is `docs/ROADMAP.md`; the audit is `docs/TRC-study.md`.
 
@@ -13,6 +13,9 @@ The work board (what's next, what's waiting for an in-game test) is `docs/ROADMA
 - Changelog entries can carry `itemsPt`; `BK.ShowWhatsNew` shows the newest entry once per version (`db.newsSeen`, `/trc news`).
 - Dungeons: Spirit / HP5 loot of your types first, the rest folded ("allloot"); `D:SolosFor` + `DD.solos` / `DD.dungeonSolos` (only numbers the source states) for "Regen to solo it".
 - Pulls headline cards; talent icons masked round (TempPortraitAlphaMask); build list `use` / `usePt` lines.
+
+## (2.5.6) What changed in the code
+- Core OnUnitCombat counts `HEAL` on you per pull (`p.healsSeen`); StartPull saves `p.kdWorn` (Krol'dok pieces) and `p.strong` (zone/subzone has "Stronghold"). Smart `S:KrolHeal()` = healsSeen x 18 (x2 strong) / time over 4+ piece pulls; `MeasuredProc(14,22)` falls back to it; SetPlan adds it to procHPS. Pulls detail: Regen line 5 (Krol'dok heals), You line 3 (pieces), blocks in the Avoided line; record icons back.
 
 ## (2.5.4) What changed in the code
 - QoL.lua section 13, gear swap: snapshot (Spirit, gear HP5 from LinkStats + buff HP5, Sta/Str/Agi, armor, TRM:Model regen) at login + 2 s and 0.5 s after UNIT_AURA; PLAYER_EQUIPMENT_CHANGED waits 0.6 s, diffs, prints. Setting `qol.swapDiff` (default on).
