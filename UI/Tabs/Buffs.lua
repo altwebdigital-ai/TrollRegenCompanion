@@ -48,8 +48,8 @@ local function ZoneTip(page, i)
         local z = page.zone
         GameTooltip:AddLine(i == 1 and L2("Spirit: the good zone", "Espírito: a zona boa") or L2("HP5: the good zone", "HP5: a zona boa"), 1, 0.82, 0)
         if z and z.needSpi then
-            GameTooltip:AddLine(string.format(L2("KallTorak's guide goal: regen %d%% of your max HP per minute in combat (%d HP: %.1f hp/s).",
-                "Meta do guia do KallTorak: regenerar %d%% da sua vida máxima por minuto em combate (%d de vida: %.1f hp/s)."),
+            GameTooltip:AddLine(string.format(L2("Guide goal: regen %d%% of your max HP per minute in combat (%d HP: %.1f hp/s).",
+                "Meta do guia: regenerar %d%% da sua vida máxima por minuto em combate (%d de vida: %.1f hp/s)."),
                 z.pct, z.maxHP, z.goalHPS), 0.9, 0.9, 0.9, true)
             GameTooltip:AddLine(" ")
             if i == 1 then
@@ -69,18 +69,21 @@ local function ZoneTip(page, i)
         end
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine(L2("References", "Referências"), 1, 0.82, 0)
-        GameTooltip:AddLine(L2("- KallTorak's guide: every 20 HP5 cuts about 44 Spirit from the goal.",
-            "- Guia do KallTorak: cada 20 de HP5 tira cerca de 44 de Espírito da meta."), 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine(L2("- Public guide data: every 20 HP5 cuts about 44 Spirit from the goal.",
+            "- Dados de guia público: cada 20 de HP5 tira cerca de 44 de Espírito da meta."), 0.8, 0.8, 0.8, true)
         GameTooltip:AddLine(L2("Spirit regen stops in combat for 10 s after Bloodrage; HP5 keeps ticking.",
             "A regen de Espírito para por 10 s depois do Bloodrage; o HP5 continua."), 0.6, 0.6, 0.6, true)
     end
 end
 
+-- Flip the extras, then redo everything that lists buff categories, in order:
+-- drop the cached scan, scan again, redraw the strips and this tab.
+local AFTER_TOGGLE = { "MarkBuffsDirty", "ScanBuffs", "OnBuffsChanged" }
+
 local function ToggleOptional()
-    TRM.db.showOptional = not TRM.db.showOptional
-    TRM:MarkBuffsDirty()
-    TRM:ScanBuffs()
-    TRM:OnBuffsChanged()
+    local db = TRM.db
+    db.showOptional = not db.showOptional
+    for _, step in ipairs(AFTER_TOGGLE) do TRM[step](TRM) end
 end
 
 local function BuildBuffs(page)
@@ -128,9 +131,10 @@ local function BuildBuffs(page)
         r.hl:SetTexture(Skin.FLAT)
         r.hl:SetVertexColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 0.08)
         r.hl:SetAllPoints()
-        r.icon = Skin.Icon(r, 22)
-        r.icon:SetPoint("LEFT", 2, 0)
-        r.icon:EnableMouse(false)
+        local icon = Skin.Icon(r, 22)
+        icon:EnableMouse(false)         -- the row itself takes the hover
+        icon:SetPoint("LEFT", r, "LEFT", 2, 0)
+        r.icon = icon
         r.label = Skin.RoleText(r, "body")
         r.label:SetPoint("LEFT", r.icon, "RIGHT", Skin.GAP, 0)
         r.label:SetWidth(NAME_W)
@@ -138,48 +142,57 @@ local function BuildBuffs(page)
         r.status = Skin.RoleText(r, "small")
         r.status:SetPoint("LEFT", r.label, "RIGHT", Skin.GAP, 0)
         r.status:SetPoint("RIGHT", r, "RIGHT", -Skin.GAP, 0)
-        r.status:SetWordWrap(false)
-        r:SetScript("OnEnter", function(self)
-            if not self.cat then return end
-            TRM:BuffTooltip(self.cat, self)
-            if self.cat.options then
-                GameTooltip:AddLine(" ")
-                GameTooltip:AddLine(L2("All options:", "Todas as opções:"), 1, 0.82, 0)
-                local lvl = UnitLevel("player")
-                for _, o in ipairs(self.cat.options) do
-                    local ok = o[2] <= lvl
-                    GameTooltip:AddDoubleLine(string.format("%s (%d)", o[1], o[2]), TRM.Translate(o[3]),
-                        ok and 1 or 0.5, ok and 1 or 0.5, ok and 1 or 0.5, 0.6, 0.9, 0.6)
-                end
-                GameTooltip:Show()
+        -- hover: the buff's own tooltip, then every choice the guide lists, by level
+        r:SetScript("OnEnter", function(row)
+            local cat = row.cat
+            if not cat then return end
+            TRM:BuffTooltip(cat, row)
+            local choices = cat.options
+            if not choices or not choices[1] then return end
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(L2("Every choice, by level:", "Todas as escolhas, por nível:"), 1, 0.82, 0)
+            local myLevel = UnitLevel("player") or 1
+            for _, opt in ipairs(choices) do
+                local need = opt[2] or 0
+                local shade = (need <= myLevel) and 1 or 0.5
+                GameTooltip:AddDoubleLine(string.format("%s (%d)", tostring(opt[1]), need), TRM.Translate(opt[3] or ""),
+                    shade, shade, shade, 0.6, 0.9, 0.6)
             end
+            GameTooltip:Show()
         end)
         r:SetScript("OnLeave", GameTooltip_Hide)
         return r
     end, function(r, cat)
-        local state = TRM.buffState
         r.cat = cat
-        local s = state[cat.key]
-        local on = s and s.have
-        r.icon.tex:SetTexture((s and s.auras[1] and s.auras[1].icon) or cat.icon)
+        local entry = (TRM.buffState or {})[cat.key]
+        local on = (entry and entry.have) and true or false
+        local lead = entry and entry.auras and entry.auras[1]
+        r.icon.tex:SetTexture((lead and lead.icon) or cat.icon)
         r.icon.tex:SetDesaturated(not on)
-        r.label:SetText(cat.label .. (cat.optional and L2(" |cffa09c92(optional)|r", " |cffa09c92(opcional)|r") or ""))
-        -- the word carries the state (never colour alone); canon colours only
-        if on and s.auras[1] then
-            local a = s.auras[1]
-            local left = (a.expires and a.expires > 0) and (L2(" - ", " - faltam ") .. TRM.FormatTime(a.expires - GetTime()) .. L2(" left", "")) or ""
-            r.status:SetText(L2("|cff3fe08aActive:|r ", "|cff3fe08aAtivo:|r ") .. a.name .. left)
+        r.label:SetText(cat.label .. (cat.optional and " |cffa09c92(extra)|r" or ""))
+        -- the word states the state (colour only backs it up)
+        local status
+        if on and lead then
+            status = L2("|cff3fe08aOn:|r ", "|cff3fe08aLigado:|r ") .. TRM.BuffAuraName(lead)
+            if lead.expires and lead.expires > 0 then
+                local togo = TRM.FormatTime(lead.expires - GetTime())
+                status = status .. L2(" (" .. togo .. " to go)", " (faltam " .. togo .. ")")
+            end
         elseif on then
-            r.status:SetText(L2("|cff3fe08aActive|r ", "|cff3fe08aAtivo|r ") .. (cat.note or ""))
+            status = L2("|cff3fe08aOn|r ", "|cff3fe08aLigado|r ") .. (cat.note or "")
         else
+            status = L2("|cffff6e62Not on you|r", "|cffff6e62Você não tem|r")
             local best = TRM:BestOption(cat)
-            r.status:SetText(L2("|cffff6e62Missing|r", "|cffff6e62Faltando|r") .. (best and ("  ->  " .. best[1] .. " |cffa09c92(" .. TRM.Translate(best[3]) .. ")|r") or ""))
+            if best then
+                status = status .. "  ->  " .. tostring(best[1]) .. " |cffa09c92(" .. TRM.Translate(best[3] or "") .. ")|r"
+            end
         end
+        r.status:SetText(status)
     end)
     page.list:SetAllPoints(sec.content)
     sec:TakeFooter(page.list)
     page.empty = Skin.EmptyState(sec.content, nil, nil, {
-        { "Show optional", "Mostrar opcionais", ToggleOptional },
+        { "Show the extras", "Mostrar os extras", ToggleOptional },
     })
     page.empty:Hide()
 
@@ -227,9 +240,9 @@ local function ApplyLanguage(page)
     page.toggle:SetText(L2("Optional", "Opcionais"))
     page.sec:SetTitle("Buffs", "Buffs")
     page.sec:SetNote(L2("Hover: every option", "Passe o mouse: todas as opções"))
-    page.bloodrage.text:SetText(BAD_HEX .. "Bloodrage|r  " .. L2("turns off ALL Spirit regen for 10 sec after each cast, before or mid pull. Only HP5 keeps ticking.",
-        "desliga TODA a regen de Espírito por 10 segundos depois de cada uso, antes ou no meio da luta. Só o HP5 continua curando."))
-    page.empty.buttons[1]:SetText(L2("Show optional", "Mostrar opcionais"))
+    page.bloodrage.text:SetText(BAD_HEX .. "Bloodrage:|r " .. L2("every cast stops ALL Spirit regen for 10 seconds, before or during a pull. HP5 is the only regen left.",
+        "cada uso para TODA a regen de Espírito por 10 segundos, antes ou durante a luta. Só o HP5 continua."))
+    page.empty.buttons[1]:SetText(L2("Show the extras", "Mostrar os extras"))
     page.empty:SetTitle("No buffs to track at your level.", "Nenhum buff para acompanhar no seu nível.")
     page.empty:Set("Spirit buffs, foods and elixirs show up here as you level.",
         "Buffs, comidas e elixires de Espírito aparecem aqui conforme você sobe de nível.")
@@ -238,14 +251,14 @@ end
 local function RefreshBuffs(page)
     ApplyLanguage(page)
     TRM:ScanBuffs()
-    local state = TRM.buffState
-    local cats = TRM:VisibleCategories()
+    local state = TRM.buffState or {}
+    -- the three big numbers: Spirit, HP5, and the combat hp/s the buffs' Spirit is worth
     local spirit, base, pos = TRM:GetSpirit()
-    local hp5, gear5, buff5 = TRM:GetHP5()
-    local m = TRM:Current()
     page.big[1].v:SetText(tostring(spirit))
+    local hp5, gear5, buff5 = TRM:GetHP5()
     page.big[2].v:SetText(tostring(hp5))
-    page.big[3].v:SetText(string.format("|cff3fe08a+%.1f|r", pos * m.hpsPerSpiritCombat))
+    local perSpirit = TRM:Current().hpsPerSpiritCombat
+    page.big[3].v:SetText(string.format("|cff3fe08a+%.1f|r", pos * perSpirit))
     page.big[3].l:SetText(L2("Combat hp/s from buffs", "hp/s em combate dos buffs"))
     -- (2.4.1) the guide goal (Data/Guide.lua targetPctPerMin) at your max HP
     local _, maxHP = TRM.Health()
@@ -275,6 +288,7 @@ local function RefreshBuffs(page)
             "Espírito: base %d, equipamento/encantamentos %d, buffs +%d   -   HP5: equipamento %d, buffs %d"),
         base, math.max(0, spirit - base - pos), pos, gear5, buff5))
 
+    local cats = TRM:VisibleCategories()
     local active = 0
     for _, c in ipairs(cats) do
         local st = state[c.key]

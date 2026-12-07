@@ -2,325 +2,451 @@
 local _, TRM = ...
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
--- Adds health regen info to the Spirit stat tooltip on the character panel.
+-------------------------------------------------------------------------------
+-- Two things on the game's character window (C):
+--  1. the Spirit stat's hover tooltip gets our regen lines at the end;
+--  2. a Troll Warrior Companion tab joins the column of round tabs outside
+--     the window's right edge, with a Spirit Watch tab under it when that
+--     add-on is loaded.
+-- Nothing here hooks the character window or a game function (that is what
+-- brings the "add-on blocked" popup): only the stat frames' own OnEnter is
+-- post-hooked, and the tabs are found and placed by polling every 2 s while
+-- the window is open, never in combat.
+-------------------------------------------------------------------------------
 
-local SPIRIT = 5
+local SOFT_RED = { 1, 0.4, 0.35 }
+local MINT = { 0.25, 0.88, 0.54 }
 
-local function AddRegenLines(tooltip)
-    if not TRM.ready then
-        return
+-------------------------------------------------------------------------------
+-- 1. Spirit tooltip
+-------------------------------------------------------------------------------
+local statHooked = {}           -- stat frame -> true once hooked (this session)
+
+-- The label text of a stat frame, or nil. Plain strings only.
+local function StatLabel(frame)
+    local fs = frame.Label
+    if not fs then
+        local name = frame.GetName and frame:GetName()
+        fs = name and _G[name .. "Label"]
     end
+    if not (fs and fs.GetText) then return nil end
+    local ok, text = pcall(fs.GetText, fs)
+    if ok and type(text) == "string" then return text end
+    return nil
+end
+
+local function Mentions(text, word)
+    local ok, at = pcall(string.find, text, word, 1, true)
+    return ok and at ~= nil
+end
+
+local function N(v)
+    if type(v) ~= "number" then return 0 end
+    return v
+end
+
+-- Our lines under the game's own Spirit tooltip.
+local function AddRegenLines(tip)
+    if not TRM.ready then return end
     local m = TRM:Current()
-    local spirit, base, pos = TRM:GetSpirit()
+    if type(m) ~= "table" then return end
+    local spirit, base, buffs = TRM:GetSpirit()
+    spirit, base, buffs = N(spirit), N(base), N(buffs)
+    local gear = spirit - base - buffs
+    if gear < 0 then gear = 0 end
     local _, maxHP = TRM.Health()
-    maxHP = maxHP or 0
-    tooltip:AddLine(" ")
-    tooltip:AddLine(TRM.color .. "Troll Warrior Companion|r")
-    tooltip:AddDoubleLine(L2("Spirit", "Espírito"), string.format(L2("%d  |cff9c9c9c(base %d, gear %d, buffs %d)|r", "%d  |cff9c9c9c(base %d, equipamento %d, buffs %d)|r"),
-        spirit, base, math.max(0, spirit - base - pos), pos), 1, 1, 1, 1, 1, 1)
-    tooltip:AddDoubleLine(L2("Out of combat", "Fora de combate"), string.format("%.1f hp/s  -  %.0f /5s  -  %.0f /min", m.oocHPS, m.oocHPS * 5, m.oocPerMin),
-        0.25, 0.88, 0.54, 1, 1, 1)
-    tooltip:AddDoubleLine(L2("In combat", "Em combate"), string.format("%.1f hp/s  -  %.0f /5s  -  %.0f /min", m.combatHPS, m.combatHPS * 5, m.combatPerMin),
-        1, 0.4, 0.35, 1, 1, 1)
-    tooltip:AddDoubleLine(L2("Regen tick (every 2s)", "Tick de regeneração (a cada 2 s)"), string.format(L2("%.1f OOC / %.1f combat", "%.1f fora de combate / %.1f em combate"), m.oocTick, m.combatTick),
+    maxHP = N(maxHP)
+    local rest, fight = N(m.oocHPS), N(m.combatHPS)
+    local perSec = L2("%.1f hp/s, %.0f per 5 s, %.0f per min", "%.1f hp/s, %.0f a cada 5 s, %.0f por min")
+
+    tip:AddLine(" ")
+    tip:AddLine((TRM.color or "|cff3fe08a") .. "Troll Warrior Companion|r")
+    tip:AddDoubleLine(L2("Spirit", "Espírito"),
+        string.format("%d  |cff9c9c9c" .. L2("(%d base + %d gear + %d buffs)", "(%d base + %d equipamento + %d buffs)") .. "|r",
+            math.floor(spirit + 0.5), math.floor(base + 0.5), math.floor(gear + 0.5), math.floor(buffs + 0.5)),
+        1, 1, 1, 1, 1, 1)
+    tip:AddDoubleLine(L2("Resting", "Descansando"), string.format(perSec, rest, rest * 5, rest * 60),
+        MINT[1], MINT[2], MINT[3], 1, 1, 1)
+    tip:AddDoubleLine(L2("In a fight", "Em luta"), string.format(perSec, fight, fight * 5, fight * 60),
+        SOFT_RED[1], SOFT_RED[2], SOFT_RED[3], 1, 1, 1)
+    tip:AddDoubleLine(L2("Each regen tick (about 2 s)", "Cada tick de regen (cerca de 2 s)"),
+        string.format(L2("%.1f resting, %.1f in a fight", "%.1f descansando, %.1f em luta"), N(m.oocTick), N(m.combatTick)),
         0.8, 0.8, 0.8, 1, 1, 1)
-    if m.hp5 > 0 then
-        tooltip:AddDoubleLine(L2("HP5 (works in combat)", "HP5 (funciona em combate)"), tostring(m.hp5), 0.8, 0.8, 0.8, 1, 1, 1)
+
+    local hp5 = N(m.hp5PerSec) * 5
+    if hp5 > 0 then
+        tip:AddDoubleLine(L2("HP5 (also heals in a fight)", "HP5 (também cura em luta)"),
+            string.format("%d", math.floor(hp5 + 0.5)), 0.8, 0.8, 0.8, 1, 1, 1)
     end
     if maxHP > 0 then
-        tooltip:AddDoubleLine(L2("Combat regen % max HP / min", "Regeneração em combate, % da vida máxima / min"), string.format("%.1f%%", m.combatPerMin / maxHP * 100),
-            0.8, 0.8, 0.8, 1, 1, 1)
-        if m.oocHPS > 0 then
-            tooltip:AddDoubleLine(L2("Empty to full out of combat", "De vazio a cheio fora de combate"), TRM.FormatTime(maxHP / m.oocHPS), 0.8, 0.8, 0.8, 1, 1, 1)
+        tip:AddDoubleLine(L2("Fight regen a minute, % of max health", "Regen em luta por minuto, % da vida máxima"),
+            string.format("%.1f%%", N(m.combatPerMin) / maxHP * 100), 0.8, 0.8, 0.8, 1, 1, 1)
+        if rest > 0 then
+            tip:AddDoubleLine(L2("Resting from empty to full", "Descansando do zero até cheio"),
+                TRM.FormatTime(maxHP / rest), 0.8, 0.8, 0.8, 1, 1, 1)
         end
-        local need = TRM:SpiritForCombatPct(maxHP, TRM.Guide.Formula.targetPctPerMin)
-        if need then
-            local diff = need - spirit
-            tooltip:AddDoubleLine(L2("Guide goal (25%/min)", "Meta do guia (25%/min)"), diff > 0 and string.format(L2("%.0f Spirit (%.0f more)", "%.0f de Espírito (faltam %.0f)"), need, diff)
-                or string.format(L2("%.0f Spirit - reached", "%.0f de Espírito - alcançado"), need), 0.8, 0.8, 0.8, diff > 0 and 1 or 0.3, diff > 0 and 0.8 or 1, 0.3)
+        -- the guide's goal, with your HP5 counted as on every other screen
+        local formula = TRM.Guide and TRM.Guide.Formula
+        local share = formula and formula.targetPctPerMin or 0.25
+        local goal = TRM:SpiritForCombatPct(maxHP, share, hp5)
+        if type(goal) == "number" then
+            local label = string.format(L2("Goal: %d%% of max health a minute", "Meta: %d%% da vida máxima por minuto"),
+                math.floor(share * 100 + 0.5))
+            local short = goal - spirit
+            if short > 0 then
+                tip:AddDoubleLine(label, string.format(L2("%.0f Spirit, %.0f to go", "%.0f de Espírito, faltam %.0f"), goal, short),
+                    0.8, 0.8, 0.8, 1, 0.8, 0.3)
+            else
+                tip:AddDoubleLine(label, string.format(L2("%.0f Spirit, done", "%.0f de Espírito, atingida"), goal),
+                    0.8, 0.8, 0.8, 0.3, 1, 0.3)
+            end
         end
     end
-    tooltip:AddDoubleLine(L2("Each +10 Spirit", "Cada +10 de Espírito"), string.format(L2("+%.2f hp/s combat, +%.2f OOC", "+%.2f hp/s em combate, +%.2f fora de combate"), m.hpsPerSpiritCombat * 10, m.hpsPerSpiritOOC * 10),
+    tip:AddDoubleLine(L2("Every 10 more Spirit", "A cada 10 de Espírito a mais"),
+        string.format(L2("+%.2f hp/s in a fight, +%.2f resting", "+%.2f hp/s em luta, +%.2f descansando"),
+            10 * N(m.hpsPerSpiritCombat), 10 * N(m.hpsPerSpiritOOC)),
         0.6, 0.6, 0.6, 0.6, 0.6, 0.6)
-    tooltip:Show()
+    tip:Show()      -- re-show so the tooltip grows to fit
 end
 
-local hooked = {}
-
-local function HookFrame(frame)
-    if not frame or hooked[frame] then
-        return
+-- After the game's own OnEnter: still the Spirit stat (frames get reused for
+-- other stats) and our tooltip? Then add the lines.
+local function OnStatHover(frame)
+    local word = _G.SPELL_STAT5_NAME
+    local text = StatLabel(frame)
+    if text and type(word) == "string" and not Mentions(text, word) then return end
+    if GameTooltip:IsOwned(frame) then
+        TRM:Safe("Spirit tooltip", AddRegenLines, GameTooltip)
     end
-    hooked[frame] = true
-    frame:HookScript("OnEnter", function(self)
-        local label = self.Label or (self.GetName and self:GetName() and _G[self:GetName() .. "Label"])
-        local text = label and label.GetText and label:GetText()
-        if text and SPELL_STAT5_NAME and not text:find(SPELL_STAT5_NAME, 1, true) then
-            return
-        end
-        if GameTooltip:IsOwned(self) then
-            AddRegenLines(GameTooltip)
-        end
-    end)
 end
 
--- Looks for the Spirit stat frame without hooking CharacterFrame or any
--- Blizzard function (those hooks run inside protected UI code and cause the
--- "blocked from an action" popup). Only the stat frame's OnEnter is hooked.
-local CANDIDATES = { "CharacterStatFrame", "PlayerStatFrameLeft", "CharacterAttributesFrameStat" }
+local function HookStat(frame)
+    if statHooked[frame] or not frame.HookScript then return end
+    statHooked[frame] = true
+    frame:HookScript("OnEnter", OnStatHover)
+end
+
+-- Stat frame names used by the clients this add-on runs on; stat 5 is Spirit.
+local STAT_FRAME_SETS = { "CharacterStatFrame", "PlayerStatFrameLeft", "CharacterAttributesFrameStat" }
 
 local function FindSpiritFrames()
-    HookFrame(_G["CharacterStatFrame" .. SPIRIT])
-    for _, prefix in ipairs(CANDIDATES) do
+    local five = _G.CharacterStatFrame5
+    if five then HookStat(five) end
+    local word = _G.SPELL_STAT5_NAME
+    if type(word) ~= "string" then return end
+    for _, prefix in ipairs(STAT_FRAME_SETS) do
         for i = 1, 6 do
             local f = _G[prefix .. i]
-            if f and not hooked[f] then
-                local name = f.GetName and f:GetName()
-                local label = f.Label or (name and _G[name .. "Label"])
-                local text = label and label.GetText and label:GetText()
-                if text and SPELL_STAT5_NAME and text:find(SPELL_STAT5_NAME, 1, true) then
-                    HookFrame(f)
-                end
+            if f and not statHooked[f] then
+                local text = StatLabel(f)
+                if text and Mentions(text, word) then HookStat(f) end
             end
         end
     end
 end
 
 -------------------------------------------------------------------------------
--- (1.8.2) A Troll Warrior Companion tab in the character window's side column
--- (the round tabs outside its right edge), made from the game's own side-tab
--- template so it looks like the others. Click: open the Companion. Hover:
--- your regen now. Placed under the last tab of the column, found by where it
--- sits (no addon publishes that column) - the way ForeverCore does it - and
--- never moved in combat. Options -> Display turns it off.
+-- 2. Side tabs
 -------------------------------------------------------------------------------
-local TAB_GAP = 2
-local TAB_MAX_W = 70
-local charTab, swTab
+local companionTab, watchTab
+local lastWideSearch = 0        -- GetTime() of the last walk over every frame
 
--- The side column, found by where its tabs sit: frames just outside the right
--- edge, tab-sized (narrow, not a wide docked panel). Walking down from the
--- top one, a frame belongs to the column only while it starts within one tab
--- of the one above (ForeverCore's ColumnOccupant rule). The client's tabs may
--- hang off CharacterFrame or off another parent, so both trees are searched.
--- (1.8.5) The column can sit further right than the window's own edge (the
--- stats pane opens beside it), so a tab is any small, roughly square frame
--- right of the window's left half, inside its height; the column is the
--- leftmost stack of two or more of them lined up on the same x. The window's
--- own tree is searched first; when that finds no column, every frame is
--- (at most once every 10 seconds).
-local lastWide = 0
-local function ColumnBottom(report)
-    local cf = _G.CharacterFrame
-    local cl, cr, ct, cb = cf and cf:GetLeft(), cf and cf:GetRight(), cf and cf:GetTop(), cf and cf:GetBottom()
-    if not (cl and cr and ct and cb) then return nil end
-    local minLeft = cl + (cr - cl) * 0.5
-    local found, seen = {}, {}
-    local function consider(frame)
-        if not frame or seen[frame] or frame == charTab or frame == swTab then return end
-        seen[frame] = true
-        if not (frame.IsVisible and frame:IsVisible()) then return end
-        local l, t, b, w, h = frame:GetLeft(), frame:GetTop(), frame:GetBottom(), frame:GetWidth(), frame:GetHeight()
-        if not (l and t and b and w and h) then return end
-        if l < minLeft or l > cr + 340 or w < 24 or w > TAB_MAX_W or h < 24 or h > 70 then return end
-        if w / h < 0.6 or w / h > 1.6 or t > ct + 4 or b < cb - 40 then return end
-        for k = 1, frame:GetNumPoints() do
-            local _, rel = frame:GetPoint(k)
-            if rel == charTab or rel == swTab then return end
-        end
-        found[#found + 1] = { f = frame, l = l, top = t, bottom = b, h = h }
+-- Frame edges, or nil when unknown (hidden, unanchored or forbidden frames).
+local function ReadEdges(f)
+    return f:GetLeft(), f:GetRight(), f:GetTop(), f:GetBottom()
+end
+local function EdgesOf(f)
+    local ok, l, r, t, b = pcall(ReadEdges, f)
+    if ok and type(l) == "number" and type(r) == "number" and type(t) == "number" and type(b) == "number" then
+        return l, r, t, b
     end
-    local function walk(frame, depth)
-        consider(frame)
-        if depth < 3 and frame.GetChildren then
-            for _, child in ipairs({ frame:GetChildren() }) do walk(child, depth + 1) end
-        end
-    end
-
-    -- columns: frames lined up on the same left edge (within 3 px), 2 or more
-    local function Pick()
-        local cols = {}
-        for _, e in ipairs(found) do
-            local key
-            for k in pairs(cols) do if math.abs(k - e.l) <= 3 then key = k end end
-            key = key or e.l
-            cols[key] = cols[key] or {}
-            table.insert(cols[key], e)
-        end
-        -- the column right outside the window: the leftmost one past its edge
-        local bestKey
-        for k, list in pairs(cols) do
-            if #list >= 2 and k >= cr - 12 and (not bestKey or k < bestKey) then bestKey = k end
-        end
-        return bestKey and cols[bestKey]
-    end
-
-    for _, child in ipairs({ cf:GetChildren() }) do walk(child, 1) end
-    local col = Pick()
-    if not col and EnumerateFrames and GetTime() - lastWide > 10 then
-        lastWide = GetTime()
-        local f = EnumerateFrames()
-        while f do
-            consider(f)
-            f = EnumerateFrames(f)
-        end
-        col = Pick()
-    end
-    if report then
-        TRM:Print(string.format("tabcheck: window %d-%d, %d candidates, column: %s", cl, cr, #found,
-            col and string.format("%d tabs at x %d", #col, col[1].l) or "none"))
-        for _, e in ipairs(col or found) do
-            TRM:Print(string.format("  %s  x %d  top %d", e.f:GetName() or "?", e.l, e.top))
-        end
-    end
-    if not col then return nil end
-    table.sort(col, function(a, b) return a.top > b.top end)
-    local last = col[1]
-    for k = 2, #col do
-        local nxt = col[k]
-        if last.bottom - nxt.top <= last.h + TAB_GAP + 4 then last = nxt else break end
-    end
-    return last.f
 end
 
--- the template's own tooltip (tooltipText) first, then your regen now
-local function TabTooltip(self)
-    if not GameTooltip:IsOwned(self) then
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Troll Warrior Companion", 1, 0.82, 0)
-    end
-    GameTooltip:AddLine(L2("Click: open the Companion", "Clique: abrir o Companion"), 0.8, 0.8, 0.8)
-    if TRM.ready then
-        local m = TRM:Current()
-        GameTooltip:AddLine(" ")
-        GameTooltip:AddDoubleLine(L2("In combat", "Em combate"), string.format("%.1f hp/s", m.combatHPS), 1, 0.4, 0.35, 1, 1, 1)
-        GameTooltip:AddDoubleLine(L2("Out of combat", "Fora de combate"), string.format("%.1f hp/s", m.oocHPS), 0.25, 0.88, 0.54, 1, 1, 1)
-    end
-    GameTooltip:Show()
+local function IsOurs(f)
+    return f == companionTab or f == watchTab
 end
 
--- one side tab from the game's own template (as ForeverCore sets its up)
-local function MakeTab(name, cf, iconPath, title, onClick, onEnter)
-    local ok, b = pcall(CreateFrame, "Button", name, cf, "LargeSideTabButtonTemplate")
-    if not ok or not b then return nil end
-    local icon = b.Icon or b.icon
-    if icon then icon:SetTexture(iconPath) end
-    if b.SetFillToInterior then b:SetFillToInterior(true) end
-    b.tooltipText = title
-    b:EnableMouse(true)
-    local function Click()
-        if b.SetChecked then b:SetChecked(false) end
-        onClick()
+-- true when any of f's anchors is one of our tabs (a frame riding on our tab
+-- must not become the stack we dock under)
+local function RidesOnOurs(f)
+    local ok, count = pcall(f.GetNumPoints, f)
+    if not ok or type(count) ~= "number" then return false end
+    for i = 1, count do
+        local okP, _, rel = pcall(f.GetPoint, f, i)
+        if okP and rel and IsOurs(rel) then return true end
     end
-    if b.SetCustomOnMouseUpHandler then
-        b:SetCustomOnMouseUpHandler(function(_, button, upInside)
-            if button == "LeftButton" and upInside then Click() end
-        end)
-    else
-        b:SetScript("OnClick", Click)
-    end
-    b:HookScript("OnEnter", onEnter)
-    if b.SetChecked then b:SetChecked(false) end
-    b:Hide()
-    return b
+    return false
 end
 
--- under the tab above, on its parent and in its layer (the client's mode
--- tabs hang off their own frame, drawn over the window's; ours was hidden
--- under it when it stayed on CharacterFrame)
-local function Anchor(tab, under)
-    if under ~= tab.under then
+-- Is f shaped and placed like one of the round tabs beside window edges W?
+-- Returns a record { frame, left, top, bottom, height } or nil.
+local function AsSideTab(f, W)
+    if IsOurs(f) then return nil end
+    local okV, visible = pcall(f.IsVisible, f)
+    if not (okV and visible) then return nil end
+    local l, r, t, b = EdgesOf(f)
+    if not l then return nil end
+    local w, h = r - l, t - b
+    if l < W.mid or l > W.right + 340 then return nil end
+    if w < 24 or w > 70 or h < 24 or h > 70 then return nil end
+    local ratio = w / h
+    if ratio < 0.6 or ratio > 1.6 then return nil end
+    if t > W.top + 4 or b < W.bottom - 40 then return nil end
+    if RidesOnOurs(f) then return nil end
+    return { frame = f, left = l, top = t, bottom = b, height = h }
+end
+
+local function ChildList(f) return { f:GetChildren() } end
+
+local function WalkChildren(f, W, out, depth)
+    if depth > 3 then return end
+    local ok, kids = pcall(ChildList, f)
+    if not ok then return end
+    for _, kid in ipairs(kids) do
+        local rec = AsSideTab(kid, W)
+        if rec then out[#out + 1] = rec end
+        WalkChildren(kid, W, out, depth + 1)
+    end
+end
+
+local function WalkEverything(W, out)
+    local f = EnumerateFrames()
+    while f do
+        local rec = AsSideTab(f, W)
+        if rec then out[#out + 1] = rec end
+        f = EnumerateFrames(f)
+    end
+end
+
+local function ByLeft(a, b) return a.left < b.left end
+local function ByTop(a, b) return a.top > b.top end
+
+-- From the candidates: bunch those whose left edges are within 3 px, keep
+-- bunches of 2+ that start at or right of (window right - 12), and return the
+-- leftmost one, sorted top to bottom (or nil).
+local function PickColumn(found, W)
+    table.sort(found, ByLeft)
+    local i = 1
+    while i <= #found do
+        local bunch, x0 = { found[i] }, found[i].left
+        local j = i + 1
+        while j <= #found and found[j].left - x0 <= 3 do
+            bunch[#bunch + 1] = found[j]
+            j = j + 1
+        end
+        if #bunch >= 2 and x0 >= W.right - 12 then
+            table.sort(bunch, ByTop)
+            return bunch
+        end
+        i = j
+    end
+    return nil
+end
+
+-- Down the column from its top tab while each next tab follows closely; the
+-- last tab reached is the one to dock under (a tab after a big gap is not
+-- part of the stack).
+local function StackFoot(column)
+    local foot = column[1]
+    for k = 2, #column do
+        local nextTab = column[k]
+        if foot.bottom - nextTab.top <= foot.height + 6 then
+            foot = nextTab
+        else
+            break
+        end
+    end
+    return foot
+end
+
+-- Search for the side column. Returns the frame to dock under (or nil), and
+-- for the diagnostics the candidates, the column and the window's edges.
+local function SearchColumn(win)
+    local l, r, t, b = EdgesOf(win)
+    if not l then return nil end
+    local W = { left = l, right = r, top = t, bottom = b, mid = (l + r) / 2 }
+    local found = {}
+    WalkChildren(win, W, found, 1)
+    local column = PickColumn(found, W)
+    if not column and EnumerateFrames and GetTime() - lastWideSearch > 10 then
+        lastWideSearch = GetTime()
+        found = {}
+        WalkEverything(W, found)
+        column = PickColumn(found, W)
+    end
+    local foot = column and StackFoot(column)
+    return foot and foot.frame, found, column, W
+end
+
+-- Hang tab under `under` (2 px gap), in its parent, strata and one level up.
+-- Re-anchors only when the frame to hang under changed.
+local function HangUnder(tab, under)
+    if tab.hungUnder ~= under then
         local parent = under:GetParent()
-        if parent and parent ~= tab:GetParent() then tab:SetParent(parent) end
+        if parent and tab:GetParent() ~= parent then tab:SetParent(parent) end
         tab:SetFrameStrata(under:GetFrameStrata())
         tab:SetFrameLevel(under:GetFrameLevel() + 1)
         tab:ClearAllPoints()
-        tab:SetPoint("TOPLEFT", under, "BOTTOMLEFT", 0, -TAB_GAP)
-        tab.under = under
+        tab:SetPoint("TOPLEFT", under, "BOTTOMLEFT", 0, -2)
+        tab.hungUnder = under
     end
     tab:Show()
 end
 
--- (1.8.5) Spirit Watch (the auction house add-on) gets its tab right under
--- the troll one, when it is loaded
-local function SpiritWatchUI()
-    local sw = _G.SpiritWatch
-    return sw and sw.UI and sw.UI.Toggle and sw.UI
+local function RateLines(tip)
+    if not TRM.ready then return end
+    local ok, now = pcall(TRM.Current, TRM)
+    if not (ok and type(now) == "table") then return end
+    tip:AddLine(" ")
+    tip:AddDoubleLine(L2("Fight regen", "Regen em luta"), string.format("%.1f hp/s", N(now.combatHPS)),
+        SOFT_RED[1], SOFT_RED[2], SOFT_RED[3], 1, 1, 1)
+    tip:AddDoubleLine(L2("Rest regen", "Regen em descanso"), string.format("%.1f hp/s", N(now.oocHPS)),
+        MINT[1], MINT[2], MINT[3], 1, 1, 1)
 end
 
-local function SWTooltip(self)
-    if not GameTooltip:IsOwned(self) then
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Spirit Watch", 1, 0.82, 0)
+-- After the template's own OnEnter: own the tooltip if it did not, then our lines.
+local function TabHover(tab)
+    local tip = GameTooltip
+    if not tip:IsOwned(tab) then
+        tip:SetOwner(tab, "ANCHOR_RIGHT")
+        tip:AddLine(tab.tooltipText or "", 1, 0.82, 0)
     end
-    GameTooltip:AddLine(L2("Click: open Spirit Watch (auction house)", "Clique: abrir o Spirit Watch (casa de leilões)"), 0.8, 0.8, 0.8)
-    GameTooltip:Show()
+    if tab == companionTab then
+        tip:AddLine(L2("Click: open the Companion", "Clique: abrir o Companion"), 0.8, 0.8, 0.8)
+        RateLines(tip)
+    else
+        tip:AddLine(L2("Click: open Spirit Watch (auction house)", "Clique: abrir o Spirit Watch (casa de leilões)"), 0.8, 0.8, 0.8)
+    end
+    tip:Show()
 end
 
-local function PlaceTab()
-    local cf = _G.CharacterFrame
-    if not cf or (InCombatLockdown and InCombatLockdown()) then return end
-    if TRM.db and TRM.db.charTab == false then
-        if charTab then charTab:Hide() end
-        if swTab then swTab:Hide() end
-        return
-    end
-    if not charTab then
-        charTab = MakeTab("TrollRegenCompanionCharTab", cf, "Interface\\AddOns\\TrollRegenCompanion\\Art\\Logo",
-            "Troll Warrior Companion", function() TRM:OpenBook(nil, true) end, TabTooltip)
-        if not charTab then return end
-    end
-    if not swTab and SpiritWatchUI() then
-        swTab = MakeTab("TrollRegenCompanionSpiritWatchTab", cf, "Interface\\AddOns\\SpiritWatch\\Art\\Icon",
-            "Spirit Watch", function()
-                local ui = SpiritWatchUI()
-                if ui then ui:Toggle() end
-            end, SWTooltip)
-    end
-    local last = ColumnBottom()
-    if last then
-        Anchor(charTab, last)
-    elseif not (charTab.under and charTab.under:IsVisible()) then
-        -- no column found: stay hidden rather than sit on a tab we can't see
-        charTab:Hide()
-    end
-    if swTab then
-        if charTab:IsShown() then Anchor(swTab, charTab) else swTab:Hide() end
-    end
-end
-TRM.PlaceCharacterTab = PlaceTab
-
--- /trm tabcheck: what the side-tab search sees (open the character window first)
-function TRM:CharTabCheck()
-    if not (CharacterFrame and CharacterFrame:IsShown()) then
-        TRM:Print(L2("open the character window (C) first", "abra a janela do personagem (C) primeiro"))
-        return
-    end
-    lastWide = 0
-    ColumnBottom(true)
-    TRM:Print(string.format("tab: %s, option %s", charTab and (charTab:IsShown() and "shown" or "hidden") or "not made",
-        tostring(TRM.db and TRM.db.charTab)))
-    for _, t in ipairs({ charTab, swTab }) do
-        if t then
-            local p, u = t:GetParent(), t.under
-            TRM:Print(string.format("  %s: visible %s, %dx%d, alpha %.2f, %s %d, x %d top %d, parent %s, under %s (%s %d)",
-                t:GetName() or "?", tostring(t:IsVisible()), t:GetWidth(), t:GetHeight(), t:GetEffectiveAlpha(),
-                t:GetFrameStrata(), t:GetFrameLevel(), t:GetLeft() or -1, t:GetTop() or -1,
-                p and p:GetName() or "?", u and u:GetName() or "-", u and u:GetFrameStrata() or "-", u and u:GetFrameLevel() or -1))
-            local icon = t.Icon or t.icon
-            TRM:Print("  icon: " .. tostring(icon and icon:GetTexture()))
+local function TabAction(tab)
+    if tab.SetChecked then tab:SetChecked(false) end     -- never stays "selected"
+    if tab == companionTab then
+        TRM:OpenBook(nil, true)
+    else
+        local sw = _G.SpiritWatch
+        if sw and sw.UI and sw.UI.Toggle then
+            TRM:Safe("Spirit Watch tab", sw.UI.Toggle, sw.UI)
         end
+    end
+end
+
+local function OnTabMouseUp(tab, mouse, upInside)
+    if mouse == "LeftButton" and upInside then TabAction(tab) end
+end
+
+-- One side tab from the game's template; nil when this client lacks it.
+local function NewSideTab(win, name, icon, title)
+    local ok, tab = pcall(CreateFrame, "Button", name, win, "LargeSideTabButtonTemplate")
+    if not (ok and tab) then return nil end
+    if tab.SetFillToInterior then pcall(tab.SetFillToInterior, tab, true) end
+    if tab.Icon then tab.Icon:SetTexture(icon) end
+    tab.tooltipText = title
+    tab:EnableMouse(true)
+    if tab.SetChecked then tab:SetChecked(false) end
+    if tab.SetCustomOnMouseUpHandler then
+        tab:SetCustomOnMouseUpHandler(OnTabMouseUp)
+    else
+        tab:SetScript("OnClick", TabAction)
+    end
+    tab:HookScript("OnEnter", TabHover)
+    tab:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    tab:Hide()
+    return tab
+end
+
+local function SpiritWatchReady()
+    local sw = _G.SpiritWatch
+    return sw and sw.UI and sw.UI.Toggle and true or false
+end
+
+-- Make, place or hide the tabs. Self-less on purpose (Options calls it through
+-- TRM:Safe without a self). Nothing at all in combat.
+function TRM.PlaceCharacterTab()
+    local win = _G.CharacterFrame
+    if not win or InCombatLockdown() then return end
+    if TRM.db and TRM.db.charTab == false then
+        if companionTab then companionTab:Hide() end
+        if watchTab then watchTab:Hide() end
+        return
+    end
+    if not companionTab then
+        companionTab = NewSideTab(win, "TrollRegenCompanionCharTab",
+            "Interface\\AddOns\\TrollRegenCompanion\\Art\\Logo", "Troll Warrior Companion")
+        if not companionTab then return end
+    end
+    if not watchTab and SpiritWatchReady() then
+        watchTab = NewSideTab(win, "TrollRegenCompanionSpiritWatchTab",
+            "Interface\\AddOns\\SpiritWatch\\Art\\Icon", "Spirit Watch")
+    end
+
+    local under = SearchColumn(win)
+    if under then
+        HangUnder(companionTab, under)
+    else
+        local held = companionTab.hungUnder
+        if not (held and held:IsVisible()) then companionTab:Hide() end
+    end
+    if watchTab then
+        if companionTab:IsShown() then HangUnder(watchTab, companionTab) else watchTab:Hide() end
+    end
+end
+
+-------------------------------------------------------------------------------
+-- Start-up and /trm tabcheck
+-------------------------------------------------------------------------------
+local poller
+
+local function Poll()
+    local win = _G.CharacterFrame
+    if win and win:IsShown() then
+        FindSpiritFrames()
+        TRM:Safe("character tab", TRM.PlaceCharacterTab)
     end
 end
 
 function TRM:InitCharacterPanel()
     FindSpiritFrames()
-    if C_Timer and C_Timer.NewTicker then
-        C_Timer.NewTicker(2, function()
-            if CharacterFrame and CharacterFrame:IsShown() then
-                FindSpiritFrames()
-                TRM:Safe("character tab", PlaceTab)
-            end
-        end)
+    if not poller and C_Timer and C_Timer.NewTicker then
+        poller = C_Timer.NewTicker(2, Poll)
     end
+end
+
+local function NameOf(f)
+    local ok, n = pcall(f.GetName, f)
+    return (ok and n) or "?"
+end
+
+local function TabReport(tab)
+    local l, _, t = EdgesOf(tab)
+    local under = tab.hungUnder
+    print(string.format("  %s: visible %s, %dx%d, alpha %.2f, %s/%d, x %d top %d, parent %s, under %s (%s/%d)",
+        NameOf(tab), tostring(tab:IsVisible()), tab:GetWidth() or 0, tab:GetHeight() or 0,
+        tab:GetEffectiveAlpha() or 0, tab:GetFrameStrata() or "?", tab:GetFrameLevel() or 0,
+        l or -1, t or -1, tab:GetParent() and NameOf(tab:GetParent()) or "-",
+        under and NameOf(under) or "-", under and under:GetFrameStrata() or "-", under and under:GetFrameLevel() or 0))
+    print("  icon: " .. tostring(tab.Icon and tab.Icon:GetTexture() or "-"))
+end
+
+-- Developer diagnostics for the side tab (English only).
+function TRM:CharTabCheck()
+    local win = _G.CharacterFrame
+    if not (win and win:IsShown()) then
+        self:Print(L2("open the character window (C) first", "abra a janela do personagem (C) primeiro"))
+        return
+    end
+    lastWideSearch = 0
+    local _, found, column, W = SearchColumn(win)
+    found = found or {}
+    local colText = column and string.format("%d tabs at x %d", #column, column[1].left) or "none"
+    self:Print(string.format("tabcheck: window %d-%d, %d candidates, column: %s",
+        W and W.left or 0, W and W.right or 0, #found, colText))
+    for _, rec in ipairs(column or found) do
+        print(string.format("  %s  x %d  top %d", NameOf(rec.frame), rec.left, rec.top))
+    end
+    local state = not companionTab and "not made" or (companionTab:IsShown() and "shown" or "hidden")
+    self:Print(string.format("tab: %s, option %s", state, tostring(TRM.db and TRM.db.charTab)))
+    if companionTab then TabReport(companionTab) end
+    if watchTab then TabReport(watchTab) end
 end

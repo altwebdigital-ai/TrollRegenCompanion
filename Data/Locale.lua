@@ -41,6 +41,10 @@ local EXACT = {
     ["last scan"] = "última varredura",
     ["Quest"] = "Missão", ["Crafted"] = "Fabricado", ["World Boss"] = "Chefe mundial", ["More options..."] = "Mais opções...",
     -- regen window parts (Options)
+    -- (2.7.0) new wordings from the rewrite
+    ["Regen numbers (fight / rest)"] = "Números de regen (luta / descanso)", ["Health and time to full"] = "Vida e tempo até encher",
+    ["Just the regen"] = "Só a regen", ["What I wear"] = "O que eu uso", ["In-combat regen"] = "Regen em combate",
+    ["Rares and below"] = "Até raros", ["6% hit"] = "6% de acerto", ["BoE on top"] = "BoE no topo",
     ["Regen (in / out of combat)"] = "Regeneração (em combate / fora de combate)", ["Health bar"] = "Barra de vida",
     ["This fight"] = "Luta atual", ["Spirit & today"] = "Espírito e hoje", ["Buffs"] = "Buffs", ["Shortcuts"] = "Atalhos",
     ["Everything"] = "Tudo", ["Regen only"] = "Só a regen", ["Regen + health"] = "Regen + vida", ["Regen + fight"] = "Regen + luta",
@@ -99,6 +103,7 @@ local EXACT = {
 }
 
 local PHRASES = {
+    { 'green |cff1eff00"of the Whale"|r items (Stamina, Spirit) and green |cff1eff00"of the Boar"|r items (Strength, Spirit)', 'itens verdes |cff1eff00"of the Whale"|r (Vigor, Espírito) e itens verdes |cff1eff00"of the Boar"|r (Força, Espírito)' },
     { "Farm target:", "Alvo de farm:" }, { "none - pick a boss and press Set as farm target", "nenhum - escolha um chefe e clique em Definir como alvo de farm" },
     { "Drops from ", "Cai de " }, { " plan|r (you are level ", "|r - plano (você está no nível " }, 
     { "|r (Stamina + Spirit)  or  ", "|r (Vigor + Espírito)  ou  " }, { "|r (Strength + Spirit)", "|r (Força + Espírito)" },
@@ -123,6 +128,21 @@ local PHRASES = {
     { "Spi", "Espírito" }, { "Sta", "Vigor" }, { "Int", "Intelecto" }, { "crit", "crítico" },
     { "armor", "armadura" }, { "Revered", "Reverenciado" },
 }
+
+-- (2.7.0) Buff category texts carry their own Portuguese in Data/Guide.lua
+-- (labelPT, notePT, option fields 4 and 5); copy them in so every screen that
+-- shows a category through TRM.Translate gets them.
+do
+    local cats = TRM.Guide and TRM.Guide.BuffCategories
+    for _, c in ipairs(cats or {}) do
+        if c.label and c.labelPT then EXACT[c.label] = EXACT[c.label] or c.labelPT end
+        if c.note and c.notePT then EXACT[c.note] = EXACT[c.note] or c.notePT end
+        for _, o in ipairs(c.options or {}) do
+            if o[1] and o[5] then EXACT[o[1]] = EXACT[o[1]] or o[5] end
+            if o[3] and o[4] then EXACT[o[3]] = EXACT[o[3]] or o[4] end
+        end
+    end
+end
 
 -- precompute escaped patterns. A one-word phrase ("estimate", "Tight") only
 -- matches the whole word, so "estimated" or a longer name is left alone.

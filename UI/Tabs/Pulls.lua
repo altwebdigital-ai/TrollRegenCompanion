@@ -110,6 +110,8 @@ end
 -- Spirit or HP5 the regen model needs to cover it (Insights.lua does the math).
 -------------------------------------------------------------------------------
 local GOOD, BAD, DIM = "|cff7fd99a", "|cffdb867a", "|cffa09c92"
+local PICKED_TINT = { 0.95, 0.75, 0.2, 0.6 }      -- list bar of the fight open in the detail
+local DEATH_TINT = { 0.50, 0.08, 0.11, 0.70 }     -- list bar of a fight you died in
 
 local function Num(n)
     return TRM.FormatNumber(math.floor((n or 0) + 0.5))
@@ -551,10 +553,10 @@ local function BuildList(page, cols, top)
         local p = e
         local v = sort == "hps" and PullRate(p) or (sort == "long" and p.duration or p.effective)
         r.bar:SetValue(maxV > 0 and (v or 0) / maxV or 0)
-        if p == selectedPull then
-            r.bar:SetStatusBarColor(0.95, 0.75, 0.2, 0.6)
-        elseif p.died then
-            r.bar:SetStatusBarColor(0.50, 0.08, 0.11, 0.70)
+        -- bar tint: gold for the picked fight, dark red for a death, else the accent
+        local tint = (p == selectedPull and PICKED_TINT) or (p.died and DEATH_TINT)
+        if tint then
+            r.bar:SetStatusBarColor(tint[1], tint[2], tint[3], tint[4])
         else
             r.bar:SetStatusBarColor(Skin.ACCENT[1], Skin.ACCENT[2], Skin.ACCENT[3], 0.45)
         end

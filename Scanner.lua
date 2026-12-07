@@ -2,593 +2,621 @@
 local _, TRM = ...
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
--- Builds the Spirit / HP5 gear database from the game's own item data.
--- Walks item IDs in the background (paused in combat), asks the client for
--- each armor/weapon piece, reads its stats and keeps warrior-usable items
--- with Spirit. Results are saved account-wide and refreshed when the game
--- build changes.
-
+-------------------------------------------------------------------------------
+-- Gear scanner (2.7 rewrite).
+--
+-- Walks the item ids the client can describe and saves, account-wide, every
+-- warrior armor or weapon piece with Spirit or HP5 of its own (TRM.db.items:
+-- id -> 20-number record, layout below). Runs a little each frame out of
+-- combat, keeps its place across reloads, starts over when the game build or
+-- the qualifying rules change, re-walks the WoW Forever range once a day, and
+-- also picks up items you see (bags, gear, loot, rolls, chat, tooltips).
+--
+-- Record positions (never move them: Spirit Watch saves records too; records
+-- from before rules 12 stop at 15, a missing position reads as 0):
+--   1 Spirit  2 Stamina  3 Strength  4 Agility  5 Armor  6 HP5  7 hit rating
+--   8 crit rating  9 defense  10 hit %  11 crit %  12 item level
+--   13 required level  14 bind type  15 weapon DPS  16 attack power
+--   17 dodge %  18 parry %  19 block %  20 block value
+-------------------------------------------------------------------------------
 local Scanner = {}
 TRM.Scanner = Scanner
+Scanner.finished = false
 
--- Classic item IDs plus the range Forever uses for its new items (they run
--- from about 220000 to 285000; the extra margin catches later additions).
--- Newest Forever items first, so every player sees them within the first
--- minute or two; then the rest of the Forever range; then classic items.
-local RANGES = {
-    { 270000, 290000 },
-    { 200000, 269999 },
-    { 1, 24500 },
-}
-local FOREVER_POSITIONS = (290000 - 270000 + 1) + (269999 - 200000 + 1)
-local CHECKS_PER_FRAME = 60     -- cheap local lookups per frame
-local MAX_IN_FLIGHT = 12        -- server item requests at once
-local REQUEST_TIMEOUT = 8       -- seconds before giving up on an item
-local RULES_VERSION = 12        -- bump when the filters change: forces a rescan
--- (12, 1.9.9) records also keep attack power, dodge, parry, block % and block value
+TRM.memCaches = TRM.memCaches or {}
 
-local Item = C_Item or {}
-local GetInfoInstant = GetItemInfoInstant or Item.GetItemInfoInstant
-local RequestLoad = Item.RequestLoadItemDataByID
+local RULES = 12                -- raise when what qualifies or the record changes
+local DAY = 86400
+local TIMEOUT = 8               -- seconds a server request may take
+local MAX_WAITING = 12          -- requests out at once
+local WALK_STEP, JOB_STEP = 60, 20
+local REDRAW_EVERY = 2
+local PROBE_SPAN = 25
+local FOREVER_FLOOR = 200000
 
-local SLOT_LOCS = {
-    INVTYPE_HEAD = true, INVTYPE_NECK = true, INVTYPE_SHOULDER = true, INVTYPE_CLOAK = true,
-    INVTYPE_CHEST = true, INVTYPE_ROBE = true, INVTYPE_WRIST = true, INVTYPE_HAND = true,
-    INVTYPE_WAIST = true, INVTYPE_LEGS = true, INVTYPE_FEET = true, INVTYPE_FINGER = true,
-    INVTYPE_TRINKET = true, INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true,
-    INVTYPE_2HWEAPON = true, INVTYPE_WEAPONOFFHAND = true, INVTYPE_SHIELD = true,
-    INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true,
-}
-
--- Gear slots a warrior can fill: no wands, no relics. Every armor type is kept;
--- the player's type switches (Options -> Weapons and armor) decide what shows.
-local function WarriorSlotOK(equipLoc, classID, subclassID)
-    if not SLOT_LOCS[equipLoc] then
-        return false
-    end
-    if classID == 2 then
-        return subclassID ~= 19
-    end
-    if classID == 4 then
-        if subclassID and subclassID >= 7 then
-            return false
-        end
-        return true
-    end
-    return false
+-- Id ranges in walk order: newest Forever items first, the rest of the
+-- Forever range, then the classic items.
+local SPANS = { { 270000, 290000 }, { 200000, 269999 }, { 1, 24500 } }
+local LAST_POS, FOREVER_POS = 0, 0
+for i, r in ipairs(SPANS) do
+    LAST_POS = LAST_POS + (r[2] - r[1] + 1)
+    if i == 2 then FOREVER_POS = LAST_POS end
 end
 
--- Reads the item's tooltip lines: flags caster effects and picks up
--- "Equip:" stats that aren't in the stat table (HP5, hit %, crit %, defense).
-local function TooltipInfo(id)
-    local info = { hp5 = 0, hitPct = 0, critPct = 0, def = 0, ap = 0, dodgePct = 0, parryPct = 0, blockPct = 0, blockValue = 0, spells = false }
-    if not (C_TooltipInfo and C_TooltipInfo.GetItemByID) then
-        return info
-    end
-    local ok, data = pcall(C_TooltipInfo.GetItemByID, id)
-    if not ok or not data or not data.lines then
-        return info
-    end
-    for _, line in ipairs(data.lines) do
-        local t = line.leftText
-        -- Only the item's own "Equip:" lines count. Set bonus lines like
-        -- "(6) Set: Restores 15 health per 5 sec." belong to the set.
-        local l = t and t:lower()
-        if l and l:find("^equip:") then
-            if l:find("spell") or l:find("healing done") or l:find("mana per") or l:find("mana every") then
-                info.spells = true
-            end
-            -- hunter gear: ranged attack power does nothing for a warrior
-            if l:find("ranged attack power") then
-                info.spells = true
-            end
-            local hp = l:match("restores (%d+) health per 5") or l:match("restores (%d+) health every 5")
-                or l:match("(%d+) health per 5 sec") or l:match("(%d+) health every 5 sec")
-            if hp then info.hp5 = info.hp5 + tonumber(hp) end
-            local hit = l:match("chance to hit by ([%d%.]+)%%")
-            if hit then info.hitPct = info.hitPct + tonumber(hit) end
-            local crit = l:match("critical strike by ([%d%.]+)%%")
-            if crit then info.critPct = info.critPct + tonumber(crit) end
-            local def = l:match("increased defense %+(%d+)") or l:match("defense by (%d+)")
-            if def then info.def = info.def + tonumber(def) end
-            -- (1.9.9) tank stats, for the Spirit + Tank score
-            local ap = l:match("%+(%d+) attack power")
-            if ap then info.ap = info.ap + tonumber(ap) end
-            local dodge = l:match("dodge an attack by ([%d%.]+)%%")
-            if dodge then info.dodgePct = info.dodgePct + tonumber(dodge) end
-            local parry = l:match("parry an attack by ([%d%.]+)%%")
-            if parry then info.parryPct = info.parryPct + tonumber(parry) end
-            local block = l:match("block attacks with a shield by ([%d%.]+)%%")
-            if block then info.blockPct = info.blockPct + tonumber(block) end
-            local bv = l:match("block value of your shield by (%d+)")
-            if bv then info.blockValue = info.blockValue + tonumber(bv) end
-        end
-    end
-    return info
-end
-
--- Reads one loaded item. Returns a record or nil. linkOverride: read the stats
--- from this link instead (an auction's link carries its random suffix).
-local function Evaluate(id, linkOverride)
-    local name, link, _, _, _, _, _, _, equipLoc, _, _, classID, subclassID = TRM.API.GetItemInfo(linkOverride or id)
-    if not name or not link or name:find("^Item #?%d+$") then
-        return nil, "notready"
-    end
-    if not WarriorSlotOK(equipLoc, classID, subclassID) then
-        return nil
-    end
-    if TRM.IsFakeItem(name) or TRM.IsExcludedItem(name) then
-        return nil
-    end
-    local GetItemStats = TRM.API.GetItemStats
-    local stats = GetItemStats and GetItemStats(link)
-    if not stats then
-        return nil
-    end
-    for key in pairs(stats) do
-        if key:find("SPELL") or key:find("HEALING") or key:find("MANA_REGEN") then
-            return nil
-        end
-    end
-    local tip = TooltipInfo(id)
-    local spi = stats.ITEM_MOD_SPIRIT_SHORT or 0
-    -- The stat table and the "Equip:" line describe the same HP5: use one.
-    local hp5 = math.max(stats.ITEM_MOD_HEALTH_REGEN_SHORT or stats.ITEM_MOD_HEALTH_REGENERATION_SHORT or 0, tip.hp5)
-    if spi <= 0 and hp5 <= 0 then
-        return nil
-    end
-    local sta = stats.ITEM_MOD_STAMINA_SHORT or 0
-    local str = stats.ITEM_MOD_STRENGTH_SHORT or 0
-    local agi = stats.ITEM_MOD_AGILITY_SHORT or 0
-    local int = stats.ITEM_MOD_INTELLECT_SHORT or 0
-    if int > str + agi + sta or tip.spells or (stats.ITEM_MOD_RANGED_ATTACK_POWER_SHORT or 0) > 0 then
-        return nil       -- caster piece
-    end
-    -- (2.5.7) the class check last: it reads the tooltip again and keeps its
-    -- answer for the session (Core's cache), so only items that already
-    -- qualify are asked, not every armor and weapon piece the scan walks
-    if not TRM.WarriorAllowed(id) then
-        return nil
-    end
-    local armor = stats.RESISTANCE0_NAME or 0
-    local hit = (stats.ITEM_MOD_HIT_RATING_SHORT or stats.ITEM_MOD_HIT_SHORT or 0)
-    local crit = (stats.ITEM_MOD_CRIT_RATING_SHORT or stats.ITEM_MOD_CRIT_SHORT or 0)
-    local def = (stats.ITEM_MOD_DEFENSE_SKILL_RATING_SHORT or 0) + tip.def
-    local _, _, _, ilvl, req, _, _, _, _, _, _, _, _, bind = TRM.API.GetItemInfo(linkOverride or id)
-    local dps = stats.ITEM_MOD_DAMAGE_PER_SECOND_SHORT or 0
-    -- (1.9.9) tank stats: the stat table first, else the "Equip:" line (one, not both)
-    local ap = (stats.ITEM_MOD_ATTACK_POWER_SHORT or 0) + (stats.ITEM_MOD_MELEE_ATTACK_POWER_SHORT or 0)
-    if ap == 0 then ap = tip.ap end
-    local bv = stats.ITEM_MOD_BLOCK_VALUE_SHORT or 0
-    if bv == 0 then bv = tip.blockValue end
-    -- { spirit, stamina, strength, agility, armor, hp5, hit, crit, defense,
-    --   hit %, crit %, item level, required level, bind type, weapon dps,
-    --   attack power, dodge %, parry %, block %, block value }
-    return { spi, sta, str, agi, armor, hp5, hit, crit, def, tip.hitPct, tip.critPct, ilvl or 0, req or 0, bind or 0, dps,
-        ap, tip.dodgePct, tip.parryPct, tip.blockPct, bv }
-end
-
--- For the auction scan and item tooltips.
-Scanner.WarriorSlotOK = WarriorSlotOK
-function Scanner.EvaluateLink(link)
-    local id = type(link) == "string" and tonumber(link:match("item:(%d+)"))
-    if not id then return nil end
-    return Evaluate(id, link)
-end
-
-local inFlight = {}     -- id -> request time
-local inFlightCount = 0
-local addedSinceRefresh = 0
-
-local function State()
-    local db = TRM.db
-    db.items = db.items or {}
-    db.scan = db.scan or {}
-    return db.scan, db.items
-end
-
-local function TotalIDs()
-    local n = 0
-    for _, r in ipairs(RANGES) do
-        n = n + (r[2] - r[1] + 1)
-    end
-    return n
-end
-
--- Position -> item ID across the ranges.
-local function IDAt(pos)
-    for _, r in ipairs(RANGES) do
-        local size = r[2] - r[1] + 1
-        if pos <= size then
-            return r[1] + pos - 1
-        end
-        pos = pos - size
+local function IdAtPosition(pos)
+    for _, r in ipairs(SPANS) do
+        local width = r[2] - r[1] + 1
+        if pos <= width then return r[1] + pos - 1 end
+        pos = pos - width
     end
     return nil
 end
 
-function Scanner:Progress()
-    local scan, items = State()
-    local found = 0
-    for _ in pairs(items) do found = found + 1 end
-    local total = TotalIDs()
-    local pct = scan.done and 100 or math.floor(((scan.pos or 1) - 1) / total * 100)
-    return pct, found, scan.done and true or false
+local function IsSecret(v)
+    return issecretvalue ~= nil and issecretvalue(v) and true or false
 end
 
--- replace: the item is being re-checked; drop it if it no longer qualifies.
-local replaceFlag = {}
-local function Finish(id, record, replace)
-    replace = replace or replaceFlag[id]
-    replaceFlag[id] = nil
-    if inFlight[id] then
-        inFlight[id] = nil
-        inFlightCount = inFlightCount - 1
+local function Say(text)
+    if TRM.Print then TRM:Print(text) end
+end
+
+local InstantInfo = GetItemInfoInstant or (C_Item and C_Item.GetItemInfoInstant)
+
+-- known, equip location, class, subclass from the client's local data
+local function Peek(ref)
+    if not InstantInfo then return false end
+    local ok, itemID, _, _, loc, _, classID, subclassID = pcall(InstantInfo, ref)
+    if not ok or not itemID then return false end
+    return true, loc, classID, subclassID
+end
+
+local function AskServer(id)
+    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+end
+
+local function SavedItems()
+    local db = TRM.db
+    if not db then return nil end
+    if type(db.items) ~= "table" then db.items = {} end
+    return db.items
+end
+
+local function ScanState()
+    local db = TRM.db
+    if not db then return nil end
+    if type(db.scan) ~= "table" then db.scan = {} end
+    return db.scan
+end
+
+local function GearChanged()
+    TRM.gearIndex = nil
+    if TRM.RefreshGearTab then TRM:RefreshGearTab() end
+end
+
+-------------------------------------------------------------------------------
+-- Which items qualify
+-------------------------------------------------------------------------------
+local WARRIOR_LOCS = {}
+for _, loc in ipairs({ "HEAD", "NECK", "SHOULDER", "CLOAK", "CHEST", "ROBE", "WRIST", "HAND", "WAIST", "LEGS",
+    "FEET", "FINGER", "TRINKET", "WEAPON", "WEAPONMAINHAND", "2HWEAPON", "WEAPONOFFHAND", "SHIELD", "RANGED",
+    "RANGEDRIGHT", "THROWN" }) do
+    WARRIOR_LOCS["INVTYPE_" .. loc] = true
+end
+
+-- Gear slot and item class a warrior can use (any armor type: the type
+-- switches of the Gear finder decide later what is shown).
+function Scanner.WarriorSlotOK(equipLoc, classID, subclassID)
+    if not WARRIOR_LOCS[equipLoc] then return false end
+    if classID == 2 then return subclassID ~= 19 end                  -- no wands
+    if classID == 4 then return subclassID == nil or subclassID < 7 end  -- no relic-type items
+    return false
+end
+
+local function CasterKey(stats)
+    for key in pairs(stats) do
+        if type(key) == "string" and (key:find("SPELL", 1, true) or key:find("HEALING", 1, true)
+            or key:find("MANA_REGEN", 1, true)) then
+            return true
+        end
     end
-    local _, items = State()
+    return false
+end
+
+local function TooltipById(id)
+    if not (C_TooltipInfo and C_TooltipInfo.GetItemByID) then return nil end
+    local ok, data = pcall(C_TooltipInfo.GetItemByID, id)
+    return ok and data or nil
+end
+
+-- id (and optionally a full link whose random suffix counts) -> record,
+-- nil (does not qualify) or nil, "notready" (data not in yet).
+local function Judge(id, link)
+    local api = TRM.API and TRM.API.GetItemInfo
+    if not api then return nil, "notready" end
+    local res = { pcall(api, link or id) }
+    if not res[1] then return nil, "notready" end
+    local name, itemLink, iLevel, reqLevel, loc = res[2], res[3], res[5], res[6], res[10]
+    local classID, subclassID, bind = res[13], res[14], res[15]
+    local E = TRM.ItemEngine
+    if not itemLink or (E and E.Unnamed(name)) then return nil, "notready" end
+    if not Scanner.WarriorSlotOK(loc, classID, subclassID) then return nil end
+    if (TRM.IsFakeItem and TRM.IsFakeItem(name)) or (TRM.IsExcludedItem and TRM.IsExcludedItem(name)) then return nil end
+    local stats = E and E.StatsOf(link or itemLink)
+    if not stats or CasterKey(stats) then return nil end
+    local s = E.StatBlock(stats)
+    local tip = E.EquipTotals(TooltipById(id))       -- base item's lines, also for a suffix link
+    local hp5 = math.max(s.hp5, tip.hp5)              -- one bonus, two descriptions: never add them
+    if s.spi <= 0 and hp5 <= 0 then return nil end
+    if s.int > s.str + s.agi + s.sta or tip.caster or s.rangedAp > 0 then return nil end
+    -- last: it may read the tooltip again (Core keeps the answer)
+    if TRM.WarriorAllowed and not TRM.WarriorAllowed(id) then return nil end
+    return {
+        s.spi, s.sta, s.str, s.agi, s.armor, hp5, s.hit, s.crit, s.def + tip.def, tip.hitPct, tip.critPct,
+        tonumber(iLevel) or 0, tonumber(reqLevel) or 0, tonumber(bind) or 0, s.dps,
+        s.ap > 0 and s.ap or tip.ap, tip.dodgePct, tip.parryPct, tip.blockPct,
+        s.blockValue > 0 and s.blockValue or tip.blockValue,
+    }
+end
+
+function Scanner.EvaluateLink(link)
+    if type(link) ~= "string" or IsSecret(link) then return nil end
+    local id = tonumber(link:match("item:(%d+)"))
+    if not id then return nil end
+    return Judge(id, link)
+end
+
+-------------------------------------------------------------------------------
+-- Work state
+-------------------------------------------------------------------------------
+local jobs, jobHead = {}, 1      -- first in, first out
+local inQueue = {}               -- id -> true while queued
+local recheckJob = {}            -- id -> true: a failed answer removes the saved item
+local waiting, waitCount = {}, 0 -- id -> { at = GetTime(), recheck = bool }
+local listChanged = false
+local walkEndedNow = false       -- the walk finished during this run
+local toldReady = false
+local started = false            -- Start ran this session
+local running = false
+local clock = 0
+
+local function Enqueue(id, recheck)
+    if inQueue[id] or waiting[id] then return end
+    inQueue[id] = true
+    if recheck then recheckJob[id] = true end
+    jobs[#jobs + 1] = id
+end
+
+local function QueueEmpty()
+    return jobHead > #jobs
+end
+
+local function TakeJob()
+    if QueueEmpty() then return nil end
+    local id = jobs[jobHead]
+    jobs[jobHead] = nil
+    jobHead = jobHead + 1
+    if QueueEmpty() then
+        jobs, jobHead = {}, 1
+    end
+    inQueue[id] = nil
+    local recheck = recheckJob[id]
+    recheckJob[id] = nil
+    return id, recheck
+end
+
+local function StopWaiting(id)
+    if waiting[id] then
+        waiting[id] = nil
+        waitCount = waitCount - 1
+    end
+end
+
+local function WaitFor(id, recheck)
+    if not waiting[id] then waitCount = waitCount + 1 end
+    waiting[id] = { at = GetTime(), recheck = recheck }
+    AskServer(id)
+end
+
+-- store, drop or leave the saved item
+local function Settle(id, record, recheck)
+    StopWaiting(id)
+    local items = SavedItems()
+    if not items then return end
     if record then
-        if not items[id] then addedSinceRefresh = addedSinceRefresh + 1 end
+        if items[id] == nil then listChanged = true end
         items[id] = record
-    elseif replace and items[id] then
+    elseif recheck and items[id] ~= nil then
         items[id] = nil
-        addedSinceRefresh = addedSinceRefresh + 1
+        listChanged = true
     end
 end
 
--- Extra work outside the ID walk: re-checks of saved items, IDs probed
--- around new Forever items, and items learned from what the player sees.
--- queue[queueHead..#queue] is pending. Popping advances queueHead: table.remove(t, 1)
--- would shift the whole list on every pop.
-local queue, queueHead, queued = {}, 1, {}
-local function Enqueue(id, replace)
-    if queued[id] or inFlight[id] then return end
-    queued[id] = true
-    queue[#queue + 1] = { id, replace }
-end
-
-local function ProcessQueue(now, budget)
-    if queueHead > #queue then
-        queue, queueHead = {}, 1
-    end
-    while budget > 0 and queueHead <= #queue and inFlightCount < MAX_IN_FLIGHT do
-        local job = queue[queueHead]
-        queueHead = queueHead + 1
-        local id, replace = job[1], job[2]
-        queued[id] = nil
-        budget = budget - 1
-        local record, why = Evaluate(id)
-        if why == "notready" then
-            inFlight[id] = now
-            inFlightCount = inFlightCount + 1
-            replaceFlag[id] = replace
-            if RequestLoad then RequestLoad(id) end
-        else
-            Finish(id, record, replace)
-        end
-    end
-end
-
--- New Forever items of one dungeon are numbered together. Hidden items the
--- game files don't describe yet can still be answered by the server, so ask
--- about the IDs around every Forever item we know.
-local PROBE_SPAN = 25
-local function QueueProbes()
-    local _, items = State()
-    local seen = {}
-    for id in pairs(items) do
-        if id >= 200000 then
-            for d = -PROBE_SPAN, PROBE_SPAN do
-                local pid = id + d
-                if not seen[pid] and not items[pid] then
-                    seen[pid] = true
-                    if not GetInfoInstant(pid) then
-                        Enqueue(pid, false)
-                    end
-                end
-            end
-        end
-    end
-    for id in pairs(TRM.KnownItems or {}) do
-        if not items[id] then Enqueue(id, false) end
-    end
-end
-
-local function OnLoaded(id, success)
-    if not inFlight[id] then
-        return
-    end
-    if success == false then
-        Finish(id, nil)
-        return
-    end
-    local record, why = Evaluate(id)
+local function Process(id, recheck)
+    local record, why = Judge(id)
     if why == "notready" then
-        return           -- wait for the timeout or a later event
+        WaitFor(id, recheck)
+    else
+        Settle(id, record, recheck)
     end
-    Finish(id, record)
 end
 
-local frame = CreateFrame("Frame")
-local refreshTimer = 0
-
-frame:SetScript("OnEvent", function(_, event, id, success)
-    if event == "ITEM_DATA_LOAD_RESULT" or event == "GET_ITEM_INFO_RECEIVED" then
-        if type(id) == "number" then
-            OnLoaded(id, success)
-        end
-    elseif event == "PLAYER_REGEN_ENABLED" then
-        if not Scanner.finished then frame:Show() end
-    elseif event == "PLAYER_REGEN_DISABLED" then
-        frame:Hide()
+-- New Forever items of one dungeon get neighbouring ids, and the server can
+-- describe items the client does not list yet: ask around every saved
+-- Forever item, and for every Forever id of TRC's item database.
+local function QueueProbes()
+    local items = SavedItems()
+    if not items then return end
+    local tried = {}
+    local function Try(id)
+        if id < 1 or tried[id] or items[id] then return end
+        tried[id] = true
+        if not Peek(id) then Enqueue(id, false) end
     end
-end)
-
-frame:SetScript("OnUpdate", function(self, elapsed)
-    local scan = State()
-    local now = GetTime()
-
-    -- drop stale requests
-    for id, t in pairs(inFlight) do
-        if now - t > REQUEST_TIMEOUT then
-            local record, why = Evaluate(id)
-            if why == "notready" then
-                replaceFlag[id] = nil       -- no answer: keep whatever we had
-                Finish(id, nil, false)
-            else
-                Finish(id, record)
-            end
+    for id in pairs(items) do
+        if type(id) == "number" and id >= FOREVER_FLOOR then
+            for step = -PROBE_SPAN, PROBE_SPAN do Try(id + step) end
         end
     end
-
-    ProcessQueue(now, 20)
-
-    -- queue new work
-    if not scan.done then
-        local total = TotalIDs()
-        local checks = 0
-        while checks < CHECKS_PER_FRAME and inFlightCount < MAX_IN_FLIGHT do
-            local pos = scan.pos or 1
-            if pos > total or (scan.recheck and pos > FOREVER_POSITIONS) then
-                scan.done = true
-                QueueProbes()
-                break
-            end
-            scan.pos = pos + 1
-            checks = checks + 1
-            local id = IDAt(pos)
-            local _, _, _, equipLoc, _, classID, subclassID = GetInfoInstant(id)
-            if equipLoc and WarriorSlotOK(equipLoc, classID, subclassID) then
-                local record, why = Evaluate(id)
-                if why == "notready" then
-                    inFlight[id] = now
-                    inFlightCount = inFlightCount + 1
-                    if RequestLoad then
-                        RequestLoad(id)
-                    end
-                else
-                    Finish(id, record)
-                end
-            end
+    local db = TRM.ItemDB and TRM.ItemDB.items
+    if type(db) == "table" then
+        for id in pairs(db) do
+            if type(id) == "number" and id >= FOREVER_FLOOR then Try(id) end
         end
     end
+end
 
-    -- let the gear tab redraw now and then
-    refreshTimer = refreshTimer + elapsed
-    if refreshTimer > 2 then
-        refreshTimer = 0
-        if addedSinceRefresh > 0 or scan.done then
-            addedSinceRefresh = 0
-            TRM.gearIndex = nil
-            if TRM.RefreshGearTab then
-                TRM:RefreshGearTab()
-            end
-        end
-    end
+-------------------------------------------------------------------------------
+-- The per-frame driver
+-------------------------------------------------------------------------------
+local driver = CreateFrame("Frame")
+driver:Hide()
 
-    if scan.done and inFlightCount == 0 and queueHead > #queue then
-        self:Hide()
+local function Run()
+    running = true
+    driver:Show()
+end
+
+local function Pause()
+    running = false
+    driver:Hide()
+end
+
+local function CountSaved()
+    local n = 0
+    for _ in pairs(SavedItems() or {}) do n = n + 1 end
+    return n
+end
+
+local function Complete()
+    Pause()
+    local scan = ScanState()
+    if walkEndedNow and scan then
         scan.foreverChecked = time()
         scan.recheck = nil
-        local _, found = Scanner:Progress()
-        if not Scanner.finished then        -- say it once per session
-            TRM:Print(string.format(L2("Spirit & HP5 gear database ready: %d warrior items.",
-                "Banco de equipamentos de Espírito e HP5 pronto: %d itens de guerreiro."), found))
+        walkEndedNow = false
+        if not toldReady then
+            toldReady = true
+            Say(string.format(L2("Gear list built: %d warrior items with Spirit or HP5.",
+                "Lista de equipamentos montada: %d itens de guerreiro com Espírito ou HP5."), CountSaved()))
         end
-        Scanner.finished = true
-        TRM.gearIndex = nil
-        if TRM.RefreshGearTab then
-            TRM:RefreshGearTab()
+    end
+    Scanner.finished = true
+    listChanged = false
+    GearChanged()
+end
+
+local function Walk(scan)
+    local stopAt = scan.recheck and FOREVER_POS or LAST_POS
+    local done = 0
+    while done < WALK_STEP and waitCount < MAX_WAITING do
+        local pos = tonumber(scan.pos) or 1
+        if pos > stopAt then
+            scan.done = true
+            walkEndedNow = true
+            listChanged = true
+            QueueProbes()
+            return
         end
+        scan.pos = pos + 1
+        done = done + 1
+        local id = IdAtPosition(pos)
+        if id and not waiting[id] and not inQueue[id] then
+            local known, loc, classID, subclassID = Peek(id)
+            if known and Scanner.WarriorSlotOK(loc, classID, subclassID) then Process(id, false) end
+        end
+    end
+end
+
+local function Tick(elapsed)
+    if not running then return end
+    local now = GetTime()
+    -- 1. requests that took too long: one last look, never a removal
+    for id, w in pairs(waiting) do
+        if now - w.at > TIMEOUT then
+            local record, why = Judge(id)
+            if why == "notready" then StopWaiting(id) else Settle(id, record, w.recheck) end
+        end
+    end
+    -- 2. queued jobs
+    local n = 0
+    while n < JOB_STEP and waitCount < MAX_WAITING and not QueueEmpty() do
+        local id, recheck = TakeJob()
+        Process(id, recheck)
+        n = n + 1
+    end
+    -- 3. the id walk (only once Start has checked the saved state)
+    local scan = ScanState()
+    if started and scan and not scan.done then Walk(scan) end
+    -- 4. redraw now and then when the list moved
+    clock = clock + (elapsed or 0)
+    if clock > REDRAW_EVERY then
+        clock = 0
+        if listChanged then
+            listChanged = false
+            GearChanged()
+        end
+    end
+    -- 5. all done?
+    if (not started or (scan and scan.done)) and waitCount == 0 and QueueEmpty() then Complete() end
+end
+
+driver:SetScript("OnUpdate", function(_, elapsed)
+    local ok, err = pcall(Tick, elapsed)
+    if not ok then
+        Pause()
+        if TRM.Safe then TRM:Safe("gear scan", error, err, 0) end
     end
 end)
-frame:Hide()
 
-function Scanner:Start(force)
-    if not GetInfoInstant then
-        TRM:Print(L2("this client can't scan items; the gear tab will only show guide picks.",
-            "este cliente não consegue ler itens; a aba de equipamento só vai mostrar as escolhas do guia."))
+-------------------------------------------------------------------------------
+-- Events: item data arriving, combat pauses
+-------------------------------------------------------------------------------
+local loadEvent = (C_Item and C_Item.RequestLoadItemDataByID) and "ITEM_DATA_LOAD_RESULT" or "GET_ITEM_INFO_RECEIVED"
+local listener = CreateFrame("Frame")
+local listening = false
+
+local function OnItemData(id, success)
+    if type(id) ~= "number" or IsSecret(id) or not waiting[id] then return end
+    local recheck = waiting[id].recheck
+    if success == false then
+        Settle(id, nil, recheck)          -- the server says no such item
         return
     end
-    local scan, items = State()
-    local build = select(2, GetBuildInfo())
-    if force or scan.build ~= build or scan.rules ~= RULES_VERSION then
-        local rulesChanged = scan.rules ~= RULES_VERSION
-        scan.build = build
-        scan.rules = RULES_VERSION
-        scan.pos = 1
-        scan.done = false
-        scan.recheck = nil
+    local record, why = Judge(id)
+    if why ~= "notready" then Settle(id, record, recheck) end
+end
+
+listener:SetScript("OnEvent", function(_, event, a, b)
+    if event == "PLAYER_REGEN_DISABLED" then
+        Pause()
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if not Scanner.finished then Run() end
+    else
+        pcall(OnItemData, a, b)
+    end
+end)
+
+local function Listen()
+    if listening then return end
+    listening = true
+    for _, ev in ipairs({ loadEvent, "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED" }) do
+        pcall(listener.RegisterEvent, listener, ev)
+    end
+end
+
+local function InCombat()
+    return UnitAffectingCombat and UnitAffectingCombat("player") and true or false
+end
+
+-------------------------------------------------------------------------------
+-- Public calls
+-------------------------------------------------------------------------------
+function Scanner:Start(force)
+    if not InstantInfo then
+        Say(L2("Item scanning isn't available on this client; the gear lists will only show the built-in picks.",
+            "Este cliente não permite varrer itens; as listas de equipamento só vão mostrar as escolhas embutidas."))
+        return
+    end
+    local items, scan = SavedItems(), ScanState()
+    if not (items and scan) then return end
+    started = true
+    local _, build = GetBuildInfo()
+    build = tostring(build or "")
+    if force or scan.build ~= build or scan.rules ~= RULES then
+        local rulesMoved = scan.rules ~= RULES
+        scan.build, scan.rules = build, RULES
+        scan.pos, scan.done, scan.recheck = 1, false, nil
         if force then
-            wipe(items)             -- /trm rescan: start from nothing
-        elseif rulesChanged then
-            -- keep the list on screen and re-check each saved item instead
+            wipe(items)
+            listChanged = true
+        elseif rulesMoved then
+            -- keep the list on screen while each item is checked again
             for id in pairs(items) do Enqueue(id, true) end
         end
     end
-    -- Forever reveals hidden items as players loot them (the game then sends
-    -- their data to everyone). Once a day, re-check the Forever ID range in
-    -- the background so newly revealed items show up without a full rescan.
-    if scan.done and (time() - (scan.foreverChecked or 0)) > 86400 then
-        scan.done = false
-        scan.pos = 1
-        scan.recheck = true
+    if scan.done and time() - (tonumber(scan.foreverChecked) or 0) > DAY then
+        scan.done, scan.pos, scan.recheck = false, 1, true   -- only the Forever range again
     end
-    if scan.done and queueHead > #queue then
+    if scan.done and QueueEmpty() and waitCount == 0 then
         Scanner.finished = true
         return
     end
     Scanner.finished = false
-    if RequestLoad then
-        frame:RegisterEvent("ITEM_DATA_LOAD_RESULT")
-    else
-        frame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
-    end
-    frame:RegisterEvent("PLAYER_REGEN_ENABLED")
-    frame:RegisterEvent("PLAYER_REGEN_DISABLED")
-    if not UnitAffectingCombat("player") then
-        frame:Show()
-    end
+    Listen()
+    if not InCombat() then Run() end
 end
 
--- /trm why <itemID or item link>: explains whether an item is in the gear
--- list, and adds it right away if it qualifies.
+function Scanner:Progress()
+    local scan = (TRM.db and type(TRM.db.scan) == "table") and TRM.db.scan or {}
+    local found = CountSaved()
+    if scan.done then return 100, found, true end
+    local pct = math.floor(((tonumber(scan.pos) or 1) - 1) / LAST_POS * 100)
+    if pct < 0 then pct = 0 elseif pct > 100 then pct = 100 end
+    return pct, found, false
+end
+
+-- /trc why <id or link>: one chat line saying why an item is (not) listed
 function Scanner:Explain(id)
-    local say = function(msg) TRM:Print(msg) end
-    local _, _, _, equipLoc, _, classID, subclassID = GetInfoInstant(id)
-    if not equipLoc then
-        say(string.format(L2("item %d: the game's item data doesn't know it (not in the client yet, or not a real item).",
-            "item %d: os dados de itens do jogo não o conhecem (ainda não está no cliente, ou não é um item real)."), id))
-        return
-    end
-    if not WarriorSlotOK(equipLoc, classID, subclassID) then
-        say(string.format(L2("item %d: wrong slot or armor type for this list (%s, class %s/%s).",
-            "item %d: espaço ou tipo de armadura errado para esta lista (%s, classe %s/%s)."), id, tostring(equipLoc), tostring(classID), tostring(subclassID)))
-        return
-    end
-    local name = TRM.API.GetItemInfo(id)
-    if not name or name:find("^Item #?%d+$") then
-        if RequestLoad then RequestLoad(id) end
-        say(string.format(L2("item %d: still loading from the server, run the command again in a second.",
-            "item %d: ainda carregando do servidor, use o comando de novo daqui a um segundo."), id))
-        return
-    end
-    if TRM.IsFakeItem(name) then say(name .. L2(": filtered as a test/placeholder item.", ": filtrado como item de teste ou provisório.")) return end
-    if TRM.IsExcludedItem(name) then say(name .. L2(": on the not-for-warriors list.", ": está na lista de itens que não são para guerreiros.")) return end
-    if not TRM.WarriorAllowed(id) then say(name .. L2(": class-restricted, Warrior isn't allowed.", ": restrito por classe, Guerreiro não pode usar.")) return end
-    local record = Evaluate(id)
-    if not record then
-        say(name .. L2(": no Spirit or HP5 from the item itself, or it has caster stats (spell power, healing, mana regen or mostly Intellect).",
-            ": sem Espírito ou HP5 no próprio item, ou tem atributos de conjurador (poder mágico, cura, regeneração de mana ou quase só Intelecto)."))
-        return
-    end
-    local _, items = State()
-    local had = items[id] ~= nil
-    items[id] = record
-    TRM.gearIndex = nil
-    if TRM.RefreshGearTab then TRM:RefreshGearTab() end
-    local pct, _, done = Scanner:Progress()
-    say(string.format(L2("%s: qualifies (%d Spirit, %d HP5). %s", "%s: se qualifica (%d de Espírito, %d de HP5). %s"), name, record[1], record[6],
-        had and L2("Already in the list.", "Já está na lista.") or (L2("It wasn't in the list yet", "Ainda não estava na lista")
-        .. (done and L2("; added now.", "; adicionado agora.") or
-        string.format(L2(" (scan at %d%%); added now.", " (varredura em %d%%); adicionado agora."), pct)))))
-end
-
-
--------------------------------------------------------------------------------
--- Learning: any item the player sees (tooltips, loot, rolls, chat links, bags,
--- equipped gear) is checked and added if it qualifies. This is how hidden
--- Forever items get in as soon as anyone shows them to you.
--------------------------------------------------------------------------------
-local learned = {}
-TRM.memCaches = TRM.memCaches or {}     -- (2.5.7) name -> { get, clear }: TRM:MemReport and Optimize now
-TRM.memCaches["Items seen (scanner)"] = { function() return learned end, function() wipe(learned) end }
-local MAX_ITEM_ID = 400000      -- above every real item ID; anything higher is junk
-function Scanner:Learn(id)
-    -- the addon stays idle off Warriors (Core.lua): no scanning there either
-    if not TRM.ready then return end
     id = tonumber(id)
-    if not id or id <= 0 or id > MAX_ITEM_ID or id ~= math.floor(id) or learned[id] then return end
-    learned[id] = true
-    local _, items = State()
-    if items[id] then return end
-    Enqueue(id, false)
-    if not UnitAffectingCombat("player") then
-        if RequestLoad then frame:RegisterEvent("ITEM_DATA_LOAD_RESULT") else frame:RegisterEvent("GET_ITEM_INFO_RECEIVED") end
-        frame:Show()
+    if not id then return end
+    local known, loc, classID, subclassID = Peek(id)
+    if not known then
+        Say(string.format(L2("Item %d is unknown to this client: it may not be released yet, or the ID is wrong.",
+            "O item %d é desconhecido neste cliente: talvez ainda não tenha sido lançado, ou o ID está errado."), id))
+        return
     end
-end
-
--- Chat is open to anyone, so what it can make us look up is capped: a few
--- links per message and a small budget per minute. Someone spamming item links
--- can't flood the server requests or the queue (loot and bags aren't capped).
-local CHAT_PER_MESSAGE, CHAT_PER_MINUTE = 3, 30
-local chatBudget, chatWindow = CHAT_PER_MINUTE, 0
-local function LearnLink(text, fromChat)
-    if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then return end
-    if #text > 1024 then text = text:sub(1, 1024) end
-    if fromChat then
-        local now = GetTime()
-        if now - chatWindow > 60 then
-            chatWindow, chatBudget = now, CHAT_PER_MINUTE
-        end
+    if not Scanner.WarriorSlotOK(loc, classID, subclassID) then
+        Say(string.format(L2("Item %d can't be listed: its slot or type isn't warrior gear (%s, class %s/%s).",
+            "O item %d não entra na lista: o espaço ou tipo não é de guerreiro (%s, classe %s/%s)."),
+            id, tostring(loc), tostring(classID), tostring(subclassID)))
+        return
     end
-    local n = 0
-    for id in text:gmatch("item:(%d+)") do
-        if fromChat then
-            n = n + 1
-            if n > CHAT_PER_MESSAGE or chatBudget <= 0 then return end
-            chatBudget = chatBudget - 1
-        end
-        Scanner:Learn(id)
+    local api = TRM.API and TRM.API.GetItemInfo
+    local name, link
+    if api then
+        local ok, n, l = pcall(api, id)
+        if ok then name, link = n, l end
     end
-end
-
-local learner = CreateFrame("Frame")
-local bagTimer
-local function ScanBagsAndGear()
-    for slot = 1, 18 do
-        Scanner:Learn(GetInventoryItemID("player", slot))
+    local E = TRM.ItemEngine
+    local loading = L2("Item %d is being fetched from the server; try the command again in a moment.",
+        "O item %d está sendo buscado no servidor; tente o comando de novo em instantes.")
+    if not link or (E and E.Unnamed(name)) then
+        AskServer(id)
+        Say(string.format(loading, id))
+        return
     end
-    local C = C_Container
-    if C and C.GetContainerNumSlots then
-        for bag = 0, 4 do
-            for slot = 1, (C.GetContainerNumSlots(bag) or 0) do
-                Scanner:Learn(C.GetContainerItemID(bag, slot))
-            end
-        end
+    if TRM.IsFakeItem and TRM.IsFakeItem(name) then
+        Say(name .. L2(": skipped, it looks like a test or placeholder item.", ": ignorado, parece item de teste ou provisório."))
+        return
     end
-end
-
-learner:SetScript("OnEvent", function(_, event, a1, a2)
-    if event == "PLAYER_ENTERING_WORLD" or event == "BAG_UPDATE_DELAYED" or event == "PLAYER_EQUIPMENT_CHANGED" then
-        if bagTimer then return end
-        bagTimer = true
-        C_Timer.After(2, function() bagTimer = nil; pcall(ScanBagsAndGear) end)
-    elseif event == "LOOT_OPENED" or event == "LOOT_READY" then
-        for i = 1, (GetNumLootItems and GetNumLootItems() or 0) do
-            pcall(function() LearnLink(GetLootSlotLink(i)) end)
-        end
-    elseif event == "START_LOOT_ROLL" then
-        pcall(function() LearnLink(GetLootRollItemLink(a1)) end)
-    elseif event == "CHAT_MSG_LOOT" then
-        pcall(LearnLink, a1)            -- your own loot lines
+    if TRM.IsExcludedItem and TRM.IsExcludedItem(name) then
+        Say(name .. L2(": skipped, this item is known not to suit warriors.", ": ignorado, este item é conhecido por não servir para guerreiros."))
+        return
+    end
+    if TRM.WarriorAllowed and not TRM.WarriorAllowed(id) then
+        Say(name .. L2(": skipped, its class list doesn't include Warrior.", ": ignorado, a lista de classes dele não inclui Guerreiro."))
+        return
+    end
+    local record, why = Judge(id)
+    if why == "notready" then
+        AskServer(id)
+        Say(string.format(loading, id))
+        return
+    end
+    if not record then
+        Say(name .. L2(": not listed: it has no Spirit or HP5 of its own, or it carries caster stats (spell power, healing, mana regen, or more Intellect than its other main stats).",
+            ": fora da lista: não tem Espírito nem HP5 próprios, ou traz atributos de conjurador (poder mágico, cura, regeneração de mana, ou mais Intelecto que os outros atributos principais)."))
+        return
+    end
+    local items = SavedItems()
+    local had = items and items[id] ~= nil
+    if items then items[id] = record end
+    GearChanged()
+    local note
+    if had then
+        note = L2("It was already there.", "Já estava lá.")
     else
-        pcall(LearnLink, a1, true)      -- other players' chat: capped
+        local pct, _, done = Scanner:Progress()
+        note = done and L2("Added just now.", "Adicionado agora.")
+            or string.format(L2("Added just now (scan at %d%%).", "Adicionado agora (varredura em %d%%)."), pct)
     end
-end)
-for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "LOOT_OPENED",
-    "LOOT_READY", "START_LOOT_ROLL", "CHAT_MSG_LOOT", "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_PARTY",
-    "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_GUILD", "CHAT_MSG_WHISPER",
-    "CHAT_MSG_CHANNEL", "CHAT_MSG_INSTANCE_CHAT" }) do
-    pcall(learner.RegisterEvent, learner, e)
+    Say(string.format(L2("%s is listed (%d Spirit, %d HP5). %s", "%s está na lista (%d de Espírito, %d de HP5). %s"),
+        link, math.floor(record[1] + 0.5), math.floor(record[6] + 0.5), note))
 end
 
--- Hovering any item tooltip teaches it too.
-if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
-    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(_, data)
-        local id = data and data.id
-        if type(id) == "number" and not (issecretvalue and issecretvalue(id)) then
-            Scanner:Learn(id)
+-------------------------------------------------------------------------------
+-- Learning from what you see
+-------------------------------------------------------------------------------
+local seenIds = {}
+TRM.memCaches["Items seen (scanner)"] = { function() return seenIds end, function() wipe(seenIds) end }
+
+local function Learn(id)
+    if not TRM.ready then return end
+    if type(id) ~= "number" or IsSecret(id) then return end
+    if id <= 0 or id % 1 ~= 0 or id > 400000 or seenIds[id] then return end
+    local items = SavedItems()
+    if not items or items[id] then return end
+    seenIds[id] = true
+    Enqueue(id, false)
+    Scanner.finished = false
+    Listen()
+    if not InCombat() then Run() end
+end
+
+-- chat from other players: at most 3 links a message, 30 a minute
+local chatWindowAt, chatInWindow = 0, 0
+
+local function LearnText(text, capped)
+    if type(text) ~= "string" or IsSecret(text) then return end
+    if #text > 1024 then text = text:sub(1, 1024) end
+    local inMessage = 0
+    for digits in text:gmatch("item:(%d+)") do
+        if capped then
+            local now = GetTime()
+            if now - chatWindowAt > 60 then chatWindowAt, chatInWindow = now, 0 end
+            if inMessage >= 3 or chatInWindow >= 30 then return end
+            inMessage, chatInWindow = inMessage + 1, chatInWindow + 1
         end
+        Learn(tonumber(digits))
+    end
+end
+
+local function SweepWornAndBags()
+    for inv = 1, 18 do Learn(GetInventoryItemID("player", inv)) end
+    local C = C_Container
+    if not (C and C.GetContainerNumSlots and C.GetContainerItemID) then return end
+    for bag = 0, 4 do
+        for slot = 1, (C.GetContainerNumSlots(bag) or 0) do Learn(C.GetContainerItemID(bag, slot)) end
+    end
+end
+
+local sweepPending = false
+local function ScheduleSweep()
+    if sweepPending then return end
+    sweepPending = true
+    local function Go()
+        sweepPending = false
+        pcall(SweepWornAndBags)
+    end
+    if C_Timer and C_Timer.After then C_Timer.After(2, Go) else Go() end
+end
+
+local function LootWindow()
+    for i = 1, (GetNumLootItems() or 0) do LearnText(GetLootSlotLink(i), false) end
+end
+
+local OTHERS_CHAT = {
+    "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID",
+    "CHAT_MSG_RAID_LEADER", "CHAT_MSG_GUILD", "CHAT_MSG_WHISPER", "CHAT_MSG_CHANNEL", "CHAT_MSG_INSTANCE_CHAT",
+}
+local handlers = {
+    PLAYER_ENTERING_WORLD = ScheduleSweep,
+    BAG_UPDATE_DELAYED = ScheduleSweep,
+    PLAYER_EQUIPMENT_CHANGED = ScheduleSweep,
+    LOOT_OPENED = LootWindow,
+    LOOT_READY = LootWindow,
+    START_LOOT_ROLL = function(rollID) LearnText(GetLootRollItemLink(rollID), false) end,
+    CHAT_MSG_LOOT = function(text) LearnText(text, false) end,
+}
+for _, ev in ipairs(OTHERS_CHAT) do handlers[ev] = function(text) LearnText(text, true) end end
+
+local watcher = CreateFrame("Frame")
+for ev in pairs(handlers) do pcall(watcher.RegisterEvent, watcher, ev) end
+watcher:SetScript("OnEvent", function(_, event, ...)
+    local fn = handlers[event]
+    if fn and TRM.ready then pcall(fn, ...) end
+end)
+
+-- every item tooltip you look at
+if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType
+    and Enum.TooltipDataType.Item then
+    pcall(TooltipDataProcessor.AddTooltipPostCall, Enum.TooltipDataType.Item, function(_, data)
+        pcall(function()
+            local id = type(data) == "table" and data.id or nil
+            if type(id) == "number" and not IsSecret(id) then Learn(id) end
+        end)
     end)
 end
+
+TRM.loadedFiles = TRM.loadedFiles or {}
+TRM.loadedFiles["Scanner.lua"] = true

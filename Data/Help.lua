@@ -74,6 +74,41 @@ TRM.WorksWith = {
 -- Section keys: regen, gear, dungeons, talents, qol, interface, data (icons in UI/Tabs/Help.lua).
 -- An entry with plain items / itemsPt and no sections still renders.
 TRM.Changelog = {
+    { version = "2.7", range = "2.7.0", date = "2026-12-07", by = "Azr",
+        title = "Rewritten from the ground up: the core, the item engine, the buffs, the windows and the gear tabs are all new code",
+        titlePt = "Reescrito do zero: o núcleo, o motor de itens, os buffs, as janelas e as abas de equipamento são todos código novo",
+        sections = {
+            { key = "regen", name = "Regen", namePt = "Regen", items = {
+                "The regen model, the fight log and every chat command were rewritten. Your saved fights, settings and lists load as before.",
+                "The Spirit goal now uses your regen calibration like the rest of the add-on, and the character window's goal counts your HP5 too.",
+                "Buff list fixes: Gizzard Gum is recognised by its real buff, the chest Minor Stats enchant shows +1, the +8 Spirit head/legs enchant has its right name, and more WoW Forever elixirs are known.",
+            }, itemsPt = {
+                "O modelo de regen, o registro de lutas e todos os comandos do chat foram reescritos. Suas lutas, ajustes e listas salvos carregam como antes.",
+                "A meta de Espírito agora usa a sua calibração de regen como o resto do addon, e a meta da janela do personagem conta o seu HP5 também.",
+                "Correções na lista de buffs: o Gizzard Gum é reconhecido pelo buff certo, o encantamento de peito Minor Stats mostra +1, o encantamento de +8 Espírito de cabeça/pernas tem o nome certo, e mais elixires do WoW Forever são reconhecidos.",
+            } },
+            { key = "gear", name = "Gear", namePt = "Equipamento", items = {
+                "New item engine: the item scan, the scores, the gear index and the export are new code. Where an item comes from is now read from the item database.",
+                "BiS Set: a ring or trinket you pick by hand no longer shows up in the other slot as well.",
+                "Stat weights stay between 0 and 10, and number boxes accept a decimal comma (0,5).",
+                "Ties in the lists always sort the same way.",
+            }, itemsPt = {
+                "Motor de itens novo: a varredura de itens, as pontuações, o índice de equipamento e a exportação são código novo. A origem de cada item agora vem do banco de itens.",
+                "Melhor conjunto: um anel ou berloque escolhido à mão não aparece mais também no outro espaço.",
+                "Os pesos de atributo ficam entre 0 e 10, e as caixas de número aceitam vírgula decimal (0,5).",
+                "Empates nas listas sempre ficam na mesma ordem.",
+            } },
+            { key = "interface", name = "Interface", namePt = "Interface", items = {
+                "The window frames, icons and lists, the regen window pieces, the minimap button, the character window lines and the item tooltip were redrawn in new code, with clearer wording in English and Portuguese.",
+                "Gold amounts use the game's own coin icons.",
+                "Spirit Watch deal lines round percentages correctly on both sides (-12.5% shows -13%).",
+            }, itemsPt = {
+                "As molduras, ícones e listas das janelas, as partes da janela de regen, o botão do minimapa, as linhas da janela do personagem e a dica dos itens foram refeitos em código novo, com textos mais claros em inglês e português.",
+                "Os valores em ouro usam os ícones de moeda do próprio jogo.",
+                "As linhas de oferta do Spirit Watch arredondam as porcentagens certo nos dois sentidos (-12,5% mostra -13%).",
+            } },
+        },
+    },
     { version = "2.6", range = "2.6.0 - 2.6.2", date = "2026-12-05", by = "Azr",
         title = "A Home that tells you what to aim for, a Quality of life window, a trinket menu, a minimap button bag and much less memory",
         titlePt = "Um Início que diz o que buscar, uma janela de Qualidade de vida, um menu de berloques, uma bolsa de botões do minimapa e bem menos memória",

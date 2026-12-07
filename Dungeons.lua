@@ -802,23 +802,25 @@ local function BossItemIds(dungeon, boss)
     return out
 end
 
--- (2.2.0) TRM.Sources ("Boss, Dungeon") by lowercase boss name, built once:
--- the Wishlist asks every boss of every dungeon, so no full scan per boss.
+-- (2.7.0) Item ids by lowercase boss name, built once from the item database
+-- (ItemSource): the Wishlist asks every boss of every dungeon, so no full scan per boss.
 local sourcesByBoss
 TRM.memCaches["Dungeon sources by boss"] = { function() return sourcesByBoss end, function() sourcesByBoss = nil end }
 local function SourceIdsFor(name)
     if not sourcesByBoss then
         sourcesByBoss = {}
-        for id, src in pairs(TRM.Sources or {}) do
-            local b = type(src) == "string" and src:match("^(.-),")
-            if b then
-                local k = b:lower()
-                sourcesByBoss[k] = sourcesByBoss[k] or {}
-                table.insert(sourcesByBoss[k], id)
+    end
+    local key = (name or ""):lower()
+    if not sourcesByBoss[key] then
+        local list, IS = {}, TRM.ItemSource
+        if IS and IS:Available() then
+            for _, npc in ipairs(IS:NpcIdsByName(name or "")) do
+                for _, id in ipairs(IS:ItemsForNpc(npc)) do list[#list + 1] = id end
             end
         end
+        sourcesByBoss[key] = list
     end
-    return sourcesByBoss[(name or ""):lower()] or {}
+    return sourcesByBoss[key]
 end
 
 -- Loot worth having: Spirit / HP5 items this boss drops that the gear

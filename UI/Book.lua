@@ -25,35 +25,35 @@ TRM.BookUI = BK
 
 local BW, BH = 1200, 700            -- default size; the window can be resized
 local MIN_W, MIN_H = 1080, 680      -- Home stacks regen and Target farm on the left
-local tabs = {}
-local pages = {}
-
--- Random-suffix rolls that carry Spirit, for a gear-tab slot key or a BiS
--- panel key, at `level`. Returns the Spirit range text or nil.
-local SUFFIX_KEY = { MainHand = "OneHand", OffHand = "Shield" }
-local function SuffixRoll(key, level)
-    if TRM.db.showSuffixHints == false then return nil end     -- Options -> Gear list
-    local size = TRM.Guide.SuffixSize[SUFFIX_KEY[key] or key]
-    if not size then return nil end
-    for _, band in ipairs(TRM.Guide.SuffixRolls) do
-        if level >= band[1] and level <= band[2] then
-            local v = band[size]
-            return (v and v ~= "-") and v or nil
-        end
-    end
-end
-local SUFFIX_NAMES = "|cff1eff00\"...of the Whale\"|r (Stamina + Spirit)  or  |cff1eff00\"...of the Boar\"|r (Strength + Spirit)"
 
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
-local function Header(parent, text, x, y)
-    local fs = Skin.Text(parent, "GameFontNormal")
-    fs:SetPoint("TOPLEFT", x, y)
-    fs:SetText(text)
-    return fs
-end
+-- Tab key -> its page frame / its sidebar button. CreateBook fills both (and
+-- RebuildBook empties them); the tab files reach the pages through BK.pages.
+local pages, tabs = {}, {}
 BK.pages, BK.tabs = pages, tabs
-BK.SuffixRoll, BK.SUFFIX_NAMES, BK.Header = SuffixRoll, SUFFIX_NAMES, Header
+
+-- Spirit on random-suffix greens ("of the Whale", "of the Boar"): the range a
+-- slot rolls at a level, as the guide data's text ("14-16"), or nil when the
+-- hint is switched off, the slot never rolls Spirit, or the level is in no band.
+-- The BiS paper doll names two hands its own way; the guide uses gear keys.
+local ROLL_KEY = { MainHand = "OneHand", OffHand = "Shield" }
+function BK.SuffixRoll(key, level)
+    if TRM.db and TRM.db.showSuffixHints == false then return nil end
+    local lookup = TRM.Guide and TRM.Guide.SuffixSpirit
+    if not lookup or key == nil then return nil end
+    local text = lookup(ROLL_KEY[key] or key, level)
+    return text and tostring(text) or nil
+end
+
+-- The two suffix families, for the Gear finder notes and the BiS slot
+-- tooltips. Item names stay English (the game's own); Portuguese for the rest
+-- comes from Data/Locale.lua, since the tabs keep this line from load time.
+do
+    local GREEN = "|cff1eff00"
+    BK.SUFFIX_NAMES = "green " .. GREEN .. "\"of the Whale\"|r items (Stamina, Spirit) and green "
+        .. GREEN .. "\"of the Boar\"|r items (Strength, Spirit)"
+end
 
 -- Armor types to show: Cloth / Leather / Mail / Plate, any mix. The same
 -- switches as the Gear finder tab's "Types..." (one setting for the whole add-on).
@@ -842,9 +842,10 @@ local function CreateBook()
     local grip = CreateFrame("Button", nil, BK.book)
     grip:SetSize(16, 16)
     grip:SetPoint("BOTTOMRIGHT", -6, 6)
-    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    -- the chat frame's size-grabber art, one texture per button state
+    for setter, state in pairs({ SetNormalTexture = "Up", SetHighlightTexture = "Highlight", SetPushedTexture = "Down" }) do
+        grip[setter](grip, "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-" .. state)
+    end
     local strip = CreateFrame("Button", nil, BK.book)
     strip:SetHeight(14)
     strip:SetPoint("LEFT", ver, "RIGHT", 24, 0)
@@ -981,7 +982,7 @@ function TRM:RefreshBook()
     if not BK.book or not BK.book:IsShown() then
         return
     end
-    self:Safe("log window", TRM.RefreshBookUnsafe, self)
+    self:Safe("Companion window", TRM.RefreshBookUnsafe, self)
 end
 
 -- Tab names and the header follow the EN/PT switch.
@@ -1021,44 +1022,32 @@ local function ApplyLanguage()
     end
 end
 
+-- Tab key -> the BK field its tab file fills with a repaint function (called
+-- with the page). Gear repaints through TRM:RefreshGearTabUnsafe instead; a
+-- repaint a tab file did not publish (Target farm's is optional) is skipped.
+local REPAINT = {
+    home = "RefreshHome", pulls = "RefreshPulls", buffs = "RefreshBuffs", bis = "RefreshBis",
+    upgrades = "RefreshUpgrades", wishlist = "RefreshWishlist", calc = "RefreshCalculator",
+    dungeons = "RefreshDungeons", farm = "RefreshFarm", talents = "RefreshTalents",
+    tips = "RefreshTips", commands = "RefreshCommands", changelog = "RefreshChangelog",
+}
+
 function TRM:RefreshBookUnsafe()
     ApplyLanguage()
-    -- (2.5.0) a tab whose build failed shows its message: its Refresh would only fail again
-    -- (2.5.7) and a tab not built yet is built first (BK.EnsureTab says false for both)
-    if not BK.EnsureTab(BK.book.current) then return end
-    if BK.book.current == "pulls" then
-        BK.RefreshPulls(pages.pulls)
-    elseif BK.book.current == "buffs" then
-        BK.RefreshBuffs(pages.buffs)
-    elseif BK.book.current == "gear" then
+    local open = BK.book.current
+    -- (2.5.0) a tab whose build failed keeps its message: repainting would only fail again
+    -- (2.5.7) and a tab not built yet is built first (BK.EnsureTab is false for both)
+    if not BK.EnsureTab(open) then return end
+    if open == "gear" then
         self:RefreshGearTabUnsafe()
-    elseif BK.book.current == "bis" then
-        BK.RefreshBis(pages.bis)
-    elseif BK.book.current == "dungeons" then
-        BK.RefreshDungeons(pages.dungeons)
-    elseif BK.book.current == "farm" then
-        if BK.RefreshFarm then BK.RefreshFarm(pages.farm) end
-    elseif BK.book.current == "upgrades" then
-        BK.RefreshUpgrades(pages.upgrades)
-    elseif BK.book.current == "talents" then
-        BK.RefreshTalents(pages.talents)
-    elseif BK.book.current == "home" then
-        BK.RefreshHome(pages.home)
-    elseif BK.book.current == "calc" then
-        BK.RefreshCalculator(pages.calc)
-    elseif BK.book.current == "tips" then
-        BK.RefreshTips(pages.tips)
-    elseif BK.book.current == "commands" then
-        BK.RefreshCommands(pages.commands)
-    elseif BK.book.current == "changelog" then
-        BK.RefreshChangelog(pages.changelog)
-    elseif BK.book.current == "wishlist" then
-        BK.RefreshWishlist(pages.wishlist)
+        return
     end
+    local repaint = REPAINT[open] and BK[REPAINT[open]]
+    if repaint then repaint(pages[open]) end
 end
 
 function TRM:RefreshBuffsTab()
-    if BK.book and BK.book:IsShown() and BK.book.current == "buffs" then
+    if BK.book and BK.book:IsShown() and BK.book.current == "buffs" and BK.IsBuilt("buffs") and BK.RefreshBuffs then
         self:Safe("buffs tab", BK.RefreshBuffs, pages.buffs)
     end
 end

@@ -2,13 +2,16 @@
 local _, TRM = ...
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
--- /trm export: writes every Spirit item the scanner found, with name, slot,
--- armor type, levels and stats, into the saved variables file
--- (WTF\Account\<account>\SavedVariables\TrollRegenCompanion.lua) so it can be
--- reviewed outside the game. The file is written on /reload or logout.
+-------------------------------------------------------------------------------
+-- /trc export (2.7 rewrite): the saved Spirit / HP5 gear list written into the
+-- account SavedVariables (TrollRegenCompanionDB.export) so it can be read
+-- outside the game. The game writes the file on /reload or logout.
+-------------------------------------------------------------------------------
+local MAX_TRIES = 6
+local RETRY_DELAY = 2
 
-local ARMOR = { [1] = "Cloth", [2] = "Leather", [3] = "Mail", [4] = "Plate", [6] = "Shield" }
-local SLOT = {
+-- slot column by equip location (English data values, not translated)
+local SLOT_NAME = {
     INVTYPE_HEAD = "Head", INVTYPE_NECK = "Neck", INVTYPE_SHOULDER = "Shoulder", INVTYPE_CLOAK = "Back",
     INVTYPE_CHEST = "Chest", INVTYPE_ROBE = "Chest", INVTYPE_WRIST = "Wrist", INVTYPE_HAND = "Hands",
     INVTYPE_WAIST = "Waist", INVTYPE_LEGS = "Legs", INVTYPE_FEET = "Feet", INVTYPE_FINGER = "Ring",
@@ -16,48 +19,82 @@ local SLOT = {
     INVTYPE_2HWEAPON = "Two-Hand", INVTYPE_WEAPONOFFHAND = "Off Hand", INVTYPE_SHIELD = "Shield",
     INVTYPE_RANGED = "Ranged", INVTYPE_RANGEDRIGHT = "Ranged", INVTYPE_THROWN = "Thrown",
 }
+local ARMOR_NAME = { [1] = "Cloth", [2] = "Leather", [3] = "Mail", [4] = "Plate", [6] = "Shield" }
 
-local function Build()
-    local out, missing = {}, 0
-    local Request = C_Item and C_Item.RequestLoadItemDataByID
-    for id, s in pairs(TRM.db.items or {}) do
-        local name, _, quality, iLevel, reqLevel, _, subType, _, equipLoc, _, _, classID, subclassID =
-            TRM.API.GetItemInfo(id)
-        if name and not name:find("^Item #?%d+$") then
-            out[#out + 1] = {
-                id = id, name = name, quality = quality, ilvl = iLevel, req = reqLevel,
-                slot = SLOT[equipLoc] or equipLoc,
-                type = (classID == 4 and ARMOR[subclassID]) or subType,
-                spi = s[1], sta = s[2], str = s[3], agi = s[4], armor = s[5],
-                hp5 = s[6], hit = s[7], crit = s[8], def = s[9], hitPct = s[10], critPct = s[11],
-                bind = s[14], score = TRM.ItemScore and TRM:ItemScore({
-                    spi = s[1], sta = s[2], str = s[3], agi = s[4], armor = s[5], hp5 = s[6],
-                    hit = s[7], crit = s[8], def = s[9], hitPct = s[10], critPct = s[11], dps = s[15],
-                    ap = s[16], dodgePct = s[17], parryPct = s[18], blockPct = s[19], blockValue = s[20] }) or nil,
-            }
-        else
-            missing = missing + 1
-            if Request then Request(id) end
-        end
+-- exported columns taken straight from the record (scanner record positions)
+local RECORD_COLUMNS = { spi = 1, sta = 2, str = 3, agi = 4, armor = 5, hp5 = 6, hit = 7, crit = 8,
+    def = 9, hitPct = 10, critPct = 11, bind = 14 }
+
+-- the record's stats as an item-like table, for TRM:ItemScore
+local function ScoreInput(record)
+    local E = TRM.ItemEngine
+    local map = E and E.RECORD_SLOT
+    local out = {}
+    if map then
+        for field, pos in pairs(map) do out[field] = tonumber(record[pos]) or 0 end
     end
-    table.sort(out, function(a, b)
-        if a.slot ~= b.slot then return tostring(a.slot) < tostring(b.slot) end
-        return (a.spi or 0) > (b.spi or 0)
-    end)
-    return out, missing
+    return out
+end
+
+local function RowFor(id, record)
+    local api = TRM.API and TRM.API.GetItemInfo
+    if not api then return nil end
+    local ok, name, _, quality, iLevel, reqLevel, _, subType, _, loc, _, _, classID, subclassID = pcall(api, id)
+    if not ok or type(name) ~= "string" or name == "" or name:match("^Item #?%d+$") then return nil end
+    local row = {
+        id = id, name = name, quality = quality, ilvl = iLevel, req = reqLevel,
+        slot = SLOT_NAME[loc] or loc,
+        type = (classID == 4 and ARMOR_NAME[subclassID]) or subType,
+    }
+    for col, pos in pairs(RECORD_COLUMNS) do row[col] = tonumber(record[pos]) or 0 end
+    if TRM.ItemScore then
+        local okScore, score = pcall(TRM.ItemScore, TRM, ScoreInput(record))
+        if okScore then row.score = score end
+    end
+    return row
+end
+
+local function RowOrder(a, b)
+    local sa, sb = tostring(a.slot or ""), tostring(b.slot or "")
+    if sa ~= sb then return sa < sb end
+    if a.spi ~= b.spi then return a.spi > b.spi end
+    return a.id < b.id
 end
 
 function TRM:ExportItems(attempt)
-    attempt = attempt or 1
-    local list, missing = Build()
-    if missing > 0 and attempt < 6 and C_Timer then
-        if attempt == 1 then
-            self:Print(string.format(L2("loading %d item names from the server...", "carregando %d nomes de itens do servidor..."), missing))
+    attempt = tonumber(attempt) or 1
+    local db = TRM.db
+    if not db then return end
+    local rows, missing = {}, 0
+    for id, record in pairs(type(db.items) == "table" and db.items or {}) do
+        local row = type(record) == "table" and RowFor(id, record)
+        if row then
+            rows[#rows + 1] = row
+        else
+            missing = missing + 1
+            if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
         end
-        C_Timer.After(2, function() TRM:ExportItems(attempt + 1) end)
+    end
+    -- names still on their way: wait a little (at most five times) and try again
+    if missing > 0 and attempt < MAX_TRIES and C_Timer and C_Timer.After then
+        if attempt == 1 then
+            TRM:Print(string.format(L2("Waiting for %d item names from the server...",
+                "Aguardando %d nomes de itens do servidor..."), missing))
+        end
+        C_Timer.After(RETRY_DELAY, function() TRM:ExportItems(attempt + 1) end)
         return
     end
-    self.db.export = { date = date("%Y-%m-%d %H:%M"), count = #list, items = list }
-    self:Print(string.format(L2("exported %d Spirit items%s. Type /reload (or log out) to save the file.", "%d itens de Espírito exportados%s. Digite /reload (ou saia do jogo) para salvar o arquivo."),
-        #list, missing > 0 and string.format(L2(" (%d still loading, run again to include them)", " (%d ainda carregando, rode de novo para incluí-los)"), missing) or ""))
+    table.sort(rows, RowOrder)
+    db.export = { date = date("%Y-%m-%d %H:%M"), count = #rows, items = rows }
+    local note = ""
+    if missing > 0 then
+        note = string.format(L2(" (%d not loaded yet; export again to add them)",
+            " (%d ainda não carregaram; exporte de novo para incluí-los)"), missing)
+    end
+    TRM:Print(string.format(L2("Export ready: %d Spirit items%s. The file is written on /reload or when you log out.",
+        "Exportação pronta: %d itens de Espírito%s. O arquivo é gravado no /reload ou quando você sai do jogo."),
+        #rows, note))
 end
+
+TRM.loadedFiles = TRM.loadedFiles or {}
+TRM.loadedFiles["Export.lua"] = true

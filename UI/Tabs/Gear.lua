@@ -137,15 +137,18 @@ local function SortList(list, key, desc)
     end)
 end
 
+-- flips one on/off filter: the cached index is built again with it
+local function FlipGearSetting(key)
+    TRM.gearIndex = nil
+    local gs = TRM:GearSettings()
+    gs[key] = not gs[key]
+    return TRM:RefreshGearTab()
+end
+
 local function GearToggle(page, label, key, tip)
-    local b = Skin.Button(page, label, 60, 20, function()
-        local g = TRM:GearSettings()
-        g[key] = not g[key]
-        TRM.gearIndex = nil
-        TRM:RefreshGearTab()
-    end, tip)
-    b.key = key
-    return b
+    local btn = Skin.Button(page, label, 60, 20, function() FlipGearSetting(key) end, tip)
+    btn.key = key
+    return btn
 end
 
 -- (2.5.7) the pre-BiS list, shown without the name of the site or of anyone
@@ -173,57 +176,151 @@ local function GuideLines(id, withRank)
     if src then GameTooltip:AddLine(L2("Where: ", "Onde: ") .. src, 0.86, 0.79, 0.63, true) end
 end
 
-local function GearRowTooltip(self)
-    local it = self.item
-    if not it then return end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    if it.static then
-        -- the game doesn't know this item yet: show our stored tooltip
-        local r, g, b = 0, 0.44, 0.87
-        if TRM.API.GetItemQualityColor then r, g, b = TRM.API.GetItemQualityColor(it.quality or 3) end
-        GameTooltip:AddLine(it.name, r, g, b)
-        if it.bind == 1 then GameTooltip:AddLine(L2("Binds when picked up", "Vinculado quando coletado"), 1, 1, 1) end
-        GameTooltip:AddDoubleLine(_G[it.known.loc or ""] or "", it.armorType or "", 1, 1, 1, 1, 1, 1)
-        if it.armor > 0 then GameTooltip:AddLine(it.armor .. L2(" Armor", " de Armadura"), 1, 1, 1) end
-        for _, st in ipairs({ { "str", L2("Strength", "de Força") }, { "agi", L2("Agility", "de Agilidade") }, { "sta", L2("Stamina", "de Vigor") }, { "spi", L2("Spirit", "de Espírito") } }) do
-            if (it[st[1]] or 0) > 0 then GameTooltip:AddLine("+" .. it[st[1]] .. " " .. st[2], 1, 1, 1) end
-        end
-        if it.hitPct > 0 then GameTooltip:AddLine(string.format(L2("Equip: Improves your chance to hit by %s%%.", "Equipado: Aumenta em %s%% a sua chance de acerto."), it.hitPct), 0.12, 1, 0) end
-        if it.hp5 > 0 then GameTooltip:AddLine(string.format(L2("Equip: Restores %s health per 5 sec.", "Equipado: Restaura %s de vida a cada 5 segundos."), it.hp5), 0.12, 1, 0) end
-        if it.reqLevel > 0 then GameTooltip:AddLine(L2("Requires Level ", "Requer nível ") .. it.reqLevel, 1, 1, 1) end
-        GameTooltip:AddLine(L2("(Your game hasn't been sent this item yet; stats from our item list.)",
-            "(O seu jogo ainda não recebeu este item; atributos da nossa lista de itens.)"), 0.6, 0.6, 0.6, true)
-    else
-        GameTooltip:SetHyperlink("item:" .. it.id)
+-- A game string by its global name (the client's own words), else our fallback
+local function GameText(name, fallback)
+    local v = _G[name]
+    return type(v) == "string" and v or fallback
+end
+
+-- the item's quality colour (r, g, b, "aarrggbb"), with a default when the API is missing
+local function QualityColour(quality, fallbackR, fallbackG, fallbackB)
+    local qc = TRM.API and TRM.API.GetItemQualityColor
+    if qc then
+        local ok, r, g, b, code = pcall(qc, quality)
+        if ok and r then return r, g, b, code end
     end
-    GameTooltip:AddLine(" ")
-    if it.source then
-        GameTooltip:AddDoubleLine(L2("Source", "Fonte"), TRM.Translate(it.source), 1, 0.82, 0, 1, 1, 1)
+    return fallbackR, fallbackG, fallbackB, nil
+end
+
+local QUESTION_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
+
+-- Shift-click (the game's CHATLINK binding) puts the link in the chat when
+-- the item has one; Ctrl-click (DRESSUP) tries it on. True when one ran.
+local MODIFIER_CLICKS = {
+    { "CHATLINK", function(it)
+        if not (it.link and ChatEdit_InsertLink) then return false end
+        ChatEdit_InsertLink(it.link)
+        return true
+    end },
+    { "DRESSUP", function(it)
+        if not DressUpItemLink then return false end
+        DressUpItemLink(it.link or ("item:" .. it.id))
+        return true
+    end },
+}
+local function ModifierClick(it)
+    for _, m in ipairs(MODIFIER_CLICKS) do
+        if IsModifiedClick(m[1]) and m[2](it) then return true end
     end
-    GameTooltip:AddDoubleLine(TRM:ScoreName(), string.format("%.1f", it.score or 0), 1, 0.82, 0, 1, 1, 1)
-    local kind = TRM.SourceKind(it)
-    for _, d in ipairs(TRM.GEAR_FROM) do
-        if d[1] == kind then GameTooltip:AddDoubleLine(L2("Comes from", "Vem de"), L2(d[2], d[3]), 1, 0.82, 0, 1, 1, 1) end
+    return false
+end
+
+-- A list row's bar tint: grey when hidden, gold on the slot's target, the
+-- accent when you can wear it now, dim grey above your level.
+local ROW_TINTS = {
+    hidden = { 0.3, 0.3, 0.3, 0.12 },
+    target = { 0.95, 0.75, 0.2, 0.28 },
+    above = { 0.4, 0.4, 0.4, 0.12 },
+}
+local function ItemBarTint(item, isTarget, myLevel)
+    local t = (item.hidden and ROW_TINTS.hidden) or (isTarget and ROW_TINTS.target)
+        or ((item.level or 0) > myLevel and ROW_TINTS.above) or nil
+    if t then return t[1], t[2], t[3], t[4] end
+    return Skin.ACCENT[1], Skin.ACCENT[2], Skin.ACCENT[3], 0.16
+end
+
+-- the best score in a list, never under 1 (the bars divide by it)
+local function TopScore(list)
+    local top = 1
+    for i = 1, #list do top = math.max(top, list[i].score or 0) end
+    return top
+end
+
+-- The game has not sent this item yet: draw its tooltip from TRC's own record,
+-- in the order and colours of the game's item tooltip.
+local function StaticItemLines(it)
+    local r, g, b = QualityColour(it.quality or 3, 0, 0.44, 0.87)
+    GameTooltip:SetText(it.name or "?", r, g, b)
+    if it.bind == 1 then
+        GameTooltip:AddLine(GameText("ITEM_BIND_ON_PICKUP", L2("Binds when picked up", "Vinculado quando coletado")), 1, 1, 1)
     end
-    local parts = {}
-    if (it.dps or 0) > 0 then parts[#parts + 1] = string.format("%.1f DPS (x%.1f)", it.dps, TRM:Weights().dps) end
-    if it.spi > 0 then parts[#parts + 1] = it.spi .. L2(" Spi", " de Espírito") end
-    if it.hp5 > 0 then parts[#parts + 1] = it.hp5 .. " HP5 (= " .. it.hp5 * 2 .. L2(" Spi)", " de Espírito)") end
-    if it.sta > 0 then parts[#parts + 1] = it.sta .. L2(" Sta", " de Vigor") end
-    if it.str > 0 then parts[#parts + 1] = it.str .. L2(" Str", " de Força") end
-    if it.agi > 0 then parts[#parts + 1] = it.agi .. L2(" Agi", " de Agilidade") end
-    if (it.hit or 0) + (it.hitPct or 0) > 0 then parts[#parts + 1] = L2("Hit", "Acerto") end
+    local loc = it.equipLoc or (it.known and it.known.loc)
+    GameTooltip:AddDoubleLine(loc and GameText(loc, "") or "", it.armorType and TRM.Translate(it.armorType) or "", 1, 1, 1, 1, 1, 1)
+    if (it.armor or 0) > 0 then
+        GameTooltip:AddLine(string.format(GameText("ARMOR_TEMPLATE", L2("%d Armor", "%d de Armadura")), it.armor), 1, 1, 1)
+    end
+    local mainStats = {
+        { "str", "+%d Strength", "+%d de Força" }, { "agi", "+%d Agility", "+%d de Agilidade" },
+        { "sta", "+%d Stamina", "+%d de Vigor" }, { "spi", "+%d Spirit", "+%d de Espírito" },
+    }
+    for _, ms in ipairs(mainStats) do
+        local v = it[ms[1]] or 0
+        if v > 0 then GameTooltip:AddLine(string.format(L2(ms[2], ms[3]), v), 1, 1, 1) end
+    end
+    -- equip effects in the game's green
+    if (it.hitPct or 0) > 0 then
+        GameTooltip:AddLine(string.format(L2("Equip: Improves your chance to hit by %s%%.", "Equipado: Aumenta em %s%% a sua chance de acerto."), it.hitPct), 0.12, 1, 0)
+    end
+    if (it.hp5 or 0) > 0 then
+        GameTooltip:AddLine(string.format(L2("Equip: Restores %s health per 5 sec.", "Equipado: Restaura %s de vida a cada 5 segundos."), it.hp5), 0.12, 1, 0)
+    end
+    if (it.reqLevel or 0) > 0 then
+        GameTooltip:AddLine(string.format(GameText("ITEM_MIN_LEVEL", L2("Requires Level %d", "Requer nível %d")), it.reqLevel), 1, 1, 1)
+    end
+    GameTooltip:AddLine(L2("(The game has not loaded this item yet: these stats are from TRC's item list.)",
+        "(O jogo ainda não carregou este item: estes atributos vêm da lista de itens do TRC.)"), 0.6, 0.6, 0.6, true)
+end
+
+-- the stats the score counts, as one short grey line
+local function ScoredStatsText(it)
+    local bits = {}
+    local function Put(fmtEN, fmtPT, ...) bits[#bits + 1] = string.format(L2(fmtEN, fmtPT), ...) end
+    if (it.dps or 0) > 0 then Put("%.1f DPS (weight %.1f)", "%.1f DPS (peso %.1f)", it.dps, TRM:Weights().dps or 0) end
+    if (it.spi or 0) > 0 then Put("Spirit %d", "Espírito %d", it.spi) end
+    -- HP5 at the Regen score's default 2 Spirit each
+    if (it.hp5 or 0) > 0 then Put("HP5 %d (as %d Spirit)", "HP5 %d (como %d de Espírito)", it.hp5, it.hp5 * 2) end
+    if (it.sta or 0) > 0 then Put("Stamina %d", "Vigor %d", it.sta) end
+    if (it.str or 0) > 0 then Put("Strength %d", "Força %d", it.str) end
+    if (it.agi or 0) > 0 then Put("Agility %d", "Agilidade %d", it.agi) end
+    if (it.hit or 0) > 0 or (it.hitPct or 0) > 0 then bits[#bits + 1] = L2("Hit", "Acerto") end
     -- (1.9.9) the tank stats the Spirit + Tank score counts
-    if (it.armor or 0) > 0 then parts[#parts + 1] = it.armor .. L2(" Armor", " de Armadura") end
-    if (it.def or 0) > 0 then parts[#parts + 1] = it.def .. L2(" Def", " de Defesa") end
-    if (it.dodgePct or 0) > 0 then parts[#parts + 1] = it.dodgePct .. L2("% Dodge", "% de Esquiva") end
-    if (it.parryPct or 0) > 0 then parts[#parts + 1] = it.parryPct .. L2("% Parry", "% de Aparar") end
-    if (it.blockPct or 0) > 0 then parts[#parts + 1] = it.blockPct .. L2("% Block", "% de Bloqueio") end
-    if (it.blockValue or 0) > 0 then parts[#parts + 1] = it.blockValue .. L2(" Block value", " de valor de bloqueio") end
-    GameTooltip:AddLine(table.concat(parts, ", "), 0.7, 0.7, 0.7, true)
+    if (it.armor or 0) > 0 then Put("Armor %d", "Armadura %d", it.armor) end
+    if (it.def or 0) > 0 then Put("Defense %d", "Defesa %d", it.def) end
+    if (it.dodgePct or 0) > 0 then Put("Dodge %s%%", "Esquiva %s%%", it.dodgePct) end
+    if (it.parryPct or 0) > 0 then Put("Parry %s%%", "Aparar %s%%", it.parryPct) end
+    if (it.blockPct or 0) > 0 then Put("Block %s%%", "Bloqueio %s%%", it.blockPct) end
+    if (it.blockValue or 0) > 0 then Put("Block value %d", "Valor de bloqueio %d", it.blockValue) end
+    return table.concat(bits, ", ")
+end
+
+-- the From: filter's word for an item's source kind
+local function KindWord(it)
+    local kind = TRM.SourceKind(it)
+    for _, d in ipairs(TRM.GEAR_FROM or {}) do
+        if d[1] == kind then return L2(d[2], d[3]) end
+    end
+    return nil
+end
+
+-- Hover on an item row: the item, then why TRC ranks it where it does.
+local function ExplainItem(owner, it)
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    -- a hyperlink for an item the game has not sent would show nothing
+    local head = it.static and StaticItemLines or nil
+    if head then head(it) else GameTooltip:SetHyperlink("item:" .. it.id) end
+    -- gold label / white value pairs: where from, the score, the source kind
+    local facts = {}
+    if it.source then facts[#facts + 1] = { L2("Where from", "Origem"), TRM.Translate(it.source) } end
+    facts[#facts + 1] = { TRM:ScoreName(), string.format("%.1f", it.score or 0) }
+    local kindWord = KindWord(it)
+    if kindWord then facts[#facts + 1] = { L2("Comes from", "Vem de"), kindWord } end
+    GameTooltip:AddLine(" ")
+    for _, f in ipairs(facts) do GameTooltip:AddDoubleLine(f[1], f[2], 1, 0.82, 0, 1, 1, 1) end
+    local summary = ScoredStatsText(it)
+    if summary ~= "" then GameTooltip:AddLine(summary, 0.7, 0.7, 0.7, true) end
     if it.estimated then
-        GameTooltip:AddLine(L2("No required level (likely a quest reward): level shown is the item level.",
-            "Sem nível exigido (provavelmente uma recompensa de missão): o nível mostrado é o nível do item."), 0.6, 0.6, 0.6, true)
+        GameTooltip:AddLine(L2("No level requirement on this item (often a quest reward): the level shown is estimated from its item level.",
+            "Este item não exige nível (muitas vezes é recompensa de missão): o nível mostrado é estimado pelo nível do item."), 0.6, 0.6, 0.6, true)
     end
     -- (2.4.0) a Tier 0 / 0.5 piece: its set and where it comes from
     if TRM.Tiers then TRM.Tiers:AddTooltip(it.id) end
@@ -904,6 +1001,13 @@ local function BuildGear(page)
 
     -- left column: the slots in three groups, a caption over each
     page.slots, page.slotCaps = {}, {}
+    -- a click selects the slot for the list on the right (this session only)
+    local function OnSlotRowClick(row)
+        selectedSlot = row.slotIndex
+        local list = page.items
+        if list then list.offset = 0 end
+        TRM:RefreshGearTab()
+    end
     local y, gi = 0, 0
     for i in ipairs(TRM.Slots) do
         local g = SLOT_GROUPS[gi + 1]
@@ -919,17 +1023,15 @@ local function BuildGear(page)
             y = y - Skin.LINE_H
         end
         local r = Skin.BarRow(left, Skin.ROW_S)
-        r:SetPoint("TOPLEFT", left, "TOPLEFT", SLOT_X, y)
-        r:SetWidth(SLOT_W)
-        r.icon = r:CreateTexture(nil, "ARTWORK")
-        r.icon:SetSize(20, 20)
-        r.icon:SetPoint("RIGHT", r, "LEFT", -4, 0)
-        r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         r.slotIndex = i
-        r:SetScript("OnClick", function(self)
-            selectedSlot = self.slotIndex
-            TRM:RefreshGearTab()
-        end)
+        r:SetScript("OnClick", OnSlotRowClick)
+        r:SetWidth(SLOT_W)
+        r:SetPoint("TOPLEFT", left, "TOPLEFT", SLOT_X, y)
+        local pic = r:CreateTexture(nil, "ARTWORK")
+        pic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        pic:SetPoint("RIGHT", r, "LEFT", -4, 0)
+        pic:SetSize(20, 20)
+        r.icon = pic
         page.slots[i] = r
         y = y - ROW_PITCH
     end
@@ -989,11 +1091,12 @@ local function BuildGear(page)
     -- the slot's heading (a third toolbar row): its name, the item count, the
     -- rows shown, Best for level
     local tbSlot = Skin.Toolbar(rc, tbFrom)
-    page.autoBtn = Skin.Button(tbSlot, L2("Best for level", "Melhor para o nível"), SIDE_W, Skin.ROW, function()
-        local slot = TRM.Slots[selectedSlot]
-        TRM:GearSettings().targets[slot.key] = nil
+    local function FollowBest()
+        local targets = TRM:GearSettings().targets
+        targets[TRM.Slots[selectedSlot].key] = nil
         TRM:RefreshGearTab()
-    end, L2("Clear your pick for this slot and use the best item for your level", "Desfaz a sua escolha neste espaço e usa o melhor item para o seu nível"))
+    end
+    page.autoBtn = Skin.Button(tbSlot, L2("Best for level", "Melhor para o nível"), SIDE_W, Skin.ROW, FollowBest, L2("Forget your choice for this slot and follow the best item for your level", "Esquece a sua escolha neste espaço e segue o melhor item para o seu nível"))
     tbSlot:AddRight(page.autoBtn, { min = SIDE_W })
     page.slotTitle = Skin.RoleText(rc, "section")
     page.slotTitle:SetPoint("LEFT", tbSlot, "LEFT", 0, 0)
@@ -1033,6 +1136,28 @@ local function BuildGear(page)
         "The score by your weights, and the gain over what you wear here.", "A pontuação pelos seus pesos, e o ganho sobre o que você usa aqui.")
     page.colHeads = { page.colItem, page.colLvl, page.colSrc, page.colScore }
 
+    local function ItemRowEnter(row)
+        if row.item then ExplainItem(row, row.item) end
+    end
+    -- Click: the slot's target (a second click lets it go). Right-click: hide
+    -- or unhide, and it stops being the target either way. Shift / Ctrl first.
+    local function ItemRowClick(row, button)
+        local it = row.item
+        if not it or ModifierClick(it) then return end
+        local gs = TRM:GearSettings()
+        local slotKey = TRM.Slots[selectedSlot].key
+        local wasTarget = page.targetId == it.id
+        local hideToggle = button == "RightButton"
+        if hideToggle then gs.hidden[it.id] = (not gs.hidden[it.id]) or nil end
+        if wasTarget then
+            gs.targets[slotKey] = nil
+        elseif not hideToggle then
+            gs.targets[slotKey] = it.id
+        end
+        TRM:RefreshGearTab()
+        -- the hint under the cursor follows the new state
+        if row:IsMouseOver() then ItemRowEnter(row) end
+    end
     page.items = Skin.List(rc, ROW_H, 8, function(parent)
         local r = Skin.ItemRow(parent, ROW_H)
         -- (1.8.6) right-click here hides the item; the star stays on its own button
@@ -1067,87 +1192,62 @@ local function BuildGear(page)
         r.sub:ClearAllPoints()
         r.sub:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", C_TEXT_X, 6)
         r.sub:SetPoint("RIGHT", r, "RIGHT", -TEXT_R, 0)
-        r:SetScript("OnEnter", GearRowTooltip)
+        r:SetScript("OnClick", ItemRowClick)
+        r:SetScript("OnEnter", ItemRowEnter)
         r:SetScript("OnLeave", GameTooltip_Hide)
-        r:SetScript("OnClick", function(self, mouse)
-            local it = self.item
-            if not it then return end
-            if IsModifiedClick("CHATLINK") and it.link and ChatEdit_InsertLink then
-                ChatEdit_InsertLink(it.link)
-                return
-            end
-            -- (2.3.1) ctrl-click tries the item on
-            if IsModifiedClick("DRESSUP") and DressUpItemLink then
-                DressUpItemLink(it.link or ("item:" .. it.id))
-                return
-            end
-            local g = TRM:GearSettings()
-            local slot = TRM.Slots[selectedSlot]
-            if mouse == "RightButton" then
-                g.hidden[it.id] = not g.hidden[it.id] or nil
-                if g.targets[slot.key] == it.id then g.targets[slot.key] = nil end
-            else
-                g.targets[slot.key] = (g.targets[slot.key] ~= it.id) and it.id or nil
-            end
-            TRM:RefreshGearTab()
-            GearRowTooltip(self)
-        end)
         return r
     end, function(r, item)
         r.item = item
         r:SetStar(item.id)
-        local lvl = UnitLevel("player")
+        local myLevel = UnitLevel("player") or 1
+        local isTarget = page.targetId == item.id
+        -- the bar: score against the best of the list; its colour says what the row is
+        r.bar:SetStatusBarColor(ItemBarTint(item, isTarget, myLevel))
         r.bar:SetValue((item.score or 0) / (page.maxScore or 1))
-        if item.hidden then
-            r.bar:SetStatusBarColor(0.3, 0.3, 0.3, 0.12)
-        elseif item.id == page.targetId then
-            r.bar:SetStatusBarColor(0.95, 0.75, 0.2, 0.28)
-        elseif item.level <= lvl then
-            r.bar:SetStatusBarColor(Skin.ACCENT[1], Skin.ACCENT[2], Skin.ACCENT[3], 0.16)
-        else
-            r.bar:SetStatusBarColor(0.4, 0.4, 0.4, 0.12)
-        end
-        local qr, qg, qb, hex = 1, 1, 1, "ffffffff"
-        if TRM.API.GetItemQualityColor then
-            local cr, cg, cb, h = TRM.API.GetItemQualityColor(item.quality or 1)
-            if cr then qr, qg, qb = cr, cg, cb end
-            hex = h or hex
-        end
-        if item.hidden then hex = "ff777777" end
-        r.icon:SetTexture(item.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-        r.icon:SetDesaturated(item.hidden and true or false)
+        local qr, qg, qb, code = QualityColour(item.quality or 1, 1, 1, 1)
         r.iconBorder:SetVertexColor(qr, qg, qb, 1)
-        -- item column, line 1: the name (a check on the slot's target)
-        local mark = item.id == page.targetId and "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t " or ""
-        r.left:SetText(string.format("%s|c%s%s|r", mark, hex, item.name or "?"))
-        -- line 2: the tags (Tier 0 / 0.5 set, (2.4.4) MMONerds rank), then the stats
-        local parts = {}
-        local tier = TRM.Tiers and TRM.Tiers:TagText(item.id)
-        if tier then parts[#parts + 1] = tier end
-        local guide = GuideTagText(item.id)
-        if guide then parts[#parts + 1] = guide end
-        if (item.dps or 0) > 0 then parts[#parts + 1] = string.format("%.1f dps", item.dps) end
-        parts[#parts + 1] = "|cff3fe08a" .. item.spi .. L2(" spi|r", " de Espírito|r")
-        if item.hp5 > 0 then parts[#parts + 1] = "|cff3fe08a" .. item.hp5 .. " hp5|r" end
-        if (item.sta or 0) > 0 then parts[#parts + 1] = item.sta .. L2(" sta", " de Vigor") end
-        if (item.def or 0) > 0 then parts[#parts + 1] = item.def .. L2(" def", " de Defesa") end
-        if item.armorType == "Mail" or item.armorType == "Leather" then parts[#parts + 1] = TRM.Translate(item.armorType) end
-        if item.hidden then parts[#parts + 1] = L2("hidden", "escondido") end
-        r.sub:SetText(table.concat(parts, "  "))
-        -- level column: red when above you, "~" when estimated
-        r.lvl:SetText(string.format("%s%d", item.estimated and "~" or "", item.level))
-        if item.level <= lvl then r.lvl:SetTextColor(1, 1, 1) else r.lvl:SetTextColor(1, 0.48, 0.42) end
+        r.icon:SetDesaturated(item.hidden and true or false)
+        r.icon:SetTexture(item.icon or QUESTION_ICON)
+        local nameHex = item.hidden and "ff777777" or code or "ffffffff"
+        -- line 1: a tick on the slot's target, then the name in its colour
+        r.left:SetText((isTarget and "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t " or "")
+            .. "|c" .. nameHex .. (item.name or "?") .. "|r")
+        -- line 2: tags (Tier 0 / 0.5 set, (2.4.4) pre-BiS rank), then the stats
+        local bits = {}
+        local tierTag = TRM.Tiers and TRM.Tiers:TagText(item.id)
+        if tierTag then bits[#bits + 1] = tierTag end
+        local guideTag = GuideTagText(item.id)
+        if guideTag then bits[#bits + 1] = guideTag end
+        if (item.dps or 0) > 0 then bits[#bits + 1] = string.format("%.1f dps", item.dps) end
+        bits[#bits + 1] = "|cff3fe08a" .. string.format(L2("%d Spirit", "%d de Espírito"), item.spi or 0) .. "|r"
+        if (item.hp5 or 0) > 0 then bits[#bits + 1] = "|cff3fe08a" .. string.format("%d HP5", item.hp5) .. "|r" end
+        if (item.sta or 0) > 0 then bits[#bits + 1] = string.format(L2("%d Sta", "%d de Vigor"), item.sta) end
+        if (item.def or 0) > 0 then bits[#bits + 1] = string.format(L2("%d Def", "%d de Defesa"), item.def) end
+        if item.armorType == "Mail" then
+            bits[#bits + 1] = L2("Mail", "Malha")
+        elseif item.armorType == "Leather" then
+            bits[#bits + 1] = L2("Leather", "Couro")
+        end
+        if item.hidden then bits[#bits + 1] = L2("hidden", "escondido") end
+        r.sub:SetText(table.concat(bits, "  "))
+        -- level column: "~" when estimated; light red when above you
+        r.lvl:SetText((item.estimated and "~" or "") .. tostring(item.level or 0))
+        if (item.level or 0) > myLevel then
+            r.lvl:SetTextColor(1, 0.48, 0.42)
+        else
+            r.lvl:SetTextColor(1, 1, 1)
+        end
         -- source column: the kind over the place
-        local src1, src2 = SourceTexts(item)
-        r.src1:SetText(src1)
-        r.src2:SetText(src2)
+        local kindText, placeText = SourceTexts(item)
+        r.src1:SetText(kindText)
+        r.src2:SetText(placeText)
         -- score column: the score over the gain on what you wear in this slot
         r.right:SetText(string.format("|cffffd100%.0f|r", item.score or 0))
-        local d = (item.score or 0) - (page.wornScore or 0)
-        if d > 0.5 then
-            r.right2:SetText(string.format("|cff6fdc8c+%.0f|r", d))
-        elseif d < -0.5 then
-            r.right2:SetText(string.format("|cffa09c92%.0f|r", d))
+        local gain = (item.score or 0) - (page.wornScore or 0)
+        if gain > 0.5 then
+            r.right2:SetText(string.format("|cff6fdc8c+%.0f|r", gain))
+        elseif gain < -0.5 then
+            r.right2:SetText(string.format("|cffa09c92%.0f|r", gain))
         else
             r.right2:SetText("|cffa09c92=|r")
         end
@@ -1209,7 +1309,7 @@ end
 -- (1.9.9) The score's name, for labels: Spirit + Tank, or Regen.
 function TRM:ScoreName()
     return self:ScoreTank() and L2("Spirit + Tank score", "Pontuação Espírito + Tanque")
-        or L2("Regen warrior score", "Pontuação de regen do guerreiro")
+        or L2("Regen score", "Pontuação de regen")
 end
 
 function TRM:ScoreFormulaText()
@@ -1271,7 +1371,7 @@ function TRM:RefreshGearTab()
     if not page or not page:IsVisible() or not (BK.IsBuilt and BK.IsBuilt("gear")) then
         return
     end
-    self:Safe("gear tab", TRM.RefreshGearTabUnsafe, self)
+    self:Safe("Gear finder tab", TRM.RefreshGearTabUnsafe, self)
 end
 
 -- (2.4.0) Gear finder opened on its "Tier 0 / 0.5" view (BiS Set's set progress line)
@@ -1280,19 +1380,43 @@ function BK.ShowGearTiers()
     TRM:OpenBook("gear", true)
 end
 
--- Which equipped weapon types belong to each weapon row, and a stand-in icon.
-local ROW_LOCS = {
+-- Weapon rows share inventory slots 16 and 17: a worn weapon's picture shows
+-- only on the rows of its kind (equip locations are game facts). A row with
+-- nothing of its kind shows the best item, else a stand-in, greyed.
+local ROW_WEAPON_KINDS = {
     OneHand = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true },
     TwoHand = { INVTYPE_2HWEAPON = true },
     SecondaryHand = { INVTYPE_WEAPON = true, INVTYPE_WEAPONOFFHAND = true },
     Shield = { INVTYPE_SHIELD = true },
 }
-local ROW_ICONS = {
-    OneHand = "Interface\\Icons\\INV_Sword_04",
-    TwoHand = "Interface\\Icons\\INV_Sword_39",
-    SecondaryHand = "Interface\\Icons\\INV_Sword_05",
-    Shield = "Interface\\Icons\\INV_Shield_06",
+local ROW_STAND_IN = {
+    OneHand = "Interface\\Icons\\INV_Sword_04", TwoHand = "Interface\\Icons\\INV_Sword_39",
+    SecondaryHand = "Interface\\Icons\\INV_Sword_05", Shield = "Interface\\Icons\\INV_Shield_06",
 }
+local EMPTY_SLOT_ICON = "Interface\\PaperDoll\\UI-Backpack-EmptySlot"
+local NOTHING_WORN = { spi = 0, score = 0 }
+
+-- the equip location of what is worn in an inventory slot; nil when unknown
+local function WornEquipLoc(inv)
+    local link = GetInventoryItemLink("player", inv)
+    local lookup = GetItemInfoInstant or (C_Item and C_Item.GetItemInfoInstant)
+    if not (link and lookup) then return nil end
+    local ok, _, _, _, loc = pcall(lookup, link)
+    if ok and type(loc) == "string" then return loc end
+    return nil
+end
+
+-- a slot row's picture, and whether it is the worn item's own
+local function SlotRowIcon(slot, best)
+    local tex = slot.inv and GetInventoryItemTexture("player", slot.inv)
+    local kinds = ROW_WEAPON_KINDS[slot.key]
+    if tex and kinds then
+        local loc = WornEquipLoc(slot.inv)
+        if loc and not kinds[loc] then tex = nil end      -- another kind of weapon
+    end
+    if tex then return tex, true end
+    return (best and best.icon) or ROW_STAND_IN[slot.key] or EMPTY_SLOT_ICON, false
+end
 
 -- the selected slot's tier pieces under the list (hidden for slots with none);
 -- the notes start under them, or in their place under the click hint
@@ -1323,28 +1447,42 @@ local function RefreshTierStrip(page, slot)
     page.notes:SetPoint("TOPLEFT", strip, "BOTTOMLEFT", 0, -Skin.GAP_S)
 end
 
-function TRM:RefreshGearTabUnsafe()
-    local page = pages.gear
-    local g = self:GearSettings()
-    local level = UnitLevel("player")
-    local _, waiting = self:BuildGearIndex()
-    local equipped, total = self:EquippedSpirit()
-    local spirit = self:GetSpirit()
-    local m = self:Current()
-    page.head:SetTitle("Gear finder", "Achar equipamento")
-    local status = ""
-    if TRM.Scanner then
-        local pct, found, done = TRM.Scanner:Progress()
-        if not done then
-            status = string.format(L2("|cffffd100Scanning game data: %d%% (%d found)|r   ", "|cffffd100Lendo os dados do jogo: %d%% (%d encontrados)|r   "), pct, found)
-        elseif waiting > 0 then
-            status = string.format(L2("|cffffd100loading %d item names...|r   ", "|cffffd100carregando %d nomes de itens...|r   "), waiting)
+-- What is still on its way: the game-data read, else item names in flight.
+local function LoadingPrefix(namesWaiting)
+    local scan = TRM.Scanner
+    if scan and scan.Progress then
+        local ok, pct, found, done = pcall(scan.Progress, scan)
+        if ok and done == false then
+            return string.format(L2("|cffffd100Reading game data: %d%% (%d items so far)|r   ",
+                "|cffffd100Lendo os dados do jogo: %d%% (%d itens até agora)|r   "), pct or 0, found or 0)
         end
     end
-    -- (2.3.1) built with L2: it was English only. (2.4.4) One line; the formula on hover.
-    page.head:SetSubtitle(status .. string.format(L2("Spirit from gear |cff3fe08a%d|r    Total Spirit |cffffffff%d|r    Combat regen |cffffffff%s|r per minute    |cffa09c92%s|r",
-        "Espírito do equipamento |cff3fe08a%d|r    Espírito total |cffffffff%d|r    Regen em combate |cffffffff%s|r por minuto    |cffa09c92%s|r"),
-        total, spirit, TRM.FormatNumber(m.combatPerMin), self:ScoreName()))
+    if (namesWaiting or 0) > 0 then
+        return string.format(L2("|cffffd100waiting for %d item names...|r   ", "|cffffd100aguardando %d nomes de itens...|r   "), namesWaiting)
+    end
+    return ""
+end
+
+-- The Gear finder's repaint, with no guard: the window calls it for the open
+-- tab; scans and events go through RefreshGearTab, which checks first.
+function TRM:RefreshGearTabUnsafe()
+    local page = pages.gear
+    if not (page and page.head) then return end
+    local g = self:GearSettings()
+    local level = UnitLevel("player") or 1
+    local _, namesWaiting = self:BuildGearIndex()
+    local equipped, gearSpirit = self:EquippedSpirit()
+    equipped = equipped or {}
+    local spirit = self:GetSpirit() or 0
+    local m = self:Current() or {}
+
+    -- header: one dim line (what is loading, your Spirit, regen, the score's name);
+    -- the score formula on hover
+    page.head:SetTitle("Gear finder", "Achar equipamento")
+    page.head:SetSubtitle(LoadingPrefix(namesWaiting) .. string.format(
+        L2("Gear Spirit |cff3fe08a%d|r   ·   Spirit in total |cffffffff%d|r   ·   In-combat regen |cffffffff%s|r / min   ·   |cffa09c92%s|r",
+            "Espírito do equipamento |cff3fe08a%d|r   ·   Espírito total |cffffffff%d|r   ·   Regen em combate |cffffffff%s|r / min   ·   |cffa09c92%s|r"),
+        gearSpirit or 0, spirit, TRM.FormatNumber(m.combatPerMin or 0), self:ScoreName()))
     page.formula = self:ScoreFormulaText()
 
     -- (2.4.0) the views; (2.4.4) three of them
@@ -1378,45 +1516,46 @@ function TRM:RefreshGearTabUnsafe()
         cap:SetText(L2(SLOT_GROUPS[gi].en, SLOT_GROUPS[gi].pt))
     end
 
+    -- the slot column: each bar is what you wear against the best for your level
+    -- (gold = the slot you look at, wine = an upgrade is waiting, green = fine)
+    local TICK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:11|t"
     for i, slot in ipairs(TRM.Slots) do
-        local r = page.slots[i]
-        local eq = equipped[slot.key]
-        local best = self:BestForSlot(slot, level, true)
-        local bestScore = best and best.score or 0
-        r.bar:SetValue(bestScore > 0 and math.min(1, eq.score / bestScore) or (eq.score > 0 and 1 or 0))
-        if i == selectedSlot then
-            r.bar:SetStatusBarColor(0.95, 0.75, 0.2, 0.55)
-        elseif bestScore > eq.score + 0.5 then
-            r.bar:SetStatusBarColor(0.55, 0.09, 0.12, 0.75)
+        local row = page.slots[i]
+        local wornScore = (equipped[slot.key] or NOTHING_WORN).score or 0
+        local top = self:BestForSlot(slot, level, true)
+        local topScore = top and top.score or 0
+        local behind = topScore > wornScore + 0.5
+        local fill
+        if topScore > 0 then
+            fill = math.min(1, wornScore / topScore)
         else
-            r.bar:SetStatusBarColor(Skin.ACCENT[1], Skin.ACCENT[2], Skin.ACCENT[3], 0.45)
+            fill = wornScore > 0 and 1 or 0
         end
-        r.left:SetText(TRM.Translate(slot.label) .. (g.targets[slot.key] and " |TInterface\\RaidFrame\\ReadyCheck-Ready:11|t" or ""))
-        -- Weapon rows share an inventory slot: only show the equipped item's
-        -- icon when it is that kind of weapon, else the row's best item, greyed.
-        local tex = GetInventoryItemTexture("player", slot.inv)
-        if tex and ROW_LOCS[slot.key] then
-            local link = GetInventoryItemLink("player", slot.inv)
-            local GetInstant = GetItemInfoInstant or (C_Item and C_Item.GetItemInfoInstant)
-            local loc = link and GetInstant and select(4, GetInstant(link))
-            if not (loc and ROW_LOCS[slot.key][loc]) then tex = nil end
+        row.bar:SetValue(fill)
+        if i == selectedSlot then
+            row.bar:SetStatusBarColor(0.95, 0.75, 0.2, 0.55)
+        elseif behind then
+            row.bar:SetStatusBarColor(0.55, 0.09, 0.12, 0.75)
+        else
+            row.bar:SetStatusBarColor(Skin.ACCENT[1], Skin.ACCENT[2], Skin.ACCENT[3], 0.45)
         end
-        local shown = tex or (best and best.icon) or ROW_ICONS[slot.key]
-        r.icon:SetTexture(shown or "Interface\\PaperDoll\\UI-Backpack-EmptySlot")
-        r.icon:SetDesaturated(not tex)
-        local up = bestScore > eq.score + 0.5 and string.format("  |cffffd100(+%.0f)|r", bestScore - eq.score) or ""
-        r.right:SetText(string.format("%.0f / %.0f%s", eq.score, bestScore, up))
+        local label = TRM.Translate(slot.label)
+        if g.targets[slot.key] then label = label .. " " .. TICK end      -- your own choice here
+        row.left:SetText(label)
+        local pic, own = SlotRowIcon(slot, top)
+        row.icon:SetTexture(pic)
+        row.icon:SetDesaturated(not own)
+        local gainText = behind and string.format("  |cffffd100(+%.0f)|r", topScore - wornScore) or ""
+        row.right:SetText(string.format("%.0f / %.0f", wornScore, topScore) .. gainText)
     end
 
     local slot = TRM.Slots[selectedSlot]
     local best, nextUp, manual = self:BestForSlot(slot, level, true)
     page.targetId = best and best.id
-    page.wornScore = equipped[slot.key] and equipped[slot.key].score or 0
+    page.wornScore = (equipped[slot.key] or NOTHING_WORN).score or 0
     local list = self:GearList(slot, true)
     SortList(list, sortKey, sortDesc)
-    local maxScore = 1
-    for _, it in ipairs(list) do if (it.score or 0) > maxScore then maxScore = it.score end end
-    page.maxScore = maxScore
+    page.maxScore = TopScore(list)
     -- the slot's heading and the column labels
     page.slotTitle:SetText(TRM.Translate(slot.label))
     page.slotInfo:SetText(string.format(L2("%d items  -  worn: %.0f  -  +N = gain over it", "%d itens  -  em uso: %.0f  -  +N = ganho sobre ele"),
@@ -1434,32 +1573,35 @@ function TRM:RefreshGearTabUnsafe()
     page.autoBtn:SetSelected(not manual)
     RefreshTierStrip(page, slot)
 
-    local notes = {}
+    -- the notes under the list: one line each, never wrapped (full text on hover)
+    local lines = {}
+    local function Note(text) lines[#lines + 1] = text end
+    local function Lvl(it) return (it.estimated and "~" or "") .. tostring(it.level or 0) end
     if best then
-        notes[#notes + 1] = string.format(L2("|cff3fe08aTarget now%s:|r %s (score %.0f, %d spi%s, lvl %s%d)%s",
-                "|cff3fe08aAlvo agora%s:|r %s (pontuação %.0f, %d de Espírito%s, nível %s%d)%s"),
-            manual and L2(" (your pick)", " (sua escolha)") or "", best.name, best.score or 0, best.spi,
-            best.hp5 > 0 and (", " .. best.hp5 .. " hp5") or "", best.estimated and "~" or "", best.level,
-            best.source and ("  |cffb4ab98" .. best.source .. "|r") or "")
+        local hp5Part = (best.hp5 or 0) > 0 and string.format(", %d HP5", best.hp5) or ""
+        local whereFrom = best.source and ("  |cffb4ab98" .. TRM.Translate(best.source) .. "|r") or ""
+        Note(string.format(L2("|cff3fe08aAim for%s:|r %s (score %.0f, %d Spirit%s, level %s)%s",
+                "|cff3fe08aMirar em%s:|r %s (pontuação %.0f, %d de Espírito%s, nível %s)%s"),
+            manual and L2(" (your choice)", " (sua escolha)") or "", best.name or "?", best.score or 0,
+            best.spi or 0, hp5Part, Lvl(best), whereFrom))
     end
     if nextUp then
-        notes[#notes + 1] = string.format(L2("|cffffd100Next upgrade:|r %s (score %.0f, lvl %s%d)",
-            "|cffffd100Próxima melhoria:|r %s (pontuação %.0f, nível %s%d)"), nextUp.name,
-            self:ItemScore(nextUp), nextUp.estimated and "~" or "", nextUp.level)
+        Note(string.format(L2("|cffffd100Later:|r %s (score %.0f, level %s)", "|cffffd100Depois:|r %s (pontuação %.0f, nível %s)"),
+            nextUp.name or "?", self:ItemScore(nextUp), Lvl(nextUp)))
     end
-    local roll = SuffixRoll(slot.key, level)
+    local roll = SuffixRoll and SuffixRoll(slot.key, level)
     if roll then
-        notes[#notes + 1] = string.format(L2("|cffffd100Spirit suffixes:|r %s  ->  |cff3fe08a%s Spirit|r on this slot at your level",
-            "|cffffd100Sufixos de Espírito:|r %s  ->  |cff3fe08a%s de Espírito|r neste espaço no seu nível"),
-            SUFFIX_NAMES, roll)
+        Note(string.format(L2("|cffffd100Spirit suffixes:|r %s, |cff3fe08a%s Spirit|r on this slot at your level",
+                "|cffffd100Sufixos de Espírito:|r %s, |cff3fe08a%s de Espírito|r neste espaço no seu nível"),
+            TRM.Translate(SUFFIX_NAMES or ""), roll))
     end
-    local ench = TRM.Guide.Enchants[slot.key]
-    if ench then
-        local parts = {}
-        for _, e in ipairs(ench) do parts[#parts + 1] = string.format("%s +%d", e[1], e[2]) end
-        notes[#notes + 1] = L2("|cffb4ab98Enchants:|r ", "|cffb4ab98Encantamentos:|r ") .. table.concat(parts, ", ")
+    local enchants = TRM.Guide and TRM.Guide.Enchants and TRM.Guide.Enchants[slot.key]
+    if enchants and #enchants > 0 then
+        local named = {}
+        for _, e in ipairs(enchants) do named[#named + 1] = string.format("%s +%d", tostring(e[1]), e[2] or 0) end
+        Note(L2("|cffb4ab98Spirit enchants:|r ", "|cffb4ab98Encantamentos de Espírito:|r ") .. table.concat(named, ", "))
     end
-    page.notes:SetText(table.concat(notes, "\n"))
+    page.notes:SetText(table.concat(lines, "\n"))
 end
 
 -- what the window and the other tabs call

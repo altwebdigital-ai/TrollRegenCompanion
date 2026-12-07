@@ -71,7 +71,7 @@ end
 local TEXT = {
     en = {
         fighting = "IN-COMBAT REGEN", fightingNow = "FIGHTING", calibrated = "calibrated", resting = "RESTING", bloodrage = "BLOODRAGE: NO SPIRIT REGEN",
-        perMin = "%s a minute", fullIn = "full in %s",
+        perMin = "%s a minute", fullIn = "%s to full",
         sec_pull = "This fight", sec_stats = "Spirit & today", sec_buffs = "Buffs", sec_footer = "Shortcuts",
         fightTime = "fight time", healed = "healed", lastFight = "last: %s", noFight = "no fight yet", now = "now",
         spirit = "Spirit", fromBuffs = "+%d from buffs", today = "Today", fights = "fights",
@@ -88,7 +88,7 @@ local TEXT = {
     },
     pt = {
         fighting = "REGEN EM COMBATE", fightingNow = "LUTANDO", calibrated = "calibrado", resting = "DESCANSANDO", bloodrage = "BLOODRAGE: SEM REGEN DE ESPÍRITO",
-        perMin = "%s por minuto", fullIn = "cheio em %s",
+        perMin = "%s por minuto", fullIn = "%s para encher",
         sec_pull = "Luta atual", sec_stats = "Espírito e hoje", sec_buffs = "Buffs", sec_footer = "Atalhos",
         fightTime = "tempo de luta", healed = "curados", lastFight = "última: %s", noFight = "nenhuma luta ainda", now = "agora",
         spirit = "Espírito", fromBuffs = "+%d de buffs", today = "Hoje", fights = "lutas",
@@ -113,59 +113,84 @@ end
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
 local SECTIONS = {
-    { key = "regen", label = "Regen (in / out of combat)" },
-    { key = "health", label = "Health bar" },
+    { key = "regen", label = "Regen numbers (fight / rest)" },
+    { key = "health", label = "Health and time to full" },
     { key = "pull", label = "This fight", fold = true },
     { key = "stats", label = "Spirit & today", fold = true },
     { key = "buffs", label = "Buffs", fold = true },
     { key = "footer", label = "Shortcuts", fold = true },
 }
-TRM.HUD_SECTIONS = SECTIONS
+-- One-click picks in the right-click menu: a button name and the parts it
+-- keeps (space separated); every part not named is switched off.
 local PRESETS = {
-    { "Everything", { regen = true, health = true, pull = true, stats = true, buffs = true, footer = true } },
-    { "Regen only", { regen = true } },
-    { "Regen + health", { regen = true, health = true } },
-    { "Regen + fight", { regen = true, health = true, pull = true } },
+    { name = "Everything", keep = "regen health pull stats buffs footer" },
+    { name = "Just the regen", keep = "regen" },
+    { name = "Regen + health", keep = "regen health" },
+    { name = "Regen + fight", keep = "regen health pull" },
 }
+
+local function PresetMap(preset)
+    local map = {}
+    for part in string.gmatch(preset.keep, "%S+") do
+        map[part] = true
+    end
+    return map
+end
+
+TRM.HUD_SECTIONS = SECTIONS      -- Options lists the same parts for the in-combat fold
 
 -------------------------------------------------------------------------------
 -- Position (saved by the top-left corner, so folding keeps the top in place)
 -------------------------------------------------------------------------------
 local function SavePosition()
-    local left, top = hud:GetLeft(), hud:GetTop()
-    if not left or not top then
-        return
+    local db = TRM.db
+    local x, y = hud:GetLeft(), hud:GetTop()
+    if x and y then
+        db.point = "TOPLEFT"
+        db.relativePoint = "BOTTOMLEFT"
+        db.x, db.y = x, y
     end
-    TRM.db.point, TRM.db.relativePoint, TRM.db.x, TRM.db.y = "TOPLEFT", "BOTTOMLEFT", left, top
+end
+
+-- The saved corner, or a spot a little above the middle on a fresh install.
+local function SavedAnchor(db)
+    if not db.point then
+        return "CENTER", "CENTER", 0, 180
+    end
+    return db.point, db.relativePoint, db.x, db.y
 end
 
 function TRM:ApplyLayout()
-    if not hud then
-        return
-    end
-    hud:SetScale(self.db.scale or 1)
+    if not hud then return end
+    local db = self.db
     if hud.SetBackdropColor then
-        local c = Skin.IRON
-        hud:SetBackdropColor(c[1], c[2], c[3], math.max(0.6, self.db.alpha or 0.94))
+        local iron = Skin.IRON
+        local alpha = math.max(0.6, db.alpha or 0.94)
+        hud:SetBackdropColor(iron[1], iron[2], iron[3], alpha)
     end
+    hud:SetScale(db.scale or 1)
+    local point, relPoint, x, y = SavedAnchor(db)
     hud:ClearAllPoints()
-    if self.db.point then
-        hud:SetPoint(self.db.point, UIParent, self.db.relativePoint, self.db.x, self.db.y)
-    else
-        hud:SetPoint("CENTER", UIParent, "CENTER", 0, 180)
-    end
-    if hud.body and hud.body.lockBtn then
-        hud.body.lockBtn:SetActive(self.db.locked and true or false)
-    end
+    hud:SetPoint(point, UIParent, relPoint, x, y)
+    local key = hud.body and hud.body.lockBtn
+    if key then key:SetActive(db.locked and true or false) end
 end
 
+local LOCK_WORDS = {
+    [true] = { "Window pinned in place.", "Janela fixada no lugar." },
+    [false] = { "Window can be dragged again.", "A janela pode ser arrastada de novo." },
+}
+
 function TRM:SetLocked(on)
-    self.db.locked = on and true or false
+    local pinned = on and true or false
+    local words = LOCK_WORDS[pinned]
+    self.db.locked = pinned
     self:ApplyLayout()
-    self:Print(on and L2("window locked.", "janela travada.") or L2("window unlocked.", "janela destravada."))
+    self:Print(L2(words[1], words[2]))
 end
 
 function TRM:ToggleHUD()
+    if not hud then return end
     self.db.hudShown = not hud:IsShown()
     hud:SetShown(self.db.hudShown)
 end
@@ -453,25 +478,50 @@ end
 -------------------------------------------------------------------------------
 -- Window
 -------------------------------------------------------------------------------
+-- Window handlers: a left-drag moves it unless pinned (the drop is saved by
+-- the top-left corner); a right-click opens the "what shows" menu.
+local function DragBegin(win)
+    if TRM.db.locked == true then return end
+    win:StartMoving()
+end
+
+local function DragEnd(win)
+    win:StopMovingOrSizing()
+    SavePosition()
+end
+
+local function MouseRelease(_, button)
+    if button ~= "RightButton" then return end
+    TRM:ShowSectionMenu()
+end
+
+-- (2.5.7) TRM:MemReport: the KB one window's build took.
+local function NoteBuildCost(key, since)
+    local book = TRM.memBuild or {}
+    TRM.memBuild = book
+    book[key] = math.max(0, collectgarbage("count") - since)
+end
+
+-- Old saves kept the window by another corner: once it has a rect, keep it
+-- by the top-left one instead and anchor it again.
+local function ResaveByTopLeft()
+    SavePosition()
+    TRM:ApplyLayout()
+end
+
 function TRM:InitHUD()
-    local memStart = collectgarbage("count")      -- (2.5.7) TRM:MemReport: what building the window took
-    hud = Skin.Panel("TrollRegenCompanionHUD", UIParent, W, 300)
-    TRM.hud = hud
-    hud:SetFrameStrata("MEDIUM")
-    hud:SetClampedToScreen(true)
-    hud:SetMovable(true)
-    hud:EnableMouse(true)
-    hud:RegisterForDrag("LeftButton")
-    hud:SetScript("OnDragStart", function(self)
-        if not TRM.db.locked then self:StartMoving() end
-    end)
-    hud:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        SavePosition()
-    end)
-    hud:SetScript("OnMouseUp", function(_, button)
-        if button == "RightButton" then TRM:ShowSectionMenu() end
-    end)
+    local memStart = collectgarbage("count")
+    local frame = Skin.Panel("TrollRegenCompanionHUD", UIParent, W, 300)
+    hud = frame
+    frame:EnableMouse(true)
+    frame:SetMovable(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", DragBegin)
+    frame:SetScript("OnDragStop", DragEnd)
+    frame:SetScript("OnMouseUp", MouseRelease)
+    frame:SetClampedToScreen(true)
+    frame:SetFrameStrata("MEDIUM")
+    TRM.hud = frame
 
     -- header: faint WoW Forever scenery, the round emblem, the name in Morpheus
     Skin.Art(hud, 96, 0.14)
@@ -514,49 +564,59 @@ function TRM:InitHUD()
 
     hud.body = self:BuildRegenBody(hud, { width = W - PAD * 2 - 8, foldable = true, shortcuts = true })
 
+    local db = self.db
+    local otherCorner = (db.point or "TOPLEFT") ~= "TOPLEFT"
     self:ApplyHUDTexts()
     self:ApplyLayout()
     self:LayoutHUD()
-    hud:SetShown(self.db.hudShown)
-    self:ScanBuffs()
-    self:BuildStrip()
-    self:RefreshHUD()
-    TRM.memBuild = TRM.memBuild or {}
-    TRM.memBuild.hud = math.max(0, collectgarbage("count") - memStart)
-    if self.db.point and self.db.point ~= "TOPLEFT" and C_Timer then
-        C_Timer.After(0, function()
-            SavePosition()
-            TRM:ApplyLayout()
-        end)
-    end
+    hud:SetShown(db.hudShown)
+    -- first fill: buffs read, icons laid out, numbers written
+    self:ScanBuffs(); self:BuildStrip(); self:RefreshHUD()
+    NoteBuildCost("hud", memStart)
+    if otherCorner and C_Timer then C_Timer.After(0, ResaveByTopLeft) end
 end
 
 -------------------------------------------------------------------------------
 -- Buff icons
 -------------------------------------------------------------------------------
+local STRIP_ICON = 20       -- icon size
+local STRIP_STEP = 25       -- icon + gap
+local STRIP_LEFT = 16       -- indent under the row header
+
+local function OpenBuffsTab() TRM:OpenBook("buffs") end
+local function StripIconTip(b) TRM:BuffTooltip(b.cat, b) end
+
+-- The i-th icon of a body's strip, made on first use.
+local function StripIcon(v, i)
+    local ic = v.icons[i]
+    if not ic then
+        ic = Skin.Icon(v.strip, STRIP_ICON)
+        ic:SetScript("OnClick", OpenBuffsTab)
+        ic:SetScript("OnEnter", StripIconTip)
+        ic:SetScript("OnLeave", GameTooltip_Hide)
+        v.icons[i] = ic
+    end
+    return ic
+end
+
+-- Optional categories come last in the list, so cutting the tail to what
+-- fits the width drops them first.
 local function BuildBodyStrip(self, v)
-    for _, ic in ipairs(v.icons) do ic:Hide() end
     local cats = self:VisibleCategories()
-    local size = 20
-    local fit = math.floor((v.width - 16) / (size + 5))
-    while #cats > fit do
-        table.remove(cats)      -- optional slots are last; keep what fits
-    end
-    for i, cat in ipairs(cats) do
-        local ic = v.icons[i]
-        if not ic then
-            ic = Skin.Icon(v.strip, size)
-            ic:SetScript("OnLeave", GameTooltip_Hide)
-            ic:SetScript("OnClick", function() TRM:OpenBook("buffs") end)
-            v.icons[i] = ic
+    local room = math.max(0, math.floor((v.width - STRIP_LEFT) / STRIP_STEP))
+    local count = math.min(#cats, room)
+    for i = 1, math.max(count, #v.icons) do
+        if i > count then
+            v.icons[i]:Hide()
+        else
+            local ic = StripIcon(v, i)
+            ic.cat = cats[i]
+            ic:ClearAllPoints()
+            ic:SetPoint("LEFT", STRIP_LEFT + (i - 1) * STRIP_STEP, 0)
+            ic:Show()
         end
-        ic.cat = cat
-        ic:ClearAllPoints()
-        ic:SetPoint("LEFT", 16 + (i - 1) * (size + 5), 0)
-        ic:SetScript("OnEnter", function(b) TRM:BuffTooltip(b.cat, b) end)
-        ic:Show()
     end
-    v.numIcons = #cats
+    v.numIcons = count
 end
 
 function TRM:BuildStrip()
@@ -565,41 +625,48 @@ function TRM:BuildStrip()
     self:RefreshStrip()
 end
 
+-- Paints one strip icon lit (green edge) or greyed; returns whether the buff is on.
+local function PaintStripIcon(ic, entry)
+    local on = (entry and entry.have) and true or false
+    local lead = entry and entry.auras and entry.auras[1]
+    ic.tex:SetTexture((lead and lead.icon) or ic.cat.icon)
+    ic.tex:SetDesaturated(not on)
+    if on then
+        ic:SetAlpha(1)
+        ic.border:SetVertexColor(GREEN[1], GREEN[2], GREEN[3], 0.9)
+    else
+        ic:SetAlpha(0.45)
+        ic.border:SetVertexColor(0.25, 0.25, 0.26, 1)
+    end
+    return on
+end
+
 function TRM:RefreshStrip()
     local state = self.buffState or {}
     for _, v in ipairs(bodies) do
         local have, total = 0, 0
         for i = 1, v.numIcons or 0 do
             local ic = v.icons[i]
-            local s = state[ic.cat.key]
-            local on = s and s.have
-            local icon = (s and s.auras[1] and s.auras[1].icon) or ic.cat.icon
-            ic.tex:SetTexture(icon)
-            ic.tex:SetDesaturated(not on)
-            ic.tex:SetAlpha(on and 1 or 0.45)
-            if on then
-                ic.border:SetVertexColor(GREEN[1], GREEN[2], GREEN[3], 0.9)
-            else
-                ic.border:SetVertexColor(0.25, 0.25, 0.26, 1)
-            end
-            if not ic.cat.optional and not ic.cat.passive then
-                total = total + 1
-                if on then have = have + 1 end
-            end
+            local on = PaintStripIcon(ic, state[ic.cat.key])
+            -- optional and passive buffs are shown but not counted in "x of y"
+            local weight = (ic.cat.optional or ic.cat.passive) and 0 or 1
+            total = total + weight
+            have = have + (on and weight or 0)
         end
         v.buffHave, v.buffTotal = have, total
     end
-    if hud and hud.body then
-        hud.buffHave, hud.buffTotal = hud.body.buffHave, hud.body.buffTotal
+    local main = hud and hud.body
+    if main then
+        hud.buffHave, hud.buffTotal = main.buffHave, main.buffTotal
         hud.stripCount = string.format("%d/%d", hud.buffHave or 0, hud.buffTotal or 0)
     end
 end
 
+-- The buff list changed (scan, the Optional toggle): the strips and the Buffs tab follow.
 function TRM:OnBuffsChanged()
+    local tabRefresh = self.RefreshBuffsTab
     self:BuildStrip()
-    if self.RefreshBuffsTab then
-        self:RefreshBuffsTab()
-    end
+    if tabRefresh then tabRefresh(self) end
 end
 
 -------------------------------------------------------------------------------
@@ -644,6 +711,16 @@ local function SoloLine(self)
     return text, grade, name
 end
 
+-- Hands the raw player health to a status bar. Wrapped: an odd value from
+-- the client must never stop the refresh. Returns (health, max) as read.
+local function FeedHealthBar(bar)
+    local top = UnitHealthMax("player")
+    pcall(bar.SetMinMaxValues, bar, 0, top)
+    local cur = UnitHealth("player")
+    pcall(bar.SetValue, bar, cur)
+    return cur, top
+end
+
 -- Fill one body with the current numbers. Returns what the headers summarize.
 function TRM:UpdateRegenBody(v, m)
     m = m or self:Current()
@@ -678,20 +755,19 @@ function TRM:UpdateRegenBody(v, m)
     local rc = inCombat and INK_DIM or INK
     regen.rest:SetTextColor(rc[1], rc[2], rc[3])
 
-    -- Health. Status bars accept any health value the client gives; text and
+    -- Health: the bar takes whatever the client gives; the text and
     -- time-to-full only when the numbers are usable.
-    local rawHP, rawMax = UnitHealth("player"), UnitHealthMax("player")
-    pcall(v.healthBar.SetMinMaxValues, v.healthBar, 0, rawMax)
-    pcall(v.healthBar.SetValue, v.healthBar, rawHP)
-    local hp, maxHP = TRM.Health()
-    local rate = inCombat and m.combatHPS or m.oocHPS
-    if hp then
-        local missing = maxHP - hp
-        local ttf = ""
-        if missing > 0 and rate > 0 then
-            ttf = "  -  " .. string.format(self:L("fullIn"), TRM.FormatTime(missing / rate))
+    local rawHP, rawMax = FeedHealthBar(v.healthBar)
+    local hpNow, hpTop = TRM.Health()
+    if hpNow and hpTop then
+        -- "in a fight" here = a pull is being recorded
+        local perSec = inCombat and m.combatHPS or m.oocHPS
+        local gap = hpTop - hpNow
+        local tail = ""
+        if gap > 0 and (perSec or 0) > 0 then
+            tail = "  -  " .. string.format(self:L("fullIn"), TRM.FormatTime(gap / perSec))
         end
-        v.healthBar.text:SetText(string.format("%d / %d%s", hp, maxHP, ttf))
+        v.healthBar.text:SetText(string.format("%d / %d", hpNow, hpTop) .. tail)
     elseif not pcall(v.healthBar.text.SetFormattedText, v.healthBar.text, "%d / %d", rawHP, rawMax) then
         v.healthBar.text:SetText("")
     end
@@ -761,98 +837,153 @@ function TRM:RefreshHUD()
     if homeOn then self:UpdateRegenBody(self.homeBody, m) end
 end
 
-function TRM:RegenTooltip(owner, combat)
-    local m = self:Current()
-    local F = TRM.Guide.Formula
-    GameTooltip:SetOwner(owner, "ANCHOR_BOTTOMRIGHT")
-    GameTooltip:AddLine(combat and L2("In-combat regen (estimated)", "Regen em combate (estimativa)") or L2("Out-of-combat regen (estimated)", "Regen fora de combate (estimativa)"), BEIGE[1], BEIGE[2], BEIGE[3])
-    GameTooltip:AddDoubleLine(L2("Spirit", "Espírito"), m.spirit, 1, 1, 1, 1, 1, 1)
-    GameTooltip:AddDoubleLine(L2("Base tick (9.48 + Spirit x0.758)", "Tick base (9,48 + Espírito x0,758)"), string.format("%.1f", m.baseTick), 0.8, 0.8, 0.8, 1, 1, 1)
-    if m.bloodrage then
-        GameTooltip:AddLine(L2("Bloodrage is up: Spirit regen is off, only HP5 is ticking", "Bloodrage ativo: a regen de Espírito para, só o HP5 continua"), 1, 0.4, 0.3, true)
-    end
-    if self.isTroll then
-        GameTooltip:AddDoubleLine(string.format(L2("Troll bonus x%.2f", "Bônus de Troll x%.2f"), self.db.trollBonus), string.format("%.1f", m.oocTick), 0.8, 0.8, 0.8, 1, 1, 1)
-    end
-    if combat then
-        GameTooltip:AddDoubleLine(string.format(L2("In combat x%.2f", "Em combate x%.2f"), self.isTroll and self.db.combatFraction or 0), string.format(L2("%.1f / tick", "%.1f por tick"), m.combatTick), 0.8, 0.8, 0.8, 1, 1, 1)
-    end
-    GameTooltip:AddDoubleLine(L2("Tick every", "Tick a cada"), F.tickSeconds .. L2(" sec", " s"), 0.8, 0.8, 0.8, 1, 1, 1)
-    GameTooltip:AddDoubleLine(L2("HP5 (gear + Troll's Blood)", "HP5 (equipamento + Troll's Blood)"), string.format("%d  (%.1f/s)", m.hp5, m.hp5PerSec), 0.8, 0.8, 0.8, 1, 1, 1)
-    GameTooltip:AddLine(" ")
-    local hps = combat and m.combatHPS or m.oocHPS
-    GameTooltip:AddDoubleLine(L2("Per second", "Por segundo"), string.format("%.2f", hps), 1, 1, 1, 0.3, 1, 0.5)
-    GameTooltip:AddDoubleLine(L2("Per 5 seconds", "A cada 5 segundos"), string.format("%.0f", hps * 5), 1, 1, 1, 0.3, 1, 0.5)
-    GameTooltip:AddDoubleLine(L2("Per minute", "Por minuto"), string.format("%.0f", hps * 60), 1, 1, 1, 0.3, 1, 0.5)
-    local _, maxHP = TRM.Health()
-    if maxHP and maxHP > 0 then
-        GameTooltip:AddDoubleLine(L2("% max HP per minute", "% da vida máxima por minuto"), string.format("%.1f%%", hps * 60 / maxHP * 100), 1, 1, 1, 0.3, 1, 0.5)
-    end
-    local per = combat and m.hpsPerSpiritCombat or m.hpsPerSpiritOOC
-    GameTooltip:AddDoubleLine(L2("+10 Spirit adds", "+10 de Espírito somam"), string.format("%.2f hp/s", per * 10), 0.6, 0.6, 0.6, 0.6, 0.6, 0.6)
-    GameTooltip:AddLine(L2("Regen isn't in the combat log, so this is modeled from your Spirit.", "A regen não aparece no registro de combate, então ela é calculada pelo seu Espírito."), 0.5, 0.5, 0.5, true)
-    local factor, ticks = TRM.RegenFactor and TRM:RegenFactor() or 1, 0
-    if TRM.RegenFactor then factor, ticks = TRM:RegenFactor() end
-    if ticks and ticks >= 15 then
-        GameTooltip:AddLine(string.format(L2("Calibrated at your level from %d resting ticks: formula x%.2f.", "Calibrada no seu nível com %d ticks de descanso: fórmula x%.2f."), ticks, factor), 0.4, 0.9, 0.5, true)
-    else
-        GameTooltip:AddLine(string.format(L2("Calibrating: %d of 15 resting ticks measured at your level (rest below full health, no food).", "Calibrando: %d de 15 ticks de descanso medidos no seu nível (descanse sem a vida cheia, sem comida)."), ticks or 0), 0.6, 0.6, 0.6, true)
-    end
-    if UnitLevel("player") < 60 then
-        GameTooltip:AddLine(L2("The formula is measured at level 60. Below 60 Spirit heals less per point " ..
-            "(KallTorak: about 0.55 early, rising to 0.8 at 60), so this reads high for now.",
-            "A fórmula foi medida no nível 60. Abaixo do 60 o Espírito cura menos por ponto " ..
-            "(KallTorak: cerca de 0,55 no começo, subindo até 0,8 no 60), então por enquanto este valor fica alto."), 1, 0.6, 0.3, true)
-    end
-    GameTooltip:Show()
+-- Two-column rows of the regen tooltip, by role: left colour, then right colour.
+local PAIR_SHADE = {
+    head = { 1, 1, 1, 1, 1, 1 },
+    step = { 0.8, 0.8, 0.8, 1, 1, 1 },
+    sum = { 1, 1, 1, 0.3, 1, 0.5 },
+    faint = { 0.6, 0.6, 0.6, 0.6, 0.6, 0.6 },
+}
+
+local function TipPair(tip, role, left, right)
+    local c = PAIR_SHADE[role]
+    tip:AddDoubleLine(left, right, c[1], c[2], c[3], c[4], c[5], c[6])
 end
 
-function TRM:OnPullEnd()
-    if self.RefreshBook then
-        self:RefreshBook()
+-- The model's steps, top to bottom: Spirit, base tick, the Troll and combat
+-- multipliers, tick length and HP5.
+local function RegenSteps(self, tip, m, combat)
+    TipPair(tip, "head", L2("Spirit", "Espírito"), m.spirit)
+    TipPair(tip, "step", L2("Base tick (9.48 + Spirit x0.758)", "Tick base (9,48 + Espírito x0,758)"), string.format("%.1f", m.baseTick))
+    if m.bloodrage then
+        tip:AddLine(L2("Bloodrage is up: Spirit regen is off, only HP5 is ticking", "Bloodrage ativo: a regen de Espírito para, só o HP5 continua"), 1, 0.4, 0.3, true)
     end
+    local db = self.db
+    if self.isTroll then
+        TipPair(tip, "step", string.format(L2("Troll bonus x%.2f", "Bônus de Troll x%.2f"), db.trollBonus), string.format("%.1f", m.oocTick))
+    end
+    if combat then
+        local share = self.isTroll and db.combatFraction or 0
+        TipPair(tip, "step", string.format(L2("In combat x%.2f", "Em combate x%.2f"), share),
+            string.format(L2("%.1f / tick", "%.1f por tick"), m.combatTick))
+    end
+    TipPair(tip, "step", L2("Tick every", "Tick a cada"), TRM.Guide.Formula.tickSeconds .. L2(" sec", " s"))
+    TipPair(tip, "step", L2("HP5 (gear + Troll's Blood)", "HP5 (equipamento + Troll's Blood)"), string.format("%d  (%.1f/s)", m.hp5, m.hp5PerSec))
+end
+
+-- What the rate comes to over a second, five seconds and a minute.
+local RATE_SPANS = {
+    { 1, "%.2f", "Per second", "Por segundo" },
+    { 5, "%.0f", "Per 5 seconds", "A cada 5 segundos" },
+    { 60, "%.0f", "Per minute", "Por minuto" },
+}
+
+local function RegenTotals(tip, hps)
+    for _, span in ipairs(RATE_SPANS) do
+        TipPair(tip, "sum", L2(span[3], span[4]), string.format(span[2], hps * span[1]))
+    end
+    local _, maxHP = TRM.Health()
+    if maxHP and maxHP > 0 then
+        TipPair(tip, "sum", L2("% max HP per minute", "% da vida máxima por minuto"), string.format("%.1f%%", hps * 60 / maxHP * 100))
+    end
+end
+
+-- Calibration progress, and the below-60 warning.
+local function RegenCaveats(self, tip)
+    local factor, ticks = 1, 0
+    if self.RegenFactor then factor, ticks = self:RegenFactor() end
+    local done = ticks and ticks >= 15
+    if done then
+        tip:AddLine(string.format(L2("Calibrated at your level from %d resting ticks: formula x%.2f.", "Calibrada no seu nível com %d ticks de descanso: fórmula x%.2f."), ticks, factor), 0.4, 0.9, 0.5, true)
+    else
+        tip:AddLine(string.format(L2("Calibrating: %d of 15 resting ticks measured at your level (rest below full health, no food).", "Calibrando: %d de 15 ticks de descanso medidos no seu nível (descanse sem a vida cheia, sem comida)."), ticks or 0), 0.6, 0.6, 0.6, true)
+    end
+    if UnitLevel("player") >= 60 then return end
+    tip:AddLine(L2("The formula is measured at level 60. Below 60 Spirit heals less per point " ..
+        "(public guide data: about 0.55 early, rising to 0.8 at 60), so this reads high for now.",
+        "A fórmula foi medida no nível 60. Abaixo do 60 o Espírito cura menos por ponto " ..
+        "(dados de guia público: cerca de 0,55 no começo, subindo até 0,8 no 60), então por enquanto este valor fica alto."), 1, 0.6, 0.3, true)
+end
+
+function TRM:RegenTooltip(owner, combat)
+    local tip = GameTooltip
+    tip:SetOwner(owner, "ANCHOR_BOTTOMRIGHT")
+    local title = combat and L2("In-combat regen (estimated)", "Regen em combate (estimativa)")
+        or L2("Out-of-combat regen (estimated)", "Regen fora de combate (estimativa)")
+    tip:AddLine(title, BEIGE[1], BEIGE[2], BEIGE[3])
+    local m = self:Current()
+    RegenSteps(self, tip, m, combat)
+    tip:AddLine(" ")
+    RegenTotals(tip, combat and m.combatHPS or m.oocHPS)
+    local perSpirit = combat and m.hpsPerSpiritCombat or m.hpsPerSpiritOOC
+    TipPair(tip, "faint", L2("+10 Spirit adds", "+10 de Espírito somam"), string.format("%.2f hp/s", perSpirit * 10))
+    tip:AddLine(L2("Regen isn't in the combat log, so this is modeled from your Spirit.", "A regen não aparece no registro de combate, então ela é calculada pelo seu Espírito."), 0.5, 0.5, 0.5, true)
+    RegenCaveats(self, tip)
+    tip:Show()
+end
+
+-- A fight ended: the Companion's open page picks up the new numbers.
+function TRM:OnPullEnd()
+    local refreshBook = self.RefreshBook
+    if not refreshBook then return end
+    refreshBook(self)
 end
 
 -------------------------------------------------------------------------------
 -- What shows: your choice (right-click menu), each row's fold, and the
 -- in-combat fold (Options)
 -------------------------------------------------------------------------------
-function TRM:CombatCollapse(key)
-    local c = self.char.combatCollapse
-    if c == nil then
-        -- (1.9.5) in combat only regen + health show by default
-        c = { buffs = true, footer = true, pull = true, stats = true, solo = true }
-        self.char.combatCollapse = c
-        self.char.combatCollapse195 = true
-    elseif not self.char.combatCollapse195 then
-        -- (1.9.5) one-time: a saved table that is still exactly the old default was never chosen, so it gets the new default
-        self.char.combatCollapse195 = true
-        local n, only = 0, true
-        for k, val in pairs(c) do
-            n = n + 1
-            if not (val and (k == "buffs" or k == "footer")) then only = false end
-        end
-        if only and n == 2 then
-            c.pull, c.stats, c.solo = true, true, true
+-- (1.9.5) in combat only regen + health stay by default
+local COMBAT_FOLD_DEFAULT = { "buffs", "footer", "pull", "stats", "solo" }
+
+-- True when a saved fold table is still exactly the pre-1.9.5 default
+-- (buffs + footer): the player never chose it.
+local function IsPre195Default(saved)
+    local count = 0
+    for part, on in pairs(saved) do
+        if not on or (part ~= "buffs" and part ~= "footer") then return false end
+        count = count + 1
+    end
+    return count == 2
+end
+
+-- The per-character fold table, made (or moved to the 1.9.5 default, once) on first use.
+local function CombatFoldTable(char)
+    local saved = char.combatCollapse
+    if saved == nil then
+        saved = {}
+        for _, part in ipairs(COMBAT_FOLD_DEFAULT) do saved[part] = true end
+        char.combatCollapse = saved
+        char.combatCollapse195 = true
+        return saved
+    end
+    if not char.combatCollapse195 then
+        char.combatCollapse195 = true
+        if IsPre195Default(saved) then
+            saved.pull, saved.stats, saved.solo = true, true, true
         end
     end
-    return c[key] and true or false
+    return saved
+end
+
+function TRM:CombatCollapse(key)
+    return CombatFoldTable(self.char)[key] and true or false
 end
 
 function TRM:SetCombatCollapse(key, on)
-    self:CombatCollapse(key)
-    self.char.combatCollapse[key] = on and true or nil
+    local fold = CombatFoldTable(self.char)
+    fold[key] = on and true or nil       -- off removes the key: the saved table never holds false
     self:LayoutHUD(true)
 end
 
+-- ignoreCombat: the player's own choice, as the menu's check boxes show it.
 function TRM:SectionShown(key, ignoreCombat)
-    self.char.sections = self.char.sections or {}
-    if not ignoreCombat and self.hudCollapsed and self:CombatCollapse(key) then
-        return false
-    end
-    local v = self.char.sections[key]
-    if v == nil then return true end
-    return v
+    local foldedForFight = not ignoreCombat and self.hudCollapsed and self:CombatCollapse(key)
+    if foldedForFight then return false end
+    local sections = self.char.sections
+    local choice = sections and sections[key]
+    if choice == nil then return true end
+    return choice and true or false
 end
 
 function TRM:SectionOpen(key)
@@ -867,33 +998,41 @@ function TRM:ToggleSectionOpen(key)
     self:RefreshHUD()
 end
 
+-- The player's pick for one part (menu check box); no animation.
 function TRM:SetSection(key, on)
-    self.char.sections = self.char.sections or {}
-    self.char.sections[key] = on and true or false
+    local picked = self.char.sections or {}
+    self.char.sections = picked
+    picked[key] = on and true or false
     self:LayoutHUD()
 end
 
+-- A preset writes all six parts at once.
 function TRM:ApplyPreset(map)
-    self.char.sections = {}
-    for _, s in ipairs(SECTIONS) do
-        self.char.sections[s.key] = map[s.key] and true or false
+    local picked = {}
+    for _, part in ipairs(SECTIONS) do
+        picked[part.key] = (map and map[part.key]) and true or false
     end
+    self.char.sections = picked
     self:LayoutHUD()
 end
 
+-- Runtime only (never saved): the window folds for a fight.
 function TRM:SetHUDFolded(on)
-    on = on and true or false
-    if self.hudCollapsed == on then return end
-    self.hudCollapsed = on
-    self:LayoutHUD(true)
+    local want = on and true or false
+    local now = self.hudCollapsed and true or false
+    if want ~= now then
+        self.hudCollapsed = want
+        self:LayoutHUD(true)
+    end
 end
 
-local foldFrame = CreateFrame("Frame")
-foldFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
-foldFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
-foldFrame:SetScript("OnEvent", function(_, event)
-    if not hud then return end
-    TRM:Safe("fold in combat", TRM.SetHUDFolded, TRM, event == "PLAYER_REGEN_DISABLED")
+-- Follow the game's own combat flag, so folding works with no pull recorded
+-- too: entering combat folds, leaving it unfolds.
+local FOLD_ON = { PLAYER_REGEN_DISABLED = true, PLAYER_REGEN_ENABLED = false }
+local combatWatch = CreateFrame("Frame")
+for event in pairs(FOLD_ON) do combatWatch:RegisterEvent(event) end
+combatWatch:SetScript("OnEvent", function(_, event)
+    if hud then TRM:Safe("fold in combat", TRM.SetHUDFolded, TRM, FOLD_ON[event]) end
 end)
 
 local function Place(parent, frame, y, h, left, right)
@@ -965,87 +1104,115 @@ function TRM:LayoutRegenBody(v, y, pad, foldable)
     return y
 end
 
-local function AnimateHeight(target)
-    local from = hud:GetHeight()
-    if not hud:IsShown() or math.abs(from - target) < 1 then
-        hud:SetScript("OnUpdate", nil)
-        hud:SetHeight(target)
+-- Size the window to `goal`: at once, or eased (cubic ease-out, about a fifth
+-- of a second) when `ease` is set. Any ease in flight stops first. The
+-- top-left anchor keeps the top edge still; only the bottom moves.
+local EASE_TIME = 0.18
+
+local function SizeWindow(goal, ease)
+    hud:SetScript("OnUpdate", nil)
+    local start = ease and hud:IsShown() and hud:GetHeight() or goal
+    if math.abs(start - goal) <= 1 then
+        hud:SetHeight(goal)
         return
     end
-    local t = 0
-    hud:SetScript("OnUpdate", function(self, elapsed)
-        t = t + elapsed
-        local p = math.min(1, t / 0.18)
-        p = 1 - (1 - p) ^ 3
-        self:SetHeight(from + (target - from) * p)
-        if p >= 1 then
-            self:SetScript("OnUpdate", nil)
+    local spent = 0
+    hud:SetScript("OnUpdate", function(win, dt)
+        spent = spent + (dt or 0)
+        local t = spent / EASE_TIME
+        if t >= 1 then
+            win:SetScript("OnUpdate", nil)
+            win:SetHeight(goal)
+            return
         end
+        local left = 1 - t
+        win:SetHeight(start + (goal - start) * (1 - left * left * left))
     end)
 end
 
 function TRM:LayoutHUD(animate)
     if not hud then return end
-    local y = self:LayoutRegenBody(hud.body, -40, PAD, true)
-    local height = -y + 8
-    if animate then
-        AnimateHeight(height)
-    else
-        hud:SetScript("OnUpdate", nil)
-        hud:SetHeight(height)
-    end
+    local bottom = self:LayoutRegenBody(hud.body, -40, PAD, true)
+    SizeWindow(8 - bottom, animate)
 end
 
 -------------------------------------------------------------------------------
 -- Right-click menu: which parts show, presets
 -------------------------------------------------------------------------------
 local menu
-function TRM:ShowSectionMenu()
-    if not menu then
-        menu = Skin.Panel("TrollRegenCompanionSectionMenu", UIParent, 214, 80 + #SECTIONS * 22 + #PRESETS * 24)
-        menu:SetFrameStrata("DIALOG")
-        menu:SetClampedToScreen(true)
-        menu:EnableMouse(true)
-        local t = Font(menu, FONT_WORD, 12, BEIGE)
-        t:SetPoint("TOPLEFT", 12, -10)
-        t:SetText(L2("Show in the window", "Mostrar na janela"))
-        menu.checks = {}
-        for i, s in ipairs(SECTIONS) do
-            local cb = CreateFrame("CheckButton", nil, menu, "UICheckButtonTemplate")
-            cb:SetSize(22, 22)
-            cb:SetPoint("TOPLEFT", 10, -26 - (i - 1) * 22)
-            local label = Font(menu, FONT_WORD, 10, TEXT_C)
-            label:SetPoint("LEFT", cb, "RIGHT", 2, 0)
-            label:SetText(TRM.Translate(s.label))
-            cb.key = s.key
-            cb:SetScript("OnClick", function(self) TRM:SetSection(self.key, self:GetChecked() and true or false) end)
-            menu.checks[i] = cb
-        end
-        local py = -34 - #SECTIONS * 22
-        for i, p in ipairs(PRESETS) do
-            local b = Skin.Button(menu, p[1], 190, 20, function()
-                TRM:ApplyPreset(p[2])
-                for _, cb in ipairs(menu.checks) do cb:SetChecked(TRM:SectionShown(cb.key, true)) end
-            end)
-            b:SetPoint("TOPLEFT", 12, py - (i - 1) * 24)
-        end
-        local o = Skin.Button(menu, "More options...", 190, 20, function()
-            menu:Hide()
-            if TRM.OpenOptions then TRM:OpenOptions() end
-        end, L2("Fold in combat, scale, opacity and the rest", "Recolher em combate, escala, opacidade e o resto"))
-        o:SetPoint("TOPLEFT", 12, py - #PRESETS * 24 - 4)
-        tinsert(UISpecialFrames, "TrollRegenCompanionSectionMenu")
-        menu:SetScript("OnLeave", function()
-            C_Timer.After(0.6, function()
-                if menu:IsShown() and not menu:IsMouseOver() then menu:Hide() end
-            end)
-        end)
+local MENU_ROW = 22          -- one check box row
+local MENU_BUTTON = 24       -- one preset button row
+
+-- The check boxes show the player's own pick (not the in-combat fold).
+local function SyncMenuChecks(frame)
+    for _, box in ipairs(frame.checks) do
+        box:SetChecked(TRM:SectionShown(box.key, true))
     end
-    for _, cb in ipairs(menu.checks) do cb:SetChecked(TRM:SectionShown(cb.key, true)) end
-    local x, y = GetCursorPosition()
-    local s = UIParent:GetEffectiveScale()
+end
+
+local function OnPartChecked(box)
+    TRM:SetSection(box.key, box:GetChecked() and true or false)
+end
+
+-- The menu hides itself a moment after the mouse leaves, unless it came back.
+local function OnMenuLeave(frame)
+    C_Timer.After(0.6, function()
+        if frame:IsShown() and not frame:IsMouseOver() then frame:Hide() end
+    end)
+end
+
+local function BuildSectionMenu()
+    local frame = Skin.Panel("TrollRegenCompanionSectionMenu", UIParent, 214, 80 + #SECTIONS * MENU_ROW + #PRESETS * MENU_BUTTON)
+    frame:EnableMouse(true)
+    frame:SetFrameStrata("DIALOG")
+    frame:SetClampedToScreen(true)
+    local heading = Font(frame, FONT_WORD, 12, BEIGE)
+    heading:SetText(L2("Show in the window", "Mostrar na janela"))
+    heading:SetPoint("TOPLEFT", 12, -10)
+
+    -- a check box per part, then (a little lower) the presets, then the way to Options
+    local y = -26
+    frame.checks = {}
+    for i, part in ipairs(SECTIONS) do
+        local box = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+        box.key = part.key
+        box:SetScript("OnClick", OnPartChecked)
+        box:SetSize(MENU_ROW, MENU_ROW)
+        box:SetPoint("TOPLEFT", 10, y)
+        local caption = Font(frame, FONT_WORD, 10, TEXT_C)
+        caption:SetText(TRM.Translate(part.label))
+        caption:SetPoint("LEFT", box, "RIGHT", 2, 0)
+        frame.checks[i] = box
+        y = y - MENU_ROW
+    end
+    y = y - 8
+    for _, preset in ipairs(PRESETS) do
+        local pick = Skin.Button(frame, preset.name, 190, 20, function()
+            TRM:ApplyPreset(PresetMap(preset))
+            SyncMenuChecks(frame)
+        end)
+        pick:SetPoint("TOPLEFT", 12, y)
+        y = y - MENU_BUTTON
+    end
+    local more = Skin.Button(frame, "More options...", 190, 20, function()
+        frame:Hide()
+        if TRM.OpenOptions then TRM:OpenOptions() end
+    end, L2("Fold in combat, scale, opacity and the rest", "Recolher em combate, escala, opacidade e o resto"))
+    more:SetPoint("TOPLEFT", 12, y - 4)
+
+    frame:SetScript("OnLeave", OnMenuLeave)
+    tinsert(UISpecialFrames, "TrollRegenCompanionSectionMenu")     -- Escape closes it
+    return frame
+end
+
+-- Opens with its top-left corner just up-left of the mouse pointer.
+function TRM:ShowSectionMenu()
+    menu = menu or BuildSectionMenu()
+    SyncMenuChecks(menu)
+    local scale = UIParent:GetEffectiveScale()
+    local cx, cy = GetCursorPosition()
     menu:ClearAllPoints()
-    menu:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / s - 10, y / s + 10)
+    menu:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", cx / scale - 10, cy / scale + 10)
     menu:Show()
 end
 

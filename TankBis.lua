@@ -349,8 +349,7 @@ local function Build(id)
         it[k] = st[k] or 0
     end
     if TRM.SlimItem then it = TRM.SlimItem(it) end      -- (2.5.7) zero stats not stored (Gear.lua)
-    local kn = TRM.KnownItems and TRM.KnownItems[id]
-    it.source = TRM.SourceFor(id, it.bind) or (kn and kn.source) or nil
+    it.source = TRM.SourceFor(id, it.bind)
     it.pools = pools
     it.score = TRM:ItemScore(it)
     built[id] = it

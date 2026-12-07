@@ -1,36 +1,39 @@
 -- Troll Regen Companion - Copyright (c) 2026 Azr. All rights reserved. Inspired by KallTorak. See LICENSE.txt.
-local _, TRM = ...
+local TRM = select(2, ...)
 
--- Options -> AddOns -> Troll Warrior Companion. Pages: General, Appearance, Gear
--- list, Weapons and armor, Stat weights, Tank weights, Display, Quality of
--- life. (1.9.5: the Auction house page is gone, it is Spirit Watch's.) Each
--- page reads its values when shown, so the slash commands and the windows
--- stay in step with it.
+-- The add-on's pages in the game's options (Options -> AddOns -> Troll Warrior
+-- Companion): General, Appearance, Gear list, Weapons and armor, Stat weights,
+-- Tank weights, Display, Quality of life, plus the trinket menu and the
+-- minimap button bag. The Auction house page left in 1.9.5 (Spirit Watch owns
+-- it now). A page loads its values every time it opens, so a slash command or
+-- a Companion window that changed a setting never leaves it showing old ones.
 --
--- (2.5.0) Layout (docs/LAYOUT.md, Options pages). The controls stay Blizzard's
--- own (check boxes, panel buttons, input boxes): the Settings panel is the
--- game's world. Only the rhythm is shared with the Companion:
---   - a builder adds items (header, note, check, number, buttons, grid...) to
---     the page; Relayout places them from the top each time the page is shown
---     or resized, so the description's real height (it wraps in Portuguese) and
---     the canvas width decide where things go, never a guessed y;
---   - the content starts 12 under the measured description: -(50 + desc + 12);
---   - header: 16 above (none for the first item), the title, 8 below;
---     check rows 26, number rows 28, button rows 30, a note its own height
---     (16 or more: it wraps instead of running into the next row);
---   - a number's label is max(190, its text + 12) wide (PT labels are longer);
---   - check grids: 3 columns x 210 only when the canvas is >= 660 wide and the
---     labels fit, else 2 x 300, else 1; the theme cards the same (3 x 210 / 2);
---   - a page taller than the canvas scrolls with the mouse wheel (a thin
---     marker on the right shows where you are).
--- Text uses the Companion's type roles (Skin.RoleText): section titles,
--- descriptions (meta) and notes (hint), recoloured on each show so a theme
--- picked on the Appearance page reads right at once.
+-- Layout, since 2.5.0 (docs/LAYOUT.md, the Options pages section):
+--   * the widgets stay the game's own (check boxes, panel buttons, input
+--     boxes), as the options panel is Blizzard's ground; only the spacing
+--     follows the Companion;
+--   * builders only queue items on a page (header, note, check, number,
+--     buttons, grids, custom pieces). Relayout walks that queue from the top on
+--     every show or resize, so placement comes from what is really there (the
+--     measured description, which wraps in Portuguese, and the canvas width),
+--     never from a fixed y;
+--   * content begins 12 below the description: y = -(50 + its height + 12);
+--   * a header has 16 of air above it (not on the first item) and 8 below;
+--     rows are 26 for a check, 28 for a number, 30 for buttons, and a note is
+--     as tall as its wrapped text, 16 at least;
+--   * a number's label column is max(190, text width + 12), for longer PT text;
+--   * check grids use 3 columns of 210 on a canvas 660+ wide when the labels
+--     fit, else 2 of 300, else 1; the theme cards go 3 x 210 or 2 the same way;
+--   * a page taller than its canvas scrolls on the mouse wheel, with a slim
+--     marker on the right edge showing the position.
+-- Titles, descriptions and notes use the Companion's type roles (section, meta,
+-- hint through Skin.RoleText) and are recoloured on every show, so a theme
+-- chosen on the Appearance page applies here straight away.
 
-local Options = {}
-TRM.Options = Options
 local pages = {}
-Options.pages = pages          -- (2.5.7) TRM:MemReport counts their frames
+-- (2.5.7) pages is public so TRM:MemReport can count the frames
+local Options = { pages = pages }
+TRM.Options = Options
 local ORDER = { "general", "appearance", "gearlist", "weapons", "weights", "specweights", "display", "qol", "trinkets", "mmbuttons" }
 local category
 
@@ -39,17 +42,28 @@ local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en e
 local function Changed()
     TRM.gearIndex = nil
     if TRM.TankBis then TRM.TankBis:Reset() end     -- (2.1.0) mail / leather caps, level estimate
-    if TRM.RefreshBook then TRM:RefreshBook() end
+    if TRM.RefreshBook then TRM:RefreshBook() end   -- the Companion's lists follow at once
 end
 
-local function Fmt(v)
-    v = tonumber(v) or 0
-    if v == math.floor(v) then return tostring(v) end
+-- Every control of a page reads its value again (shown, clicked, reset).
+local function ReloadPage(p)
+    for _, control in ipairs(p.controls) do
+        if control.Load then control:Load() end
+    end
+end
+
+-- What a number box shows: 3 stays "3", anything else gets two decimals.
+local function ShowNumber(v)
+    if type(v) ~= "number" then return "0" end
+    if v == math.floor(v) and math.abs(v) < 1e15 then return string.format("%d", v) end
     return string.format("%.2f", v)
 end
 
-local function ReloadPage(p)
-    for _, c in ipairs(p.controls) do c:Load() end
+-- What the player typed, as a number. A decimal comma reads like a dot, so
+-- "0,5" (how Portuguese writes it) is 0.5. Anything else unreadable: nil.
+local function ReadNumber(text)
+    if type(text) ~= "string" then return nil end
+    return tonumber((text:gsub(",", ".")))
 end
 
 -- measures (docs/LAYOUT.md, Options pages)
@@ -104,13 +118,16 @@ end
 
 local Relayout
 
+local ROOT_NAME = "Troll Warrior Companion"
+local LOGO = "Interface\\AddOns\\TrollRegenCompanion\\Art\\Logo"
+
 local function NewPage(key, name, desc, isChild)
     local p = CreateFrame("Frame")
+    -- what the builders below fill in: queued layout items, controls that
+    -- reload their value, and role texts that follow the theme
+    p.items, p.controls, p.roleTexts = {}, {}, {}
     p.name = name
-    p.parent = isChild and "Troll Warrior Companion" or nil
-    p.controls = {}
-    p.items = {}
-    p.roleTexts = {}
+    if isChild then p.parent = ROOT_NAME end     -- the legacy panel nests by this name
     -- everything sits on a scroll child, so a long page scrolls inside the canvas
     p.scroll = CreateFrame("ScrollFrame", nil, p)
     p.scroll:SetPoint("TOPLEFT", 0, 0)
@@ -147,18 +164,22 @@ local function NewPage(key, name, desc, isChild)
         self.thumb:Show()
     end
 
+    -- the page head: the logo, and beside it the page name (a sub-page shows
+    -- its place under the add-on, like a breadcrumb)
     local body = p.body
     local logo = body:CreateTexture(nil, "ARTWORK")
-    logo:SetSize(30, 30)
+    logo:SetTexture(LOGO)
     logo:SetPoint("TOPLEFT", 14, -12)
-    logo:SetTexture("Interface\\AddOns\\TrollRegenCompanion\\Art\\Logo")
+    logo:SetSize(30, 30)
+    local heading = name
+    if isChild then heading = ROOT_NAME .. "  |cffa99b82>|r  " .. name end
     local title = body:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    title:SetText(heading)
     title:SetPoint("LEFT", logo, "RIGHT", 8, 0)
-    title:SetText(isChild and ("Troll Warrior Companion  |cffa99b82>|r  " .. name) or name)
     -- the description: measured on each layout (it wraps in Portuguese)
     p.sub = RoleFS(body, "meta", "GameFontHighlightSmall", "LEFT")
     p.sub:SetPoint("TOPLEFT", logo, "BOTTOMLEFT", 2, -8)
-    p.sub:SetText(desc .. "  " .. L2("Hover a setting to see what it does.", "Passe o mouse em uma opção para ver o que ela faz."))
+    p.sub:SetText(desc .. "  " .. L2("Point at a setting for details.", "Aponte para uma opção para ver detalhes."))
     p.roleTexts[#p.roleTexts + 1] = p.sub
     p:SetScript("OnShow", function(self)
         Relayout(self)
@@ -185,14 +206,31 @@ local function Note(p, text)
     return fs
 end
 
-local function Tip(frame, tip)
-    if not tip then return end
-    frame:HookScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(tip, 1, 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    frame:HookScript("OnLeave", GameTooltip_Hide)
+-- Hover help. The text is kept on the control (optTip) and two shared
+-- handlers are hooked on, once per control, so whatever enter / leave
+-- scripts the control already has keep running. No text: no help.
+local function ShowOptTip(self)
+    local tt = GameTooltip
+    tt:SetOwner(self, "ANCHOR_RIGHT")
+    tt:SetText(self.optTip, 1, 1, 1, 1, true)
+    tt:Show()
+end
+local function HideOptTip() GameTooltip:Hide() end
+
+local function Tip(control, text)
+    if not text or text == "" then return end
+    if not control.optTip then
+        control:HookScript("OnEnter", ShowOptTip)
+        control:HookScript("OnLeave", HideOptTip)
+    end
+    control.optTip = text
+end
+
+-- After any edit on a page: the Companion's derived data is rebuilt and every
+-- control on the page reads its value again (so dependent boxes grey at once).
+local function Edited(p)
+    Changed()
+    ReloadPage(p)
 end
 
 -- A check box and its label (not placed: an item or a grid places it).
@@ -200,21 +238,27 @@ end
 local function MakeCheck(p, label, tip, get, set, enabled)
     local cb = CreateFrame("CheckButton", nil, p.body, "UICheckButtonTemplate")
     cb:SetSize(24, 24)
-    local fs = cb:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    fs:SetPoint("LEFT", cb, "RIGHT", 4, 0)
-    fs:SetText(label)
-    cb.labelText = fs
     cb:SetScript("OnClick", function(self)
-        set(self:GetChecked() and true or false)
-        Changed()
-        ReloadPage(p)
+        set(not not self:GetChecked())
+        Edited(p)
     end)
     Tip(cb, tip)
+    cb.labelText = cb:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    cb.labelText:SetText(label)
+    cb.labelText:SetPoint("LEFT", cb, "RIGHT", 4, 0)
     function cb:Load()
         self:SetChecked(get() and true or false)
-        local on = not enabled or enabled()
-        self:SetEnabled(on)
-        self.labelText:SetTextColor(on and 1 or 0.5, on and 1 or 0.5, on and 1 or 0.5)
+        local usable = true
+        if enabled then usable = enabled() and true or false end
+        if self.SetEnabled then
+            self:SetEnabled(usable)
+        elseif usable then
+            self:Enable()
+        else
+            self:Disable()
+        end
+        local shade = usable and 1 or 0.5
+        self.labelText:SetTextColor(shade, shade, shade)
     end
     -- the width it needs: box 24 + 4 + its label
     function cb:NeedW() return 28 + math.ceil(self.labelText:GetStringWidth() or 0) end
@@ -240,26 +284,33 @@ local function MakeNumber(p, label, tip, get, set, opts)
     box:SetAutoFocus(false)
     box.label = fs
     box.minLabelW = opts.labelW or 190
-    local function save(self)
-        local v = tonumber(self:GetText())
-        if v and v ~= tonumber(get()) then
-            set(v)
+    Tip(box, tip)
+    -- the box always ends up showing what is stored (clamped, or the old value
+    -- when the text was not a number)
+    local function ShowStored(self) self:SetText(ShowNumber(get())) end
+    local function Commit(self)
+        local text = self:GetText()
+        local stored = get()
+        -- untouched text: nothing to save (a stored 0.333 is not cut to 0.33)
+        if type(stored) == "number" and text == ShowNumber(stored) then return end
+        local typed = ReadNumber(text)
+        if typed and (type(stored) ~= "number" or typed ~= stored) then
+            set(typed)
             Changed()
         end
-        self:SetText(Fmt(get()))
+        ShowStored(self)
     end
     box:SetScript("OnEnterPressed", function(self)
-        save(self)
+        Commit(self)
         self:ClearFocus()
     end)
-    box:SetScript("OnEditFocusLost", save)
     box:SetScript("OnEscapePressed", function(self)
-        self:SetText(Fmt(get()))
+        ShowStored(self)
         self:ClearFocus()
     end)
-    Tip(box, tip)
+    box:HookScript("OnEditFocusLost", Commit)       -- clicking away, Tab, the page closing
     function box:Load()
-        if not self:HasFocus() then self:SetText(Fmt(get())) end
+        if not self:HasFocus() then ShowStored(self) end   -- never under the player's typing
         if opts.enabled then
             local on = opts.enabled() and true or false
             if self.SetEnabled then
@@ -291,18 +342,21 @@ local function Number(p, label, tip, get, set, opts)
     return box
 end
 
--- A Blizzard panel button (not placed). Its width follows its text.
+-- One click handler for every panel button: the button's own action, then
+-- the page catches up.
+local function PanelButtonClick(self)
+    self.optAction()
+    Edited(self.optPage)
+end
+
+-- A Blizzard panel button (not placed). Its width follows its text, w at least.
 local function MakeButton(p, label, w, onClick, tip)
     local b = CreateFrame("Button", nil, p.body, "UIPanelButtonTemplate")
-    b:SetSize(w, 22)
-    b:SetText(label)
-    b.minW = w
-    b:SetScript("OnClick", function()
-        onClick()
-        Changed()
-        ReloadPage(p)
-    end)
+    b.optPage, b.optAction, b.minW = p, onClick, w
+    b:SetScript("OnClick", PanelButtonClick)
     Tip(b, tip)
+    b:SetText(label)
+    b:SetSize(w, 22)
     return b
 end
 
@@ -426,20 +480,46 @@ function Relayout(p)
     p:UpdateThumb()
 end
 
+-- v held inside lo..hi (an out-of-range number lands on the nearer end).
 local function Clamp(v, lo, hi)
-    return math.max(lo, math.min(hi, v))
+    local kept = hi
+    if v < hi then kept = v end
+    if kept > lo then return kept end
+    return lo
 end
 
-local function Gear()
-    return TRM:GearSettings()
+-- The per-character gear rules table (allowed types, level caps, filters).
+local Gear = function() return TRM:GearSettings() end
+
+-- Controls bound straight to one key of TRM.db. after(v), when given, runs
+-- once the new value is stored (to redraw whatever shows it).
+local function DbCheck(p, label, tip, key, after)
+    return Check(p, label, tip,
+        function() return TRM.db[key] end,
+        function(v)
+            TRM.db[key] = v
+            if after then after(v) end
+        end)
 end
+
+-- A number read as `default` while the key is unset, saved clamped to lo..hi.
+local function DbNumber(p, label, tip, key, default, lo, hi, after)
+    return Number(p, label, tip,
+        function() return TRM.db[key] or default end,
+        function(v)
+            TRM.db[key] = Clamp(v, lo, hi)
+            if after then after(v) end
+        end)
+end
+
+local function Relaid() TRM:ApplyLayout() end
 
 -------------------------------------------------------------------------------
 -- Pages
 -------------------------------------------------------------------------------
 local function BuildGeneral()
-    local p = NewPage("general", "Troll Warrior Companion", L2("Your companion for Spirit-stacking Troll warriors on WoW Forever.", "Seu companheiro para guerreiros Troll que acumulam Espírito no WoW Forever."))
-    Button(p, L2("Open the Troll Warrior Companion window", "Abrir a janela do Troll Warrior Companion"), 240, function()
+    local p = NewPage("general", "Troll Warrior Companion", L2("Helps Troll warriors who stack Spirit on WoW Forever.", "Ajuda guerreiros Troll que acumulam Espírito no WoW Forever."))
+    Button(p, L2("Open Troll Warrior Companion", "Abrir o Troll Warrior Companion"), 240, function()
         Options.reopenTab = nil            -- (1.9.5) we are going to the Companion ourselves
         if SettingsPanel and SettingsPanel:IsShown() then pcall(HideUIPanel, SettingsPanel) end
         TRM:OpenBook(nil, true)            -- (2.5.0) on the tab you used last
@@ -455,87 +535,64 @@ local function BuildGeneral()
     })
 
     Header(p, L2("Regen window", "Janela de regeneração"))
-    Check(p, L2("Show the regen window", "Mostrar a janela de regeneração"), L2("The floating window with in-combat and out-of-combat regen. Also: /trm", "A janela flutuante com a regeneração em combate e fora de combate. Também: /trm"),
-        function() return TRM.db.hudShown end,
-        function(v)
-            TRM.db.hudShown = v
-            if TRM.hud then TRM.hud:SetShown(v) end
-        end)
-    Check(p, L2("Lock its position", "Travar a posição"), L2("Stops the window from being dragged.", "Impede que a janela seja arrastada."),
-        function() return TRM.db.locked end,
-        function(v)
-            TRM.db.locked = v
-            TRM:ApplyLayout()
-        end)
-    Number(p, L2("Scale (0.5 - 2)", "Escala (0,5 - 2)"), L2("Size of the regen window.", "Tamanho da janela de regeneração."),
-        function() return TRM.db.scale or 1 end,
-        function(v)
-            TRM.db.scale = Clamp(v, 0.5, 2)
-            TRM:ApplyLayout()
-        end)
-    Number(p, L2("Background opacity (0.2 - 1)", "Opacidade do fundo (0,2 - 1)"), L2("How see-through the window background is.", "O quanto o fundo da janela é transparente."),
-        function() return TRM.db.alpha or 0.85 end,
-        function(v)
-            TRM.db.alpha = Clamp(v, 0.2, 1)
-            TRM:ApplyLayout()
-        end)
+    DbCheck(p, L2("Regen window on screen", "Janela de regeneração na tela"), L2("Shows the small movable window with your regen in and out of combat. Slash command: /trm", "Mostra a janelinha móvel com a sua regeneração em combate e fora dele. Comando: /trm"),
+        "hudShown", function(v) if TRM.hud then TRM.hud:SetShown(v) end end)
+    DbCheck(p, L2("Keep it where it is (no dragging)", "Manter no lugar (sem arrastar)"), L2("On: the window can't be moved with the mouse.", "Ligado: a janela não pode ser movida com o mouse."),
+        "locked", Relaid)
+    DbNumber(p, L2("Window size (0.5 to 2)", "Tamanho da janela (0,5 a 2)"), L2("1 is normal size; 2 is twice as big.", "1 é o tamanho normal; 2 é o dobro."),
+        "scale", 1, 0.5, 2, Relaid)
+    DbNumber(p, L2("Background strength (0.2 to 1)", "Intensidade do fundo (0,2 a 1)"), L2("Lower numbers make the background more transparent.", "Números menores deixam o fundo mais transparente."),
+        "alpha", 0.85, 0.2, 1, Relaid)
 
-    Header(p, L2("Fold away in combat", "Recolher em combate"))
-    Note(p, L2("These parts of the regen window fold up (like an accordion) while you fight, and come back when combat ends.", "Estas partes da janela de regeneração se recolhem (como um acordeão) enquanto você luta e voltam quando o combate acaba."))
+    Header(p, L2("Hide during combat", "Esconder durante o combate"))
+    Note(p, L2("Ticked parts of the regen window collapse while you are fighting and reopen once combat is over.", "As partes marcadas da janela de regeneração se fecham enquanto você luta e reabrem quando o combate termina."))
     local foldDefs = {}
     for _, d in ipairs(TRM.HUD_SECTIONS or {}) do foldDefs[#foldDefs + 1] = d end
     foldDefs[#foldDefs + 1] = { key = "solo", label = L2("Ready-to-solo line", "Linha de solo pronto"), raw = true }   -- (1.9.5)
     Grid(p, foldDefs, 3, function(s)
-        return MakeCheck(p, s.raw and s.label or TRM.Translate(s.label), L2("Hidden while you're in combat; back when combat ends.", "Escondido enquanto você está em combate; volta quando o combate acaba."),
+        return MakeCheck(p, s.raw and s.label or TRM.Translate(s.label), L2("Collapsed during combat, shown again afterwards.", "Fechado durante o combate, volta a aparecer depois."),
             function() return TRM:CombatCollapse(s.key) end,
             function(v) TRM:SetCombatCollapse(s.key, v) end)
     end)
 
-    Header(p, L2("Buffs, pulls and the regen formula", "Buffs, lutas e a fórmula de regeneração"))
-    Check(p, L2("Show optional buff categories", "Mostrar categorias opcionais de buffs"), L2("Extra buff slots in the Buffs tab and the buff icons. Also: /trm optional", "Espaços extras de buffs na aba Buffs e nos ícones de buffs. Também: /trm optional"),
-        function() return TRM.db.showOptional end,
-        function(v)
-            TRM.db.showOptional = v
-            TRM:MarkBuffsDirty()
-        end)
-    Number(p, L2("Shortest pull saved (seconds)", "Luta mais curta salva (segundos)"), L2("Fights shorter than this aren't saved in the pull log.", "Lutas mais curtas que isso não são salvas no histórico de lutas."),
-        function() return TRM.db.minPullSeconds or 3 end,
-        function(v) TRM.db.minPullSeconds = Clamp(v, 0, 120) end)
-    Number(p, L2("Troll regen bonus", "Bônus de regeneração Troll"), L2("Regeneration racial multiplier on Spirit regen (guide value 1.2). Changes all regen numbers.", "Multiplicador racial Regeneration sobre a regeneração de Espírito (valor do guia: 1,2). Muda todos os números de regen."),   -- (1.9.4)
-        function() return TRM.db.trollBonus end,
-        function(v) TRM.db.trollBonus = Clamp(v, 0, 5) end)
-    Number(p, L2("In-combat fraction", "Fração em combate"), L2("Share of Spirit regen that keeps going in combat (guide value 0.2). Changes all regen numbers.", "Parte da regeneração de Espírito que continua em combate (valor do guia: 0,2). Muda todos os números de regen."),   -- (1.9.4)
-        function() return TRM.db.combatFraction end,
-        function(v) TRM.db.combatFraction = Clamp(v, 0, 1) end)
+    Header(p, L2("Buffs, fight log and regen math", "Buffs, registro de lutas e cálculo de regeneração"))
+    DbCheck(p, L2("Include optional buff types", "Incluir tipos opcionais de buff"), L2("Adds the less common buff types to the Buffs tab and to the icon row. Slash command: /trm optional", "Soma os tipos de buff menos comuns à aba Buffs e à fileira de ícones. Comando: /trm optional"),
+        "showOptional", function() TRM:MarkBuffsDirty() end)
+    DbNumber(p, L2("Minimum fight length to log (seconds)", "Duração mínima da luta para registrar (segundos)"), L2("Shorter fights are left out of the pull history.", "Lutas mais curtas ficam fora do histórico de lutas."),
+        "minPullSeconds", 3, 0, 120)
+    DbNumber(p, L2("Troll Regeneration multiplier", "Multiplicador da Regeneração Troll"), L2("How much the Troll racial Regeneration raises Spirit regen (guide value 1.2). Every regen number follows it.", "Quanto a Regeneração racial Troll aumenta a regeneração de Espírito (valor do guia: 1,2). Todos os números de regeneração seguem este valor."),   -- (1.9.4)
+        "trollBonus", nil, 0, 5)
+    DbNumber(p, L2("Share kept in combat", "Parte mantida em combate"), L2("Part of Spirit regen that still works while fighting (guide value 0.2). Every regen number follows it.", "Parte da regeneração de Espírito que continua durante a luta (valor do guia: 0,2). Todos os números de regeneração seguem este valor."),   -- (1.9.4)
+        "combatFraction", nil, 0, 1)
 end
 
 local function BuildGearList()
-    local p = NewPage("gearlist", L2("Gear list", "Lista de equipamento"), L2("How the Gear finder and BiS Set tabs choose items.", "Como as abas Achar equipamento e Melhor conjunto escolhem os itens."), true)
-    Check(p, L2("Estimate the level of quest rewards", "Estimar o nível das recompensas de missão"),
-        L2("Rewards with no required level are listed about 6 levels under their item level (close to the quest's level), ", "Recompensas sem nível exigido aparecem cerca de 6 níveis abaixo do nível do item (perto do nível da missão), ") ..
-        L2("so a reward like Amberglow Talisman (item level 44) shows at ~38. Off: they list at their item level.", "então uma recompensa como Amberglow Talisman (nível de item 44) aparece em ~38. Desligado: aparecem no nível do item."),
+    local p = NewPage("gearlist", L2("Gear list", "Lista de equipamento"), L2("Rules the Gear finder and BiS Set tabs use to pick items.", "Regras que as abas Achar equipamento e Melhor conjunto usam para escolher itens."), true)
+    Check(p, L2("Guess quest reward levels", "Adivinhar o nível das recompensas de missão"),
+        L2("A reward with no level requirement is placed about 6 levels below its item level, near the quest's own level (for example Amberglow Talisman, item level 44, lists at ~38). Off: it lists at its item level.",
+            "Uma recompensa sem nível exigido fica cerca de 6 níveis abaixo do nível do item, perto do nível da própria missão (por exemplo Amberglow Talisman, nível de item 44, aparece em ~38). Desligado: aparece no nível do item."),
         function() return TRM.db.estimateQuestLevel ~= false end,
         function(v) TRM.db.estimateQuestLevel = v end)
-    Check(p, L2("Spirit suffix hints (Whale / Boar)", "Dicas de sufixos de Espírito (Whale / Boar)"),
-        L2("Shows which random suffixes carry Spirit, and how much for each slot at your level, in the gear tab and the BiS slot tooltips.", "Mostra quais sufixos aleatórios trazem Espírito, e quanto em cada espaço no seu nível, na aba de equipamento e nas dicas dos espaços do Melhor conjunto."),
+    Check(p, L2("Show Spirit suffixes (of the Whale, of the Boar)", "Mostrar sufixos de Espírito (of the Whale, of the Boar)"),
+        L2("In the gear tab and the BiS slot tooltips: which random suffixes add Spirit, and how much per slot at your level.", "Na aba de equipamento e nas dicas dos espaços do Melhor conjunto: quais sufixos aleatórios somam Espírito, e quanto por espaço no seu nível."),
         function() return TRM.db.showSuffixHints ~= false end,
         function(v) TRM.db.showSuffixHints = v end)
-    Check(p, L2("Include HP5 gear", "Incluir equipamento com HP5"), L2("1 HP5 counts like 2 Spirit in the score.", "1 de HP5 conta como 2 de Espírito na pontuação."),
+    Check(p, L2("Count HP5 items", "Contar itens com HP5"), L2("In the score, each HP5 is worth two Spirit.", "Na pontuação, cada HP5 vale dois de Espírito."),
         function() return Gear().hp5 end, function(v) Gear().hp5 = v end)
-    Check(p, L2("Hide items above my level", "Esconder itens acima do meu nível"), L2("The gear list only shows what you can wear now.", "A lista de equipamento mostra só o que você pode usar agora."),
+    Check(p, L2("Only items I can wear now", "Só itens que posso usar agora"), L2("Items with a level above yours are left out of the gear list.", "Itens com nível acima do seu ficam fora da lista de equipamento."),
         function() return Gear().hideAbove end, function(v) Gear().hideAbove = v end)
-    Check(p, L2("Show items I hid", "Mostrar itens que eu escondi"), L2("Items you right-clicked away in the gear list.", "Itens que você escondeu com o botão direito na lista de equipamento."),
+    Check(p, L2("List hidden items too", "Listar também os itens escondidos"), L2("Brings back the items you removed from the gear list with a right-click.", "Traz de volta os itens que você tirou da lista de equipamento com o botão direito."),
         function() return Gear().showHidden end, function(v) Gear().showHidden = v end)
     Space(p, GAP)          -- the button stands apart from the switches above
-    Button(p, L2("Rescan the game's item data", "Reler os dados de itens do jogo"), 220, function()
+    Button(p, L2("Rebuild the item database", "Refazer o banco de itens"), 220, function()
         TRM.Scanner:Start(true)
-        TRM:Print(L2("rebuilding the Spirit gear database in the background (pauses in combat).", "refazendo o banco de equipamento de Espírito em segundo plano (pausa em combate)."))
-    end, L2("Rebuilds the Spirit / HP5 gear database from scratch. Also: /trm rescan", "Refaz do zero o banco de equipamento de Espírito / HP5. Também: /trm rescan"))
+        TRM:Print(L2("item database rebuild started; it runs in the background and waits while you fight.", "o banco de itens está sendo refeito em segundo plano; ele espera enquanto você luta."))
+    end, L2("Reads every Spirit and HP5 item from the game again. Slash command: /trm rescan", "Lê de novo todos os itens de Espírito e HP5 do jogo. Comando: /trm rescan"))
 end
 
 local function BuildWeapons()
     local p = NewPage("weapons", L2("Weapons and armor", "Armas e armaduras"),
-        L2("What the gear lists and Spirit Watch may suggest. Saved per character. Changes nothing in the game.", "O que as listas de equipamento e o Spirit Watch podem sugerir. Salvo por personagem. Não muda nada no jogo."), true)
+        L2("Which item types the gear lists and Spirit Watch can recommend. Kept per character; the game itself is not changed.", "Quais tipos de item as listas de equipamento e o Spirit Watch podem recomendar. Guardado por personagem; o jogo em si não muda."), true)
     Header(p, L2("Weapons", "Armas"))
     Grid(p, TRM.TYPE_DEFS.weapons, 3, function(d)
         return MakeCheck(p, TRM.Translate(d.label), nil,
@@ -544,56 +601,61 @@ local function BuildWeapons()
     end)
     Header(p, L2("Armor", "Armadura"))
     Grid(p, TRM.TYPE_DEFS.armor, 3, function(d)
-        return MakeCheck(p, TRM.Translate(d.label), d.key == "cloth" and L2("Cloaks always count, whatever this says.", "Capas sempre contam, não importa o que diga aqui.") or nil,
+        return MakeCheck(p, TRM.Translate(d.label), d.key == "cloth" and L2("Cloaks are cloth but are always included.", "Capas são de tecido mas sempre entram.") or nil,
             function() return TRM:TypeEnabled(d) end,
             function(v) TRM:SetTypeEnabled(d.key, v) end)
     end)
     Space(p, GAP)          -- the level caps are a second group under the armor types
-    Check(p, L2("Leather only up to level ", "Couro só até o nível ") .. TRM.LEATHER_MAX_LEVEL, L2("Past that, mail and plate win.", "Depois disso, malha e placas ganham."),
+    Check(p, L2("Leather until level ", "Couro até o nível ") .. TRM.LEATHER_MAX_LEVEL, L2("After that level, leather is left out.", "Depois desse nível, couro fica de fora."),
         function() return Gear().capLeather end, function(v) Gear().capLeather = v end)
-    Check(p, L2("Mail only up to level ", "Malha só até o nível ") .. TRM.MAIL_MAX_LEVEL, L2("Warriors are in plate by then.", "Nessa altura os guerreiros já usam placas."),
+    Check(p, L2("Mail until level ", "Malha até o nível ") .. TRM.MAIL_MAX_LEVEL, L2("After that level, mail is left out (plate takes over).", "Depois desse nível, malha fica de fora (as placas assumem)."),
         function() return Gear().capMail end, function(v) Gear().capMail = v end)
     Space(p, GAP)
-    Button(p, L2("Automatic", "Automático"), 120, function()
-        local g = Gear()
-        g.allow = {}
-        g.capLeather, g.capMail = true, true
-    end, L2("Back to the defaults: every warrior weapon, no cloth, leather until 40, mail until 50.", "Volta ao padrão: todas as armas de guerreiro, sem tecido, couro até 40, malha até 50."))
+    Button(p, L2("Defaults", "Padrão"), 120, function()
+        local rules = Gear()
+        rules.capLeather = true      -- leather to 40 and mail to 50 again
+        rules.capMail = true
+        rules.allow = {}             -- no overrides: every type back to its default
+    end, L2("Resets to: all warrior weapons on, cloth off, leather up to 40, mail up to 50.", "Volta para: todas as armas de guerreiro ligadas, tecido desligado, couro até 40, malha até 50."))
 end
 
-local WEIGHT_ROWS = {
-    { "spi", "Spirit" }, { "hp5", "HP5" }, { "sta", "Stamina" }, { "str", "Strength" },
-    { "agi", "Agility" }, { "armor", "Armor" },
-    { "hit", "Hit rating" }, { "crit", "Crit rating" }, { "def", "Defense" },
-    { "hitPct", "% Hit" }, { "critPct", "% Crit" }, { "dps", "Weapon DPS" },
+-- The Regen weights, grouped: regen first, then survival, then the damage
+-- stats. "weight key|label" (labels go through the shared Locale dictionary).
+local STAT_WEIGHT_KEYS = {
+    "spi|Spirit", "hp5|HP5", "sta|Stamina", "armor|Armor", "def|Defense", "str|Strength",
+    "agi|Agility", "hit|Hit rating", "hitPct|% Hit", "crit|Crit rating", "critPct|% Crit", "dps|Weapon DPS",
 }
 
 local function BuildWeights()
     local p = NewPage("weights", L2("Stat weights", "Pesos dos atributos"),
-        L2("Gear score = each stat x its weight (0 to 10). 1 HP5 is worth about 2 Spirit of in-combat regen.", "Pontuação do equipamento = cada atributo x o seu peso (0 a 10). 1 de HP5 vale cerca de 2 de Espírito em regeneração em combate."), true)
-    Note(p, L2("Type a value and press Enter. Also: /trm weight <stat> <value>", "Digite um valor e aperte Enter. Também: /trm weight <stat> <value>"))
+        L2("The gear score adds up every stat times its weight (weights go from 0 to 10). For regen in combat, 1 HP5 is close to 2 Spirit.",
+            "A pontuação do equipamento soma cada atributo vezes o seu peso (pesos de 0 a 10). Para regeneração em combate, 1 de HP5 equivale a cerca de 2 de Espírito."), true)
+    Note(p, L2("Enter a number and press Enter to save. Slash command: /trm weight <stat> <value>",
+        "Digite um número e aperte Enter para salvar. Comando: /trm weight <stat> <value>"))
     Space(p, GAP)
-    local cells = {}
-    for i, row in ipairs(WEIGHT_ROWS) do
-        cells[i] = MakeNumber(p, TRM.Translate(row[2]), nil,
-            function() return TRM:Weights()[row[1]] end,
+    local boxes = {}
+    for _, spec in ipairs(STAT_WEIGHT_KEYS) do
+        local stat, name = spec:match("^([^|]+)|(.+)$")
+        boxes[#boxes + 1] = MakeNumber(p, TRM.Translate(name), nil,
+            function() return TRM:Weights()[stat] end,
             function(v)
-                TRM.db.weights = TRM.db.weights or {}
-                TRM.db.weights[row[1]] = Clamp(v, 0, 10)   -- (1.9.4) 0..10
+                local saved = TRM.db.weights or {}
+                TRM.db.weights = saved
+                saved[stat] = Clamp(v, 0, 10)
                 TRM:InvalidateScores()
             end, { labelW = 120 })
     end
-    NumGrid(p, cells, 2)
+    NumGrid(p, boxes, 2)
     Space(p, GAP)
-    Button(p, L2("Reset values", "Restaurar valores"), 120, function()
-        -- (1.9.4) ask first
+    Button(p, L2("Restore defaults", "Restaurar padrão"), 120, function()
         TRM:Confirm(L2("Reset every stat weight to the built-in values?", "Restaurar todos os pesos para os valores padrão?"), function()
             TRM.db.weights = {}
             TRM:InvalidateScores()
-            Changed()       -- the yes comes after the button's own refresh: lists follow now
-            ReloadPage(p)   -- show the built-in values at once
+            Changed()
+            ReloadPage(p)   -- the built-in values show straight away
         end)
-    end, L2("Back to the built-in weights. Also: /trm weight reset", "Volta aos pesos padrão. Também: /trm weight reset"))
+    end, L2("Puts every weight back to its built-in value. Slash command: /trm weight reset",
+        "Volta todos os pesos para o valor padrão. Comando: /trm weight reset"))
 end
 
 -- Tank (Protection) weights: what the item tooltips' Tank line is based on.
@@ -601,7 +663,8 @@ end
 local function BuildSpecWeights()
     local p = NewPage("specweights", L2("Tank weights", "Pesos de tanque"),
         L2("Item tooltips compare items for tanking (Protection) with these weights. Spirit and HP5 lead: they follow your Regen weights (Stat weights page) unless you set them here.", "As dicas de item comparam itens para tanquear (Proteção) com estes pesos. Espírito e HP5 lideram: seguem os seus pesos de regeneração (página Pesos dos atributos), a não ser que você os defina aqui."), true)
-    Note(p, L2("Type a value and press Enter. 0 = the stat doesn't count. Also: /trm specweight prot str 1.2", "Digite um valor e aperte Enter. 0 = o atributo não conta. Também: /trm specweight prot str 1.2"))
+    Note(p, L2("Enter a number and press Enter to save. 0 = the stat doesn't count. Slash command: /trm specweight prot str 1.2",
+        "Digite um número e aperte Enter para salvar. 0 = o atributo não conta. Comando: /trm specweight prot str 1.2"))
     -- (1.9.9) the gear score itself can use these (Spirit + Tank)
     Check(p, L2("Gear score: Spirit + Tank", "Pontuação do equipamento: Espírito + Tanque"),
         L2("Every list, target and upgrade ranks gear by Spirit and HP5 first, then these tank stats. Off: your Regen weights only (Stat weights page).",
@@ -615,7 +678,7 @@ local function BuildSpecWeights()
         for i, row in ipairs(C.STATS) do
             cells[i] = MakeNumber(p, TRM.Translate(row[2]), nil,
                 function() return C:Weights(key)[row[1]] end,
-                function(v) C:SetWeight(key, row[1], v) end, { labelW = 120 })
+                function(v) C:SetWeight(key, row[1], Clamp(v, 0, 10)) end, { labelW = 120 })   -- 0..10, like Stat weights
         end
         NumGrid(p, cells, 2)
         Space(p, GAP)
@@ -627,11 +690,11 @@ local function BuildSpecWeights()
 end
 
 local function BuildDisplay()
-    local p = NewPage("display", L2("Display", "Exibição"), L2("Where Troll Warrior Companion shows its numbers.", "Onde o Troll Warrior Companion mostra os seus números."), true)
+    local p = NewPage("display", L2("Display", "Exibição"), L2("Choose where Troll Warrior Companion puts its information.", "Escolha onde o Troll Warrior Companion mostra as suas informações."), true)
     -- (2.5.0) the same switches as before, in four groups
     Header(p, L2("Item tooltips", "Dicas de item"))
-    Check(p, L2("Item tooltips: regen value and upgrade", "Dicas de item: valor de regeneração e melhoria"),
-        L2("Spirit and HP5 as in-combat hp/s, and the gear score gained over what you wear in that slot.", "Espírito e HP5 como hp/s em combate, e a pontuação ganha sobre o que você usa naquele espaço."),
+    Check(p, L2("Item tooltips: regen and upgrade score", "Dicas de item: regeneração e pontuação de melhoria"),
+        L2("Shows an item's Spirit and HP5 as hp/s in combat, and how much score it adds over what you wear in that slot.", "Mostra o Espírito e o HP5 do item como hp/s em combate, e quanta pontuação ele soma sobre o que você usa naquele espaço."),
         function() return TRM.db.tipUpgrade ~= false end,
         function(v) TRM.db.tipUpgrade = v end)
     Check(p, L2("Item tooltips: Tank / Regen vs what you wear", "Dicas de item: Tanque / Regeneração contra o que você usa"),
@@ -667,7 +730,7 @@ local function BuildDisplay()
             TRM.db.calcWindow = v
             if TRM.hud and TRM.hud.calcBtn then TRM.hud.calcBtn:SetShown(v) end
         end)
-    Check(p, L2("Minimap icon", "Ícone no minimapa"), L2("Left-click: regen window. Right-click: the Companion. Also: /trm minimap", "Clique esquerdo: janela de regeneração. Clique direito: o Companion. Também: /trm minimap"),
+    Check(p, L2("Minimap icon", "Ícone no minimapa"), L2("Left-click opens the regen window, right-click the Companion. Slash command: /trm minimap", "Clique esquerdo abre a janela de regeneração, clique direito o Companion. Comando: /trm minimap"),
         function() return not TRM.db.minimapHidden end,
         function(v) TRM:SetMinimapShown(v) end)
 
@@ -679,7 +742,7 @@ local function BuildDisplay()
         function() return TRM.db.wishSound ~= false end,
         function(v) TRM.db.wishSound = v end,
         function() return TRM.db.wishAlert ~= false end)       -- (2.5.0) no sound without the alert
-    Check(p, L2("Chat alert for new upgrades in your bags", "Aviso no chat de melhorias novas nas suas bolsas"), L2("One line in chat when you loot or buy a Spirit / HP5 upgrade.", "Uma linha no chat quando você pega ou compra uma melhoria de Espírito / HP5."),
+    Check(p, L2("Chat message when an upgrade reaches your bags", "Mensagem no chat quando uma melhoria chega às suas bolsas"), L2("When you loot or buy a Spirit or HP5 item that beats your gear, one chat line names it.", "Quando você pega ou compra um item de Espírito ou HP5 melhor que o seu equipamento, uma linha no chat mostra qual é."),
         function() return TRM.db.chatAlert ~= false end,
         function(v) TRM.db.chatAlert = v end)
 
@@ -988,8 +1051,9 @@ end
 -- Registration
 -------------------------------------------------------------------------------
 function TRM:InitOptions()
-    if Options.ready then return end
+    local again = Options.ready
     Options.ready = true
+    if again then return end
     local memStart = collectgarbage("count")      -- (2.5.7) TRM:MemReport: what building the pages took
     BuildGeneral()
     BuildAppearance()
@@ -1001,34 +1065,41 @@ function TRM:InitOptions()
     BuildQoL()
     BuildTrinketMenu()
     BuildMinimapButtons()
-    -- a first layout at the fallback width; each page lays out again when shown
+    -- lay every page out once now (fallback width), so none is empty before
+    -- the canvas gives it a real size; each show lays it out again
+    local built = {}
     for _, key in ipairs(ORDER) do
-        if pages[key] then Relayout(pages[key]) end
+        local page = pages[key]
+        if page then
+            Relayout(page)
+            built[#built + 1] = key
+        end
     end
     TRM.memBuild = TRM.memBuild or {}
     TRM.memBuild.options = math.max(0, collectgarbage("count") - memStart)
     Options.sub = {}
-    if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
-        category = Settings.RegisterCanvasLayoutCategory(pages.general, "Troll Warrior Companion")
-        if Settings.RegisterCanvasLayoutSubcategory then
-            for _, key in ipairs(ORDER) do
-                if key ~= "general" and pages[key] then
-                    Options.sub[key] = Settings.RegisterCanvasLayoutSubcategory(category, pages[key], pages[key].name)
-                end
+
+    local S = Settings
+    local modern = S and S.RegisterCanvasLayoutCategory and S.RegisterAddOnCategory
+    if modern then
+        category = S.RegisterCanvasLayoutCategory(pages.general, "Troll Warrior Companion")
+        for _, key in ipairs(built) do
+            if key ~= "general" and S.RegisterCanvasLayoutSubcategory then
+                Options.sub[key] = S.RegisterCanvasLayoutSubcategory(category, pages[key], pages[key].name)
             end
         end
-        Settings.RegisterAddOnCategory(category)
+        S.RegisterAddOnCategory(category)
     elseif InterfaceOptions_AddCategory then
-        for _, key in ipairs(ORDER) do
-            if pages[key] then InterfaceOptions_AddCategory(pages[key]) end
-        end
+        -- the legacy panel nests a page under the one named by its .parent
+        for _, key in ipairs(built) do InterfaceOptions_AddCategory(pages[key]) end
     end
 end
 
-local function CategoryID(c)
-    if not c then return nil end
-    if c.GetID then return c:GetID() end
-    return c.ID
+-- The number the Settings panel wants for a category object.
+local function NumericID(cat)
+    if not cat then return nil end
+    if cat.GetID then return cat:GetID() end
+    return cat.ID
 end
 
 -- Opens the options, on one page when `key` is given ("weapons", "weights"...).
@@ -1037,14 +1108,15 @@ function TRM:OpenOptions(key, fromTab)
     if not Options.ready then self:InitOptions() end
     Options.reopenTab = fromTab
     if Settings and Settings.OpenToCategory and category then
-        local id = CategoryID(key and Options.sub[key]) or CategoryID(category)
-        if not pcall(Settings.OpenToCategory, id) then
-            pcall(Settings.OpenToCategory, CategoryID(category))
+        local target = (key and Options.sub and Options.sub[key]) or category
+        local done = pcall(Settings.OpenToCategory, NumericID(target))
+        if not done and target ~= category then
+            pcall(Settings.OpenToCategory, NumericID(category))
         end
     elseif InterfaceOptionsFrame_OpenToCategory then
-        local page = pages[key or "general"] or pages.general
-        InterfaceOptionsFrame_OpenToCategory(page)
-        InterfaceOptionsFrame_OpenToCategory(page)
+        local frame = (key and pages[key]) or pages.general
+        -- the legacy panel only opens on the first call; the second selects the page
+        for _ = 1, 2 do pcall(InterfaceOptionsFrame_OpenToCategory, frame) end
     end
     -- (1.9.5) hook the panel's OnHide once; it only acts when our flag says we opened it from the Companion
     -- the panel didn't open after all: forget the tab, so a later close doesn't reopen us

@@ -1,267 +1,356 @@
 -- Troll Regen Companion - Copyright (c) 2026 Azr. All rights reserved. Inspired by KallTorak. See LICENSE.txt.
 local _, TRM = ...
 
--- Item tooltips and bag alerts (Options -> Troll Warrior Companion -> Display):
---  - regen line: the item's Spirit / HP5 as in-combat hp/s, and its score over
---    what you wear in that slot
---  - the lowest price from the last auction scan
---  - a chat line when a Spirit / HP5 upgrade lands in your bags
+-- Item tooltips and the bag alert.
+--   - TRM.ItemUpgradeFor(link): how much an item beats what you wear (shared by
+--     the tabs, Craft, quest sources and Spirit Watch).
+--   - The tooltip post-call: pre-BiS rank, item level, vendor price, then the
+--     add-on's own block (regen / upgrade, Tank / Regen, worth it, quest,
+--     reputation, Spirit Watch deal) under one header added on first use.
+--   - The bag alert: one chat line per new upgrade that reaches your bags.
 
-local cache = {}            -- link -> { item, pools } or false (not regen gear)
-TRM.tooltipCache = cache
--- (2.5.7) bounded: every link hovered (each random suffix is its own link) kept
--- a full gear entry (~2 KB) for the whole session. Emptied past TIP_CACHE_MAX.
-local TIP_CACHE_MAX, cacheCount = 400, 0
-TRM.memCaches = TRM.memCaches or {}     -- (2.5.7) name -> { get, clear }: TRM:MemReport and Optimize now
-TRM.memCaches["Tooltip items"] = { function() return cache end, function() wipe(cache) cacheCount = 0 end }
+local floor = math.floor
 
-local function Equipped()
-    if not TRM.equippedCache then
-        TRM.equippedCache = TRM:EquippedSpirit()
-    end
-    return TRM.equippedCache
+local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
+
+local function Num(v)
+    if TRM.IsNumber then return TRM.IsNumber(v) end
+    return type(v) == "number"
 end
 
--- Gear entry for an item link, or false when it isn't warrior Spirit / HP5 gear.
-local function ItemFor(link)
-    local c = cache[link]
-    if c ~= nil then return c end
-    if cacheCount >= TIP_CACHE_MAX then
-        wipe(cache)
-        cacheCount = 0
+-- a part is on unless its setting is exactly false
+local function PartOn(key)
+    return TRM.db[key] ~= false
+end
+
+local function PlayerLevel()
+    local lv = UnitLevel("player")
+    return Num(lv) and lv or 60
+end
+
+-------------------------------------------------------------------------------
+-- Gear entries: link -> { item, pools }, or false for "not regen gear".
+-- "Not ready" answers are never stored, so the item is asked again later.
+-- The whole table is dropped every EVAL_LIMIT evaluations (cheap bound).
+-------------------------------------------------------------------------------
+local EVAL_LIMIT = 400
+local evaluations = 0
+
+local function Store()
+    local t = TRM.tooltipCache
+    if type(t) ~= "table" then
+        t = {}
+        TRM.tooltipCache = t
     end
-    cacheCount = cacheCount + 1
+    return t
+end
+Store()
+
+-- -> entry | nil, "notready" | nil, "no"
+local function EntryFor(link)
+    local store = Store()
+    local known = store[link]
+    if known then return known end
+    if known == false then return nil, "no" end
+    if evaluations >= EVAL_LIMIT then
+        wipe(store)
+        evaluations = 0
+    end
+    evaluations = evaluations + 1
     local record, why = TRM.Scanner.EvaluateLink(link)
     if not record then
-        if why ~= "notready" then cache[link] = false end
-        return false
+        if why == "notready" then return nil, "notready" end
+        store[link] = false
+        return nil, "no"
     end
     local item, pools = TRM:MakeItem(nil, record, link)
     if not item then
-        if pools ~= "notready" then cache[link] = false end
-        return false
+        if pools == "notready" then return nil, "notready" end
+        store[link] = false
+        return nil, "no"
     end
-    c = { item = item, pools = pools }
-    cache[link] = c
-    return c
+    local entry = { item = item, pools = pools or {} }
+    store[link] = entry
+    return entry
 end
 
--- Biggest gain over what you wear among the item's slots.
-local function BestGain(c)
-    local eq = Equipped()
-    local best, bestPool
-    for _, pool in ipairs(c.pools) do
-        local gain = c.item.score - TRM.AH.Baseline(pool, eq)
-        if not best or gain > best then best, bestPool = gain, pool end
-    end
-    return best or 0, bestPool
-end
-TRM.ItemUpgradeFor = function(link)
-    local c = ItemFor(link)
-    if not c then return nil end
-    return BestGain(c), c.item, c.pools        -- (1.9.0) its slot pools too
-end
-
-local POOL_LABEL = {}
-for _, row in ipairs(TRM.AH.ROWS) do POOL_LABEL[row.pool] = row.label end
-local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
--- slot names in Portuguese, written to sit inside a sentence ("seu/sua ...")
-local POOL_PT = {
-    Head = "cabeça", Neck = "pescoço", Shoulder = "ombros", Back = "costas", Chest = "peito", Wrist = "pulsos",
-    Hands = "mãos", Waist = "cintura", Legs = "pernas", Feet = "pés", Finger = "anéis", Trinket = "berloques",
-    OneHand = "arma de uma mão", TwoHand = "arma de duas mãos", SecondaryHand = "mão secundária", Shield = "escudo",
-    Ranged = "arma à distância",
+TRM.memCaches = TRM.memCaches or {}
+TRM.memCaches["Tooltip items"] = {
+    function() return TRM.tooltipCache end,
+    function()
+        wipe(Store())
+        evaluations = 0
+    end,
 }
-local function PoolName(pool)
-    if TRM.db and TRM.db.lang == "pt" and POOL_PT[pool] then return POOL_PT[pool] end
-    return (POOL_LABEL[pool] or pool or ""):lower()
+
+-- the snapshot of what is worn, filled when someone cleared it
+local function Equipped()
+    if not TRM.equippedCache then TRM.equippedCache = TRM:EquippedSpirit() end
+    return TRM.equippedCache
 end
 
-local function AgoText(t)
-    local sec = time() - t
-    if sec < 3600 then return string.format(L2("%d min ago", "há %d min"), math.max(1, math.floor(sec / 60))) end
-    if sec < 86400 then return string.format(L2("%d h ago", "há %d h"), math.floor(sec / 3600)) end
-    return string.format(L2("%d days ago", "há %d dias"), math.floor(sec / 86400))
+-- Largest (score - worn baseline) over the entry's pools; the first pool wins
+-- a tie. No pools: 0 and no pool.
+local function BestGain(entry)
+    local eq = Equipped() or {}
+    local top, where
+    for _, pool in ipairs(entry.pools) do
+        local g = (entry.item.score or 0) - TRM.AH.Baseline(pool, eq)
+        if top == nil or g > top then top, where = g, pool end
+    end
+    return top or 0, where
 end
 
-local function OnItemTooltip(tooltip)
-    if tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip then return end
-    if not TRM.ready or not TRM.db then return end
-    local ok, _, link = pcall(tooltip.GetItem, tooltip)
-    if not ok or type(link) ~= "string" or (issecretvalue and issecretvalue(link)) then return end
-    -- (QoL) item level and vendor sell price, right under the game's lines
+-- nil, or gain, item, pools. No level or type filter: callers choose.
+function TRM.ItemUpgradeFor(link)
+    local entry = EntryFor(link)
+    if not entry then return nil end
+    local gain = BestGain(entry)
+    return gain, entry.item, entry.pools
+end
+
+-------------------------------------------------------------------------------
+-- Slot words inside a sentence
+-------------------------------------------------------------------------------
+local SLOT_PT = {
+    Head = "cabeça", Neck = "pescoço", Shoulder = "ombros", Back = "costas",
+    Chest = "peito", Wrist = "pulsos", Hands = "mãos", Waist = "cintura",
+    Legs = "pernas", Feet = "pés", Finger = "anéis", Trinket = "berloques",
+    OneHand = "arma de uma mão", TwoHand = "arma de duas mãos",
+    SecondaryHand = "mão secundária", Shield = "escudo", Ranged = "arma à distância",
+}
+
+local function SlotWord(pool)
+    if not pool then return "" end
+    if TRM.db and TRM.db.lang == "pt" and SLOT_PT[pool] then return SLOT_PT[pool] end
+    for _, row in ipairs(TRM.AH.ROWS) do
+        if row.pool == pool then return row.label:lower() end
+    end
+    return tostring(pool):lower()
+end
+
+-------------------------------------------------------------------------------
+-- Tooltip lines
+-------------------------------------------------------------------------------
+local function IdOf(link)
+    local id = link:match("item:(%d+)")
+    return id and tonumber(id) or nil
+end
+
+-- hp/s that one point of Spirit gives in combat (model at 100 Spirit, 0 HP5)
+local function CombatRatePerSpirit()
+    local ok, m = pcall(TRM.Model, TRM, 100, 0)
+    local r = ok and type(m) == "table" and m.hpsPerSpiritCombat
+    return Num(r) and r or 0
+end
+
+-- Part A: lines straight under the game's (no header). Returns true if any.
+local function AddPlainLines(tip, link, id)
     local added = false
-    -- (2.4.2) the item's rank on the Protection Warrior pre-raid list
-    -- ((2.5.7) one dim line, no site or person named: user rule)
     local TB = TRM.TankBis
-    local gid = TB and TB.GuideEntry and tonumber(link:match("item:(%d+)"))
-    local ge = gid and TB:GuideEntry(gid)
-    if ge and TB.RankName then
-        tooltip:AddLine(L2("Pre-BiS rank: ", "Classificação pré-BiS: ") .. TB:RankName(ge[2])
-            .. (ge[3] and L2(" (offensive)", " (ofensiva)") or ""), 0.6, 0.6, 0.6)
+    if id and TB and TB.GuideEntry and TB.RankName then
+        local e = TB:GuideEntry(id)
+        if e then
+            local txt = L2("Pre-BiS rank: ", "Classificação pré-BiS: ") .. TB:RankName(e[2])
+            if e[3] then txt = txt .. L2(" (offensive)", " (ofensiva)") end
+            tip:AddLine(txt, 0.6, 0.6, 0.6)
+            added = true
+        end
+    end
+    local wantLevel = TRM.QoL and TRM.QoL.Get("itemLevel")
+    local wantPrice = TRM.QoL and TRM.QoL.Get("vendorPrice")
+    if not (wantLevel or wantPrice) then return added end
+    local ok, _, _, _, iLevel, _, _, _, _, equipLoc, _, sellPrice = pcall(TRM.API.GetItemInfo, link)
+    if not ok then return added end
+    if wantLevel and Num(iLevel) and iLevel > 0 and type(equipLoc) == "string" and equipLoc ~= ""
+        and equipLoc ~= "INVTYPE_NON_EQUIP_IGNORE" and equipLoc ~= "INVTYPE_NON_EQUIP" then
+        tip:AddLine(string.format(L2("Item level %d", "Nível do item %d"), iLevel), 1, 0.82, 0)
         added = true
     end
-    local Q = TRM.QoL
-    if Q and (Q.Get("itemLevel") or Q.Get("vendorPrice")) then
-        local get = TRM.API.GetItemInfo
-        local okI, name, _, _, ilvl, _, _, _, _, equipLoc, _, price = pcall(get, link)
-        if okI and name then
-            if Q.Get("itemLevel") and TRM.IsNumber(ilvl) and ilvl > 0 and type(equipLoc) == "string" and equipLoc ~= "" and equipLoc ~= "INVTYPE_NON_EQUIP_IGNORE" then
-                tooltip:AddLine(string.format(L2("Item level %d", "Nível do item %d"), ilvl), 1, 0.82, 0)
-                added = true
-            end
-            -- the game shows its own price while a vendor is open
-            local atVendor = MerchantFrame and MerchantFrame.IsShown and MerchantFrame:IsShown()
-            if Q.Get("vendorPrice") and not atVendor and TRM.IsNumber(price) and price > 0 then
-                local count = 1
-                local okO, owner = pcall(tooltip.GetOwner, tooltip)
-                if okO and type(owner) == "table" and TRM.IsNumber(owner.count) and owner.count > 1 then
-                    count = owner.count
-                end
-                local text = L2("Sell price: ", "Preço de venda: ") .. TRM.Money(price)
-                if count > 1 then
-                    text = text .. string.format(L2("  (stack of %d: %s)", "  (pilha de %d: %s)"), count, TRM.Money(price * count))
-                end
-                tooltip:AddLine(text, 1, 1, 1)
-                added = true
-            end
+    local atVendor = MerchantFrame and MerchantFrame:IsShown()
+    if wantPrice and not atVendor and Num(sellPrice) and sellPrice > 0 then
+        local txt = L2("Sell price: ", "Preço de venda: ") .. TRM.Money(sellPrice)
+        local okO, owner = pcall(tip.GetOwner, tip)
+        local okC, stack = pcall(function() return owner and owner.count end)
+        if okO and okC and Num(stack) and stack > 1 then
+            txt = txt .. string.format(L2("  (stack of %d: %s)", "  (pilha de %d: %s)"), stack, TRM.Money(sellPrice * stack))
         end
+        tip:AddLine(txt, 1, 1, 1)
+        added = true
     end
+    return added
+end
 
-    local header = false
+-- Regen and upgrade lines for a regen item of an allowed type.
+local function AddRegenLines(tip, link, Head)
+    local entry = EntryFor(link)
+    if not entry or not TRM:ItemTypeAllowed(entry.item) then return end
+    local it = entry.item
+    local spi, hp5 = it.spi or 0, it.hp5 or 0
+    Head()
+    tip:AddLine(string.format(L2("Regen in combat: %.2f hp/s (Spirit %d, HP5 %d)", "Regeneração em combate: %.2f hp/s (Espírito %d, HP5 %d)"),
+        spi * CombatRatePerSpirit() + hp5 / 5, spi, hp5), 0.8, 0.8, 0.8)
+    local gain, pool = BestGain(entry)
+    if gain > 0.05 then
+        tip:AddLine(string.format(L2("Better than your %s: +%.0f score", "Melhor que o item de %s: +%.0f de pontuação"), SlotWord(pool), gain), 0.3, 1, 0.4)
+    else
+        tip:AddLine(string.format(L2("Not an upgrade: %.0f score against your current gear", "Não é melhoria: %.0f de pontuação contra o seu equipamento atual"), gain), 0.6, 0.6, 0.6)
+    end
+    if Num(it.level) and it.level > PlayerLevel() then
+        tip:AddLine(string.format(L2("Needs level %s%d", "Requer nível %s%d"), it.estimated and "~" or "", it.level), 1, 0.4, 0.4)
+    end
+end
+
+local function AddQuestLines(tip, id, Head)
+    local Q = TRM.Quest
+    if not (id and Q and Q:Available()) then return end
+    local list = Q:ForItem(id)
+    if not list or not list[1] then return end
+    Head()
+    local first = list[1]
+    tip:AddLine(string.format(L2("Quest reward: %s", "Recompensa da missão: %s"), first.name or "?"), 1, 0.82, 0)
+    local where = Q.Where and Q.Where(first)
+    if where then tip:AddLine(L2("Zone: ", "Zona: ") .. where, 0.8, 0.8, 0.8, true) end
+    local more = #list - 1
+    if more == 1 then
+        tip:AddLine(L2("+1 more quest rewards it", "+1 outra missão dá o item"), 0.6, 0.6, 0.6)
+    elseif more > 1 then
+        tip:AddLine(string.format(L2("+%d more quests reward it", "+%d outras missões dão o item"), more), 0.6, 0.6, 0.6)
+    end
+end
+
+local function AddRepLines(tip, id, Head)
+    local R = TRM.Rep
+    if not (id and R and R:Available()) then return end
+    local e = R:ForItem(id)
+    if not e then return end
+    local need, vendor, met = R.Lines(e)
+    Head()
+    if met then
+        tip:AddLine(L2("Reputation: ", "Reputação: ") .. tostring(need), 0.5, 0.88, 0.6, true)
+    else
+        tip:AddLine(L2("Reputation: ", "Reputação: ") .. tostring(need), 1, 0.82, 0, true)
+    end
+    if vendor then tip:AddLine(L2("Sold by ", "Vendido por ") .. vendor, 0.8, 0.8, 0.8, true) end
+end
+
+local function AddDealLine(tip, link, Head)
+    local deal = TRM:SWDeal(link)
+    if not deal then return end
+    local text, r, g, b = TRM:SWDealText(deal)
+    Head()
+    tip:AddLine(text, r, g, b, true)
+end
+
+local function OnItemTooltip(tip)
+    if tip ~= GameTooltip and tip ~= ItemRefTooltip then return end
+    if not (TRM.ready and TRM.db) then return end
+    local ok, _, link = pcall(tip.GetItem, tip)
+    if not ok or type(link) ~= "string" then return end
+    if issecretvalue and issecretvalue(link) then return end
+    local id = IdOf(link)
+
+    local grew = AddPlainLines(tip, link, id)
+    local headed = false
     local function Head()
-        if not header then
-            header = true
-            tooltip:AddLine(" ")
-            tooltip:AddLine("Troll Warrior Companion", 0.25, 0.88, 0.54)
-        end
+        if headed then return end
+        headed, grew = true, true
+        tip:AddLine(" ")
+        tip:AddLine("Troll Warrior Companion", 0.25, 0.88, 0.54)
     end
 
-    if TRM.db.tipUpgrade ~= false then
-        local c = ItemFor(link)
-        if c and TRM:ItemTypeAllowed(c.item) then
-            local it = c.item
-            local m = TRM:Model(100, 0)
-            local hps = it.spi * m.hpsPerSpiritCombat + it.hp5 / 5
-            Head()
-            tooltip:AddLine(string.format(L2("%d Spirit, %d HP5  =  %.2f hp/s in combat", "%d de Espírito, %d de HP5  =  %.2f hp/s em combate"), it.spi, it.hp5, hps), 0.8, 0.8, 0.8)
-            local gain, pool = BestGain(c)
-            local where = PoolName(pool)
-            if gain > 0.05 then
-                tooltip:AddLine(string.format(L2("Upgrade: +%.0f score over your %s", "Melhoria: +%.0f de pontuação sobre o item de %s"), gain, where), 0.3, 1, 0.4)
-            else
-                tooltip:AddLine(string.format(L2("No upgrade (%.0f score vs what you wear)", "Não é melhoria (%.0f de pontuação contra o que você usa)"), gain), 0.6, 0.6, 0.6)
-            end
-            if it.level > UnitLevel("player") then
-                tooltip:AddLine(string.format(L2("Wearable at level %s%d", "Pode usar no nível %s%d"), it.estimated and "~" or "", it.level), 1, 0.4, 0.4)
-            end
-        end
+    if PartOn("tipUpgrade") then AddRegenLines(tip, link, Head) end
+    if PartOn("tipSpecs") and TRM.SpecCompare then TRM.SpecCompare:AddLines(tip, link, Head) end
+    if PartOn("tipSmart") and TRM.Smart then TRM.Smart:AddLines(tip, link, Head) end
+    if PartOn("tipQuest") then
+        AddQuestLines(tip, id, Head)
+        AddRepLines(tip, id, Head)
     end
+    if PartOn("tipAH") and TRM.SWDeal then AddDealLine(tip, link, Head) end
 
-    -- vs what you wear: Tank / Regen, and the armor type
-    if TRM.db.tipSpecs ~= false and TRM.SpecCompare then
-        TRM.SpecCompare:AddLines(tooltip, link, Head)
-    end
-
-    -- worth it? Spirit vs armor vs set bonuses, in hp/s from your own fights
-    if TRM.db.tipSmart ~= false and TRM.Smart then
-        TRM.Smart:AddLines(tooltip, link, Head)
-    end
-
-    -- quest reward: which quest and its zone ((2.2.0) TRC's item database;
-    -- it has no quest levels, givers or chains, so those lines are gone)
-    if TRM.db.tipQuest ~= false and TRM.Quest and TRM.Quest:Available() then
-        local id = tonumber(link:match("item:(%d+)"))
-        local quests = id and TRM.Quest:ForItem(id) or {}
-        local e = quests[1]
-        if e then
-            Head()
-            tooltip:AddLine(string.format(L2("Quest reward: %s", "Recompensa da missão: %s"), e.name), 1, 0.82, 0)
-            local where = TRM.Quest.Where(e)
-            if where then tooltip:AddLine(L2("Zone: ", "Zona: ") .. where, 0.8, 0.8, 0.8, true) end
-            if #quests > 1 then
-                tooltip:AddLine((#quests > 2 and string.format(L2("+%d more quests reward it", "+%d outras missões dão o item"), #quests - 1)
-                    or L2("+1 more quest rewards it", "+1 outra missão dá o item")), 0.6, 0.6, 0.6)
-            end
-        end
-    end
-    -- (1.8.9) a reputation reward: the standing it needs, yours, and the vendor
-    if TRM.db.tipQuest ~= false and TRM.Rep and TRM.Rep:Available() then
-        local id = tonumber(link:match("item:(%d+)"))
-        local r = id and TRM.Rep:ForItem(id)
-        if r then
-            Head()
-            local need, at, ok = TRM.Rep.Lines(r)
-            tooltip:AddLine(L2("Reputation: ", "Reputação: ") .. need, ok and 0.5 or 1, ok and 0.88 or 0.82, ok and 0.6 or 0, true)
-            if at then tooltip:AddLine(L2("Sold by ", "Vendido por ") .. at, 0.8, 0.8, 0.8, true) end
-        end
-    end
-
-    -- (1.8.8) for sale now, from Spirit Watch (only when it has a current deal)
-    if TRM.db.tipAH ~= false and TRM.SWDeal then
-        local d = TRM:SWDeal(link)
-        if d then
-            Head()
-            local text, r, g, b = TRM:SWDealText(d)
-            tooltip:AddLine(text, r, g, b, true)
-        end
-    end
-    if header or added then tooltip:Show() end
+    if grew then tip:Show() end
 end
 
 -------------------------------------------------------------------------------
--- Bag alert: one chat line per new upgrade. What's already in your bags at
--- login is noted silently.
+-- Bag alert: the first pass after login only learns what is already there;
+-- later passes announce links never seen this session.
 -------------------------------------------------------------------------------
-local seen, seeded, timer = {}, false, nil
+local seenLinks = {}
+local learned = false
+local waiting = false
 
-local function CheckBags()
-    timer = nil
-    if not TRM.ready or TRM.db.chatAlert == false then
-        seeded = true
+-- One link not met before: remember it (unless its item data isn't in yet)
+-- and, once the first pass is done, call out a regen upgrade you can wear.
+local function NoteBagLink(link, myLevel)
+    local entry, why = EntryFor(link)
+    if not entry then
+        if why ~= "notready" then seenLinks[link] = true end
         return
     end
-    local C = C_Container
-    if not (C and C.GetContainerNumSlots and C.GetContainerItemLink) then return end
-    local level = UnitLevel("player")
+    seenLinks[link] = true
+    local it = entry.item
+    if not learned or (it.level or 0) > myLevel or not TRM:ItemTypeAllowed(it) then return end
+    local gain, pool = BestGain(entry)
+    if not (gain > 0.05) then return end
+    TRM:Print(string.format(L2("%s in your bags is a regen upgrade: |cff3fe08a+%.0f score|r (%s)",
+        "%s nas suas bolsas é uma melhoria de regeneração: |cff3fe08a+%.0f de pontuação|r (%s)"),
+        link, gain, SlotWord(pool)))
+end
+
+-- Calls visit(link) for every item link in the backpack and the four bags;
+-- false when this client has no container API to read them with.
+local function EachBagLink(visit)
+    local api = C_Container
+    local slotCount = api and api.GetContainerNumSlots
+    local linkAt = api and api.GetContainerItemLink
+    if not (slotCount and linkAt) then return false end
     for bag = 0, 4 do
-        for slot = 1, (C.GetContainerNumSlots(bag) or 0) do
-            local link = C.GetContainerItemLink(bag, slot)
-            if link and not seen[link] then
-                local c = ItemFor(link)
-                if c then
-                    seen[link] = true
-                    if seeded and c.item.level <= level and TRM:ItemTypeAllowed(c.item) then
-                        local gain, pool = BestGain(c)
-                        if gain > 0.05 then
-                            TRM:Print(string.format(L2("regen upgrade in your bags: %s  |cff3fe08a+%.0f score|r (%s)",
-                                "melhoria de regeneração nas suas bolsas: %s  |cff3fe08a+%.0f de pontuação|r (%s)"),
-                                link, gain, PoolName(pool)))
-                        end
-                    end
-                elseif c == false and cache[link] == false then
-                    seen[link] = true
-                end
-            end
+        local last = slotCount(bag) or 0
+        for slot = 1, last do
+            local link = linkAt(bag, slot)
+            if type(link) == "string" then visit(link) end
         end
     end
-    seeded = true
+    return true
+end
+
+local function LookAtBags()
+    waiting = false
+    if TRM.ready and TRM.db.chatAlert ~= false then
+        local myLevel = PlayerLevel()
+        local read = EachBagLink(function(link)
+            if not seenLinks[link] then NoteBagLink(link, myLevel) end
+        end)
+        if not read then return end
+    end
+    learned = true
+end
+
+local function QueueBagLook(delay)
+    if waiting then return end
+    waiting = true
+    C_Timer.After(delay, function() TRM:Safe("bag alert", LookAtBags) end)
+end
+
+-- Item tooltips get our lines through the client's tooltip data hooks (an
+-- error inside our part never breaks the tooltip itself).
+local function SafeItemLines(tip) pcall(OnItemTooltip, tip) end
+
+local function HookItemTooltips()
+    local kinds = Enum and Enum.TooltipDataType
+    local itemKind = kinds and kinds.Item
+    local proc = TooltipDataProcessor
+    local addPostCall = proc and proc.AddTooltipPostCall
+    if itemKind == nil or not addPostCall then return end
+    addPostCall(itemKind, SafeItemLines)
 end
 
 function TRM:InitTooltip()
-    if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
-        TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip)
-            pcall(OnItemTooltip, tooltip)
-        end)
-    end
-    local f = CreateFrame("Frame")
-    f:RegisterEvent("BAG_UPDATE_DELAYED")
-    f:SetScript("OnEvent", function()
-        if timer then return end
-        timer = true
-        C_Timer.After(1.5, function() TRM:Safe("bag alert", CheckBags) end)
-    end)
-    C_Timer.After(5, function() TRM:Safe("bag alert", CheckBags) end)
+    HookItemTooltips()
+    local bagWatch = CreateFrame("Frame")
+    bagWatch:SetScript("OnEvent", function() QueueBagLook(1.5) end)
+    bagWatch:RegisterEvent("BAG_UPDATE_DELAYED")
+    QueueBagLook(5)
 end
 
 TRM.loadedFiles = TRM.loadedFiles or {}

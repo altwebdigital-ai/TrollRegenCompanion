@@ -606,10 +606,6 @@ local function PieceIDs(si)
             end
         end
     end
-    for id in pairs(TRM.Sources or {}) do
-        local name = TRM.API.GetItemInfo(id)
-        if name and want[name:lower()] and not seen[id] then seen[id] = true ids[#ids + 1] = id end
-    end
     return ids
 end
 
@@ -683,11 +679,14 @@ function S:KnownSetLink(setName)
         l = check(l)
         if l then return l end
     end
-    for id, src in pairs(TRM.Sources or {}) do
-        if type(src) == "string" and src:find("Krol'dok") then
-            local _, l = TRM.API.GetItemInfo(id)
-            l = check(l)
-            if l then return l end
+    local IS = TRM.ItemSource
+    if IS and IS:Available() then
+        for _, npc in ipairs(IS:NpcIdsByName("Krol'dok")) do
+            for _, id in ipairs(IS:ItemsForNpc(npc)) do
+                local _, l = TRM.API.GetItemInfo(id)
+                l = check(l)
+                if l then return l end
+            end
         end
     end
 end

@@ -2,7 +2,7 @@
 ## Title: Troll Warrior Companion
 ## Notes: Spirit-stacking Troll warrior companion: in and out of combat regen, pull log, Spirit buffs, Spirit gear, best-in-slot set, crafting and dungeons (the auction house is in Spirit Watch).
 ## Author: Azr (inspired by KallTorak)
-## Version: 2.6.2
+## Version: 2.7.0
 ## IconTexture: Interface\AddOns\TrollRegenCompanion\Art\Logo
 ## SavedVariables: TrollRegenCompanionDB
 ## SavedVariablesPerCharacter: TrollRegenCompanionCharDB
@@ -11,8 +11,6 @@
 ## X-Website: https://mobalytics.gg/wow-forever/classes/regen-troll-warrior-spirit-stacking-guide
 
 Data\Guide.lua
-Data\KnownItems.lua
-Data\Sources.lua
 Data\Dungeons.lua
 Data\Talents.lua
 Data\Help.lua

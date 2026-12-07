@@ -246,3 +246,8 @@ SLASH_USE1
 UnitCastingInfo
 UnitChannelInfo
 IsAddOnLoaded
+C_CurrencyInfo
+GetCoinTextureString
+GOLD_AMOUNT_TEXTURE
+SILVER_AMOUNT_TEXTURE
+COPPER_AMOUNT_TEXTURE

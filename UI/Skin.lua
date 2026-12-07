@@ -1,18 +1,18 @@
 -- Troll Regen Companion - Copyright (c) 2026 Azr. All rights reserved. Inspired by KallTorak. See LICENSE.txt.
-local _, TRM = ...
+local TRM = select(2, ...)
 
-local Skin = {}
+-- The add-on's whole look hangs off one shared table. It is handed to TRM
+-- before any colour is defined, because the UI files pick it up as they load.
+-- Two stock client textures ride along from the start: FLAT, the plain white
+-- square tinted for every solid fill, hairline and highlight, and BAR, the
+-- client's usual status-bar fill (only older callers ever asked for it).
+local Skin = {
+    BAR = "Interface\\TargetingFrame\\UI-StatusBar",
+    FLAT = "Interface\\Buttons\\WHITE8X8",
+}
 TRM.Skin = Skin
 
--------------------------------------------------------------------------------
--- "Iron & Parchment"
--- A dark, neutral iron body (no brown), parchment beige as the one accent:
--- titles, the selected thing, hairline corners and the regen card. Green is
--- kept for regen only, red for what's missing. 1-pixel edges everywhere, a
--- faint top light on raised surfaces and a soft shadow under windows.
--------------------------------------------------------------------------------
-Skin.FLAT = "Interface\\Buttons\\WHITE8X8"
-Skin.BAR = "Interface\\TargetingFrame\\UI-StatusBar"
+-- The colour tables below are filled in place by Skin.ApplyTheme.
 
 Skin.IRON = { 0.055, 0.056, 0.060 }      -- window body
 Skin.IRON_2 = { 0.085, 0.086, 0.092 }    -- raised surface (rows, insets)
@@ -384,115 +384,149 @@ local ROUND_SM = {
 Skin.ROUND, Skin.ROUND_SM = ROUND, ROUND_SM
 
 -------------------------------------------------------------------------------
--- The spacing scale (after GuildOS's Salao): one set of numbers every screen
--- reads, unit 4, so nothing sits a few pixels off its neighbour.
---   PAD    a card's padding        GAP   between two cards
---   ROW    a list row               HIT   the smallest click target
---   FIELD  an input or form button  TITLE_GAP a section title to its content
+-- Our own art (tools/make_art.py): white shapes on a clear ground, coloured in
+-- game. Skin.ART maps a short key to its file.
 -------------------------------------------------------------------------------
+local ART_DIR = "Interface\\AddOns\\TrollRegenCompanion\\Art\\"
+local ART = {}
+for key, file in pairs({
+    card = "card", line = "line", shadow = "shadow", grain = "grain",
+    corner = "orn_corner", flourish = "orn_flourish", ring = "orn_ring",
+    wood = "tex_wood", leather = "tex_leather", iron = "tex_iron", marble = "tex_marble", planks = "tex_planks",
+}) do
+    ART[key] = ART_DIR .. file
+end
+Skin.ART = ART
+
+-- A gilded ornament ("corner", "flourish") in the open theme's own set when it
+-- has one (orn_corner_horde...), else the plain gold one.
+local function OrnArt(kind)
+    local set = Skin.T and Skin.T.SET
+    if type(set) ~= "string" then set = "" end
+    return ART_DIR .. "orn_" .. kind .. set
+end
+
+-- Spacing on a 4-unit grid. Only RADIUS is read (the default corner of
+-- Skin.Rounded); the page layout further down has its own flat measures.
 Skin.SP = { UNIT = 4, PAD = 12, GAP = 10, SECTION = 16, TITLE_GAP = 6, ROW = 28, FIELD = 22, HIT = 20, RADIUS = 6 }
 
 -------------------------------------------------------------------------------
--- Rounded art (tools/make_art.py): white shapes in Art/, tinted in game.
--- A box is drawn in nine pieces, so its corners stay round at any size.
+-- Soft-cornered boxes from a small file: the picture is cut into a 3 x 3 grid,
+-- corners drawn at a fixed size, the strips and the middle stretched. The
+-- share of the file's side that holds one corner differs per drawing.
 -------------------------------------------------------------------------------
-local ART_DIR = "Interface\\AddOns\\TrollRegenCompanion\\Art\\"
-local ART = { card = ART_DIR .. "card", line = ART_DIR .. "line", shadow = ART_DIR .. "shadow", grain = ART_DIR .. "grain",
-    corner = ART_DIR .. "orn_corner", flourish = ART_DIR .. "orn_flourish", ring = ART_DIR .. "orn_ring",
-    wood = ART_DIR .. "tex_wood", leather = ART_DIR .. "tex_leather",
-    iron = ART_DIR .. "tex_iron", marble = ART_DIR .. "tex_marble", planks = ART_DIR .. "tex_planks" }
+do
+    local CORNER_SHARE = { card = 0.25, line = 0.25, shadow = 0.375 }
 
--- the current theme's own ornament: "corner" / "flourish" + its set ("_troll"...)
-local function OrnArt(kind)
-    local set = Skin.T and Skin.T.SET or ""
-    return ART_DIR .. "orn_" .. kind .. (set or "")
-end
-local CORNER = { card = 0.25, line = 0.25, shadow = 0.375 }   -- the corner's share of the file's side
-Skin.ART = ART
-
-local NINE = { "TL", "T", "TR", "L", "C", "R", "BL", "B", "BR" }
-
--- (2.5.7) what every Nine box can do (shared, see Skin.Nine)
-local NineBox = {}
-NineBox.__index = NineBox
-function NineBox:SetRGBA(rr, gg, bb, aa)
-    for _, t in ipairs(self.pieces) do t:SetVertexColor(rr, gg, bb, aa or 1) end
-end
-function NineBox:SetShown(v)
-    for _, t in ipairs(self.pieces) do t:SetShown(v and true or false) end
-end
-
--- A box of `name` with corners of `size` px inside `frame`. inset = {l, t, r, b}
--- (negative hangs outside). Returns the box: box:SetRGBA(r, g, b, a), box:SetShown(v).
-function Skin.Nine(frame, name, size, layer, sub, inset)
-    local q = CORNER[name] or 0.25
-    local l, tp, r, b = 0, 0, 0, 0
-    if inset then l, tp, r, b = inset[1] or 0, inset[2] or 0, inset[3] or 0, inset[4] or 0 end
-    local p = {}
-    for _, k in ipairs(NINE) do
-        local t = frame:CreateTexture(nil, layer or "BACKGROUND", nil, sub)
-        t:SetTexture(ART[name])
-        p[k] = t
+    -- A box is just its nine textures in an array; the two methods live once,
+    -- in the metatable (thousands of boxes exist: every list row has two).
+    local boxMethods = {}
+    boxMethods.__index = boxMethods
+    function boxMethods:SetRGBA(r, g, b, a)
+        a = a or 1
+        for i = 1, 9 do self[i]:SetVertexColor(r, g, b, a) end
     end
-    p.TL:SetSize(size, size); p.TL:SetPoint("TOPLEFT", frame, "TOPLEFT", l, -tp); p.TL:SetTexCoord(0, q, 0, q)
-    p.TR:SetSize(size, size); p.TR:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -r, -tp); p.TR:SetTexCoord(1 - q, 1, 0, q)
-    p.BL:SetSize(size, size); p.BL:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", l, b); p.BL:SetTexCoord(0, q, 1 - q, 1)
-    p.BR:SetSize(size, size); p.BR:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -r, b); p.BR:SetTexCoord(1 - q, 1, 1 - q, 1)
-    p.T:SetPoint("TOPLEFT", p.TL, "TOPRIGHT"); p.T:SetPoint("BOTTOMRIGHT", p.TR, "BOTTOMLEFT"); p.T:SetTexCoord(q, 1 - q, 0, q)
-    p.B:SetPoint("TOPLEFT", p.BL, "TOPRIGHT"); p.B:SetPoint("BOTTOMRIGHT", p.BR, "BOTTOMLEFT"); p.B:SetTexCoord(q, 1 - q, 1 - q, 1)
-    p.L:SetPoint("TOPLEFT", p.TL, "BOTTOMLEFT"); p.L:SetPoint("BOTTOMRIGHT", p.BL, "TOPRIGHT"); p.L:SetTexCoord(0, q, q, 1 - q)
-    p.R:SetPoint("TOPLEFT", p.TR, "BOTTOMLEFT"); p.R:SetPoint("BOTTOMRIGHT", p.BR, "TOPRIGHT"); p.R:SetTexCoord(1 - q, 1, q, 1 - q)
-    p.C:SetPoint("TOPLEFT", p.TL, "BOTTOMRIGHT"); p.C:SetPoint("BOTTOMRIGHT", p.BR, "TOPLEFT"); p.C:SetTexCoord(q, 1 - q, q, 1 - q)
-    -- (2.5.7) the nine pieces in a plain list and the methods shared through a
-    -- metatable: thousands of boxes no longer carry a table of 9 keys and two
-    -- closures each
-    return setmetatable({ pieces = { p.TL, p.T, p.TR, p.L, p.C, p.R, p.BL, p.B, p.BR } }, NineBox)
-end
+    function boxMethods:SetShown(v)
+        for i = 1, 9 do
+            if v then self[i]:Show() else self[i]:Hide() end
+        end
+    end
 
--- Hand a frame's backdrop calls to the rounded art: every screen that sets a
--- frame's colour with SetBackdropColor / SetBackdropBorderColor keeps doing so.
--- (2.5.7) Shared functions instead of five new closures per frame, and the
--- colour kept in the same small table (rows repaint often: no new table each time).
-local function HandNoBackdrop() end
-local function KeepColour(self, key, r, g, b, a)
-    local c = self[key]
-    if c then
+    -- Along each axis the box has four cut lines (outer edge, corner end,
+    -- corner start, outer edge). Line k hangs from this side of the frame...
+    local X_SIDE = { "LEFT", "LEFT", "RIGHT", "RIGHT" }
+    local Y_SIDE = { "TOP", "TOP", "BOTTOM", "BOTTOM" }
+    -- ...at this offset (near = inset on the near side, far = on the far side)
+    local function LineOffset(k, near, far, s)
+        if k == 1 then return near end
+        if k == 2 then return near + s end
+        if k == 3 then return far - s end
+        return far
+    end
+    -- and cuts the file at this texture coordinate
+    local function LineCoord(k, share)
+        if k == 1 then return 0 end
+        if k == 2 then return share end
+        if k == 3 then return 1 - share end
+        return 1
+    end
+
+    -- Skin.Nine(frame, kind, size, layer, sub, inset): cell (row, col) spans
+    -- cut lines row..row+1 and col..col+1. Offsets grow rightward and upward,
+    -- so the top and right insets enter with a minus sign.
+    function Skin.Nine(frame, kind, size, layer, sub, inset)
+        local share = CORNER_SHARE[kind] or 0.25
+        local file = ART[kind]
+        local il, it, ir, ib = 0, 0, 0, 0
+        if inset then il, it, ir, ib = inset[1] or 0, inset[2] or 0, inset[3] or 0, inset[4] or 0 end
+        local box = setmetatable({}, boxMethods)
+        for row = 1, 3 do
+            for col = 1, 3 do
+                local t = frame:CreateTexture(nil, layer or "BACKGROUND", nil, sub or 0)
+                t:SetTexture(file)
+                t:SetTexCoord(LineCoord(col, share), LineCoord(col + 1, share), LineCoord(row, share), LineCoord(row + 1, share))
+                t:SetPoint("TOPLEFT", frame, Y_SIDE[row] .. X_SIDE[col],
+                    LineOffset(col, il, -ir, size), LineOffset(row, -it, ib, -size))
+                t:SetPoint("BOTTOMRIGHT", frame, Y_SIDE[row + 1] .. X_SIDE[col + 1],
+                    LineOffset(col + 1, il, -ir, size), LineOffset(row + 1, -it, ib, -size))
+                box[#box + 1] = t
+            end
+        end
+        return box
+    end
+
+    -- Backdrop calls on a dressed frame. Shared functions (no closure per
+    -- frame); the colours live in two small arrays made once per frame and
+    -- rewritten in place, so a row repainting 4 times a second allocates nothing.
+    local function Remember(f, slot, r, g, b, a)
+        local c = f[slot]
+        if not c then
+            c = {}
+            f[slot] = c
+        end
         c[1], c[2], c[3], c[4] = r, g, b, a or 1
-    else
-        self[key] = { r, g, b, a or 1 }
+        return c
     end
-end
-local function HandSetBackdropColor(self, r, g, b, a)
-    KeepColour(self, "lookBg", r, g, b, a)
-    local fill = self.look and self.look.fill
-    if fill then fill:SetRGBA(r, g, b, a or 1) end
-end
-local function HandSetBackdropBorderColor(self, r, g, b, a)
-    KeepColour(self, "lookEdge", r, g, b, a)
-    local line = self.look and self.look.line
-    if line then line:SetRGBA(r, g, b, a or 1) end
-end
-local function HandGetBackdropColor(self) if self.lookBg then return unpack(self.lookBg) end end
-local function HandGetBackdropBorderColor(self) if self.lookEdge then return unpack(self.lookEdge) end end
-function Skin.Hand(f, fill, line)
-    f.look = { fill = fill, line = line }
-    f.SetBackdrop = HandNoBackdrop
-    f.SetBackdropColor = HandSetBackdropColor
-    f.SetBackdropBorderColor = HandSetBackdropBorderColor
-    f.GetBackdropColor = HandGetBackdropColor
-    f.GetBackdropBorderColor = HandGetBackdropBorderColor
-    return f
-end
+    local function PaintBody(f, r, g, b, a)
+        local c = Remember(f, "rbBodyRGBA", r, g, b, a)
+        if f.rbBody then f.rbBody:SetRGBA(c[1], c[2], c[3], c[4]) end
+    end
+    local function PaintEdge(f, r, g, b, a)
+        local c = Remember(f, "rbEdgeRGBA", r, g, b, a)
+        if f.rbEdge then f.rbEdge:SetRGBA(c[1], c[2], c[3], c[4]) end
+    end
+    local function ReadBody(f)
+        local c = f.rbBodyRGBA
+        if c then return c[1], c[2], c[3], c[4] end
+    end
+    local function ReadEdge(f)
+        local c = f.rbEdgeRGBA
+        if c then return c[1], c[2], c[3], c[4] end
+    end
+    local function IgnoreBackdrop() end
 
--- A rounded box with a 1 px outline: rows, buttons, fields, groups. Safe to
--- call twice on the same frame. Colour it with SetBackdropColor as before.
-function Skin.Rounded(f, radius)
-    if f.look then return f end
-    if f.SetBackdrop then f:SetBackdrop(nil) end
-    radius = radius or Skin.SP.RADIUS
-    local fill = Skin.Nine(f, "card", radius, "BACKGROUND", -6)
-    local line = Skin.Nine(f, "line", radius, "BACKGROUND", -5)
-    return Skin.Hand(f, fill, line)
+    -- Skin.Hand(f, fill, line): the game's backdrop colour calls on f now
+    -- colour our boxes (body -> fill, border -> line); SetBackdrop does nothing.
+    function Skin.Hand(f, fill, line)
+        f.rbBody, f.rbEdge, f.rbDressed = fill, line, true
+        f.SetBackdrop = IgnoreBackdrop
+        f.SetBackdropColor = PaintBody
+        f.SetBackdropBorderColor = PaintEdge
+        f.GetBackdropColor = ReadBody
+        f.GetBackdropBorderColor = ReadEdge
+        return f
+    end
+
+    -- Skin.Rounded(f, radius): a rounded body with a 1 px rounded outline.
+    -- Safe to call again on a frame that is already dressed.
+    function Skin.Rounded(f, radius)
+        if f.rbDressed then return f end
+        if f.SetBackdrop then f:SetBackdrop(nil) end
+        local r = radius or Skin.SP.RADIUS
+        local body = Skin.Nine(f, "card", r, "BACKGROUND", -6)
+        local outline = Skin.Nine(f, "line", r, "BACKGROUND", -5)
+        return Skin.Hand(f, body, outline)
+    end
 end
 
 -------------------------------------------------------------------------------
@@ -532,22 +566,16 @@ local BODY_FOR = {
 -- keeping its colour and outline. Alegreya Sans draws a touch smaller than the
 -- game's font, so text gets one pixel more; Cinzel draws wider, so titles get less.
 function Skin.Restyle(fs, fontObject, size)
-    if not Skin.OwnFonts() then
-        if size then
-            local path, _, flags = fs:GetFont()
-            fs:SetFont(path, size, flags)
-        end
-        return fs
+    local gameFile, gameSize, outline = fs:GetFont()
+    if Skin.OwnFonts() then
+        local role = BODY_FOR[fontObject or ""] or "BODY"
+        local px = size or gameSize or 12
+        px = (role == "TITLE") and math.floor(px * 0.9 + 0.5) or (px + 1)
+        fs:SetFont(Skin["FONT_" .. role], px, outline or "")
+    elseif size then
+        -- the game's own font, only resized
+        fs:SetFont(gameFile, size, outline)
     end
-    local _, cur, flags = fs:GetFont()
-    local kind = BODY_FOR[fontObject or ""] or "BODY"
-    local sz = size or cur or 12
-    if kind == "TITLE" then
-        sz = math.floor(sz * 0.9 + 0.5)
-    else
-        sz = sz + 1
-    end
-    fs:SetFont(Skin["FONT_" .. kind], sz, flags or "")
     return fs
 end
 
@@ -706,97 +734,128 @@ function Skin.Flourish(f, w, minH)
     return t
 end
 
--- Window (after GuildOS's Salao): a soft shadow all round, a 2 px metal frame
--- in the theme's edge colour with round 8 px corners, a thin dark line inside
--- it, and the iron body with a lifted top sinking into deep iron.
--- SetBackdropColor paints the body, SetBackdropBorderColor the frame.
-function Skin.Panel(name, parent, w, h, alpha)
-    local f = CreateFrame("Frame", name, parent or UIParent, TEMPLATE)
-    f:SetSize(w, h)
-    if f.SetBackdrop then f:SetBackdrop(nil) end
-    local shadow = Skin.Nine(f, "shadow", 24, "BACKGROUND", -8, { -14, -10, -14, -18 })
-    shadow:SetRGBA(0, 0, 0, 0.6)
-    -- Gold & Wine: a thick wood frame (7 px) around the body; otherwise a 2 px metal one
-    local fw = Skin.Bevel() and 7 or 2
-    local frame = Skin.Nine(f, "card", 8, "BACKGROUND", -7)
-    local fill = Skin.Nine(f, "card", 7, "BACKGROUND", -6, { fw, fw, fw, fw })
-    local inner = Skin.Nine(f, "line", 7, "BACKGROUND", -5, { fw, fw, fw, fw })
-    inner:SetRGBA(0, 0, 0, 0.7)
-    Skin.Hand(f, fill, frame)
-    f:SetBackdropColor(Skin.IRON[1], Skin.IRON[2], Skin.IRON[3], alpha or 0.97)
-    f:SetBackdropBorderColor(Skin.EDGE[1], Skin.EDGE[2], Skin.EDGE[3], 1)
-    -- gradient: a lifted top that sinks into deep iron at the bottom
-    f.sheen = Skin.Fill(f, 1, 1, 1, 1, "BACKGROUND")
-    f.sheen:SetPoint("TOPLEFT", 5, -5)
-    f.sheen:SetPoint("BOTTOMRIGHT", -5, 5)
-    if Skin.Bevel() then
-        local t = Skin.T
-        -- the wood: lit along the top edge, darker down the sides
-        f.sheen:SetPoint("TOPLEFT", fw, -fw)
-        f.sheen:SetPoint("BOTTOMRIGHT", -fw, fw)
-        Skin.Gradient(f.sheen, { 0.30, 0.20, 0.11, 0.30 }, { 0, 0, 0, 0.40 })
-        local woodTop = Skin.Fill(f, t.WOOD[1] * 1.25, t.WOOD[2] * 1.25, t.WOOD[3] * 1.25, 1, "BACKGROUND")
-        woodTop:SetDrawLayer("BACKGROUND", -6)
-        woodTop:SetPoint("TOPLEFT", 6, -1)
-        woodTop:SetPoint("TOPRIGHT", -6, -1)
-        woodTop:SetHeight(2)
-        -- texture for depth: wood grain on the frame (the body covers its middle),
-        -- a leather mottle on the body, the body's edges darkening inward
-        local grain = f:CreateTexture(nil, "BACKGROUND", nil, -7)
-        grain:SetTexture(ART[Skin.T.FRAME_TEX or "wood"], "REPEAT", "REPEAT")
-        if grain.SetHorizTile then grain:SetHorizTile(true) end
-        if grain.SetVertTile then grain:SetVertTile(true) end
-        grain:SetPoint("TOPLEFT", 1, -1)
-        grain:SetPoint("BOTTOMRIGHT", -1, 1)
-        grain:SetAlpha(0.9)
-        f.grainWood = grain
-        Skin.Surface(f, Skin.T.BODY_TEX or "leather", 0.55, fw, "BACKGROUND", -3)
-        Skin.Vignette(f, 46, 0.40, fw)
-        -- a fine gold line just inside the wood, like a gilded frame
-        local gild = Skin.Nine(f, "line", 6, "BACKGROUND", -4, { fw + 1, fw + 1, fw + 1, fw + 1 })
-        gild:SetRGBA(t.ORN[1], t.ORN[2], t.ORN[3], 0.45)
-        Skin.Corners4(f, 28, 1)      -- (1.6.0) smaller, sitting on the frame, clear of the content
-    else
-        Skin.Gradient(f.sheen, { 0.16, 0.165, 0.18, 0.55 }, { 0, 0, 0, 0.35 })
-    end
-    return f
-end
-
--- Recessed box inside a window (lists, detail panes).
-function Skin.Inset(parent, w, h)
-    local f = CreateFrame("Frame", nil, parent, TEMPLATE)
+-- Every box maker below starts from the same shell: a frame that can take a
+-- backdrop, sized only when a width comes in. `bare` drops any stock backdrop,
+-- so nothing but our own nine-slice layers shows on it.
+local function Shell(name, parent, w, h, bare)
+    local f = CreateFrame("Frame", name, parent, TEMPLATE)
     if w then f:SetSize(w, h) end
-    Skin.Rounded(f, 6)
-    f:SetBackdropColor(Skin.INSET[1], Skin.INSET[2], Skin.INSET[3], 0.9)
-    local e = Skin.Bevel() and Skin.ROW_EDGE or Skin.LINE
-    f:SetBackdropBorderColor(e[1], e[2], e[3], 1)
-    if Skin.Bevel() then
-        Skin.Surface(f, Skin.T.BODY_TEX or "leather", 0.40, 2, "BACKGROUND", -3)
-        Skin.Vignette(f, 22, 0.30, 2)
-        Skin.Flourish(f, 76, 140)
-    end
+    if bare and f.SetBackdrop then f:SetBackdrop(nil) end
     return f
 end
 
--- Parchment card (after GuildOS's Salao): a soft shadow, a darker edge
--- showing under the bottom like a sheet's thickness, the paper with its grain
--- and a light-to-deeper fade. SetBackdropBorderColor tints the edge.
+-- Stack nine-slice layers onto f, back to front. Each spec reads
+-- { art, corner, sublevel, inset or nil, tint or nil }; an untinted layer is
+-- left for Skin.Hand to colour. Returns the boxes in spec order.
+local function Layers(f, specs)
+    local out = {}
+    for i = 1, #specs do
+        local spec = specs[i]
+        local box = Skin.Nine(f, spec[1], spec[2], "BACKGROUND", spec[3], spec[4])
+        local tint = spec[5]
+        if tint then box:SetRGBA(tint[1], tint[2], tint[3], tint[4]) end
+        out[i] = box
+    end
+    return out
+end
+
+-- A tiled art texture stretched over f between the given insets.
+local function Tiled(f, file, sub, pad)
+    local t = f:CreateTexture(nil, "BACKGROUND", nil, sub)
+    t:SetTexture(file, "REPEAT", "REPEAT")
+    if t.SetHorizTile then t:SetHorizTile(true) end
+    if t.SetVertTile then t:SetVertTile(true) end
+    t:SetPoint("TOPLEFT", pad, -pad)
+    t:SetPoint("BOTTOMRIGHT", -pad, pad)
+    return t
+end
+
+-- The main window. Its look borrows the idea of GuildOS's hall window and is
+-- drawn here from scratch: a wide dark halo, then the outer frame in the
+-- theme's edge colour (round 8-unit corners, 2 units thick, 7 for the Gold &
+-- Wine wood), a dark hairline just inside it and the iron body, lighter at the
+-- top and sinking to deep iron below. SetBackdropColor tints the body and
+-- SetBackdropBorderColor the frame, as on any backdrop.
+function Skin.Panel(name, parent, w, h, alpha)
+    local f = Shell(name, parent or UIParent, w, h, true)
+    local wood = Skin.Bevel()
+    local fw = wood and 7 or 2
+    local band = { fw, fw, fw, fw }
+    local parts = Layers(f, {
+        { "shadow", 24, -8, { -14, -10, -14, -18 }, { 0, 0, 0, 0.6 } },
+        { "card", 8, -7 },                               -- the frame
+        { "card", 7, -6, band },                         -- the body
+        { "line", 7, -5, band, { 0, 0, 0, 0.7 } },       -- dark line inside the frame
+    })
+    Skin.Hand(f, parts[3], parts[2])
+    local iron, edge = Skin.IRON, Skin.EDGE
+    f:SetBackdropColor(iron[1], iron[2], iron[3], alpha or 0.97)
+    f:SetBackdropBorderColor(edge[1], edge[2], edge[3], 1)
+
+    -- the light-to-dark wash over the body
+    local pad = wood and fw or 5
+    f.sheen = Skin.Fill(f, 1, 1, 1, 1, "BACKGROUND")
+    f.sheen:SetPoint("TOPLEFT", pad, -pad)
+    f.sheen:SetPoint("BOTTOMRIGHT", -pad, pad)
+    if not wood then
+        Skin.Gradient(f.sheen, { 0.16, 0.165, 0.18, 0.55 }, { 0, 0, 0, 0.35 })
+        return f
+    end
+
+    -- Gold & Wine from here on
+    local T = Skin.T
+    Skin.Gradient(f.sheen, { 0.30, 0.20, 0.11, 0.30 }, { 0, 0, 0, 0.40 })
+    -- a two-unit catch of light along the top of the wood
+    local k = 1.25
+    local lit = Skin.Fill(f, T.WOOD[1] * k, T.WOOD[2] * k, T.WOOD[3] * k, 1, "BACKGROUND")
+    lit:SetDrawLayer("BACKGROUND", -6)
+    lit:SetHeight(2)
+    lit:SetPoint("TOPLEFT", 6, -1)
+    lit:SetPoint("TOPRIGHT", -6, -1)
+    -- grain under the whole frame (the body hides its middle), leather on the
+    -- body, and edges that darken toward the centre
+    f.grainWood = Tiled(f, ART[T.FRAME_TEX or "wood"], -7, 1)
+    f.grainWood:SetAlpha(0.9)
+    Skin.Surface(f, T.BODY_TEX or "leather", 0.55, fw, "BACKGROUND", -3)
+    Skin.Vignette(f, 46, 0.40, fw)
+    -- gilt hairline one unit inside the wood, and the corner brackets on top
+    local g = fw + 1
+    Layers(f, { { "line", 6, -4, { g, g, g, g }, { T.ORN[1], T.ORN[2], T.ORN[3], 0.45 } } })
+    Skin.Corners4(f, 28, 1)      -- (1.6.0) smaller, sitting on the frame, clear of the content
+    return f
+end
+
+-- A sunken area inside a window, for lists and detail panes.
+function Skin.Inset(parent, w, h)
+    local f = Shell(nil, parent, w, h)
+    Skin.Rounded(f, 6)
+    local wood = Skin.Bevel()
+    local body, rim = Skin.INSET, (wood and Skin.ROW_EDGE or Skin.LINE)
+    f:SetBackdropColor(body[1], body[2], body[3], 0.9)
+    f:SetBackdropBorderColor(rim[1], rim[2], rim[3], 1)
+    if not wood then return f end
+    Skin.Surface(f, Skin.T.BODY_TEX or "leather", 0.40, 2, "BACKGROUND", -3)
+    Skin.Vignette(f, 22, 0.30, 2)
+    Skin.Flourish(f, 76, 140)
+    return f
+end
+
+-- A parchment card (same source of inspiration as the window): a soft halo,
+-- a darker rim peeking out under the lower edge as if the sheet had some
+-- thickness, then the paper itself with a grain and a pale-to-warm wash.
+-- SetBackdropBorderColor recolours that rim.
 function Skin.Card(parent)
-    local f = CreateFrame("Frame", nil, parent, TEMPLATE)
-    if f.SetBackdrop then f:SetBackdrop(nil) end
-    local soft = Skin.Nine(f, "shadow", 16, "BACKGROUND", -8, { -8, -4, -8, -12 })
-    soft:SetRGBA(0, 0, 0, 0.45)
-    local edge = Skin.Nine(f, "card", 6, "BACKGROUND", -7, { 0, 2, 0, -2 })
-    local fill = Skin.Nine(f, "card", 6, "BACKGROUND", -6)
-    Skin.Hand(f, fill, edge)
-    f:SetBackdropColor(Skin.BEIGE_DEEP[1], Skin.BEIGE_DEEP[2], Skin.BEIGE_DEEP[3], 1)
-    f:SetBackdropBorderColor(Skin.CARD_EDGE[1], Skin.CARD_EDGE[2], Skin.CARD_EDGE[3], 1)
-    f.grain = f:CreateTexture(nil, "BACKGROUND", nil, -4)
-    f.grain:SetTexture(ART.grain, "REPEAT", "REPEAT")
-    if f.grain.SetHorizTile then f.grain:SetHorizTile(true) end
-    if f.grain.SetVertTile then f.grain:SetVertTile(true) end
-    f.grain:SetPoint("TOPLEFT", 3, -3)
-    f.grain:SetPoint("BOTTOMRIGHT", -3, 3)
+    local f = Shell(nil, parent, nil, nil, true)
+    local parts = Layers(f, {
+        { "shadow", 16, -8, { -8, -4, -8, -12 }, { 0, 0, 0, 0.45 } },
+        { "card", 6, -7, { 0, 2, 0, -2 } },              -- the rim below the sheet
+        { "card", 6, -6 },                               -- the sheet
+    })
+    Skin.Hand(f, parts[3], parts[2])
+    local paper, rim = Skin.BEIGE_DEEP, Skin.CARD_EDGE
+    f:SetBackdropColor(paper[1], paper[2], paper[3], 1)
+    f:SetBackdropBorderColor(rim[1], rim[2], rim[3], 1)
+    f.grain = Tiled(f, ART.grain, -4, 3)
     f.fade = Skin.Fill(f, 1, 1, 1, 1, "BORDER")
     f.fade:SetPoint("TOPLEFT", 3, -3)
     f.fade:SetPoint("BOTTOMRIGHT", -3, 3)
@@ -1064,40 +1123,91 @@ local function QuietBarColor(r, g, b, a, strength)
 end
 Skin.QuietBarColor = QuietBarColor
 
--- Horizontal bar row like a damage meter line.
+-- Small parts shared by the row, tab and icon makers below.
+
+-- A plain button, sized on whichever sides are given.
+local function NewButton(parent, w, h, template)
+    local b = CreateFrame("Button", nil, parent, template)
+    if w then b:SetWidth(w) end
+    if h then b:SetHeight(h) end
+    return b
+end
+
+-- The faint wash a button shows under the mouse (the client's HIGHLIGHT layer),
+-- in colour c at strength a; pad keeps it off a rounded edge.
+local function Wash(owner, c, a, pad)
+    local t = Skin.Fill(owner, c[1], c[2], c[3], a, "HIGHLIGHT")
+    if pad then
+        t:SetPoint("TOPLEFT", pad, -pad)
+        t:SetPoint("BOTTOMRIGHT", -pad, pad)
+    else
+        t:SetAllPoints()
+    end
+    return t
+end
+
+-- An icon texture with the game icon's own dark rim trimmed away.
+local function TrimmedIcon(owner, layer, size)
+    local t = owner:CreateTexture(nil, layer or "ARTWORK")
+    t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    if size then t:SetSize(size, size) end
+    return t
+end
+
+-- A solid plate behind `inner`, one unit larger on every side (the coloured
+-- rim around an icon). Untinted it is white, ready for SetVertexColor.
+local function Plate(owner, inner, layer, c, a)
+    local t = owner:CreateTexture(nil, layer)
+    t:SetTexture(FLAT)
+    if c then t:SetVertexColor(c[1], c[2], c[3], a or 1) end
+    t:SetPoint("TOPLEFT", inner, "TOPLEFT", -1, 1)
+    t:SetPoint("BOTTOMRIGHT", inner, "BOTTOMRIGHT", 1, -1)
+    return t
+end
+
+-- A meter line: a quiet bar filling the row, a brighter cap where the fill
+-- stops, a name on the left and a value on the right.
 function Skin.BarRow(parent, h)
-    local row = CreateFrame("Button", nil, parent)
-    row:SetHeight(h or 18)
-    row.bg = Skin.Fill(row, Skin.IRON_2[1], Skin.IRON_2[2], Skin.IRON_2[3], 0.95)
+    local row = NewButton(parent, nil, h or 18)
+    local base = Skin.IRON_2
+    row.bg = Skin.Fill(row, base[1], base[2], base[3], 0.95)
     row.bg:SetAllPoints()
-    row.bar = CreateFrame("StatusBar", nil, row)
-    row.bar:SetPoint("TOPLEFT", 0, 0)
-    row.bar:SetPoint("BOTTOMRIGHT", 0, 0)
-    row.bar:SetStatusBarTexture(FLAT)
-    row.bar:SetMinMaxValues(0, 1)
-    local set = row.bar.SetStatusBarColor
-    row.bar.SetStatusBarColor = function(self, r, g, b, a)
+
+    local bar = CreateFrame("StatusBar", nil, row)
+    bar:SetAllPoints(row)
+    bar:SetStatusBarTexture(FLAT)
+    bar:SetMinMaxValues(0, 1)
+    row.bar = bar
+
+    -- the cap: two units wide, riding the right end of the fill, under the text
+    local fillTex = bar:GetStatusBarTexture()
+    local cap = bar:CreateTexture(nil, "ARTWORK")
+    cap:SetTexture(FLAT)
+    cap:SetWidth(2)
+    cap:SetPoint("TOP", fillTex, "TOPRIGHT", -1, 0)
+    cap:SetPoint("BOTTOM", fillTex, "BOTTOMRIGHT", -1, 0)
+    row.tip = cap
+
+    -- whatever colour a caller asks for goes through the quiet palette, and
+    -- the cap follows at a stronger alpha
+    local paintFill = bar.SetStatusBarColor
+    function bar.SetStatusBarColor(self, r, g, b, a)
         local qr, qg, qb, qa = QuietBarColor(r, g, b, a, 0.75)
-        set(self, qr, qg, qb, qa)
+        paintFill(self, qr, qg, qb, qa)
         if row.tip then row.tip:SetVertexColor(qr, qg, qb, math.min(1, qa * 2.2)) end
     end
-    -- a brighter 2-pixel cap marks where the bar ends
-    row.tip = row.bar:CreateTexture(nil, "ARTWORK")      -- under the text
-    row.tip:SetTexture(FLAT)
-    row.tip:SetWidth(2)
-    row.tip:SetPoint("TOP", row.bar:GetStatusBarTexture(), "TOPRIGHT", -1, 0)
-    row.tip:SetPoint("BOTTOM", row.bar:GetStatusBarTexture(), "BOTTOMRIGHT", -1, 0)
-    row.bar:SetStatusBarColor(Skin.ACCENT[1], Skin.ACCENT[2], Skin.ACCENT[3], 0.55)
-    row.left = Skin.Text(row.bar, "GameFontHighlightSmall")
-    row.left:SetPoint("LEFT", 6, 0)
-    row.right = Skin.Text(row.bar, "GameFontHighlightSmall", nil, "RIGHT")
-    row.right:SetPoint("RIGHT", -6, 0)
-    row.left:SetPoint("RIGHT", row.right, "LEFT", -6, 0)
-    row.left:SetWordWrap(false)
-    row.hl = row:CreateTexture(nil, "HIGHLIGHT")
-    row.hl:SetTexture(FLAT)
-    row.hl:SetVertexColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 0.07)
-    row.hl:SetAllPoints()
+    local accent = Skin.ACCENT
+    bar:SetStatusBarColor(accent[1], accent[2], accent[3], 0.55)
+
+    local value = Skin.Text(bar, "GameFontHighlightSmall", nil, "RIGHT")
+    value:SetPoint("RIGHT", -6, 0)
+    local name = Skin.Text(bar, "GameFontHighlightSmall")
+    name:SetWordWrap(false)
+    name:SetPoint("LEFT", 6, 0)
+    name:SetPoint("RIGHT", value, "LEFT", -6, 0)
+    row.left, row.right = name, value
+
+    row.hl = Wash(row, Skin.BEIGE, 0.07)
     return row
 end
 
@@ -1145,98 +1255,107 @@ function Skin.Round(tex)
     return tex
 end
 
--- Sidebar entry: icon in a hairline frame, the name beside it. The open one
--- turns into a parchment strip with ink letters and a full colour icon.
+local BLACK = { 0, 0, 0 }
+
+-- How a plain-theme tab shows open or shut: open is a parchment strip with ink
+-- lettering and a full-colour icon; shut is see-through with dim text and a
+-- greyed icon. One shared function, set as each tab's SetSelected.
+local function PlainTabSelect(self, on)
+    self.selected = on
+    local label, ring = self.label, self.ring
+    if self.SetBackdropColor then
+        local paper, edge, a = Skin.BEIGE_DEEP, Skin.BEIGE, 1
+        if not on then paper, edge, a = BLACK, BLACK, 0 end
+        self:SetBackdropColor(paper[1], paper[2], paper[3], a)
+        self:SetBackdropBorderColor(edge[1], edge[2], edge[3], a)
+    end
+    local ink, rim = Skin.INK, Skin.LINE
+    if on then
+        label:SetTextColor(ink[1], ink[2], ink[3])
+        ring:SetVertexColor(ink[1], ink[2], ink[3], 1)
+        label:SetShadowOffset(0, 0)
+    else
+        local dim = Skin.BEIGE_DIM
+        label:SetTextColor(dim[1] + 0.12, dim[2] + 0.12, dim[3] + 0.1)
+        ring:SetVertexColor(rim[1], rim[2], rim[3], 1)
+        label:SetShadowOffset(1, -1)
+    end
+    self.icon:SetDesaturated(not on)
+    self.icon:SetAlpha(on and 1 or 0.75)
+end
+
+-- The Gold & Wine take on the same: a dark tile that warms up when open, the
+-- label in the theme's tab inks, and the metal ring gold (open) or silver.
+local function GildedTabSelect(self, on)
+    self.selected = on
+    local T = Skin.T
+    local tile, edge, ink, ring
+    if on then
+        tile, edge, ink, ring = T.TAB_ON, Skin.BEIGE, T.TAB_TEXT_ON, Skin.BEIGE
+        Skin.Gradient(self.glow, { 0.9, 0.7, 0.3, 0.14 }, { 0.5, 0.1, 0.05, 0.10 })
+        self.metal:SetVertexColor(1, 1, 1, 1)
+    else
+        tile, edge, ink, ring = T.TAB, Skin.ROW_EDGE, T.TAB_TEXT, Skin.EDGE
+        Skin.Gradient(self.glow, { 1, 0.9, 0.7, 0.04 }, { 0, 0, 0, 0.15 })
+        self.metal:SetVertexColor(0.85, 0.85, 0.88, 1)
+    end
+    self.metal:SetDesaturated(not on)
+    self:SetBackdropColor(tile[1], tile[2], tile[3], 1)
+    self:SetBackdropBorderColor(edge[1], edge[2], edge[3], 1)
+    self.label:SetTextColor(ink[1], ink[2], ink[3])
+    self.label:SetShadowOffset(1, -1)
+    self.ring:SetVertexColor(ring[1], ring[2], ring[3], 1)
+    self.icon:SetDesaturated(false)
+    self.icon:SetAlpha(on and 1 or 0.85)
+end
+
+-- A sidebar entry: the tab's icon inside a hairline square, its name to the
+-- right. Selection is drawn by PlainTabSelect / GildedTabSelect above.
 function Skin.Tab(parent, label, icon, w, onClick)
-    local b = CreateFrame("Button", nil, parent, TEMPLATE)
-    b:SetSize(w or 170, 38)
+    local b = NewButton(parent, w or 170, 38, TEMPLATE)
     Skin.Rounded(b, 7)
-    b.ring = Skin.Fill(b, Skin.LINE[1], Skin.LINE[2], Skin.LINE[3], 1, "BORDER")
-    b.ring:SetSize(26, 26)
-    b.ring:SetPoint("LEFT", 7, 0)
-    b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetSize(24, 24)
-    b.icon:SetPoint("CENTER", b.ring, "CENTER", 0, 0)
-    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    if icon then b.icon:SetTexture(icon) end
-    b.label = Skin.Text(b, "GameFontNormal")
-    b.label:SetPoint("LEFT", b.ring, "RIGHT", 10, 0)
-    b.label:SetPoint("RIGHT", -10, 0)
-    b.label:SetJustifyH("LEFT")
-    b.label:SetWordWrap(false)
-    b.label:SetText(label)
-    b.hl = b:CreateTexture(nil, "HIGHLIGHT")
-    b.hl:SetTexture(FLAT)
-    b.hl:SetVertexColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 0.06)
-    b.hl:SetPoint("TOPLEFT", 1, -1)
-    b.hl:SetPoint("BOTTOMRIGHT", -1, 1)
     b:SetScript("OnClick", onClick)
-    if Skin.Bevel() then
-        -- Gold & Wine: every tab is a dark tile; the icon sits in a gold frame;
-        -- the open tab gets a gold edge and a warm glow from the left
-        Skin.Surface(b, Skin.T.BODY_TEX or "leather", 0.45, 3, "BACKGROUND", -3)
-        b.glow = Skin.Fill(b, 1, 1, 1, 1, "BORDER")
-        b.glow:SetPoint("TOPLEFT", 2, -2)
-        b.glow:SetPoint("BOTTOMRIGHT", -2, 2)
-        -- the icon cut round inside a metal ring (gold when open, silver when not)
-        b.ring:SetAlpha(0)
-        b.icon:SetSize(21, 21)
-        local round = pcall(b.icon.SetMask, b.icon, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
-        if not round then b.icon:SetSize(15, 15) end
-        b.metal = b:CreateTexture(nil, "OVERLAY")
-        b.metal:SetTexture(ART.ring)
-        b.metal:SetSize(31, 31)
-        b.metal:SetPoint("CENTER", b.icon, "CENTER", 0, 0)
-        function b:SetSelected(on)
-            self.selected = on
-            local t = Skin.T
-            if on then
-                self:SetBackdropColor(t.TAB_ON[1], t.TAB_ON[2], t.TAB_ON[3], 1)
-                self:SetBackdropBorderColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1)
-                Skin.Gradient(self.glow, { 0.9, 0.7, 0.3, 0.14 }, { 0.5, 0.1, 0.05, 0.10 })
-                self.label:SetTextColor(t.TAB_TEXT_ON[1], t.TAB_TEXT_ON[2], t.TAB_TEXT_ON[3])
-                self.ring:SetVertexColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1)
-                self.metal:SetDesaturated(false)
-                self.metal:SetVertexColor(1, 1, 1, 1)
-            else
-                self.metal:SetDesaturated(true)
-                self.metal:SetVertexColor(0.85, 0.85, 0.88, 1)
-                self:SetBackdropColor(t.TAB[1], t.TAB[2], t.TAB[3], 1)
-                self:SetBackdropBorderColor(Skin.ROW_EDGE[1], Skin.ROW_EDGE[2], Skin.ROW_EDGE[3], 1)
-                Skin.Gradient(self.glow, { 1, 0.9, 0.7, 0.04 }, { 0, 0, 0, 0.15 })
-                self.label:SetTextColor(t.TAB_TEXT[1], t.TAB_TEXT[2], t.TAB_TEXT[3])
-                self.ring:SetVertexColor(Skin.EDGE[1], Skin.EDGE[2], Skin.EDGE[3], 1)
-            end
-            self.label:SetShadowOffset(1, -1)
-            self.icon:SetDesaturated(false)
-            self.icon:SetAlpha(on and 1 or 0.85)
-        end
+
+    local line = Skin.LINE
+    local ring = Skin.Fill(b, line[1], line[2], line[3], 1, "BORDER")
+    ring:SetPoint("LEFT", 7, 0)
+    ring:SetSize(26, 26)
+    b.ring = ring
+
+    b.icon = TrimmedIcon(b, "ARTWORK", 24)
+    b.icon:SetPoint("CENTER", ring, "CENTER", 0, 0)
+    if icon then b.icon:SetTexture(icon) end
+
+    local name = Skin.Text(b, "GameFontNormal")
+    name:SetText(label)
+    name:SetJustifyH("LEFT")
+    name:SetWordWrap(false)
+    name:SetPoint("LEFT", ring, "RIGHT", 10, 0)
+    name:SetPoint("RIGHT", -10, 0)
+    b.label = name
+
+    b.hl = Wash(b, Skin.BEIGE, 0.06, 1)
+
+    if not Skin.Bevel() then
+        b.SetSelected = PlainTabSelect
         b:SetSelected(false)
         return b
     end
-    function b:SetSelected(on)
-        self.selected = on
-        if self.SetBackdropColor then
-            if on then
-                self:SetBackdropColor(Skin.BEIGE_DEEP[1], Skin.BEIGE_DEEP[2], Skin.BEIGE_DEEP[3], 1)
-                self:SetBackdropBorderColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1)
-            else
-                self:SetBackdropColor(0, 0, 0, 0)
-                self:SetBackdropBorderColor(0, 0, 0, 0)
-            end
-        end
-        if on then
-            self.label:SetTextColor(Skin.INK[1], Skin.INK[2], Skin.INK[3])
-            self.label:SetShadowOffset(0, 0)
-            self.ring:SetVertexColor(Skin.INK[1], Skin.INK[2], Skin.INK[3], 1)
-        else
-            self.label:SetTextColor(Skin.BEIGE_DIM[1] + 0.12, Skin.BEIGE_DIM[2] + 0.12, Skin.BEIGE_DIM[3] + 0.1)
-            self.label:SetShadowOffset(1, -1)
-            self.ring:SetVertexColor(Skin.LINE[1], Skin.LINE[2], Skin.LINE[3], 1)
-        end
-        self.icon:SetDesaturated(not on)
-        self.icon:SetAlpha(on and 1 or 0.75)
-    end
+    -- Gold & Wine: a leather tile, a glow layer for the open state, and the
+    -- icon cut round inside a metal ring (the hairline square is hidden)
+    Skin.Surface(b, Skin.T.BODY_TEX or "leather", 0.45, 3, "BACKGROUND", -3)
+    b.glow = Skin.Fill(b, 1, 1, 1, 1, "BORDER")
+    b.glow:SetPoint("TOPLEFT", 2, -2)
+    b.glow:SetPoint("BOTTOMRIGHT", -2, 2)
+    ring:SetAlpha(0)
+    -- no round mask on this client: shrink the square icon to sit inside the ring
+    local masked = pcall(b.icon.SetMask, b.icon, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+    b.icon:SetSize(masked and 21 or 15, masked and 21 or 15)
+    b.metal = b:CreateTexture(nil, "OVERLAY")
+    b.metal:SetTexture(ART.ring)
+    b.metal:SetSize(31, 31)
+    b.metal:SetPoint("CENTER", b.icon, "CENTER", 0, 0)
+    b.SetSelected = GildedTabSelect
     b:SetSelected(false)
     return b
 end
@@ -1263,81 +1382,84 @@ local function Paper(text)
 end
 Skin.Paper = Paper
 
--- Two-line item row: iron tile, icon with a quality hairline, name over a
--- detail line, value and stats on the right. The score is a thin parchment
--- line along the bottom edge (no coloured fill behind the text).
+-- One text line of an item row: a value pinned 9 units in from the right
+-- edge, and a text starting at x that stops 8 units short of it (cut, never
+-- wrapped). edge is "TOP" or "BOTTOM", y the offset from that edge.
+local function RowLine(row, host, x, edge, y, leftFont, leftRGB, rightFont, rightRGB)
+    local right = Skin.Text(host, rightFont, nil, "RIGHT")
+    right:SetTextColor(rightRGB[1], rightRGB[2], rightRGB[3])
+    right:SetPoint(edge .. "RIGHT", -9, y)
+    local left = Skin.Text(host, leftFont)
+    left:SetTextColor(leftRGB[1], leftRGB[2], leftRGB[3])
+    left:SetWordWrap(false)
+    left:SetPoint(edge .. "LEFT", row, edge .. "LEFT", x, y)
+    left:SetPoint("RIGHT", right, "LEFT", -8, 0)
+    return left, right
+end
+
+-- A two-line item row. An iron tile holds the icon (its rim shows the
+-- quality), the name with a detail line under it, and on the right the value
+-- over the stats. The score is not a fill behind the text but a two-unit
+-- parchment line along the bottom edge.
 function Skin.ItemRow(parent, h)
-    h = h or 36
-    local row = CreateFrame("Button", nil, parent, TEMPLATE)
-    row:SetHeight(h)
+    local height = h or 36
+    local row = NewButton(parent, nil, height, TEMPLATE)
     Backdrop(row, Skin.IRON_2, 0.97, Skin.ROW_EDGE)
     row.light = TopLight(row, 0.04)
     if Skin.Bevel() then
-        -- a tile lit from the top, like the bevelled rows of a quest log
+        -- Gold & Wine: leather, and a gloss that is lighter at the top
         Skin.Surface(row, Skin.T.BODY_TEX or "leather", 0.35, 2, "BACKGROUND", -3)
-        row.gloss = Skin.Fill(row, 1, 1, 1, 1, "BORDER")
-        row.gloss:SetPoint("TOPLEFT", 2, -2)
-        row.gloss:SetPoint("BOTTOMRIGHT", -2, 2)
-        Skin.Gradient(row.gloss, { 1, 0.85, 0.55, 0.07 }, { 0, 0, 0, 0.25 })
+        local gloss = Skin.Fill(row, 1, 1, 1, 1, "BORDER")
+        gloss:SetPoint("TOPLEFT", 2, -2)
+        gloss:SetPoint("BOTTOMRIGHT", -2, 2)
+        Skin.Gradient(gloss, { 1, 0.85, 0.55, 0.07 }, { 0, 0, 0, 0.25 })
+        row.gloss = gloss
     end
-    row.bar = CreateFrame("StatusBar", nil, row)
-    row.bar:SetPoint("BOTTOMLEFT", 5, 1)       -- inside the round corners
-    row.bar:SetPoint("BOTTOMRIGHT", -5, 1)
-    row.bar:SetHeight(2)
-    row.bar:SetStatusBarTexture(FLAT)
-    row.bar:SetMinMaxValues(0, 1)
-    local setColor = row.bar.SetStatusBarColor
-    row.bar.SetStatusBarColor = function(self, r, g, b, a)
+
+    -- the score line, kept clear of the rounded corners
+    local bar = CreateFrame("StatusBar", nil, row)
+    bar:SetHeight(2)
+    bar:SetPoint("BOTTOMLEFT", 5, 1)
+    bar:SetPoint("BOTTOMRIGHT", -5, 1)
+    bar:SetStatusBarTexture(FLAT)
+    bar:SetMinMaxValues(0, 1)
+    row.bar = bar
+    local paintScore = bar.SetStatusBarColor
+    function bar.SetStatusBarColor(self, r, g, b, a)
         local qr, qg, qb, qa = QuietBarColor(r, g, b, a)
-        local target = r and r > 0.85 and g and g > 0.6 and b and b < 0.4
-        setColor(self, qr, qg, qb, math.min(1, qa * 1.8))
-        -- the target row also gets a parchment edge
-        if row.SetBackdropBorderColor then
-            if target then
-                row:SetBackdropBorderColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 0.55)
-            else
-                row:SetBackdropBorderColor(Skin.ROW_EDGE[1], Skin.ROW_EDGE[2], Skin.ROW_EDGE[3], 1)
-            end
-        end
+        paintScore(self, qr, qg, qb, math.min(1, qa * 1.8))
+        if not row.SetBackdropBorderColor then return end
+        -- a gold request marks the target item: its row gets a parchment edge
+        local edge, ea = Skin.ROW_EDGE, 1
+        if r and r > 0.85 and g and g > 0.6 and b and b < 0.4 then edge, ea = Skin.BEIGE, 0.55 end
+        row:SetBackdropBorderColor(edge[1], edge[2], edge[3], ea)
     end
-    row.bar:SetStatusBarColor(Skin.ACCENT[1], Skin.ACCENT[2], Skin.ACCENT[3], 0.15)
-    local fg = CreateFrame("Frame", nil, row)
-    fg:SetAllPoints()
-    fg:SetFrameLevel(row.bar:GetFrameLevel() + 1)
-    row.fg = fg
-    local s = h - 12
-    row.iconBorder = fg:CreateTexture(nil, "BORDER")
-    row.iconBorder:SetTexture(FLAT)
-    row.icon = fg:CreateTexture(nil, "ARTWORK")
-    row.icon:SetSize(s, s)
+
+    -- icon and texts sit on a layer just above the score line
+    local front = CreateFrame("Frame", nil, row)
+    row.fg = front
+    front:SetAllPoints(row)
+    front:SetFrameLevel(bar:GetFrameLevel() + 1)
+    local accent = Skin.ACCENT
+    bar:SetStatusBarColor(accent[1], accent[2], accent[3], 0.15)
+
+    local side = height - 12
+    row.icon = TrimmedIcon(front, "ARTWORK", side)
     row.icon:SetPoint("LEFT", 7, 0)
-    row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    row.iconBorder:SetPoint("TOPLEFT", row.icon, "TOPLEFT", -1, 1)
-    row.iconBorder:SetPoint("BOTTOMRIGHT", row.icon, "BOTTOMRIGHT", 1, -1)
-    local textX = 7 + s + 9
-    row.right = Skin.Text(fg, "GameFontNormal", nil, "RIGHT")
-    row.right:SetTextColor(Skin.GOLD[1], Skin.GOLD[2], Skin.GOLD[3])
-    row.right:SetPoint("TOPRIGHT", -9, -5)
-    row.right2 = Skin.Text(fg, "GameFontHighlightSmall", nil, "RIGHT")
-    row.right2:SetTextColor(Skin.BEIGE_DIM[1] + 0.1, Skin.BEIGE_DIM[2] + 0.1, Skin.BEIGE_DIM[3] + 0.1)
-    row.right2:SetPoint("BOTTOMRIGHT", -9, 6)
-    row.left = Skin.Text(fg, "GameFontHighlight")
-    row.left:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
-    row.left:SetPoint("TOPLEFT", row, "TOPLEFT", textX, -5)
-    row.left:SetPoint("RIGHT", row.right, "LEFT", -8, 0)
-    row.left:SetWordWrap(false)
-    row.sub = Skin.Text(fg, "GameFontHighlightSmall")
-    row.sub:SetTextColor(Skin.BEIGE_DIM[1], Skin.BEIGE_DIM[2], Skin.BEIGE_DIM[3])
-    row.sub:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", textX, 6)
-    row.sub:SetPoint("RIGHT", row.right2, "LEFT", -8, 0)
-    row.sub:SetWordWrap(false)
+    row.iconBorder = Plate(front, row.icon, "BORDER")
+    local x = 7 + side + 9
+    local dim = Skin.BEIGE_DIM
+    row.left, row.right = RowLine(row, front, x, "TOP", -5,
+        "GameFontHighlight", Skin.TEXT, "GameFontNormal", Skin.GOLD)
+    row.sub, row.right2 = RowLine(row, front, x, "BOTTOM", 6,
+        "GameFontHighlightSmall", dim, "GameFontHighlightSmall", { dim[1] + 0.1, dim[2] + 0.1, dim[3] + 0.1 })
     -- Wishlist star on the icon's corner, on a dark disc so it reads on any
     -- icon: gold when the item is on your wishlist, a pale outline when not.
     -- Click the star or right-click anywhere on the row to add / remove.
-    local star = CreateFrame("Button", nil, fg)
+    local star = CreateFrame("Button", nil, front)
     star:SetSize(18, 18)
     star:SetPoint("CENTER", row.icon, "TOPRIGHT", -2, -2)
-    star:SetFrameLevel(fg:GetFrameLevel() + 3)
+    star:SetFrameLevel(front:GetFrameLevel() + 3)
     star.disc = star:CreateTexture(nil, "BACKGROUND")
     star.disc:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
     star.disc:SetPoint("TOPLEFT", 1, -1)
@@ -1392,11 +1514,7 @@ function Skin.ItemRow(parent, h)
                 .. (link or ("item " .. self.star.id)))
         end
     end)
-    row.hl = fg:CreateTexture(nil, "HIGHLIGHT")
-    row.hl:SetTexture(FLAT)
-    row.hl:SetVertexColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 0.06)
-    row.hl:SetPoint("TOPLEFT", 1, -1)
-    row.hl:SetPoint("BOTTOMRIGHT", -1, 1)
+    row.hl = Wash(front, Skin.BEIGE, 0.06, 1)
     return row
 end
 
@@ -1457,113 +1575,154 @@ function Skin.SearchBox(parent, w, placeholder, onChange, onEnter)
     return box
 end
 
--- Row of joined toggle buttons (segmented control). defs = { {key, label}, ... }
+-- Shared Select for every segmented control: light the button whose key matches.
+local function SegmentSelect(self, key)
+    local list = self.buttons
+    for i = 1, #list do list[i]:SetSelected(list[i].key == key) end
+end
+
+-- A strip of toggle buttons side by side (a segmented control).
+-- defs = { {key, label, tip}, ... }; picking one calls onPick(key).
 function Skin.Segmented(parent, defs, w, onPick)
     local seg = CreateFrame("Frame", nil, parent)
-    seg.buttons = {}
-    local x = 0
+    local step = w + 2      -- two units apart, so every button keeps its round corners
+    local list = {}
     for i, d in ipairs(defs) do
         local b = Skin.Button(seg, d[2], w, 20, function() onPick(d[1]) end, d[3])
-        b:SetPoint("LEFT", x, 0)
         b.key = d[1]
-        seg.buttons[i] = b
-        x = x + w + 2           -- a small gap: each button keeps its round corners
+        b:SetPoint("LEFT", (i - 1) * step, 0)
+        list[i] = b
     end
-    seg:SetSize(x - 2, 20)
-    function seg:Select(key)
-        for _, b in ipairs(self.buttons) do b:SetSelected(b.key == key) end
-    end
+    seg.buttons = list
+    seg.Select = SegmentSelect
+    seg:SetSize(#list * step - 2, 20)
     return seg
 end
 
+-- A bare square icon: the picture with the game icon's rim trimmed off, on a
+-- black plate one unit wider all round. Callers recolour .border (quality,
+-- "on") and set the picture and the scripts themselves.
 function Skin.Icon(parent, size)
-    local b = CreateFrame("Button", nil, parent)
-    b:SetSize(size, size)
-    b.tex = b:CreateTexture(nil, "ARTWORK")
-    b.tex:SetAllPoints()
-    b.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    b.border = Skin.Fill(b, 0, 0, 0, 1, "BACKGROUND")
-    b.border:SetPoint("TOPLEFT", -1, 1)
-    b.border:SetPoint("BOTTOMRIGHT", 1, -1)
+    local b = NewButton(parent, size, size)
+    b.tex = TrimmedIcon(b, "ARTWORK")
+    b.tex:SetAllPoints(b)
+    b.border = Plate(b, b, "BACKGROUND", BLACK, 1)
     return b
 end
 
--- Simple mouse-wheel list. rows are created by makeRow(parent) and filled by
--- fill(row, item, index). The number of visible rows follows the list's
--- height, so a list anchored top and bottom grows with a resized window.
-function Skin.List(parent, rowH, numRows, makeRow, fill)
-    local list = CreateFrame("Frame", nil, parent)
-    list.rows = {}
-    list.offset = 0
-    list.items = {}
-    list.numRows = numRows
-    local GAP = 4            -- air between rows
-    local function EnsureRows(n)
-        for i = #list.rows + 1, n do
-            local r = makeRow(list)
-            r:SetPoint("TOPLEFT", 0, -(i - 1) * (rowH + GAP))
-            r:SetPoint("RIGHT", list, "RIGHT", -5, 0)
-            r:Hide()
-            list.rows[i] = r
+-------------------------------------------------------------------------------
+-- Skin.List(parent, rowH, numRows, makeRow, fill): a window onto a long array.
+-- A pool of row frames (made by makeRow(list), painted by fill(row, item,
+-- index)) shows list.items from list.offset + 1 on. The pool grows with the
+-- list's height and never shrinks. The wheel scrolls (Shift: a page), a 2-unit
+-- bar on the right shows where you are, list.footer says which rows show.
+-- Callers lay out around the 4-unit gap between rows and the 5-unit right margin.
+-------------------------------------------------------------------------------
+do
+    local ROW_GAP, RIGHT_MARGIN = 4, 5
+    local NOTCH, KNOB_MIN = 3, 12
+    local NOTHING = {}
+
+    local function Say(en, pt)
+        return (TRM.db and TRM.db.lang == "pt") and pt or en
+    end
+
+    -- make pool rows until there are `want` of them
+    local function Grow(list, want)
+        local pool = list.rowPool
+        for i = #pool + 1, want do
+            local row = list.makeRowFn(list)
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -(i - 1) * list.rowStep)
+            row:SetPoint("RIGHT", list, "RIGHT", -RIGHT_MARGIN, 0)
+            if (row:GetHeight() or 0) <= 0 then row:SetHeight(list.rowStep - ROW_GAP) end
+            row:Hide()
+            pool[i] = row
         end
     end
-    EnsureRows(numRows)
-    -- thin scroll indicator on the right edge
-    list.track = Skin.Fill(list, 1, 1, 1, 0.05, "BACKGROUND")
-    list.track:SetWidth(2)
-    list.track:SetPoint("TOPRIGHT", 0, 0)
-    list.track:SetPoint("BOTTOMRIGHT", 0, 0)
-    list.thumb = Skin.Fill(list, Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 0.55, "ARTWORK")
-    list.thumb:SetWidth(2)
-    list.footer = Skin.Text(list, "GameFontDisableSmall", nil, "RIGHT")
-    list.footer:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", 0, -14)
-    function list:Refresh()
-        local n = #self.items
-        local numRows = self.numRows
-        local maxOff = math.max(0, n - numRows)
-        if self.offset > maxOff then self.offset = maxOff end
-        if self.offset < 0 then self.offset = 0 end
-        for i = 1, #self.rows do
-            local item = i <= numRows and self.items[i + self.offset]
-            local r = self.rows[i]
-            if item then
-                fill(r, item, i + self.offset)
-                r:Show()
+
+    local function Repaint(list)
+        local data = list.items or NOTHING
+        local total, visible = #data, list.numRows
+        local lastStart = total - visible
+        if lastStart < 0 then lastStart = 0 end
+        local first = list.offset or 0
+        if first > lastStart then first = lastStart end
+        if first < 0 then first = 0 end
+        list.offset = first
+
+        local pool = list.rowPool
+        for i = 1, #pool do
+            local row, at = pool[i], first + i
+            if i <= visible and at <= total then
+                list.fillFn(row, data[at], at)
+                row:Show()
             else
-                r:Hide()
+                row:Hide()
             end
         end
-        local h = self:GetHeight() or 0
-        if n > numRows and h > 0 then
-            local th = math.max(12, h * numRows / n)
-            self.thumb:SetHeight(th)
-            self.thumb:ClearAllPoints()
-            self.thumb:SetPoint("TOPRIGHT", 0, -(h - th) * (self.offset / maxOff))
-            self.thumb:Show()
-            self.track:Show()
-            self.footer:SetText(string.format((TRM.db and TRM.db.lang == "pt") and "%d-%d de %d" or "%d-%d of %d", self.offset + 1, math.min(n, self.offset + numRows), n))
+
+        local h = list:GetHeight() or 0
+        if total > visible and h > 0 then
+            local knobH = h * visible / total
+            if knobH < KNOB_MIN then knobH = KNOB_MIN end
+            list.knob:SetHeight(knobH)
+            list.knob:ClearAllPoints()
+            list.knob:SetPoint("TOPRIGHT", list, "TOPRIGHT", 0, -(h - knobH) * first / lastStart)
+            list.groove:Show()
+            list.knob:Show()
+            local upTo = first + visible
+            if upTo > total then upTo = total end
+            list.footer:SetText(string.format(Say("rows %d-%d / %d", "linhas %d-%d / %d"), first + 1, upTo, total))
         else
-            self.thumb:Hide()
-            self.track:Hide()
-            -- nothing to scroll: no count line (it only ran into nearby text)
-            self.footer:SetText("")
+            list.groove:Hide()
+            list.knob:Hide()
+            list.footer:SetText("")
         end
     end
-    list:SetScript("OnSizeChanged", function(self, _, height)
-        local n = math.max(1, math.floor(((height or 0) + GAP) / (rowH + GAP)))
-        if n ~= self.numRows then
-            self.numRows = n
-            EnsureRows(n)
+
+    local function OnResize(list)
+        local fit = math.floor(((list:GetHeight() or 0) + ROW_GAP) / list.rowStep)
+        if fit < 1 then fit = 1 end
+        if fit ~= list.numRows then
+            list.numRows = fit
+            Grow(list, fit)
         end
-        self:Refresh()
-    end)
-    list:EnableMouseWheel(true)
-    list:SetScript("OnMouseWheel", function(self, delta)
-        -- shift + wheel jumps a whole page
-        self.offset = self.offset - delta * (IsShiftKeyDown() and self.numRows or 3)
-        self:Refresh()
-    end)
-    return list
+        list:Refresh()
+    end
+
+    local function OnWheel(list, delta)
+        local stride = IsShiftKeyDown() and list.numRows or NOTCH
+        list.offset = (list.offset or 0) - delta * stride
+        list:Refresh()
+    end
+
+    function Skin.List(parent, rowH, numRows, makeRow, fill)
+        local list = CreateFrame("Frame", nil, parent)
+        list.rowStep = rowH + ROW_GAP
+        list.makeRowFn, list.fillFn = makeRow, fill
+        list.rowPool = {}
+        list.items, list.offset, list.numRows = {}, 0, numRows
+        list.Refresh = Repaint
+
+        list.groove = Skin.Fill(list, 1, 1, 1, 0.05, "BACKGROUND")
+        list.groove:SetWidth(2)
+        list.groove:SetPoint("TOPRIGHT", list, "TOPRIGHT", 0, 0)
+        list.groove:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", 0, 0)
+        list.groove:Hide()
+        list.knob = Skin.Fill(list, Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 0.55, "ARTWORK")
+        list.knob:SetWidth(2)
+        list.knob:Hide()
+
+        list.footer = Skin.Text(list, "GameFontDisableSmall", nil, "RIGHT")
+        list.footer:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", 0, -14)
+
+        Grow(list, numRows)
+        list:EnableMouseWheel(true)
+        list:SetScript("OnMouseWheel", OnWheel)
+        list:SetScript("OnSizeChanged", OnResize)
+        return list
+    end
 end
 
 -------------------------------------------------------------------------------
