@@ -125,11 +125,25 @@ local ARMOR_WORD = { [1] = "Cloth", [2] = "Leather", [3] = "Mail", [4] = "Plate"
 -------------------------------------------------------------------------------
 local looseSettings     -- used only before the saved tables exist
 
+-- (2.8.0) Stat filter of the Gear finder: key, EN, PT. "Has it" filters the
+-- list; the Stat sort orders by it. block = block chance or block value.
+TRM.GEAR_STATS = {
+    { "any", "Any stat", "Qualquer atributo" },
+    { "spi", "Spirit", "Espírito" }, { "hp5", "HP5", "HP5" }, { "sta", "Stamina", "Vigor" },
+    { "str", "Strength", "Força" }, { "def", "Defense", "Defesa" }, { "armor", "Armor", "Armadura" },
+    { "block", "Block", "Bloqueio" }, { "dodge", "Dodge", "Esquiva" }, { "parry", "Parry", "Aparar" },
+}
+local STAT_KEY = {}
+for _, d in ipairs(TRM.GEAR_STATS) do STAT_KEY[d[1]] = d end
+-- (2.8.0) Level window: all, usable now, near my level (10 below to 2 above), a range
+local LEVEL_MODE = { all = true, usable = true, near = true, range = true }
+TRM.NEAR_BELOW, TRM.NEAR_ABOVE = 10, 2
+
 function TRM:GearSettings()
     local char = TRM.char
     if type(char) ~= "table" then
         looseSettings = looseSettings or { sort = "score", hideAbove = false, hp5 = true, showHidden = false,
-            hidden = {}, targets = {}, allow = {}, capMail = true, capLeather = true }
+            hidden = {}, targets = {}, allow = {}, capMail = true, capLeather = true, levelMode = "all", stat = "any" }
         return looseSettings
     end
     local g = char.gear
@@ -143,6 +157,12 @@ function TRM:GearSettings()
     if g.hp5 == nil then g.hp5 = true end
     if g.capLeather == nil then g.capLeather = true end
     if g.capMail == nil then g.capMail = true end
+    -- (2.8.0) the level window replaces the one "Hide above level" switch
+    -- (hideAbove stays in step with it for Options and older readers)
+    if not LEVEL_MODE[g.levelMode] then g.levelMode = g.hideAbove and "usable" or "all" end
+    g.hideAbove = g.levelMode == "usable"
+    if not STAT_KEY[g.stat] then g.stat = "any" end
+    if g.sort == "spirit" then g.sort = "stat" end        -- (2.8.0) the Spirit sort follows the Stat filter
     -- an early version kept one "leather" switch; it now lives with the others
     if g.leather ~= nil then
         if g.leather == false and g.allow.leather == nil then g.allow.leather = false end
@@ -395,8 +415,48 @@ function TRM:RegenScore(item)
     return total
 end
 
+-- (2.8.0) Three scores: "regen" (your Regen weights), "hybrid" (Spirit and HP5
+-- first, then your Tank weights: the old Spirit + Tank) and "tank" (your Tank
+-- weights with Spirit and HP5 left out: a plain tank). db.scoreTank is kept in
+-- step (false = regen) for older readers.
+TRM.SCORE_MODES = {
+    { "regen", "Regen", "Regen", "Your Regen weights only: Spirit and HP5 lead (Options -> Stat weights).",
+        "Só os seus pesos de Regen: Espírito e HP5 na frente (Opções -> Pesos de atributo)." },
+    { "hybrid", "Spirit + Tank", "Espírito + Tanque", "Spirit and HP5 by your Regen weights, then the tank stats (Stamina, armor, Defense, dodge, parry, block) by your Tank weights.",
+        "Espírito e HP5 pelos seus pesos de Regen, depois os atributos de tanque (Vigor, armadura, Defesa, esquiva, aparar, bloqueio) pelos seus pesos de tanque." },
+    { "tank", "Tank", "Tanque", "A plain tank: your Tank weights (Stamina, armor, Defense, dodge, parry, block), Spirit and HP5 not counted.",
+        "Tanque puro: os seus pesos de tanque (Vigor, armadura, Defesa, esquiva, aparar, bloqueio), sem contar Espírito e HP5." },
+}
+local SCORE_MODE_OK = { regen = true, hybrid = true, tank = true }
+
+function TRM:ScoreMode()
+    local db = TRM.db
+    if not db then return "hybrid" end
+    if SCORE_MODE_OK[db.scoreMode] then return db.scoreMode end
+    return db.scoreTank == false and "regen" or "hybrid"
+end
+
+function TRM:SetScoreMode(mode)
+    if not (TRM.db and SCORE_MODE_OK[mode]) then return end
+    TRM.db.scoreMode = mode
+    TRM.db.scoreTank = mode ~= "regen"
+    TRM:InvalidateScores()
+    if TRM.RefreshBook then TRM:RefreshBook() elseif TRM.RefreshGearTab then TRM:RefreshGearTab() end
+end
+
+-- the short name of a score mode (the current one without an argument)
+function TRM:ScoreModeLabel(mode)
+    mode = mode or TRM:ScoreMode()
+    local pt = TRM.db and TRM.db.lang == "pt"
+    for _, d in ipairs(TRM.SCORE_MODES) do
+        if d[1] == mode then return pt and d[3] or d[2] end
+    end
+    return mode
+end
+
+-- true while a tank score is on (the tank list joins the item lists)
 function TRM:ScoreTank()
-    return not (TRM.db and TRM.db.scoreTank == false)
+    return TRM:ScoreMode() ~= "regen"
 end
 
 -- The Tank profile's weights (SpecCompare.lua), every value held to 0..10.
@@ -415,11 +475,15 @@ end
 
 function TRM:ItemScore(item)
     if type(item) ~= "table" then return 0 end
-    local tank = TRM:ScoreTank() and TRM:TankWeights()
+    local mode = TRM:ScoreMode()
+    local tank = mode ~= "regen" and TRM:TankWeights()
     if not tank then return TRM:RegenScore(item) end
+    local plain = mode == "tank"
     local total = (tonumber(item.dps) or 0) * (TRM:Weights().dps or 0)
     for k, w in pairs(tank) do
-        if k ~= "dps" then total = total + (tonumber(item[k]) or 0) * w end
+        if k ~= "dps" and not (plain and (k == "spi" or k == "hp5")) then
+            total = total + (tonumber(item[k]) or 0) * w
+        end
     end
     return total
 end
@@ -614,7 +678,51 @@ end
 -------------------------------------------------------------------------------
 -- What one slot shows
 -------------------------------------------------------------------------------
-TRM.GEAR_SORTS = { { "score", "Score" }, { "spirit", "Spirit" }, { "level", "Level" }, { "bind", "BoE on top" } }
+TRM.GEAR_SORTS = { { "score", "Score" }, { "stat", "Stat" }, { "level", "Level" }, { "bind", "BoE on top" } }
+
+-- (2.8.0) An item's amount of a Stat filter key (block: chance first, then value).
+function TRM.StatValue(it, key)
+    if key == "block" then return (it.blockPct or 0) * 1000 + (it.blockValue or 0) end
+    if key == "dodge" then return it.dodgePct or 0 end
+    if key == "parry" then return it.parryPct or 0 end
+    return tonumber(it[key]) or 0
+end
+
+-- the stat the Stat sort uses: the filter's, else Spirit (Stamina in the Tank score)
+function TRM:SortStat()
+    local st = TRM:GearSettings().stat
+    if st and st ~= "any" then return st end
+    return TRM:ScoreMode() == "tank" and "sta" or "spi"
+end
+
+-- (2.8.0) the Gear finder's level window: min, max (nil = open)
+function TRM:GearLevelWindow()
+    local g = TRM:GearSettings()
+    local mine = UnitLevel("player") or 60
+    if g.levelMode == "usable" then return nil, mine end
+    if g.levelMode == "near" then return math.max(1, mine - TRM.NEAR_BELOW), mine + TRM.NEAR_ABOVE end
+    if g.levelMode == "range" then
+        local lo, hi = tonumber(g.levelMin), tonumber(g.levelMax)
+        if lo and hi and lo > hi then lo, hi = hi, lo end
+        return lo, hi
+    end
+    return nil, nil
+end
+
+-- (2.8.0) how many Gear finder filters are away from their default
+function TRM:GearFilterCount()
+    local g = TRM:GearSettings()
+    local openRange = g.levelMode == "range" and not tonumber(g.levelMin) and not tonumber(g.levelMax)
+    return ((g.levelMode ~= "all" and not openRange) and 1 or 0) + (g.hp5 and 0 or 1) + (g.showHidden and 1 or 0)
+        + ((g.from and g.from ~= "all") and 1 or 0) + ((g.stat and g.stat ~= "any") and 1 or 0)
+end
+
+-- (2.8.0) every Gear finder filter back to its default (armor types stay)
+function TRM:ResetGearFilters()
+    local g = TRM:GearSettings()
+    g.levelMode, g.hideAbove, g.hp5, g.showHidden, g.from, g.stat = "all", false, true, false, "all", "any"
+    TRM.gearIndex = nil
+end
 
 local ORDER = {
     score = function(a, b)
@@ -622,8 +730,10 @@ local ORDER = {
         if a.level ~= b.level then return a.level < b.level end
         return (a.id or 0) < (b.id or 0)
     end,
-    spirit = function(a, b)
-        if a.spi ~= b.spi then return a.spi > b.spi end
+    stat = function(a, b)
+        local key = TRM.sortStatKey or "spi"
+        local va, vb = TRM.StatValue(a, key), TRM.StatValue(b, key)
+        if va ~= vb then return va > vb end
         if a.score ~= b.score then return a.score > b.score end
         return (a.id or 0) < (b.id or 0)
     end,
@@ -652,16 +762,20 @@ end
 function TRM:GearList(slot, forDisplay)
     local index = TRM:BuildGearIndex()
     local g = TRM:GearSettings()
-    local cap = g.hideAbove and (UnitLevel("player") or 60) or nil
+    local low, cap = TRM:GearLevelWindow()
     local showHidden = forDisplay and g.showHidden
+    -- (2.8.0) the Stat filter: only items that have it (the Gear finder's list only)
+    local need = forDisplay and g.stat ~= "any" and g.stat or nil
     local out = {}
     for _, it in ipairs(index[slot.pool or slot.key] or {}) do
         local hid = g.hidden[it.id] and true or nil
-        if Passes(it, g, cap, true) and (not hid or showHidden) then
+        if Passes(it, g, cap, true) and (not hid or showHidden)
+            and (not low or it.level >= low) and (not need or TRM.StatValue(it, need) > 0) then
             it.hidden = hid
             out[#out + 1] = it
         end
     end
+    TRM.sortStatKey = TRM:SortStat()
     table.sort(out, ORDER[g.sort] or ORDER.score)
     return out
 end
@@ -708,6 +822,51 @@ function TRM:BestForSlot(slot, level, useFrom)
         end
     end
     return best, nextUp, manual
+end
+
+-------------------------------------------------------------------------------
+-- (2.8.0) Your tank stats now, from the game (character sheet numbers): Defense
+-- skill, armor, dodge / parry / block chance, Stamina. nil fields when the game
+-- does not say.
+-------------------------------------------------------------------------------
+local function Call(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    local ok, a, b = pcall(fn, ...)
+    if not ok then return nil end
+    return a, b
+end
+
+function TRM:TankStatsNow()
+    local t = {}
+    local base, mod = Call(UnitDefense, "player")
+    if base then t.def = (tonumber(base) or 0) + (tonumber(mod) or 0) end
+    local _, eff = Call(UnitArmor, "player")
+    t.armor = tonumber(eff)
+    t.dodge = tonumber((Call(GetDodgeChance)))
+    t.parry = tonumber((Call(GetParryChance)))
+    t.block = tonumber((Call(GetBlockChance)))
+    local _, sta = Call(UnitStat, "player", 3)
+    t.sta = tonumber(sta)
+    return t
+end
+
+-- "Defense 312 - Armor 3400 - Dodge 6.1% - Parry 5.0% - Block 7.2% - Stamina 180"
+function TRM:TankStatsText()
+    local t = TRM:TankStatsNow()
+    local pt = TRM.db and TRM.db.lang == "pt"
+    local bits = {}
+    local function Put(v, en, ptw, pct)
+        if v then
+            bits[#bits + 1] = (pt and ptw or en) .. " |cffffffff" .. (pct and string.format("%.1f%%", v) or tostring(math.floor(v + 0.5))) .. "|r"
+        end
+    end
+    Put(t.def, "Defense", "Defesa")
+    Put(t.armor, "Armor", "Armadura")
+    Put(t.dodge, "Dodge", "Esquiva", true)
+    Put(t.parry, "Parry", "Aparar", true)
+    Put(t.block, "Block", "Bloqueio", true)
+    Put(t.sta, "Stamina", "Vigor")
+    return table.concat(bits, "  -  ")
 end
 
 -------------------------------------------------------------------------------

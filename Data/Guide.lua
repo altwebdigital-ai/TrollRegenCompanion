@@ -83,7 +83,6 @@ Guide.Enchants = {
         { "Enchant Chest - Lesser Stats", 2 },
         { "Enchant Chest - Stats", 3 },
         { "Enchant Chest - Greater Stats", 4 },
-        { "Enchant Chest - Living Stats", 4 },
     },
     Wrist = {
         { "Enchant Bracer - Minor Spirit", 3 },
@@ -104,7 +103,6 @@ Guide.Enchants = {
     },
     SecondaryHand = {
         { "Enchant Off-Hand - Wisdom", 5 },
-        { "Enchant Off-Hand - Excellent Spirit", 12 },
         { "Enchant Weapon - Mighty Spirit", 22 },
     },
     Shield = {

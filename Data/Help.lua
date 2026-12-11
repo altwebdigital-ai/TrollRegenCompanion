@@ -29,6 +29,7 @@ TRM.Commands = {
     { group = "Gear and items", groupPt = "Equipamento e itens" },
     { "/trm weight [stat value]", "Show or change your Regen stat weights (also: weight reset)", "Mostra ou muda seus pesos de regeneração (também: weight reset)" },
     { "/trm specweight prot [stat value | reset]", "Show or change the Tank (Protection) weights", "Mostra ou muda os pesos de tanque (Proteção)" },
+    { "/trm score regen | hybrid | tank", "Which score ranks gear everywhere: Regen, Spirit + Tank, or a plain Tank score", "Qual pontuação ordena o equipamento em todo lugar: Regen, Espírito + Tanque, ou Tanque puro" },
     { "/trm assume chance <n> | uptime <n>", "Proc numbers the game doesn't publish (counted only once you set them)", "Números de proc que o jogo não publica (só contam quando você define)" },
     { "/trc wish [item]", "Shift-click an item after it: add it to the wishlist", "Shift+clique em um item depois: adiciona à lista de desejos" },
     { "/trc wishtest", "Preview the wishlist alert", "Mostra um exemplo do aviso da lista de desejos" },
@@ -74,6 +75,34 @@ TRM.WorksWith = {
 -- Section keys: regen, gear, dungeons, talents, qol, interface, data (icons in UI/Tabs/Help.lua).
 -- An entry with plain items / itemsPt and no sections still renders.
 TRM.Changelog = {
+    { version = "2.8", range = "2.8.0", date = "2026-12-11", by = "Azr",
+        title = "Built for tanking too: a plain Tank score, filters by stat and level, and your tank stats on screen",
+        titlePt = "Feito para tanquear também: uma pontuação de Tanque puro, filtros por atributo e por nível, e os seus atributos de tanque na tela",
+        sections = {
+            { key = "gear", name = "Gear", namePt = "Equipamento", items = {
+                "Three gear scores, switched from Gear finder or Easy upgrades (or /trm score): Regen, Spirit + Tank (as before), and Tank, which ranks by Stamina, armor, Defense, dodge, parry and block and leaves Spirit and HP5 out.",
+                "Gear finder: a Stat filter (Spirit, HP5, Stamina, Strength, Defense, Armor, Block, Dodge, Parry) lists only items that have it, and the Stat sort orders by it.",
+                "Gear finder: the Filters menu has a Level row: All, Usable now, Near my level (10 below to 2 above) or your own range.",
+                "Gear finder: in the Tank score each item shows its tank stats first, and the header shows your Defense, armor, dodge, parry, block and Stamina right now. A line says which filters are on, with one click to reset them.",
+                "BiS Set: the Gold farm and Raid / Dungeon sets lead with tank totals: Stamina, Defense, armor and block value, then dodge, parry and block, and your Defense now and with the set.",
+                "Easy upgrades: the score switch is on the page, and the list redraws the moment you change it. In the Tank score each row shows the item's tank stats.",
+                "A wider warrior tank item list: the best plain tank pieces of every slot and level join the Spirit + Tank picks.",
+            }, itemsPt = {
+                "Três pontuações de equipamento, trocadas no Achar equipamento ou nas Melhorias fáceis (ou /trm score): Regen, Espírito + Tanque (como antes) e Tanque, que ordena por Vigor, armadura, Defesa, esquiva, aparar e bloqueio e deixa Espírito e HP5 de fora.",
+                "Achar equipamento: um filtro de Atributo (Espírito, HP5, Vigor, Força, Defesa, Armadura, Bloqueio, Esquiva, Aparar) lista só os itens que têm o atributo, e a ordem por Atributo ordena por ele.",
+                "Achar equipamento: o menu Filtros tem uma linha de Nível: Todos, Usáveis agora, Perto do meu nível (10 abaixo até 2 acima) ou a sua própria faixa.",
+                "Achar equipamento: na pontuação Tanque cada item mostra primeiro os atributos de tanque, e o topo mostra a sua Defesa, armadura, esquiva, aparar, bloqueio e Vigor agora. Uma linha diz quais filtros estão ligados, com um clique para zerar.",
+                "Melhor conjunto: os conjuntos Farm de ouro e Raide / Masmorra começam pelos totais de tanque: Vigor, Defesa, armadura e valor de bloqueio, depois esquiva, aparar e bloqueio, e a sua Defesa agora e com o conjunto.",
+                "Melhorias fáceis: a troca de pontuação fica na própria página, e a lista se refaz na hora em que você troca. Na pontuação Tanque cada linha mostra os atributos de tanque do item.",
+                "Lista de itens de tanque guerreiro maior: as melhores peças de tanque puro de cada espaço e nível entram junto com as escolhas de Espírito + Tanque.",
+            } },
+            { key = "data", name = "Data", namePt = "Dados", items = {
+                "Item database updated to the newest WoW Forever data (December 10): new quest rewards, drops and zones. Two enchants that the data now places in a later phase left the enchant guide.",
+            }, itemsPt = {
+                "Banco de itens atualizado com os dados mais novos do WoW Forever (10 de dezembro): novas recompensas de missão, drops e zonas. Dois encantamentos que os dados agora colocam numa fase posterior saíram do guia de encantamentos.",
+            } },
+        },
+    },
     { version = "2.7", range = "2.7.0", date = "2026-12-07", by = "Azr",
         title = "Rewritten from the ground up: the core, the item engine, the buffs, the windows and the gear tabs are all new code",
         titlePt = "Reescrito do zero: o núcleo, o motor de itens, os buffs, as janelas e as abas de equipamento são todos código novo",

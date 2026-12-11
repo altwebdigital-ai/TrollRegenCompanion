@@ -251,3 +251,6 @@ GetCoinTextureString
 GOLD_AMOUNT_TEXTURE
 SILVER_AMOUNT_TEXTURE
 COPPER_AMOUNT_TEXTURE
+GetBlockChance
+GetDodgeChance
+GetParryChance

@@ -19,8 +19,8 @@ local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en e
 --          Weapons): 3 captions x 16 + 19 rows x 24 + 2 x 4 extra between groups
 --          = 512 -> the last row ends at y -544 (4 px of its 24 are air)
 --   right  (y from its top, -36 on the page)
---          0 .. -22     toolbar  Sort  [Spirit] [BoE first]     [Spirit + Tank] [Filters (n)]
---          -30 .. -52   toolbar  From  [6 buttons]              (nothing on the right)
+--          0 .. -22     toolbar  Sort  [Stat] [BoE first]   [Regen|Spirit + Tank|Tank] [Filters (n)]
+--          -30 .. -52   toolbar  From  [6 buttons]              [Stat: Any]
 --          -60 .. -82   the slot: name, "n items - worn - +N", "1-8 of 34", [Best for level]
 --          -84 .. -100  sort headers (Item / Lvl / Source / Score, the rows' own offsets),
 --                       16 high around the 12 px labels' old place (-86 .. -98)
@@ -31,16 +31,25 @@ local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en e
 --   148 px spare; toolbar 2 = "Fonte" 30 + 4 + 6 buttons (48 51 48 48 63 51 = 309)
 --   + 5 x 8 = 383, 211 px spare (it used to share its row with Spirit + Tank).
 --   Score and Level moved from the Sort buttons into the column headers (click
---   to sort, again to turn it round); Spirit and BoE first have no column.
+--   to sort, again to turn it round); Stat and BoE first have no column.
+--   (2.8.0) toolbar 1, Portuguese: "Ordenar" 40 + 4 + the Stat sort (the stat's
+--   name, Armadura / Espírito ~62, min 64) + 8 + BoE primeiro 80 = 196 | the
+--   score switch Regen 48 + Espírito + Tanque ~112 + Tanque ~52 + 2 x 2 = 216,
+--   + 8 + Filtros 104 = 328 -> 196 + 8 + 328 = 532, 62 px spare.
+--   Toolbar 2 = 383 (above) + 8 + the Stat filter button (fixed: its widest
+--   label, "Atributo: Qualquer" ~117) = 508, 86 px spare.
 --          foot, from the page's foot: notes 64 (4 lines of 16), 4, the slot's tier
 --          pieces 20 (only for slots that have some), 4, the click hint 14, 4 = 110
+--          ((2.8.0) with a filter on, the hint line says which, and an 18 px
+--          "Reset filters" button sits on its right, 2 px into the air around it)
 --   (before: the list started at y -152 and 8 rows fit too; a bigger page adds rows)
 -- Tier view: hint line y -36 (16), the grid y -56 (24 + 3 x 72 + 4 = 244), the
 --   chain 8 under it at y -308, up to 276 high (it needs ~225).
 -- Pre-BiS view: the count line y -36 (16), the grid y -56: boxes 272 x 99 (3 x 5,
 --   8 apart): 56 + 5 x 99 + 4 x 8 = 583.
--- The less-used switches (Hide above level, HP5 gear, Show hidden, armor
--- types, Types...) live in the Filters drop-down.
+-- The less-used switches (the level window, HP5 gear, Show hidden, armor
+-- types, Types...) live in the Filters drop-down; (2.8.0) the Stat filter has
+-- its own drop-down under its button.
 -------------------------------------------------------------------------------
 local selectedSlot = 1
 local gearView = "list"         -- "list", "tiers" or "guide" (this session)
@@ -52,7 +61,9 @@ local SLOT_COL_W = SLOT_X + SLOT_W   -- 232: the left column
 local ROW_PITCH = 24            -- a slot row: 20 high + 4 of air
 local LABEL_W = 48              -- the group label column of the Filters menu and the tier strip (BK.ArmorToggles' Show: is 44 + 8: its buttons line up)
 local FILTER_W = 104            -- the Filters button (fixed so "Filters" and "Filters (2)" take the same room)
-local SIDE_W = 124              -- the score switch and "Best for level"
+local SIDE_W = 124              -- "Best for level"
+local STAT_W = 104              -- the Stat filter button's least width (its widest label wins, so it never jumps)
+local LEVEL_BOX_W = 28          -- the level range boxes (2 digits)
 -- the foot of the item list, from the page's foot: notes 64 + 4, tier strip 20 + 4, hint 14 + 4
 local NOTES_H, STRIP_H, HINT_H = 64, 20, 14
 local LIST_BOTTOM = NOTES_H + Skin.GAP_S + STRIP_H + Skin.GAP_S + HINT_H + Skin.GAP_S    -- 110
@@ -91,7 +102,7 @@ local function FlowRow(label, buttons, room, minW)
 end
 
 -- (2.5.7) the sorts the column headers own, and their first direction (numbers
--- high to low, words A to Z); "spirit" and "bind" stay toolbar buttons
+-- high to low, words A to Z); "stat" and "bind" stay toolbar buttons
 local HEADER_SORTS = {
     name = { desc = false }, level = { desc = true }, source = { desc = false }, score = { desc = true },
 }
@@ -110,7 +121,7 @@ local function SourceTexts(item)
 end
 
 -- (2.5.7) the list in the header's order (root Gear.lua's GearList already
--- sorted it for "spirit" and "bind"). Ties: score high to low, then level low
+-- sorted it for "stat" and "bind"). Ties: score high to low, then level low
 -- to high, then the id, so the order never jumps between redraws.
 local function SortList(list, key, desc)
     if not HEADER_SORTS[key] then return end
@@ -149,6 +160,93 @@ local function GearToggle(page, label, key, tip)
     local btn = Skin.Button(page, label, 60, 20, function() FlipGearSetting(key) end, tip)
     btn.key = key
     return btn
+end
+
+-- (2.8.0) a Stat filter key's name (TRM.GEAR_STATS), in the language in use
+local function StatName(key)
+    for _, d in ipairs(TRM.GEAR_STATS or {}) do
+        if d[1] == key then return L2(d[2], d[3]) end
+    end
+    return key
+end
+
+-- (2.8.0) a list row's stat line, by the score in use. Short labels keep it on
+-- one row: Sta Def Arm Blk Dge Par (PT Vig Def Arm Blq Esq Apa).
+local ROW_STAT_ORDER = {
+    regen = { "spi", "hp5", "sta", "def" },
+    hybrid = { "spi", "hp5", "sta", "def", "block", "dodge", "parry" },
+    tank = { "sta", "def", "armor", "block", "dodge", "parry", "spi", "hp5" },
+}
+local ROW_STAT_WORD = {
+    sta = { "Sta", "Vig" }, def = { "Def", "Def" }, armor = { "Arm", "Arm" }, str = { "Str", "For" },
+    block = { "Blk", "Blq" }, dodge = { "Dge", "Esq" }, parry = { "Par", "Apa" }, hp5 = { "HP5", "HP5" },
+}
+local GREEN, GOLD_HEX = "ff3fe08a", "ffffd100"
+
+-- 5 -> "5", 1.5 -> "1.5" (PT "1,5")
+local function Pct(v)
+    local s = (v == math.floor(v)) and tostring(v) or string.format("%.1f", v)
+    if TRM.db and TRM.db.lang == "pt" then s = s:gsub("%.", ",") end
+    return s .. "%"
+end
+
+-- one stat of a row ("12 Sta", "1% Dge", "5%/30 Blk"); nil when the item has none
+-- (Spirit says 0 in the Regen and Spirit + Tank scores, as before)
+local function RowStat(it, key, mode, colour)
+    local text
+    if key == "block" then
+        local pct, val = it.blockPct or 0, it.blockValue or 0
+        if pct <= 0 and val <= 0 then return nil end
+        text = (pct > 0 and Pct(pct) or "") .. ((pct > 0 and val > 0) and "/" or "") .. (val > 0 and tostring(val) or "")
+            .. " " .. L2("Blk", "Blq")
+    elseif key == "dodge" or key == "parry" then
+        local v = (key == "dodge" and it.dodgePct or it.parryPct) or 0
+        if v <= 0 then return nil end
+        text = Pct(v) .. " " .. L2(ROW_STAT_WORD[key][1], ROW_STAT_WORD[key][2])
+    elseif key == "spi" then
+        local v = it.spi or 0
+        if v <= 0 and (mode == "tank" or colour == GOLD_HEX) then return nil end
+        text = mode == "tank" and string.format(L2("%d Spi", "%d Esp"), v) or string.format(L2("%d Spirit", "%d de Espírito"), v)
+        colour = colour or GREEN
+    else
+        local v = tonumber(it[key]) or 0
+        if v <= 0 then return nil end
+        local word = ROW_STAT_WORD[key]
+        text = word and (string.format("%d ", v) .. L2(word[1], word[2])) or string.format("%d %s", v, StatName(key))
+        if key == "hp5" then colour = colour or GREEN end
+    end
+    return colour and ("|c" .. colour .. text .. "|r") or text
+end
+
+-- the row's stats: the Stat filter's first (gold), then the score's own order
+local function RowStatBits(bits, it, mode, statKey)
+    local first = (statKey and statKey ~= "any") and statKey or nil
+    if first then bits[#bits + 1] = RowStat(it, first, mode, GOLD_HEX) end
+    for _, key in ipairs(ROW_STAT_ORDER[mode] or ROW_STAT_ORDER.regen) do
+        if key ~= first then bits[#bits + 1] = RowStat(it, key, mode) end
+    end
+end
+
+-- (2.8.0) the filters away from their default, as one short line ("" for none)
+local function ActiveFilterText(g)
+    local parts = {}
+    if g.stat and g.stat ~= "any" then parts[#parts + 1] = StatName(g.stat) end
+    if g.levelMode == "usable" then
+        parts[#parts + 1] = L2("Usable now", "Usável agora")
+    elseif g.levelMode == "near" or g.levelMode == "range" then
+        local lo, hi = TRM:GearLevelWindow()
+        local span = (lo and tostring(lo) or "1") .. "-" .. (hi and tostring(hi) or "?")
+        parts[#parts + 1] = (g.levelMode == "near" and L2("Near my level ", "Perto do meu nível ") or L2("Levels ", "Níveis ")) .. span
+    end
+    if not g.hp5 then parts[#parts + 1] = L2("No HP5 gear", "Sem equipamento HP5") end
+    if g.showHidden then parts[#parts + 1] = L2("Hidden shown", "Escondidos à vista") end
+    if g.from and g.from ~= "all" then
+        for _, d in ipairs(TRM.GEAR_FROM or {}) do
+            if d[1] == g.from then parts[#parts + 1] = L2("From: ", "Fonte: ") .. L2(d[2], d[3]) end
+        end
+    end
+    if #parts == 0 then return "" end
+    return "|cffffd100" .. L2("Filters:", "Filtros:") .. "|r " .. table.concat(parts, "  -  ")
 end
 
 -- (2.5.7) the pre-BiS list, shown without the name of the site or of anyone
@@ -271,11 +369,31 @@ local function StaticItemLines(it)
         "(O jogo ainda não carregou este item: estes atributos vêm da lista de itens do TRC.)"), 0.6, 0.6, 0.6, true)
 end
 
--- the stats the score counts, as one short grey line
+-- the stats the score counts, as one short grey line ((2.8.0) the Tank score
+-- leads with the tank stats and says Spirit and HP5 are not counted)
 local function ScoredStatsText(it)
     local bits = {}
     local function Put(fmtEN, fmtPT, ...) bits[#bits + 1] = string.format(L2(fmtEN, fmtPT), ...) end
+    local plainTank = TRM:ScoreMode() == "tank"
     if (it.dps or 0) > 0 then Put("%.1f DPS (weight %.1f)", "%.1f DPS (peso %.1f)", it.dps, TRM:Weights().dps or 0) end
+    if plainTank then
+        if (it.sta or 0) > 0 then Put("Stamina %d", "Vigor %d", it.sta) end
+        if (it.def or 0) > 0 then Put("Defense %d", "Defesa %d", it.def) end
+        if (it.armor or 0) > 0 then Put("Armor %d", "Armadura %d", it.armor) end
+        if (it.dodgePct or 0) > 0 then Put("Dodge %s%%", "Esquiva %s%%", it.dodgePct) end
+        if (it.parryPct or 0) > 0 then Put("Parry %s%%", "Aparar %s%%", it.parryPct) end
+        if (it.blockPct or 0) > 0 then Put("Block %s%%", "Bloqueio %s%%", it.blockPct) end
+        if (it.blockValue or 0) > 0 then Put("Block value %d", "Valor de bloqueio %d", it.blockValue) end
+        if (it.str or 0) > 0 then Put("Strength %d", "Força %d", it.str) end
+        if (it.agi or 0) > 0 then Put("Agility %d", "Agilidade %d", it.agi) end
+        if (it.hit or 0) > 0 or (it.hitPct or 0) > 0 then bits[#bits + 1] = L2("Hit", "Acerto") end
+        local text = table.concat(bits, ", ")
+        if (it.spi or 0) > 0 or (it.hp5 or 0) > 0 then
+            text = text .. (text ~= "" and "; " or "") .. string.format(L2("not counted: Spirit %d, HP5 %d", "fora da conta: Espírito %d, HP5 %d"),
+                it.spi or 0, it.hp5 or 0)
+        end
+        return text
+    end
     if (it.spi or 0) > 0 then Put("Spirit %d", "Espírito %d", it.spi) end
     -- HP5 at the Regen score's default 2 Spirit each
     if (it.hp5 or 0) > 0 then Put("HP5 %d (as %d Spirit)", "HP5 %d (como %d de Espírito)", it.hp5, it.hp5 * 2) end
@@ -885,42 +1003,146 @@ end
 -------------------------------------------------------------------------------
 -- (2.4.4) the item list view's Filters drop-down: the switches that change
 -- rarely. Panel padding 14 (the wood frame is 7):
---   y -14  "Filters" (title)                                   x (close)
---   y -38  Filter:  Hide above level / HP5 gear / Show hidden
---   y -62  Show:    Cloth / Leather / Mail / Plate
---   y -86           Types...  (weapon and armor types, in Options)
--- 120 high; as wide as its widest row + 28.
+--   y -14   "Filters" (title)                                          x (close)
+--   y -38   Level:   [All|Usable now|Near my level|Range]  [min] - [max]   ((2.8.0))
+--   y -62   Filter:  HP5 gear / Show hidden
+--   y -86   Show:    Cloth / Leather / Mail / Plate
+--   y -110           Types...  (weapon and armor types, in Options)
+-- 144 high; as wide as its widest row + 28 (the level row, ~460 in Portuguese:
+-- 48 + 4 + ~300 + 8 + 28 + 4 + 8 + 4 + 28; the range boxes keep their room
+-- while hidden, so the menu does not jump).
 -------------------------------------------------------------------------------
 local MENU_PAD = 14
 local MENU_ROW = 24             -- the menu's rows: 20 high buttons, 4 of air
+local DASH_W = 8                -- the "-" between the range boxes
 
-local function BuildFilterMenu(page, lv)
-    local menu = Skin.Panel(nil, lv, 400, 120, 0.98)
-    menu:SetFrameStrata("DIALOG")
-    menu:EnableMouse(true)
-    menu:SetPoint("TOPRIGHT", page.filterBtn, "BOTTOMRIGHT", 0, -4)
-    menu:Hide()
-    menu.title = Skin.RoleText(menu, "section")
-    menu.title:SetPoint("TOPLEFT", MENU_PAD, -MENU_PAD)
-    menu.title:SetText(L2("Filters", "Filtros"))
-    menu.close = Skin.CloseButton(menu, function() menu:Hide() end)
-    menu.close:SetPoint("TOPRIGHT", -12, -12)       -- inside the frame's corner ornament
-
+-- a row label of a drop-down (the LABEL_W column)
+local function MenuLabel(menu, row, en, pt)
     local label = Skin.RoleText(menu, "label")
-    label:SetPoint("TOPLEFT", MENU_PAD, -MENU_PAD - MENU_ROW)
+    label:SetPoint("TOPLEFT", MENU_PAD, -MENU_PAD - row * MENU_ROW)
     label:SetSize(LABEL_W, 20)
     label:SetJustifyV("MIDDLE")
     label:SetWordWrap(false)
-    label:SetText(L2("Filter:", "Filtro:"))
+    label:SetText(L2(en, pt))
+    return label
+end
+
+-- a drop-down panel under its button: title, close, DIALOG strata, shut when
+-- the list view goes (another view or another tab)
+local function DropPanel(lv, button, h, titleEN, titlePT)
+    local menu = Skin.Panel(nil, lv, 400, h, 0.98)
+    menu:SetFrameStrata("DIALOG")
+    menu:EnableMouse(true)
+    menu:SetPoint("TOPRIGHT", button, "BOTTOMRIGHT", 0, -4)
+    menu:Hide()
+    menu.title = Skin.RoleText(menu, "section")
+    menu.title:SetPoint("TOPLEFT", MENU_PAD, -MENU_PAD)
+    menu.title:SetText(L2(titleEN, titlePT))
+    menu.close = Skin.CloseButton(menu, function() menu:Hide() end)
+    menu.close:SetPoint("TOPRIGHT", -12, -12)       -- inside the frame's corner ornament
+    lv:HookScript("OnHide", function() menu:Hide() end)
+    return menu
+end
+
+-- (2.8.0) the level range boxes: two digits; Enter or leaving the box saves
+-- (empty = no limit on that side)
+local function LevelBox(menu, key, tipEN, tipPT)
+    local box = CreateFrame("EditBox", nil, menu, Skin.TEMPLATE)
+    box:SetSize(LEVEL_BOX_W, 20)
+    box:SetAutoFocus(false)
+    box:SetNumeric(true)
+    box:SetMaxLetters(2)
+    box:SetFontObject("GameFontHighlightSmall")
+    if Skin.OwnFonts() then box:SetFont(Skin.FONT_BODY, 12, "") end
+    box:SetJustifyH("CENTER")
+    box:SetTextInsets(2, 2, 0, 0)
+    if box.SetBackdrop then
+        Skin.Rounded(box, 4)
+        box:SetBackdropColor(Skin.FIELD[1], Skin.FIELD[2], Skin.FIELD[3], 0.95)
+        box:SetBackdropBorderColor(Skin.FIELD_EDGE[1], Skin.FIELD_EDGE[2], Skin.FIELD_EDGE[3], 1)
+    end
+    box.key = key
+    local function Shown()
+        local v = TRM:GearSettings()[key]
+        return v and tostring(v) or ""
+    end
+    box.Shown = Shown
+    box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    box:SetScript("OnEscapePressed", function(self)
+        self:SetText(Shown())
+        self:ClearFocus()
+    end)
+    box:SetScript("OnEditFocusGained", function(self)
+        if self.SetBackdropBorderColor then self:SetBackdropBorderColor(Skin.BEIGE[1], Skin.BEIGE[2], Skin.BEIGE[3], 1) end
+        self:HighlightText()
+    end)
+    box:SetScript("OnEditFocusLost", function(self)
+        if self.SetBackdropBorderColor then self:SetBackdropBorderColor(Skin.FIELD_EDGE[1], Skin.FIELD_EDGE[2], Skin.FIELD_EDGE[3], 1) end
+        self:HighlightText(0, 0)
+        local n = tonumber(self:GetText() or "")
+        if n and n < 1 then n = nil end
+        local g = TRM:GearSettings()
+        if g[key] ~= n then
+            g[key] = n
+            local list = pages.gear and pages.gear.items
+            if list then list.offset = 0 end
+        end
+        TRM:RefreshGearTab()
+    end)
+    box:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(L2(tipEN, tipPT), 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    box:SetScript("OnLeave", GameTooltip_Hide)
+    return box
+end
+
+local function BuildFilterMenu(page, lv)
+    local menu = DropPanel(lv, page.filterBtn, 2 * MENU_PAD + 4 * MENU_ROW + 20, "Filters", "Filtros")
+
+    -- (2.8.0) the level window replaces the one "Hide above level" switch
+    menu.levelLabel = MenuLabel(menu, 1, "Level:", "Nível:")
+    menu.levelSeg = Skin.Segmented(menu, {
+        { "all", L2("All", "Todos"), L2("Every level", "Todos os níveis") },
+        { "usable", L2("Usable now", "Usável agora"), L2("Only items you can use now (your level and under)",
+            "Só os itens que você já pode usar (o seu nível e abaixo)") },
+        { "near", L2("Near my level", "Perto do meu nível"),
+            string.format(L2("%d below to %d above your level", "De %d abaixo a %d acima do seu nível"), TRM.NEAR_BELOW or 10, TRM.NEAR_ABOVE or 2) },
+        { "range", L2("Range", "Faixa"), L2("Only the levels you type in the two boxes (Enter saves; empty = no limit)",
+            "Só os níveis que você digitar nas duas caixas (Enter salva; vazio = sem limite)") },
+    }, 40, function(key)
+        local g = TRM:GearSettings()
+        -- a first Range starts from the near window, ready to change
+        if key == "range" and not g.levelMin and not g.levelMax then
+            local mine = UnitLevel("player") or 60
+            g.levelMin = math.max(1, mine - (TRM.NEAR_BELOW or 10))
+            g.levelMax = mine + (TRM.NEAR_ABOVE or 2)
+        end
+        g.levelMode = key
+        page.items.offset = 0
+        TRM:RefreshGearTab()
+    end)
+    menu.levelSeg:SetPoint("LEFT", menu.levelLabel, "RIGHT", Skin.GAP_S, 0)
+    menu.minBox = LevelBox(menu, "levelMin", "The lowest level listed (empty = no limit). Enter saves.",
+        "O menor nível listado (vazio = sem limite). Enter salva.")
+    menu.minBox:SetPoint("LEFT", menu.levelSeg, "RIGHT", Skin.GAP, 0)
+    menu.dash = Skin.RoleText(menu, "hint", "CENTER")
+    menu.dash:SetWidth(DASH_W)
+    menu.dash:SetText("-")
+    menu.dash:SetPoint("LEFT", menu.minBox, "RIGHT", Skin.GAP_S, 0)
+    menu.maxBox = LevelBox(menu, "levelMax", "The highest level listed (empty = no limit). Enter saves.",
+        "O maior nível listado (vazio = sem limite). Enter salva.")
+    menu.maxBox:SetPoint("LEFT", menu.dash, "RIGHT", Skin.GAP_S, 0)
+
+    menu.toggleLabel = MenuLabel(menu, 2, "Filter:", "Filtro:")
     menu.toggles = {
-        GearToggle(menu, "Hide above level", "hideAbove", L2("Only list items you can use now", "Listar só os itens que você já pode usar")),
         GearToggle(menu, "HP5 gear", "hp5", L2("Include HP5 items (1 HP5 counts as 2 Spirit)", "Incluir itens com HP5 (1 de HP5 vale 2 de Espírito)")),
         GearToggle(menu, "Show hidden", "showHidden", L2("Show items you hid (right-click to unhide)", "Mostrar os itens que você escondeu (clique direito para mostrar de novo)")),
     }
-    menu.toggleLabel = label
 
     menu.armorBar = BK.ArmorToggles(menu)
-    menu.armorBar:SetPoint("TOPLEFT", MENU_PAD, -MENU_PAD - 2 * MENU_ROW)
+    menu.armorBar:SetPoint("TOPLEFT", MENU_PAD, -MENU_PAD - 3 * MENU_ROW)
 
     menu.typesBtn = Skin.Button(menu, "Types...", 64, 20, function()
         if TRM.OpenOptions then
@@ -931,26 +1153,94 @@ local function BuildFilterMenu(page, lv)
         end
     end, L2("Choose which weapon and armor types are listed (Options -> Troll Warrior Companion -> Weapons and armor)",
         "Escolha quais tipos de arma e de armadura aparecem (Opções -> Troll Warrior Companion -> Armas e armaduras)"))
-    menu.typesBtn:SetPoint("TOPLEFT", MENU_PAD + LABEL_W + 4, -MENU_PAD - 3 * MENU_ROW)
+    menu.typesBtn:SetPoint("TOPLEFT", MENU_PAD + LABEL_W + 4, -MENU_PAD - 4 * MENU_ROW)
 
     -- sizes from the real labels (PT is longer)
     function menu:Layout()
+        local g = TRM:GearSettings()
+        local segW = Skin.FitSegmented(self.levelSeg, 40, 20)
+        self.levelSeg:Select(g.levelMode or "all")
+        local range = g.levelMode == "range"
+        for _, box in ipairs({ self.minBox, self.maxBox }) do
+            if not box:HasFocus() then box:SetText(box.Shown()) end
+            box:SetShown(range)
+        end
+        self.dash:SetShown(range)
+        local row1 = LABEL_W + Skin.GAP_S + segW + Skin.GAP + 2 * LEVEL_BOX_W + DASH_W + 2 * Skin.GAP_S
         FlowRow(self.toggleLabel, self.toggles, 2000, 60)       -- never shrunk: the menu grows instead
-        local right1 = LABEL_W
-        for _, b in ipairs(self.toggles) do right1 = right1 + 4 + (b:GetWidth() or 60) end
+        local row2 = LABEL_W
+        for _, b in ipairs(self.toggles) do row2 = row2 + 4 + (b:GetWidth() or 60) end
         Skin.FitButton(self.typesBtn, 64)
-        local w = math.max(right1, self.armorBar:GetWidth() or 338, LABEL_W + 4 + self.typesBtn:GetWidth(), 220)
+        local w = math.max(row1, row2, self.armorBar:GetWidth() or 338, LABEL_W + 4 + self.typesBtn:GetWidth(), 220)
         self:SetWidth(math.ceil(w) + 2 * MENU_PAD)
-        for _, b in ipairs(self.toggles) do b:SetSelected(TRM:GearSettings()[b.key] and true or false) end
+        for _, b in ipairs(self.toggles) do b:SetSelected(g[b.key] and true or false) end
         self.armorBar:Update()
     end
     menu:SetScript("OnShow", function(self)
+        if page.statMenu then page.statMenu:Hide() end      -- they would overlap
         self:Layout()
         page.filterBtn:SetSelected(true)
     end)
-    menu:SetScript("OnHide", function() page.filterBtn:SetSelected(false) end)
-    lv:HookScript("OnHide", function() menu:Hide() end)     -- another view or another tab
+    menu:SetScript("OnHide", function(self)
+        -- a range box being typed in saves now
+        for _, box in ipairs({ self.minBox, self.maxBox }) do
+            if box:HasFocus() then box:ClearFocus() end
+        end
+        page.filterBtn:SetSelected(false)
+    end)
     page.filterMenu = menu
+end
+
+-------------------------------------------------------------------------------
+-- (2.8.0) the Stat filter's drop-down: one button per TRM.GEAR_STATS entry in
+-- two columns (5 rows of 24 under the title), each as wide as the widest label.
+--   y -14  "Stat" (title)                     x (close)
+--   y -38 .. -134  [Any stat] [Spirit] / [HP5] [Stamina] / ...
+-- 2 x 14 + 24 + 5 x 24 - 4 = 168 high.
+-------------------------------------------------------------------------------
+local STAT_COLS = 2
+
+local function BuildStatMenu(page, lv)
+    local rows = math.ceil(#TRM.GEAR_STATS / STAT_COLS)
+    local menu = DropPanel(lv, page.statBtn, 2 * MENU_PAD + MENU_ROW + rows * MENU_ROW - 4, "Stat", "Atributo")
+    menu.buttons = {}
+    for i, d in ipairs(TRM.GEAR_STATS) do
+        local tip = d[1] == "any" and L2("Every item, whatever its stats", "Todos os itens, sejam quais forem os atributos")
+            or string.format(L2("Only items with %s. The Stat sort orders by it.", "Só os itens com %s. A ordem Atributo segue ele."), L2(d[2], d[3]))
+        local b = Skin.Button(menu, L2(d[2], d[3]), 80, 20, function()
+            local g = TRM:GearSettings()
+            g.stat = d[1]
+            page.items.offset = 0
+            menu:Hide()
+            TRM:RefreshGearTab()
+        end, tip)
+        b.key = d[1]
+        b.index = i
+        menu.buttons[i] = b
+    end
+    function menu:Layout()
+        local bw = 80
+        for _, b in ipairs(self.buttons) do bw = math.max(bw, Skin.FitButton(b, 80)) end
+        local cur = TRM:GearSettings().stat or "any"
+        for _, b in ipairs(self.buttons) do
+            local col = (b.index - 1) % STAT_COLS
+            local row = math.floor((b.index - 1) / STAT_COLS)
+            b:SetWidth(bw)
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", MENU_PAD + col * (bw + Skin.GAP_S), -MENU_PAD - (row + 1) * MENU_ROW)
+            b:SetSelected(b.key == cur)
+        end
+        self:SetWidth(math.max(160, STAT_COLS * bw + (STAT_COLS - 1) * Skin.GAP_S) + 2 * MENU_PAD)
+    end
+    menu:SetScript("OnShow", function(self)
+        if page.filterMenu then page.filterMenu:Hide() end
+        self:Layout()
+        page.statBtn:SetSelected(true)
+    end)
+    menu:SetScript("OnHide", function()
+        page.statBtn:SetSelected((TRM:GearSettings().stat or "any") ~= "any")
+    end)
+    page.statMenu = menu
 end
 
 -------------------------------------------------------------------------------
@@ -1036,32 +1326,33 @@ local function BuildGear(page)
         y = y - ROW_PITCH
     end
 
-    -- toolbar 1: Sort [Spirit] [BoE first] ...  [Spirit + Tank] [Filters]
+    -- toolbar 1: Sort [Stat] [BoE first] ...  [Regen|Spirit + Tank|Tank] [Filters]
     -- (2.5.7) Score and Level sort from their column headers; the sorts with
-    -- no column stay here
+    -- no column stay here. (2.8.0) The Stat sort's label is the stat it uses.
     local tbSort = Skin.Toolbar(rc, 0)
     tbSort:Label("Sort", "Ordenar")
     page.sortBtns = {}
     for _, def in ipairs(TRM.GEAR_SORTS) do
         if not HEADER_SORTS[def[1]] then
+            local isStat = def[1] == "stat"
             local b = Skin.Button(tbSort, def[2], 52, Skin.ROW, function()
                 local g = TRM:GearSettings()
                 g.sort, g.sortDesc = def[1], nil
                 page.items.offset = 0
                 TRM:RefreshGearTab()
-            end, def[1] == "spirit" and L2("Most Spirit first. The column headers sort too: click Item, Lvl, Source or Score.",
-                "Mais Espírito primeiro. Os títulos das colunas também ordenam: clique em Item, Nív, Fonte ou Pontos.")
+            end, isStat and L2("Most of this stat first: the Stat filter's stat, else Spirit (Stamina in the Tank score). The column headers sort too: click Item, Lvl, Source or Score.",
+                "Mais deste atributo primeiro: o do filtro Atributo, senão Espírito (Vigor na pontuação de Tanque). Os títulos das colunas também ordenam: clique em Item, Nív, Fonte ou Pontos.")
                 or L2("Bind on equip items first (you can buy them), then by score.",
                     "Itens vinculados ao equipar primeiro (dá para comprar), depois pela pontuação."))
             b.key = def[1]
             page.sortBtns[#page.sortBtns + 1] = b
-            tbSort:Add(b, { min = 52 })
+            tbSort:Add(b, { min = isStat and 64 or 52 })
         end
     end
     page.filterBtn = Skin.Button(tbSort, L2("Filters", "Filtros"), FILTER_W, Skin.ROW, function()
         page.filterMenu:SetShown(not page.filterMenu:IsShown())
-    end, L2("Hide above level, HP5 gear, hidden items, armor and weapon types",
-        "Esconder acima do nível, equipamento HP5, itens escondidos, tipos de armadura e de arma"))
+    end, L2("Level window, HP5 gear, hidden items, armor and weapon types",
+        "Faixa de nível, equipamento HP5, itens escondidos, tipos de armadura e de arma"))
     tbSort:AddRight(page.filterBtn, { min = FILTER_W })
 
     -- toolbar 2: From ...   ((1.9.9) where the items come from)
@@ -1077,16 +1368,32 @@ local function BuildGear(page)
         page.fromBtns[#page.fromBtns + 1] = b
         tbFrom:Add(b, { min = 48 })
     end
-    -- (2.5.7) Spirit + Tank moved up beside Filters: the From buttons have the row to themselves
-    page.tankBtn = Skin.Button(tbSort, L2("Spirit + Tank", "Espírito + Tanque"), SIDE_W, Skin.ROW, function()
-        TRM.db.scoreTank = not TRM:ScoreTank()
-        TRM:InvalidateScores()
-        if TRM.RefreshBook then TRM:RefreshBook() else TRM:RefreshGearTab() end
-    end, L2("On: the score counts Spirit and HP5 first, then the tank stats (Stamina, armor, Defense, dodge, parry, block) by your Tank weights. Off: your Regen weights only. Used by every list, target and upgrade.",
-        "Ligado: a pontuação conta Espírito e HP5 primeiro, depois os atributos de tanque (Vigor, armadura, Defesa, esquiva, aparar, bloqueio) pelos seus pesos de tanque. Desligado: só os seus pesos de regeneração. Vale para todas as listas, alvos e melhorias."))
-    tbSort:AddRight(page.tankBtn, { min = SIDE_W })
+    -- (2.8.0) the Stat filter on the right of From: fixed at its widest label
+    -- (set in the refresh), so "Stat: Any" and "Stat: Defense" take the same room
+    page.statBtn = Skin.Button(tbFrom, L2("Stat: Any", "Atributo: Qualquer"), STAT_W, Skin.ROW, function()
+        page.statMenu:SetShown(not page.statMenu:IsShown())
+    end, L2("List only items with one stat (Defense, Block, Spirit...). The Stat sort orders by it.",
+        "Listar só os itens com um atributo (Defesa, Bloqueio, Espírito...). A ordem Atributo segue ele."))
+    tbFrom:AddRight(page.statBtn, { fixed = true, min = STAT_W })
+    page.tbFrom = tbFrom
+
+    -- (2.5.7) the score switch beside Filters: the From buttons have the row to
+    -- themselves. (2.8.0) Three scores (root Gear.lua's TRM.SCORE_MODES), used by
+    -- every list, target and upgrade.
+    local modeDefs = {}
+    for _, d in ipairs(TRM.SCORE_MODES) do
+        modeDefs[#modeDefs + 1] = { d[1], L2(d[2], d[3]), L2(d[4], d[5]) }
+    end
+    page.scoreSeg = Skin.Segmented(tbSort, modeDefs, 44, function(key)
+        if key ~= TRM:ScoreMode() then
+            page.items.offset = 0
+            TRM:SetScoreMode(key)
+        end
+    end)
+    tbSort:AddRight(page.scoreSeg, { min = 44 })
 
     BuildFilterMenu(page, lv)
+    BuildStatMenu(page, lv)
 
     -- the slot's heading (a third toolbar row): its name, the item count, the
     -- rows shown, Best for level
@@ -1219,10 +1526,8 @@ local function BuildGear(page)
         local guideTag = GuideTagText(item.id)
         if guideTag then bits[#bits + 1] = guideTag end
         if (item.dps or 0) > 0 then bits[#bits + 1] = string.format("%.1f dps", item.dps) end
-        bits[#bits + 1] = "|cff3fe08a" .. string.format(L2("%d Spirit", "%d de Espírito"), item.spi or 0) .. "|r"
-        if (item.hp5 or 0) > 0 then bits[#bits + 1] = "|cff3fe08a" .. string.format("%d HP5", item.hp5) .. "|r" end
-        if (item.sta or 0) > 0 then bits[#bits + 1] = string.format(L2("%d Sta", "%d de Vigor"), item.sta) end
-        if (item.def or 0) > 0 then bits[#bits + 1] = string.format(L2("%d Def", "%d de Defesa"), item.def) end
+        -- (2.8.0) by the score in use; the Stat filter's stat first, in gold
+        RowStatBits(bits, item, page.scoreMode or "regen", page.statKey)
         if item.armorType == "Mail" then
             bits[#bits + 1] = L2("Mail", "Malha")
         elseif item.armorType == "Leather" then
@@ -1265,6 +1570,17 @@ local function BuildGear(page)
     page.hint:SetPoint("TOPLEFT", page.items, "BOTTOMLEFT", 0, -Skin.GAP_S)
     page.hint:SetPoint("RIGHT", rc, "RIGHT", 0, 0)
     page.hint:SetHeight(HINT_H)
+    -- (2.8.0) with a filter on, the hint line says which and this button resets
+    -- them: 18 high, centred on the 14 px line (2 px into the air on each side)
+    page.resetBtn = Skin.Button(rc, L2("Reset filters", "Limpar filtros"), 80, 18, function()
+        TRM:ResetGearFilters()
+        page.items.offset = 0
+        TRM:RefreshGearTab()
+    end, L2("Every filter back to its default: Stat: Any, Level: All, HP5 gear on, hidden items out, From: All (armor types stay as they are)",
+        "Todos os filtros de volta ao padrão: Atributo: Qualquer, Nível: Todos, equipamento HP5 ligado, itens escondidos fora, Fonte: Todos (os tipos de armadura ficam como estão)"))
+    page.resetBtn:SetHeight(18)
+    page.resetBtn:SetPoint("TOPRIGHT", page.items, "BOTTOMRIGHT", 0, -(Skin.GAP_S - 2))
+    page.resetBtn:Hide()
     local strip = CreateFrame("Frame", nil, rc)
     strip:SetHeight(STRIP_H)
     strip:SetPoint("TOPLEFT", page.hint, "BOTTOMLEFT", 0, -Skin.GAP_S)
@@ -1289,14 +1605,14 @@ local function BuildGear(page)
     Skin.HoverText(page.notes)
 
     -- (2.3.1) the list is empty (strict filters): say so, and (2.4.4) one click to loosen them
+    -- ((2.8.0) the same reset as the foot's button: Stat and Level too)
     page.empty = Skin.EmptyState(page.items, "", "", {
         { "Loosen the filters", "Afrouxar os filtros", function()
-            local g = TRM:GearSettings()
-            g.hideAbove, g.hp5, g.from = false, true, "all"
-            TRM.gearIndex = nil
+            TRM:ResetGearFilters()
+            page.items.offset = 0
             TRM:RefreshGearTab()
-        end, "Hide above level off, HP5 gear on, From: All (armor types stay as they are)",
-            "Esconder acima do nível desligado, equipamento HP5 ligado, Fonte: Todos (os tipos de armadura ficam como estão)" },
+        end, "Stat: Any, Level: All, HP5 gear on, hidden items out, From: All (armor types stay as they are)",
+            "Atributo: Qualquer, Nível: Todos, equipamento HP5 ligado, itens escondidos fora, Fonte: Todos (os tipos de armadura ficam como estão)" },
     })
     page.empty:Hide()
 
@@ -1306,10 +1622,15 @@ end
 
 -- (1.8.6) The score formula from the weights really in use, so a change in
 -- Options or /trm weight shows here; "your weights" when any differs.
--- (1.9.9) The score's name, for labels: Spirit + Tank, or Regen.
+-- (1.9.9) The score's name, for labels. (2.8.0) Three: Regen, Spirit + Tank, Tank.
+local SCORE_NAMES = {
+    regen = { "Regen score", "Pontuação de regen" },
+    hybrid = { "Spirit + Tank score", "Pontuação Espírito + Tanque" },
+    tank = { "Tank score", "Pontuação de tanque" },
+}
 function TRM:ScoreName()
-    return self:ScoreTank() and L2("Spirit + Tank score", "Pontuação Espírito + Tanque")
-        or L2("Regen score", "Pontuação de regen")
+    local n = SCORE_NAMES[self:ScoreMode()] or SCORE_NAMES.regen
+    return L2(n[1], n[2])
 end
 
 function TRM:ScoreFormulaText()
@@ -1324,22 +1645,28 @@ function TRM:ScoreFormulaText()
         local name = pt and ptName or en
         return v == 1 and name or (N(v) .. "x " .. name)
     end
-    local tw = self:ScoreTank() and self:TankWeights()
+    -- (2.8.0) the Tank score is the same sum with Spirit and HP5 left out
+    local mode = self:ScoreMode()
+    local plain = mode == "tank"
+    local tw = mode ~= "regen" and self:TankWeights()
     if tw then
         local parts = {}
         for _, s in ipairs({
             { "spi", "Spirit", "Espírito" }, { "hp5", "HP5", "HP5" }, { "sta", "Sta", "Vigor" }, { "armor", "Armor", "Armadura" },
             { "def", "Def", "Defesa" }, { "agi", "Agi", "Agilidade" }, { "str", "Str", "Força" },
         }) do
-            parts[#parts + 1] = Term(tw[s[1]], s[2], s[3])
+            if not (plain and (s[1] == "spi" or s[1] == "hp5")) then
+                parts[#parts + 1] = Term(tw[s[1]], s[2], s[3])
+            end
         end
         if (tw.dodgePct or 0) + (tw.parryPct or 0) + (tw.blockPct or 0) + (tw.blockValue or 0) > 0 then
             parts[#parts + 1] = L2("dodge/parry/block", "esquiva/aparar/bloqueio")
         end
-        local text = L2("Spirit + Tank score = ", "Pontuação Espírito + Tanque = ") .. table.concat(parts, " + ")
+        local text = self:ScoreName() .. " = " .. table.concat(parts, " + ")
         if (w.dps or 0) > 0 then
             text = text .. L2(", weapons + ", ", armas + ") .. N(w.dps) .. "x DPS"
         end
+        if plain then text = text .. L2(" (Spirit and HP5 not counted)", " (Espírito e HP5 fora da conta)") end
         return text .. L2(" (Options -> Tank weights)", " (Opções -> Pesos de tanque)")
     end
     local parts = {}
@@ -1478,11 +1805,19 @@ function TRM:RefreshGearTabUnsafe()
 
     -- header: one dim line (what is loading, your Spirit, regen, the score's name);
     -- the score formula on hover
+    -- ((2.8.0) in the Tank score: your tank stats from the character sheet instead)
+    local mode = self:ScoreMode()
+    page.scoreMode = mode
     page.head:SetTitle("Gear finder", "Achar equipamento")
-    page.head:SetSubtitle(LoadingPrefix(namesWaiting) .. string.format(
-        L2("Gear Spirit |cff3fe08a%d|r   ·   Spirit in total |cffffffff%d|r   ·   In-combat regen |cffffffff%s|r / min   ·   |cffa09c92%s|r",
-            "Espírito do equipamento |cff3fe08a%d|r   ·   Espírito total |cffffffff%d|r   ·   Regen em combate |cffffffff%s|r / min   ·   |cffa09c92%s|r"),
-        gearSpirit or 0, spirit, TRM.FormatNumber(m.combatPerMin or 0), self:ScoreName()))
+    local tankLine = mode == "tank" and self:TankStatsText() or ""
+    if tankLine ~= "" then
+        page.head:SetSubtitle(LoadingPrefix(namesWaiting) .. tankLine .. "   ·   |cffa09c92" .. self:ScoreName() .. "|r")
+    else
+        page.head:SetSubtitle(LoadingPrefix(namesWaiting) .. string.format(
+            L2("Gear Spirit |cff3fe08a%d|r   ·   Spirit in total |cffffffff%d|r   ·   In-combat regen |cffffffff%s|r / min   ·   |cffa09c92%s|r",
+                "Espírito do equipamento |cff3fe08a%d|r   ·   Espírito total |cffffffff%d|r   ·   Regen em combate |cffffffff%s|r / min   ·   |cffa09c92%s|r"),
+            gearSpirit or 0, spirit, TRM.FormatNumber(m.combatPerMin or 0), self:ScoreName()))
+    end
     page.formula = self:ScoreFormulaText()
 
     -- (2.4.0) the views; (2.4.4) three of them
@@ -1498,20 +1833,41 @@ function TRM:RefreshGearTabUnsafe()
         return
     end
 
-    -- (2.5.7) the sort: a column header (arrow) or a toolbar button (Spirit, BoE first)
+    -- (2.5.7) the sort: a column header (arrow) or a toolbar button (Stat, BoE first)
     local sortKey = g.sort or "score"
     local sortDesc = g.sortDesc
     if sortDesc == nil then
         if HEADER_SORTS[sortKey] then sortDesc = HEADER_SORTS[sortKey].desc else sortDesc = true end
     end
-    for _, b in ipairs(page.sortBtns) do b:SetSelected(b.key == sortKey) end
+    local statKey = g.stat or "any"
+    page.statKey = statKey
+    for _, b in ipairs(page.sortBtns) do
+        b:SetSelected(b.key == sortKey)
+        -- (2.8.0) the Stat sort reads as the stat it uses
+        if b.key == "stat" then b:SetText(StatName(self:SortStat())) end
+    end
     Skin.SetSortState(page.colHeads, HEADER_SORTS[sortKey] and sortKey or nil, sortDesc)
     for _, b in ipairs(page.fromBtns) do b:SetSelected(b.key == (g.from or "all")) end
-    page.tankBtn:SetSelected(self:ScoreTank())
-    -- the Filters button counts the switches away from their default
-    local n = (g.hideAbove and 1 or 0) + (g.hp5 and 0 or 1) + (g.showHidden and 1 or 0)
+    page.scoreSeg:Select(mode)
+    -- the Filters button counts the switches inside its menu away from their default
+    local n = ((g.levelMode or "all") ~= "all" and 1 or 0) + (g.hp5 and 0 or 1) + (g.showHidden and 1 or 0)
     page.filterBtn:SetText(n > 0 and string.format(L2("Filters (%d)", "Filtros (%d)"), n) or L2("Filters", "Filtros"))
     if page.filterMenu:IsShown() then page.filterMenu:Layout() end
+    -- (2.8.0) the Stat filter button: as wide as its widest label (once per language)
+    local lang = (TRM.db and TRM.db.lang) or "en"
+    if page.statBtnLang ~= lang then
+        page.statBtnLang = lang
+        local widest = STAT_W
+        for _, d in ipairs(TRM.GEAR_STATS) do
+            page.statBtn:SetText(L2("Stat: ", "Atributo: ") .. (d[1] == "any" and L2("Any", "Qualquer") or L2(d[2], d[3])))
+            widest = math.max(widest, math.ceil(Skin.TextWidth(page.statBtn.text)) + 18)
+        end
+        page.statBtn:SetWidth(widest)
+        page.tbFrom:Layout()
+    end
+    page.statBtn:SetText(L2("Stat: ", "Atributo: ") .. (statKey == "any" and L2("Any", "Qualquer") or StatName(statKey)))
+    page.statBtn:SetSelected(statKey ~= "any" or page.statMenu:IsShown())
+    if page.statMenu:IsShown() then page.statMenu:Layout() end
     for gi, cap in ipairs(page.slotCaps) do
         cap:SetText(L2(SLOT_GROUPS[gi].en, SLOT_GROUPS[gi].pt))
     end
@@ -1567,23 +1923,45 @@ function TRM:RefreshGearTabUnsafe()
     page.items.items = list
     page.items:Refresh()
     -- (2.3.1)
-    page.empty:Set("Nothing in this slot with the current filters.\nLoosen them, pick From: All, or add armor types under Filters.",
-        "Nada neste espaço com os filtros atuais.\nAfrouxe-os, escolha Fonte: Todos ou inclua tipos de armadura em Filtros.")
+    page.empty:Set("Nothing in this slot with the current filters.\nTry Stat: Any, Level: All or From: All, or add armor types under Filters.",
+        "Nada neste espaço com os filtros atuais.\nTente Atributo: Qualquer, Nível: Todos ou Fonte: Todos, ou inclua tipos de armadura em Filtros.")
     page.empty:SetShown(#list == 0)
     page.autoBtn:SetSelected(not manual)
     RefreshTierStrip(page, slot)
+    -- (2.8.0) the hint line: the filters that are on (and Reset), else the click hint
+    local active = self:GearFilterCount() > 0 and ActiveFilterText(g) or ""
+    page.hint:ClearAllPoints()
+    page.hint:SetPoint("TOPLEFT", page.items, "BOTTOMLEFT", 0, -Skin.GAP_S)
+    if active ~= "" then
+        Skin.FitButton(page.resetBtn, 72)
+        page.resetBtn:Show()
+        page.hint:SetPoint("RIGHT", page.resetBtn, "LEFT", -Skin.GAP, 0)
+        page.hint:SetText(active)
+    else
+        page.resetBtn:Hide()
+        page.hint:SetPoint("RIGHT", page.rightCol, "RIGHT", 0, 0)
+        page.hint:SetText(L2("Click: set as the slot's target  -  Shift-click: link  -  Ctrl-click: try on  -  Right-click: hide",
+            "Clique: definir como alvo do espaço  -  Shift + clique: link  -  Ctrl + clique: provar  -  Botão direito: esconder"))
+    end
 
     -- the notes under the list: one line each, never wrapped (full text on hover)
     local lines = {}
     local function Note(text) lines[#lines + 1] = text end
     local function Lvl(it) return (it.estimated and "~" or "") .. tostring(it.level or 0) end
     if best then
-        local hp5Part = (best.hp5 or 0) > 0 and string.format(", %d HP5", best.hp5) or ""
         local whereFrom = best.source and ("  |cffb4ab98" .. TRM.Translate(best.source) .. "|r") or ""
-        Note(string.format(L2("|cff3fe08aAim for%s:|r %s (score %.0f, %d Spirit%s, level %s)%s",
-                "|cff3fe08aMirar em%s:|r %s (pontuação %.0f, %d de Espírito%s, nível %s)%s"),
+        -- (2.8.0) the stats the score in use leads with
+        local statPart
+        if mode == "tank" then
+            statPart = string.format(L2("%d Stamina, %d Defense", "%d de Vigor, %d de Defesa"), best.sta or 0, best.def or 0)
+        else
+            statPart = string.format(L2("%d Spirit", "%d de Espírito"), best.spi or 0)
+                .. ((best.hp5 or 0) > 0 and string.format(", %d HP5", best.hp5) or "")
+        end
+        Note(string.format(L2("|cff3fe08aAim for%s:|r %s (score %.0f, %s, level %s)%s",
+                "|cff3fe08aMirar em%s:|r %s (pontuação %.0f, %s, nível %s)%s"),
             manual and L2(" (your choice)", " (sua escolha)") or "", best.name or "?", best.score or 0,
-            best.spi or 0, hp5Part, Lvl(best), whereFrom))
+            statPart, Lvl(best), whereFrom))
     end
     if nextUp then
         Note(string.format(L2("|cffffd100Later:|r %s (score %.0f, level %s)", "|cffffd100Depois:|r %s (pontuação %.0f, nível %s)"),

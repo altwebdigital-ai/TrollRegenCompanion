@@ -3,7 +3,7 @@ local ADDON_NAME, TRM = ...
 _G.TrollRegenCompanion = TRM
 local function L2(en, pt) return (TRM.db and TRM.db.lang == "pt") and pt or en end
 
-TRM.version = "2.7.0"
+TRM.version = "2.8.0"
 TRM.color = "|cff3fe08a"         -- mint green: the add-on name in chat
 TRM.MAX_PULLS = 100              -- fights kept in the character's log
 
@@ -1323,6 +1323,12 @@ Alias(function(rest)
         TRM:Print(L2("usage: /trm specweight prot [stat value | reset]", "uso: /trm specweight prot [atributo valor | reset]"))
     end
 end, "specweight", "specweights")
+-- (2.8.0) /trm score regen | hybrid | tank: the gear score every list uses
+Alias(function(rest)
+    local want = ({ regen = "regen", hybrid = "hybrid", both = "hybrid", tank = "tank", tanque = "tank" })[(rest or ""):lower():match("^%s*(%S*)") or ""]
+    if want then TRM:SetScoreMode(want) end
+    TRM:Print(string.format(L2("gear score: %s (/trm score regen | hybrid | tank)", "pontuação do equipamento: %s (/trm score regen | hybrid | tank)"), TRM:ScoreModeLabel()))
+end, "score")
 -- /trc weight: change one regen weight, put them all back, or list them.
 local RegenWeightCmd = {}
 

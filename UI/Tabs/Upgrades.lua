@@ -4,8 +4,9 @@ local Skin = TRM.Skin
 local BK = TRM.BookUI
 
 -------------------------------------------------------------------------------
--- Upgrades tab ("Easy upgrades"): items that beat what you wear by your Regen
--- weights, up to 2 levels above you, that are easy to get:
+-- Upgrades tab ("Easy upgrades"): items that beat what you wear by the score in
+-- use ((2.8.0) Regen / Spirit + Tank / Tank, switched in the page header), up
+-- to 2 levels above you, that are easy to get:
 --   guaranteed  quest rewards, with Map to open the quest's zone
 --   boss drops  from the Dungeons tab's bosses near your level, with Farm
 --   craft       (1.7.0) crafted items and their profession
@@ -155,11 +156,33 @@ local function GuideRows()
     return rows
 end
 
+-- (2.8.0) the Tank score's rows: the item's first tank stats instead of its
+-- Spirit after the level: two when they fit the 104 px column (11 px text,
+-- ~19 characters: "lvl 8  12 Sta 5 Def"), else the first one
+local function TankLine(head, it)
+    local bits = {}
+    local function Put(v, en, pt, pct)
+        if #bits < 2 and (v or 0) > 0 then
+            bits[#bits + 1] = (pct and string.format("%.1f%%", v) or tostring(math.floor(v + 0.5))) .. " " .. L(en, pt)
+        end
+    end
+    Put(it.sta, "Sta", "Vig")
+    Put(it.def, "Def", "Def")
+    Put(it.dodgePct, "Dod", "Esq", true)
+    Put(it.parryPct, "Par", "Apa", true)
+    Put(it.blockPct, "Blk", "Blq", true)
+    Put(it.blockValue, "BV", "VB")
+    Put(it.armor, "Arm", "Arm")
+    if #bits == 2 and #head + #bits[1] + #bits[2] + 1 > 19 then bits[2] = nil end
+    return head .. (#bits > 0 and table.concat(bits, " ") or "-")
+end
+
 local function BuildUpgrades(page)
     -- (2.5.0) the shared layout, from the top of the page (834 x 584 at the smallest):
     --   header   y 0 .. -28   "Easy upgrades" + one dim line of explanation (hover: all of it)
     --            (2.5.7) header action [By slot | By source] (PT ~80 + 73 + 2 = 155: the subtitle
     --            keeps 834 - title ~125 - 16 - 16 - 155 = ~520 px, hover reads the rest)
+    --            (2.8.0) and left of it [Regen | Spirit+Tank | Tank]: ~298 px left in PT
     --   toolbar  y -36 .. -58 [For you now | Crafting by level]  [Up to +N levels]     Show: armor types
     --            (PT: 193 + 16 + 112 + 8 + ~338 = ~667 of 834: no room for a third group here)
     --   labels   y -66 .. -78 Item / where to get it | Slot | Gain | (button)
@@ -205,6 +228,20 @@ local function BuildUpgrades(page)
         TRM:RefreshBook()
     end)
     page.head:AddAction(page.group, 48)
+    -- (2.8.0) the score the list is ranked by (Regen / Spirit + Tank / Tank),
+    -- left of By slot / By source and hidden with it in Crafting mode
+    -- (PT ~48 + 103 + 56 + 4 = ~211: the subtitle keeps 834 - 130 - 16 - 16 - 155 - 8 - 211 = ~298 px)
+    local SHORT = { regen = { "Regen", "Regen" }, hybrid = { "Spirit+Tank", "Espírito+Tanque" }, tank = { "Tank", "Tanque" } }
+    local scoreDefs = {}
+    for _, d in ipairs(TRM.SCORE_MODES or {}) do
+        local s = SHORT[d[1]] or { d[2], d[3] }
+        scoreDefs[#scoreDefs + 1] = { d[1], L(s[1], s[2]), "|cffffd100" .. L(d[2], d[3]) .. "|r\n" .. L(d[4], d[5]) }
+    end
+    page.score = Skin.Segmented(page.head, scoreDefs, 80, function(k)
+        page.list.offset = 0
+        TRM:SetScoreMode(k)          -- saves, drops the scores, redraws the book
+    end)
+    page.head:AddAction(page.score, 48)
 
     -- the row's right-hand columns (see the constants above)
     local cols = Skin.Columns(nil, { "*", COL_SLOT_W, COL_GAIN_W, COL_GO_W, gap = Skin.GAP })
@@ -417,7 +454,12 @@ local function BuildUpgrades(page)
         -- gain column: "+N" over the item's level and Spirit (the numbers stay put
         -- when there is no button: the columns line up down the whole list)
         r.right:SetText(string.format("+%.0f", e.gain))
-        r.right2:SetText(string.format(L("lvl %s%d  %d Spi", "nív %s%d  %d Esp"), it.estimated and "~" or "", it.level, it.spi or 0))
+        if page.tankRows then
+            -- (2.8.0) Tank score: the tank stats lead (Spirit is not counted)
+            r.right2:SetText(TankLine(string.format(L("lvl %s%d  ", "nív %s%d  "), it.estimated and "~" or "", it.level or 0), it))
+        else
+            r.right2:SetText(string.format(L("lvl %s%d  %d Spi", "nív %s%d  %d Esp"), it.estimated and "~" or "", it.level, it.spi or 0))
+        end
         if e.guideOpt then
             -- (2.4.4) the guide's rank instead of a gain; the item's level under it
             local TB = TRM.TankBis
@@ -595,8 +637,10 @@ local function RefreshUpgrades(page)
     page.head:SetTitle("Easy upgrades", "Melhorias fáceis")
     local ahead = tonumber(TRM.db.upgradeAhead) or 2
     page.range:SetText(string.format(L("Up to +%d levels", "Até +%d níveis"), ahead))
-    -- (1.9.9) the score in use: Spirit + Tank (default) or Regen
-    local by = TRM:ScoreTank() and L("the Spirit + Tank score", "a pontuação Espírito + Tanque") or L("your Regen weights", "os seus pesos de Regen")
+    -- (1.9.9) the score in use; (2.8.0) one of three: Regen, Spirit + Tank, Tank
+    local scoreMode = TRM:ScoreMode()
+    local by = scoreMode == "regen" and L("your Regen weights", "os seus pesos de Regen")
+        or string.format(L("the %s score", "a pontuação %s"), TRM:ScoreModeLabel(scoreMode))
     -- (2.2.0) quests, reputation and recipes: TRC's own item database. (2.4.0) One
     -- line; hover it for all of it.
     local subtitle = (ahead == 0 and string.format(L("Better than what you wear by %s, at your level.  +N = score gained.  Data: TRC's item database",
@@ -606,13 +650,17 @@ local function RefreshUpgrades(page)
         .. (TRM.Quest:Available() and "" or L(" (not loaded)", " (não carregado)"))
     page.types:Update()
     local key = table.concat({ tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[1])), tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[2])),
-        tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[3])), tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[4])) }, ",")
+        tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[3])), tostring(TRM:TypeEnabled(TRM.TYPE_DEFS.armor[4])),
+        scoreMode }, ",")      -- (2.8.0) another score: worked out again at once
     local mode = TRM.db.upgradeMode == "craft" and "craft" or "now"
     local bySlot = TRM.db.upgradeGroup ~= "source"
     page.mode:Select(mode)
     page.range:SetShown(mode == "now")
     page.group:Select(bySlot and "slot" or "source")
     page.group:SetShown(mode == "now")
+    page.score:Select(scoreMode)
+    page.score:SetShown(mode == "now")
+    page.tankRows = scoreMode == "tank" and mode == "now"
     page.bySlot = bySlot and mode == "now"
     local sortKey, sortDesc
     if mode == "craft" then

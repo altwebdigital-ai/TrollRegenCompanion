@@ -12,6 +12,7 @@ How we work (the orchestration idea from Studio Builder, adapted to addons):
 Columns: **Waiting** (blocked) → **Next** → **Doing** → **Review** → **Test in game** (user) → **Done**.
 
 ## Test in game (user)
+- TRC 2.8.0: Gear finder score switch (Regen / Spirit + Tank / Tank), Stat filter, Level row (All / Usable / Near / Range), tank row stats and header; BiS Set tank lines; Easy upgrades score switch; /trm score; item data of 2026-12-10. 2.7.0 (clean-room rewrite) is untested too.
 - TRC 1.8.5 (dec8149, other session): character window side tabs (`/trc tabcheck`).
 - TRC 1.8.6 (6d9c7fb) and 1.8.7 (ca848dc), Spirit Watch 1.8.0 / 1.8.1 — see Done.
 

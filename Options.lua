@@ -580,7 +580,7 @@ local function BuildGearList()
     Check(p, L2("Count HP5 items", "Contar itens com HP5"), L2("In the score, each HP5 is worth two Spirit.", "Na pontuação, cada HP5 vale dois de Espírito."),
         function() return Gear().hp5 end, function(v) Gear().hp5 = v end)
     Check(p, L2("Only items I can wear now", "Só itens que posso usar agora"), L2("Items with a level above yours are left out of the gear list.", "Itens com nível acima do seu ficam fora da lista de equipamento."),
-        function() return Gear().hideAbove end, function(v) Gear().hideAbove = v end)
+        function() return Gear().levelMode == "usable" end, function(v) Gear().levelMode = v and "usable" or "all"; Gear().hideAbove = v and true or false end)
     Check(p, L2("List hidden items too", "Listar também os itens escondidos"), L2("Brings back the items you removed from the gear list with a right-click.", "Traz de volta os itens que você tirou da lista de equipamento com o botão direito."),
         function() return Gear().showHidden end, function(v) Gear().showHidden = v end)
     Space(p, GAP)          -- the button stands apart from the switches above
@@ -667,10 +667,14 @@ local function BuildSpecWeights()
         "Digite um número e aperte Enter para salvar. 0 = o atributo não conta. Comando: /trm specweight prot str 1.2"))
     -- (1.9.9) the gear score itself can use these (Spirit + Tank)
     Check(p, L2("Gear score: Spirit + Tank", "Pontuação do equipamento: Espírito + Tanque"),
-        L2("Every list, target and upgrade ranks gear by Spirit and HP5 first, then these tank stats. Off: your Regen weights only (Stat weights page).",
-            "Todas as listas, alvos e melhorias ordenam o equipamento por Espírito e HP5 primeiro, depois estes atributos de tanque. Desligado: só os seus pesos de regeneração (página Pesos dos atributos)."),
+        L2("Every list, target and upgrade ranks gear by these tank stats (Spirit and HP5 first, or left out with the Tank score of Gear finder). Off: your Regen weights only (Stat weights page).",
+            "Todas as listas, alvos e melhorias ordenam o equipamento por estes atributos de tanque (Espírito e HP5 na frente, ou fora com a pontuação Tanque do Achar equipamento). Desligado: só os seus pesos de regeneração (página Pesos dos atributos)."),
         function() return TRM:ScoreTank() end,
-        function(v) TRM.db.scoreTank = v and true or false; TRM:InvalidateScores() end)
+        function(v)
+            -- (2.8.0) on keeps a Tank score you chose in the Gear finder; off = Regen
+            local cur = TRM:ScoreMode()
+            TRM:SetScoreMode(v and (cur == "regen" and "hybrid" or cur) or "regen")
+        end)
     local C = TRM.SpecCompare
     for _, key in ipairs({ "prot" }) do
         Header(p, L2("Tank (Protection)", "Tanque (Proteção)"))

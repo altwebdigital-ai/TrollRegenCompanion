@@ -81,8 +81,8 @@ end
 local BIS_PRESETS = {
     { "goldfarm", "Gold farm", "Solo gold farm, room after room: Spirit, HP5 and Defense count double on top of your Tank weights",
         "Farm de ouro solo, sala após sala: Espírito, HP5 e Defesa contam em dobro sobre os seus pesos de tanque" },
-    { "raid", "Raid / Dungeon", "Tanking a group: your Tank weights (Stamina, armor, Defense, avoidance, block); Spirit and HP5 count a quarter",
-        "Tanquear em grupo: os seus pesos de tanque (Vigor, armadura, Defesa, esquiva, bloqueio); Espírito e HP5 contam um quarto" },
+    { "raid", "Raid / Dungeon", "Tanking a group: your Tank weights (Stamina, armor, Defense, avoidance, block); Spirit and HP5 count a quarter. Gear finder's Tank score leaves them out",
+        "Tanquear em grupo: os seus pesos de tanque (Vigor, armadura, Defesa, esquiva, bloqueio); Espírito e HP5 contam um quarto. A pontuação Tanque do Achar equipamento os deixa de fora" },
     { "current", "What I wear", "Your equipped items, as the baseline to compare the other sets with",
         "Os seus itens equipados, como base para comparar os outros conjuntos" },
     { "combat", "In-combat regen", "The most health regained while fighting; HP5 is weighed by what it gives in combat",
@@ -1384,14 +1384,15 @@ local function BuildBis(page)
         -- (2.5.7) no list / guide / player names here (user rule): slot - level - where
         r.sub:SetText(table.concat(parts, "  -  "))
         local st = {}
-        if (it.spi or 0) > 0 then st[#st + 1] = it.spi .. L2(" spi", " de Espírito") end
-        if (it.hp5 or 0) > 0 then st[#st + 1] = it.hp5 .. " hp5" end
-        if (it.hitPct or 0) > 0 then st[#st + 1] = it.hitPct .. L2("% hit", "% de acerto") end
-        if TANK_MODES[TRM:BisSettings().bisMode] then      -- (2.1.0)
+        if TANK_MODES[TRM:BisSettings().bisMode] then      -- (2.1.0) (2.8.0) the tank stats first
             if (it.sta or 0) > 0 then st[#st + 1] = "|cffd0c8b0" .. it.sta .. L2(" sta", " vig") .. "|r" end
             if (it.def or 0) > 0 then st[#st + 1] = "|cffd0c8b0" .. it.def .. " def|r" end
         end
-        r.right:SetText("|cff3fe08a" .. (#st > 0 and table.concat(st, "  ") or "-") .. "|r")
+        -- each part carries its own colour (a "|r" ends any colour, not just its own)
+        if (it.spi or 0) > 0 then st[#st + 1] = "|cff3fe08a" .. it.spi .. L2(" spi", " de Espírito") .. "|r" end
+        if (it.hp5 or 0) > 0 then st[#st + 1] = "|cff3fe08a" .. it.hp5 .. " hp5|r" end
+        if (it.hitPct or 0) > 0 then st[#st + 1] = "|cff3fe08a" .. it.hitPct .. L2("% hit", "% de acerto") .. "|r" end
+        r.right:SetText(#st > 0 and table.concat(st, "  ") or "|cff3fe08a-|r")
         r.right2:SetText("")
     end)
     page.setList:SetAllPoints(sec.content)
@@ -1549,7 +1550,8 @@ local function RefreshBis(page)
     local cur = TRM:Current()
     local gearSpi = select(2, TRM:EquippedSpirit()) or 0
     local buffHP5 = select(3, TRM:GetHP5()) or 0
-    local wornPlan = current and plan or PlanSets((TRM:CurrentGearSet()))
+    local wornSet = current and set or TRM:CurrentGearSet()
+    local wornPlan = current and plan or PlanSets(wornSet)
     local nonGear = math.max(0, (cur.spirit or 0) - gearSpi - wornPlan.flat.spi)
     -- level 60 plan: the formula is measured at 60, so leave out the
     -- calibration from your resting ticks at your current level
@@ -1558,18 +1560,40 @@ local function RefreshBis(page)
     -- (2.1.0) the tank sets: what the set gives a tank
     -- (2.3.1) line by line, each short enough for one row; the regen part has its own columns
     local lines = {}
-    lines[#lines + 1] = string.format((current and L2("Your gear gives", "O seu equipamento dá") or L2("Set gives", "O conjunto dá")) ..
-        L2(" |cffffffff%d Spirit|r, |cffffffff%d HP5|r, ", " |cffffffff%d Espírito|r, |cffffffff%d HP5|r, ") .. "%s", spi, hp5, hitText)
-    lines[#lines + 1] = string.format(L2("Total with your buffs: |cffffffff%d Spirit|r, |cffffffff%d HP5|r",
-        "Total com seus buffs: |cffffffff%d Espírito|r, |cffffffff%d HP5|r"), nonGear + spi, buffHP5 + hp5)
     if TANK_MODES[g.bisMode] then
-        local sta, def, armor, bv = 0, 0, 0, 0
+        -- (2.8.0) the tank sets lead with tank: totals, then avoidance and your
+        -- Defense skill, then Spirit / HP5 in one line (each short; hover reads it all)
+        local sta, def, armor, bv, dodge, parry, block = 0, 0, 0, 0, 0, 0, 0
         for _, it in pairs(set) do
             sta, def, armor, bv = sta + (it.sta or 0), def + (it.def or 0), armor + (it.armor or 0), bv + (it.blockValue or 0)
+            dodge, parry, block = dodge + (it.dodgePct or 0), parry + (it.parryPct or 0), block + (it.blockPct or 0)
         end
         sta, def, armor = sta + fb.sta, def + fb.def, armor + fb.armor      -- (2.5.7) the plan's set bonuses
         lines[#lines + 1] = string.format(L2("Tank: |cffffffff%d Stamina|r, |cffffffff%d Defense|r, |cffffffff%d armor|r, |cffffffff%d block value|r",
             "Tanque: |cffffffff%d Vigor|r, |cffffffff%d Defesa|r, |cffffffff%d armadura|r, |cffffffff%d bloqueio|r"), sta, def, armor, bv)
+        local avoid = string.format(L2("|cffffffff+%.1f%%|r dodge, |cffffffff+%.1f%%|r parry, |cffffffff+%.1f%%|r block",
+            "|cffffffff+%.1f%%|r esquiva, |cffffffff+%.1f%%|r aparar, |cffffffff+%.1f%%|r bloqueio"), dodge, parry, block)
+        -- your Defense skill now, and with the set: now - what you wear + what the set has
+        local now = TRM.TankStatsNow and TRM:TankStatsNow().def
+        if now then
+            local wornDef = wornPlan.flat.def or 0
+            for _, it in pairs(wornSet) do wornDef = wornDef + (it.def or 0) end
+            local with = now - wornDef + def
+            if current or with == now then
+                avoid = avoid .. string.format(L2("  -  Defense |cffffffff%d|r", "  -  Defesa |cffffffff%d|r"), now)
+            else
+                avoid = avoid .. string.format(L2("  -  Defense %d -> |cffffffff%d|r", "  -  Defesa %d -> |cffffffff%d|r"), now, with)
+            end
+        end
+        lines[#lines + 1] = avoid
+        lines[#lines + 1] = string.format(L2("|cffffffff%d Spirit|r, |cffffffff%d HP5|r (|cffffffff%d|r / |cffffffff%d|r with buffs), ",
+            "|cffffffff%d Espírito|r, |cffffffff%d HP5|r (|cffffffff%d|r / |cffffffff%d|r c/ buffs), ") .. "%s",
+            spi, hp5, nonGear + spi, buffHP5 + hp5, hitText)
+    else
+        lines[#lines + 1] = string.format((current and L2("Your gear gives", "O seu equipamento dá") or L2("Set gives", "O conjunto dá")) ..
+            L2(" |cffffffff%d Spirit|r, |cffffffff%d HP5|r, ", " |cffffffff%d Espírito|r, |cffffffff%d HP5|r, ") .. "%s", spi, hp5, hitText)
+        lines[#lines + 1] = string.format(L2("Total with your buffs: |cffffffff%d Spirit|r, |cffffffff%d HP5|r",
+            "Total com seus buffs: |cffffffff%d Espírito|r, |cffffffff%d HP5|r"), nonGear + spi, buffHP5 + hp5)
     end
     for i, fs in ipairs(page.statLines) do fs:SetText(lines[i] or "") end
     -- (2.5.7) "Set bonuses: Heroism 5/8  -  Krol'dok 2/5" (green count = a bonus is on)
@@ -1590,8 +1614,8 @@ local function RefreshBis(page)
     -- (1.9.4) one fixed line: two different rulers
     page.rankNote:SetText(g.bisMode == "goldfarm" and L2("Gold farm: Tank weights, Spirit / HP5 / Defense x2.",
             "Farm de ouro: pesos de tanque, Espírito / HP5 / Defesa x2.")
-        or g.bisMode == "raid" and L2("Raid / Dungeon: Tank weights, Spirit / HP5 x0.25.",
-            "Raide / Masmorra: pesos de tanque, Espírito / HP5 x0,25.")
+        or g.bisMode == "raid" and L2("Raid / Dungeon: Tank weights, Spirit / HP5 x0.25 (Gear finder's Tank score: x0).",
+            "Raide / Masmorra: pesos de tanque, Espírito / HP5 x0,25 (pontuação Tanque do Achar equipamento: x0).")
         or L2("Ordered by regen (hp/s). Gear finder uses the score.",
             "Ordenado por regen (hp/s). Achar equipamento usa a pontuação."))
 

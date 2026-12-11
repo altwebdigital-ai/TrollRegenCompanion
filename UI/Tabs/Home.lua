@@ -487,7 +487,8 @@ local function BuildSwaps(page, parent)
             GameTooltip:AddLine(" ")
             if self.where then GameTooltip:AddLine(self.where, 0.86, 0.79, 0.63, true) end
             GameTooltip:AddLine(string.format(L2("+%.0f score over what you wear (%s)", "+%.0f pontos sobre o que você usa (%s)"), e.gain,
-                TRM:ScoreTank() and L2("Spirit + Tank score", "pontuação Espírito + Tanque") or L2("your Regen weights", "seus pesos de Regen")), GOOD_RGB[1], GOOD_RGB[2], GOOD_RGB[3], true)
+                -- (2.8.0) the score in use, of the three (Regen / Spirit + Tank / Tank)
+                string.format(L2("%s score", "pontuação %s"), TRM:ScoreModeLabel())), GOOD_RGB[1], GOOD_RGB[2], GOOD_RGB[3], true)
             if e.dHps then
                 GameTooltip:AddLine(string.format(L2("Spirit %+d, HP5 %+d  ->  %+.1f hp/s in combat", "Espírito %+d, HP5 %+d  ->  %+.1f hp/s em combate"),
                     e.dSpi or 0, e.dHp5 or 0, e.dHps), 0.86, 0.79, 0.63, true)
